@@ -35,16 +35,20 @@ import { useTheme } from '../../context/ThemeProvider';
 import { faFaceSmileWink } from '@fortawesome/free-regular-svg-icons';
 import { Banner } from '../../components/Banner/Banner';
 
+// Extender la interfaz ArticuloManufacturado para incluir idArticuloManufacturado
+interface CartArticuloManufacturado extends ArticuloManufacturado {
+  idArticuloManufacturado?: number | string;
+}
+
 export const CarritoView = () => {
   const navigate = useNavigate();
   const { cart, removeFromCart, addToCart, reduceAmountFromCart } = useCart();
-  const { user } = useAuth0();
+  const { user, isAuthenticated, loginWithRedirect } = useAuth0();
   const { isDarkMode } = useTheme();
   const { getAccessTokenSilently } = useAuth0();
   const [domicilios, setDomicilios] = useState<Domicilio[]>([]);
-  const [preferenceId, setPreferenceId] = useState<string | null>(null);
   const [informacionPedido, setInformacionPedido] = useState<Pedido>(base_pedido);
-  const [cartItems, setCartItems] = useState<ArticuloManufacturado[]>([]);
+  const [cartItems, setCartItems] = useState<CartArticuloManufacturado[]>([]);
 
   const savePedidoData = () => {
     informacionPedido.auth0Id = user?.sub;
@@ -54,12 +58,13 @@ export const CarritoView = () => {
     informacionPedido.productos = cart;
     informacionPedido.total = calcularCostoEstimado(cart);
     informacionPedido.tiempoEstimadoFinalizacion = calcularTiempoEspera(cartItems);
+    informacionPedido.medioDePago = CartConstants.EFECTIVO;
     localStorage.setItem('informacionPedido', JSON.stringify(informacionPedido));
   };
   const getDomiciliosUsuario = async () => {
     await getAccessTokenSilently()
       .then(async (accessToken) => {
-        const response = await getDomicilios(user?.sub!, accessToken);
+        const response = await getDomicilios(user?.sub!);
         setDomicilios(response.data);
         informacionPedido.idDomicilioEntrega = response.data[0].id;
       })
@@ -68,38 +73,114 @@ export const CarritoView = () => {
         notify(error.response?.data as string, 'error');
       });
   };
-  const mercadoPagoPayment = async () => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const res = await axios.post(backend_url + '/mercado-pago/create-preference', cart, {
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + accessToken,
-          },
-        });
-        if (res.data.id) {
-          setPreferenceId(res.data.id);
-        }
-      })
-      .catch((error) => {
-        if (axios.isCancel(error)) {
-          console.error(error);
-        }
-      });
-  };
 
   const obtenerProductosDelCarrito = async () => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        if (user?.sub !== undefined && user.sub) {
-          const productos = await getProductosDelCarrito(user?.sub, accessToken);
-          setCartItems(productos);
+    try {
+      // Limpiar cartItems primero para evitar datos antiguos
+      setCartItems([]);
+      
+      if (cart.length > 0) {
+        console.log('Carrito completo:', cart);
+        
+        // Primero intentamos usar los productos que ya tienen toda la información
+        const productosConInfo = cart.filter(item => item.producto && item.producto.denominacion);
+        
+        if (productosConInfo.length === cart.length) {
+          // Si todos los productos ya tienen información completa, los usamos directamente
+          console.log('Usando productos con información completa del carrito');
+          const productos = productosConInfo.map(item => {
+            // Corregir la URL de la imagen si es problemática
+            const urlImagenCorregida = 
+              item.producto?.urlImagen && 
+              typeof item.producto.urlImagen === 'string' && 
+              item.producto.urlImagen.includes('placeholder.com')
+                ? '/placeholder-food.jpg'
+                : item.producto?.urlImagen;
+            
+            return {
+              ...(item.producto as ArticuloManufacturado),
+              id: item.idArticuloManufacturado, // Asignar el id para que coincida con el del carrito
+              cantidad: item.cantidad,
+              idArticuloManufacturado: item.idArticuloManufacturado,
+              urlImagen: urlImagenCorregida
+            };
+          });
+          setCartItems(productos as CartArticuloManufacturado[]);
+          return;
         }
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
-      });
+        
+        // Si no todos tienen información, obtenemos lo que falta
+        try {
+          console.log('Obteniendo detalles de productos faltantes en carrito');
+          
+          const productosPromises = cart.map(async (item) => {
+            // Si ya tenemos el producto completo, lo usamos
+            if (item.producto && item.producto.denominacion) {
+              console.log(`Usando producto existente: ${item.producto.denominacion}`);
+              
+              // Corregir la URL de la imagen si es problemática
+              const urlImagenCorregida = 
+                item.producto.urlImagen && 
+                typeof item.producto.urlImagen === 'string' && 
+                item.producto.urlImagen.includes('placeholder.com')
+                  ? '/placeholder-food.jpg'
+                  : item.producto.urlImagen;
+              
+              return {
+                ...item.producto,
+                id: item.idArticuloManufacturado, // Asignar el id para que coincida con el del carrito
+                cantidad: item.cantidad,
+                idArticuloManufacturado: item.idArticuloManufacturado,
+                urlImagen: urlImagenCorregida
+              };
+            }
+            
+            // Si no, lo buscamos por ID
+            if (!item.idArticuloManufacturado) {
+              console.error('ID de artículo manufacturado no válido:', item);
+              return null;
+            }
+            
+            try {
+              const response = await axios.get(
+                `${backend_url}/articulos-manufacturados/${item.idArticuloManufacturado}`
+              );
+              
+              console.log(`Producto ${item.idArticuloManufacturado} obtenido de API:`, response.data);
+              
+              // Combinar datos del producto con la cantidad en el carrito
+              return {
+                ...response.data,
+                id: item.idArticuloManufacturado, // Asignar el id para que coincida con el del carrito
+                cantidad: item.cantidad,
+                idArticuloManufacturado: item.idArticuloManufacturado,
+                // Corregir la URL de la imagen si es problemática
+                urlImagen: response.data.urlImagen && typeof response.data.urlImagen === 'string' && response.data.urlImagen.includes('placeholder.com') 
+                  ? '/placeholder-food.jpg' 
+                  : response.data.urlImagen
+              };
+            } catch (err) {
+              console.error(`Error al obtener producto ${item.idArticuloManufacturado}:`, err);
+              return null;
+            }
+          });
+          
+          const productosCompletos = (await Promise.all(productosPromises)).filter(p => p !== null);
+          console.log('Productos completos obtenidos:', productosCompletos);
+          
+          if (productosCompletos.length === 0) {
+            console.warn('No se pudieron obtener datos de ningún producto');
+          }
+          
+          setCartItems(productosCompletos);
+        } catch (error) {
+          console.error('Error al obtener detalles de productos:', error);
+          notify('Error al cargar detalles de productos', 'error');
+        }
+      }
+    } catch (error) {
+      console.error('Error en obtenerProductosDelCarrito:', error);
+    }
   };
 
   const validateStock = async () => {
@@ -107,29 +188,49 @@ export const CarritoView = () => {
       const cancelTokenSource = axios.CancelToken.source();
       if (cart.length > 0) {
         const requestUrl = `${backend_url}/pedidos/validar-stock`;
-        await getAccessTokenSilently()
-          .then(async (accessToken) => {
-            const response = await axios.put(requestUrl, cart, {
-              cancelToken: cancelTokenSource.token,
-              headers: { Authorization: 'Bearer ' + accessToken },
-            });
-            if (response.data) {
-              setInformacionPedido((prevInformacionPedido) => ({
-                ...prevInformacionPedido,
-                validated: true,
-              }));
-              setPreferenceId(null);
-              mercadoPagoPayment();
-              notify('Stock suficiente para el pedido', 'success');
-            }
-          })
-          .catch((err) => {
-            if (axios.isCancel(err)) {
-              console.log('Request canceled:', err.message);
-            } else {
-              console.log('Error en la solicitud:', err);
-            }
+        
+        try {
+          // Establecer validated a false al inicio de la validación
+          setInformacionPedido((prevInformacionPedido) => ({
+            ...prevInformacionPedido,
+            validated: false,
+          }));
+          
+          const accessToken = await getAccessTokenSilently();
+          const response = await axios.put(requestUrl, cart, {
+            cancelToken: cancelTokenSource.token,
+            headers: { Authorization: 'Bearer ' + accessToken },
           });
+          
+          if (response.data) {
+            setInformacionPedido((prevInformacionPedido) => ({
+              ...prevInformacionPedido,
+              validated: true,
+            }));
+            notify('Stock suficiente para el pedido', 'success');
+          } else {
+            // Si response.data es falso, el stock no es suficiente
+            setInformacionPedido((prevInformacionPedido) => ({
+              ...prevInformacionPedido,
+              validated: false,
+            }));
+            notify('No hay stock suficiente para el pedido', 'error');
+          }
+        } catch (err) {
+          console.error('Error en la validación de stock:', err);
+          
+          // Asegurar que validated sea false en caso de error
+          setInformacionPedido((prevInformacionPedido) => ({
+            ...prevInformacionPedido,
+            validated: false,
+          }));
+          
+          if (axios.isCancel(err)) {
+            console.log('Request canceled:', err.message);
+          } else {
+            notify('Error al validar el stock disponible', 'error');
+          }
+        }
       }
     }
   };
@@ -154,29 +255,71 @@ export const CarritoView = () => {
     }
   };
   const generateLifecycle = () => {
-    savePedidoData();
-    getDomiciliosUsuario();
     obtenerProductosDelCarrito();
-    validateStock();
-    sendUserData();
+    
+    if (isAuthenticated) {
+      savePedidoData();
+      getDomiciliosUsuario();
+      validateStock();
+      sendUserData();
+    }
   };
   useEffect(() => {
+    console.log('CarritoView: useEffect ejecutándose, cart length:', cart.length);
     generateLifecycle();
-    return () => {};
+    return () => {
+      console.log('CarritoView: useEffect cleanup');
+    };
   }, [cart.length, user]);
+
+  // Efecto adicional para actualizar cartItems cuando cambie el carrito
+  useEffect(() => {
+    if (cart.length > 0) {
+      console.log('Actualizando cartItems desde el carrito actualizado');
+      obtenerProductosDelCarrito();
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    console.log('CarritoView: cartItems actualizados:', cartItems);
+  }, [cartItems]);
 
   return cart.length !== 0 ? (
     <>
       <section className="body-font bg-neutral-100 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">
         <ToastAlert />
+        
+        {cartItems.length === 0 && cart.length > 0 && (
+          <div className="container mx-auto p-4">
+            <div className="rounded bg-amber-100 p-4 text-amber-800">
+              <p className="font-bold">Cargando productos...</p>
+              <p>Espera un momento mientras se obtienen los detalles de tus productos.</p>
+            </div>
+          </div>
+        )}
 
         <form
           onSubmit={(e) => {
-            e.preventDefault(), savePedidoData();
+            e.preventDefault();
+            if (isAuthenticated) {
+              savePedidoData();
+            } else {
+              loginWithRedirect({
+                appState: {
+                  returnTo: `/Carrito`,
+                },
+                authorizationParams: {
+                  screen_hint: 'signup',
+                },
+              });
+              notify('Por favor inicia sesión para finalizar tu pedido', 'info');
+            }
           }}
           className="container mx-auto flex flex-wrap px-5 py-10"
           onChange={() => {
-            savePedidoData();
+            if (isAuthenticated) {
+              savePedidoData();
+            }
           }}
         >
           <div className="flex w-full flex-col flex-wrap">
@@ -195,67 +338,160 @@ export const CarritoView = () => {
                     </h2>
                     {cartItems.map((item, index) => (
                       <div
-                        className="mb-1 flex flex-col border-b-2 border-neutral-200 py-2 pr-3 dark:border-neutral-500 md:flex-row md:gap-4 "
-                        key={(item?.id + (item.denominacion ?? '')).toString()}
+                        className="mb-1 flex flex-col border-b-2 border-neutral-200 py-2 pr-3 dark:border-neutral-500 md:flex-row md:gap-4"
+                        key={`cart-item-${item.id}-${index}`}
                       >
                         <img
-                          alt={item.denominacion != null ? item.denominacion.toString() : ''}
-                          className="mx-auto mb-4 h-48 w-full flex-shrink-0 rounded-lg object-cover object-center sm:mb-0 sm:h-60 md:w-72 "
-                          src={item.urlImagen != null ? item.urlImagen.toString() : ''}
+                          alt={item.denominacion ? item.denominacion.toString() : 'Producto'}
+                          className="mx-auto mb-4 h-48 w-full flex-shrink-0 rounded-lg object-cover object-center sm:mb-0 sm:h-60 md:w-72"
+                          src={item.urlImagen || '/placeholder-food.jpg'}
+                          onError={(e) => {
+                            e.currentTarget.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2NjYyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgZmlsbD0iIzMzMyI+SW1hZ2VuIG5vIGRpc3BvbmlibGU8L3RleHQ+PC9zdmc+';
+                          }}
                         />
-                        <div className=" flex-grow sm:pl-8">
-                          <div className="flex h-full flex-col ">
+                        <div className="flex-grow sm:pl-8">
+                          <div className="flex h-full flex-col">
                             <div>
                               <h2 className="title-font md:texl-2xl text-xl font-medium text-neutral-900 dark:text-neutral-300">
-                                {item.denominacion}
+                                {item.denominacion || 'Producto sin nombre'}
                               </h2>
                               <h3 className="mb-3 text-lg text-amber-500 dark:text-neutral-300 md:text-xl">
                                 buen sabor
                               </h3>
                               <p className="mb-4 text-sm font-light text-neutral-500 dark:text-neutral-300">
-                                "{item.descripcion}"
+                                "{item.descripcion || 'Sin descripción'}"
                               </p>
                             </div>
-                            <div className=" mt-auto ">
+                            <div className="mt-auto">
                               <div className="flex items-center justify-center gap-5 pb-5 sm:justify-start">
                                 <Button
                                   content={<FontAwesomeIcon icon={faMinus} size="sm" />}
                                   type="button"
                                   color="negro"
                                   callback={() => {
-                                    reduceAmountFromCart(cart[index]);
-                                    validateStock();
+                                    console.log('Intentando reducir cantidad. Item:', item);
+                                    console.log('Carrito actual:', cart);
+                                    
+                                    // Buscar el item usando idArticuloManufacturado si está disponible
+                                    const idToFind = item.idArticuloManufacturado || item.id;
+                                    
+                                    if (!idToFind) {
+                                      console.error('No hay ID válido para buscar en el carrito');
+                                      return;
+                                    }
+                                    
+                                    console.log('Buscando producto con ID:', idToFind);
+                                    
+                                    // Buscar en el carrito usando el idArticuloManufacturado
+                                    const cartItem = cart.find(c => 
+                                      String(c.idArticuloManufacturado) === String(idToFind)
+                                    );
+                                    
+                                    if (cartItem) {
+                                      console.log('Producto encontrado en carrito:', cartItem);
+                                      reduceAmountFromCart(cartItem);
+                                      validateStock();
+                                    } else {
+                                      console.error('No se encontró el item en el carrito para reducir cantidad. ID buscado:', idToFind);
+                                      // Si no se encuentra, intentamos reducir usando un objeto con el ID correcto
+                                      reduceAmountFromCart({
+                                        idArticuloManufacturado: idToFind,
+                                        cantidad: 1
+                                      });
+                                      validateStock();
+                                    }
                                   }}
                                   textSize="text-sm md:text-lg"
                                 />
                                 <h5 className="whitespace-nowrap text-base font-bold dark:text-neutral-300 md:text-lg lg:text-2xl">
-                                  Cantidad: {cart[index]?.cantidad}
+                                  Cantidad: {item.cantidad || 1}
                                 </h5>
                                 <Button
                                   content={<FontAwesomeIcon icon={faPlus} size="sm" />}
                                   type="button"
                                   color="negro"
                                   callback={() => {
-                                    addToCart(cart[index]);
-                                    validateStock();
+                                    console.log('Intentando aumentar cantidad. Item:', item);
+                                    console.log('Carrito actual:', cart);
+                                    
+                                    // Buscar el item usando idArticuloManufacturado si está disponible
+                                    const idToFind = item.idArticuloManufacturado || item.id;
+                                    
+                                    if (!idToFind) {
+                                      console.error('No hay ID válido para buscar en el carrito');
+                                      return;
+                                    }
+                                    
+                                    console.log('Buscando producto con ID:', idToFind);
+                                    
+                                    // Buscar en el carrito usando el idArticuloManufacturado
+                                    const cartItem = cart.find(c => 
+                                      String(c.idArticuloManufacturado) === String(idToFind)
+                                    );
+                                    
+                                    if (cartItem) {
+                                      console.log('Producto encontrado en carrito:', cartItem);
+                                      // Usar el mismo objeto del carrito para mantener consistencia
+                                      addToCart(cartItem);
+                                      validateStock();
+                                    } else {
+                                      console.error('No se encontró el item en el carrito para aumentar cantidad. ID buscado:', idToFind);
+                                      // Si no existe en el carrito, lo añadimos con el ID correcto
+                                      addToCart({
+                                        idArticuloManufacturado: idToFind,
+                                        cantidad: 1,
+                                        producto: item
+                                      });
+                                      validateStock();
+                                    }
                                   }}
                                   textSize="text-sm md:text-lg"
                                 />
                               </div>
                               <h5 className="mb-4 whitespace-nowrap text-center text-lg font-bold dark:text-neutral-300 sm:text-start lg:text-2xl">
                                 Precio unitario:{' '}
-                                <span className="text-green-500">${item.precioVenta}</span>
+                                <span className="text-green-500">${item.precioVenta || 0}</span>
                               </h5>
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center justify-center p-4 md:flex-col md:items-stretch ">
+                        <div className="flex items-center justify-center p-4 md:flex-col md:items-stretch">
                           <Button
                             content={<FontAwesomeIcon icon={faTrashCan} size="lg" />}
                             type="button"
                             color="rojo"
                             callback={() => {
-                              removeFromCart(cart[index]);
+                              console.log('Intentando eliminar producto. Item:', item);
+                              console.log('Carrito actual:', cart);
+                              
+                              // Buscar el item usando idArticuloManufacturado si está disponible
+                              const idToFind = item.idArticuloManufacturado || item.id;
+                              
+                              if (!idToFind) {
+                                console.error('No hay ID válido para buscar en el carrito');
+                                return;
+                              }
+                              
+                              console.log('Buscando producto con ID:', idToFind);
+                              
+                              // Buscar en el carrito usando el idArticuloManufacturado
+                              const cartItem = cart.find(c => 
+                                String(c.idArticuloManufacturado) === String(idToFind)
+                              );
+                              
+                              if (cartItem) {
+                                console.log('Producto encontrado en carrito para eliminar:', cartItem);
+                                removeFromCart(cartItem);
+                                validateStock();
+                              } else {
+                                console.error('No se encontró el item en el carrito para eliminar. ID buscado:', idToFind);
+                                // Si no se encuentra, intentamos eliminar usando un objeto con el ID correcto
+                                removeFromCart({
+                                  idArticuloManufacturado: idToFind,
+                                  cantidad: 1
+                                });
+                                validateStock();
+                              }
                             }}
                             fullsize={true}
                             fullheight={true}
@@ -297,56 +533,18 @@ export const CarritoView = () => {
                         value={CartConstants.EFECTIVO}
                         name="medioDePago"
                         required
-                        defaultChecked={true}
+                        checked={true}
                         onChange={(e) =>
                           setInformacionPedido((prevInfo) => ({
-                            ...prevInfo, // Copy the previous state
-                            medioDePago: CartConstants.EFECTIVO, // Update the medioDePago property
+                            ...prevInfo,
+                            medioDePago: CartConstants.EFECTIVO,
                           }))
                         }
                         className="h-4 w-4 border-neutral-300 bg-neutral-100 text-amber-400 focus:rounded-full focus:ring-2 focus:ring-amber-500 dark:border-neutral-600 dark:bg-neutral-700 dark:ring-offset-neutral-800 dark:focus:ring-amber-400"
                       />
                       <p>Efectivo</p>
                     </label>
-
-                    <label className="flex items-center gap-3 text-lg dark:text-neutral-300 md:text-xl  lg:text-2xl">
-                      <input
-                        type="radio"
-                        value={CartConstants.MERCADO_PAGO}
-                        required
-                        name="medioDePago"
-                        className="h-4 w-4 border-neutral-300 bg-neutral-100 text-amber-400 focus:rounded-full focus:ring-2 focus:ring-amber-500 dark:border-neutral-600 dark:bg-neutral-700 dark:ring-offset-neutral-800 dark:focus:ring-amber-400"
-                        onChange={(e) => {
-                          setInformacionPedido((prevInfo) => ({
-                            ...prevInfo, // Copy the previous state
-                            medioDePago: CartConstants.MERCADO_PAGO, // Update the medioDePago property
-                          }));
-                        }}
-                      />
-                      <p>Mercado Pago</p>
-                    </label>
                   </div>
-
-                  {informacionPedido.medioDePago === CartConstants.MERCADO_PAGO && (
-                    <div className="pt-3">
-                      <img
-                        src="https://imgmp.mlstatic.com/org-img/banners/ar/medios/785X40.jpg"
-                        title="Mercado Pago - Medios de pago"
-                        alt="Mercado Pago - Medios de pago"
-                        width="785"
-                        height="40"
-                        className="hidden md:block"
-                      />
-                      <img
-                        src="https://imgmp.mlstatic.com/org-img/banners/ar/medios/120X240.jpg"
-                        title="Mercado Pago - Medios de pago"
-                        alt="Mercado Pago - Medios de pago"
-                        width="120"
-                        height="240"
-                        className="block md:hidden "
-                      />
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -462,36 +660,23 @@ export const CarritoView = () => {
             </div>
             {informacionPedido.validated ? (
               <div className="flex w-full flex-col py-2  transition-all duration-300 ease-in-out ">
-                {informacionPedido.medioDePago !== CartConstants.MERCADO_PAGO ? (
-                  <Button
-                    color="rojo"
-                    fullsize={true}
-                    type="submit"
-                    textSize="text-2xl"
-                    content="Confirmar pedido y pagar"
-                    callback={() => {
-                      savePedidoData();
-                      navigate('/PostPayment');
-                    }}
-                  />
-                ) : preferenceId !== null ? (
-                  <Wallet
-                    initialization={{ preferenceId: preferenceId }}
-                    customization={{ texts: { action: 'pay' } }}
-                  />
-                ) : (
-                  <Banner
-                    color="rose"
-                    text="Lo sentimos, pero hay un problema generando el link de Mercado Pago"
-                    icon={<FontAwesomeIcon icon={faFaceSadCry} />}
-                  />
-                )}
+                <Button
+                  color="rojo"
+                  fullsize={true}
+                  type="submit"
+                  textSize="text-2xl"
+                  content="Confirmar pedido y pagar"
+                  callback={() => {
+                    savePedidoData();
+                    navigate('/PostPayment');
+                  }}
+                />
               </div>
             ) : (
               <div>
                 <Banner
                   color="rose"
-                  text="Lo sentimos, pero no tenemos stock para generar tu pedido"
+                  text="Lo sentimos, pero no tenemos stock suficiente para generar tu pedido. Intenta reducir las cantidades de algunos productos o selecciona otros."
                   icon={<FontAwesomeIcon icon={faFaceSadCry} />}
                 />
               </div>

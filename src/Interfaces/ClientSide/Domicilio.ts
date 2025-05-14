@@ -8,4 +8,5 @@ export interface Domicilio {
   pisoDpto?: string;
   numeroDpto?: string;
   auth0Id?: string;
+  clienteId?: string;
 }

@@ -8,8 +8,12 @@ export interface ArticuloInsumo extends Base {
   precioCompra: number | null;
   stockActual: number | null;
   stockMinimo: number | null;
-  idUnidadMedida?: number | null;
-  idRubroArticulo?: number | null;
+  unidadMedidaId?: string | number | null;
+  rubroArticuloId?: string | number | null;
+  idUnidadMedida?: string | number | null;
+  idRubroArticulo?: string | number | null;
   unidadMedida?: UnidadDeMedida | null;
   rubroArticulo?: RubroArticulo | null;
+  unidadMedidaNombre?: string | null;
+  rubroArticuloNombre?: string | null;
 }

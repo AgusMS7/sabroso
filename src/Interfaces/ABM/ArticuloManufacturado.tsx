@@ -6,4 +6,5 @@ export interface ArticuloManufacturado extends Base {
   precioVenta: number | null;
   urlImagen: string | null;
   tiempoEstimadoCocina: number | null;
+  cantidad?: number; // Cantidad para uso en el carrito
 }

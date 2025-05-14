@@ -10,15 +10,19 @@ import { MP_PostPagoView } from '../views/generalViews/MP_PostPagoView';
 import { PostPagoView } from '../views/generalViews/PostPagoView';
 import { PerfilView } from '../views/generalViews/PerfilView';
 import { PedidoClienteView } from '../views/generalViews/PedidoClienteView';
+import DomicilioStandaloneView from '../views/generalViews/DomicilioStandaloneView';
+import RegistroView from '../views/generalViews/RegistroView';
 
 const ClientDinamicRoutes = [
   { path: 'Productos/:categoria', element: '' },
   { path: '/Productos/Detalle/:id', element: <ProductDetailView /> },
-  { path: '/Carrito', element: <AuthenticationGuard component={CarritoView} /> },
-  { path: '/Domicilio', element: <AuthenticationGuard component={CargaDomicilioView} /> },
-  { path: '/MP_PostPayment', element: <AuthenticationGuard component={MP_PostPagoView} /> },
-  { path: '/PostPayment', element: <AuthenticationGuard component={PostPagoView} /> },
-  { name: '/Perfil', path: '/perfil', element: <AuthenticationGuard component={PerfilView} /> },
+  { path: '/Carrito', element: <CarritoView /> },
+  { path: '/Domicilio', element: <CargaDomicilioView /> },
+  { path: '/NuevoDomicilio', element: <DomicilioStandaloneView /> },
+  { path: '/MP_PostPayment', element: <MP_PostPagoView /> },
+  { path: '/PostPayment', element: <PostPagoView /> },
+  { name: '/Perfil', path: '/perfil', element: <PerfilView /> },
+  { name: 'Registro', path: '/registro', element: <RegistroView /> },
 ];
 
 export const ClientStaticRoutes = [
@@ -29,7 +33,7 @@ export const ClientStaticRoutes = [
   {
     name: 'Tu pedido',
     path: '/TuPedido',
-    element: <AuthenticationGuard component={PedidoClienteView} />,
+    element: <PedidoClienteView />,
   },
 ];
 

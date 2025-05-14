@@ -7,39 +7,50 @@ import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { UnidadDeMedida } from '../../../Interfaces/ABM/UnidadDeMedida';
 import { Loader } from '../../Loader/Loader';
-import { useAuth0 } from '@auth0/auth0-react';
 
 export const UnidadDeMedidaDetail = () => {
   const { id } = useParams();
   const [unidadDeMedida, setUnidadDeMedida] = useState<UnidadDeMedida>(base_unidad);
   const [loading, setLoading] = useState(false);
-  const { getAccessTokenSilently } = useAuth0();
 
   const getRegisterData = async () => {
+    if (!id) return;
+    
     setLoading(true);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getOne({
-          id: Number(id),
-          token: accessToken,
-          endpoint: 'unidades-medida',
-        });
-        setUnidadDeMedida(response);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+    console.log("Cargando detalles de unidad de medida con ID:", id);
+    
+    try {
+      // Intentamos obtener los datos sin token
+      const response = await getOne({
+        id: id, // Pasamos el ID como string sin convertir a número
+        endpoint: 'unidades-medida',
       });
-    setLoading(false);
+      
+      console.log("Datos recibidos:", response);
+      setUnidadDeMedida(response);
+      
+    } catch (err) {
+      console.error("Error al cargar detalles:", err);
+      const error = err as AxiosError;
+      
+      if (error.response?.status === 404) {
+        notify("La unidad de medida solicitada no existe", "error");
+      } else {
+        notify(`Error: ${error.message}`, "error");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
+  
   useEffect(() => {
     getRegisterData();
-  }, []);
+  }, [id]); // Agregamos id como dependencia
 
   return (
     <div className="flex w-full px-5 lg:px-0">
       {loading ? (
-        <Loader texto="Cargando registros" closeLoading={setLoading} />
+        <Loader texto="Cargando detalles de unidad de medida" closeLoading={setLoading} />
       ) : (
         <div
           className="mx-auto my-10  w-full max-w-4xl rounded-lg border-b-4 border-l-4 border-neutral-300 bg-neutral-100 p-5 py-3 px-4 text-xl shadow-lg 
@@ -72,6 +83,12 @@ dark:border-b-neutral-500 dark:border-l-neutral-500 dark:bg-neutral-700 md:text-
                 <span className="text-neutral-500 dark:text-neutral-100">Abreviación</span>
                 <span className="ml-auto text-neutral-900 dark:text-neutral-300">
                   {unidadDeMedida.abreviatura}
+                </span>
+              </p>
+              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
+                <span className="text-neutral-500 dark:text-neutral-100">Estado</span>
+                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
+                  {unidadDeMedida.activa === false ? 'Inactiva' : 'Activa'}
                 </span>
               </p>
             </div>

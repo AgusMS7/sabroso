@@ -22,35 +22,42 @@ export const ABMProductos = () => {
   const { getAccessTokenSilently } = useAuth0();
   const getProductos = async () => {
     setIsLoading(true);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getAll({
-          endpoint: 'articulos-manufacturados',
-          token: accessToken,
-        });
-        setProductos(response);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+    try {
+      const response = await getAll({
+        endpoint: 'articulos-manufacturados',
       });
-
+      if (Array.isArray(response)) {
+        setProductos(response);
+      } else if (response && typeof response === 'object') {
+        const possibleArrayProps = ['content', 'data', 'items', 'results'];
+        for (const prop of possibleArrayProps) {
+          if (Array.isArray(response[prop])) {
+            setProductos(response[prop]);
+            break;
+          }
+        }
+      } else {
+        console.error('Respuesta no esperada:', response);
+        setProductos([]);
+      }
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message, 'error');
+      setProductos([]);
+    }
     setIsLoading(false);
   };
   const handleDeleteRegister = async (id?: number) => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await softDelete({
-          endpoint: 'articulos-manufacturados',
-          token: accessToken,
-          id: id,
-        });
-        getProductos();
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+    try {
+      await softDelete({
+        endpoint: 'articulos-manufacturados',
+        id: id,
       });
+      getProductos();
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message, 'error');
+    }
   };
 
   useEffect(() => {
@@ -81,7 +88,7 @@ export const ABMProductos = () => {
             </Link>
           </div>
 
-          {productos && productos.length != 0 ? (
+          {productos && Array.isArray(productos) && productos.length > 0 ? (
             <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-md dark:shadow-neutral-700">
               <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
                 <div className="inline-block min-w-full py-2 sm:px-6 lg:px-8">

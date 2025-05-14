@@ -25,31 +25,40 @@ export const ABMIngredientes = () => {
   const porcentajeStockMinimo = 1.2;
   const getInsumos = async () => {
     setIsLoading(true);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getAll({ endpoint: 'articulos-insumo', token: accessToken });
+    try {
+      const response = await getAll({ endpoint: 'articulos-insumo' });
+      if (Array.isArray(response)) {
         setInsumos(response);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
-      });
+      } else if (response && typeof response === 'object') {
+        const possibleArrayProps = ['content', 'data', 'items', 'results'];
+        for (const prop of possibleArrayProps) {
+          if (Array.isArray(response[prop])) {
+            setInsumos(response[prop]);
+            break;
+          }
+        }
+      } else {
+        console.error('Respuesta no esperada:', response);
+        setInsumos([]);
+      }
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message, 'error');
+      setInsumos([]);
+    }
     setIsLoading(false);
   };
   const handleDeleteRegister = async (id?: number) => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await softDelete({
-          endpoint: 'articulos-insumo',
-          token: accessToken,
-          id: id,
-        });
-        getInsumos();
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+    try {
+      await softDelete({
+        endpoint: 'articulos-insumo',
+        id: id,
       });
+      getInsumos();
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message, 'error');
+    }
   };
 
   useEffect(() => {
@@ -80,7 +89,7 @@ export const ABMIngredientes = () => {
             </Link>
           </div>
 
-          {insumos && insumos.length != 0 ? (
+          {insumos && Array.isArray(insumos) && insumos.length > 0 ? (
             <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-md dark:shadow-neutral-700">
             <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
                 <div className="inline-block min-w-full py-2 sm:px-6 lg:px-8">

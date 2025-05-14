@@ -8,6 +8,7 @@ import { UnidadDeMedidaRoutes } from './ABMRoutes/UnidadDeMedidaRoutes';
 import { PedidoFacturaRoutes } from './ABMRoutes/PedidoAndFacturaRoutes';
 import { employeeRoles } from '../Utils/Constants/UserRoles';
 
+// Combinamos todas las rutas disponibles para cualquier tipo de empleado
 const AllEmployeeDinamicRoutes = [
   ...ClientDinamicRoutes,
   ...IngredienteABMRoutes,
@@ -18,16 +19,6 @@ const AllEmployeeDinamicRoutes = [
   ...RankingRoutes,
 ];
 
-const LogisticaDinamicRoutes = [
-  ...ClientDinamicRoutes,
-  ...IngredienteABMRoutes,
-  ...ProductoRoutes,
-  ...RubroArticuloRoutes,
-  ...UnidadDeMedidaRoutes,
-];
-
-const NormalEmployeesDinamicRoutes = [...PedidoFacturaRoutes];
-
 export const EmployeeStaticRoutes = [
   ...ClientStaticRoutes,
   {
@@ -36,13 +27,10 @@ export const EmployeeStaticRoutes = [
     element: <AuthenticationGuard component={EmployeeMain} />,
   },
 ];
+
+// Siempre devolvemos todas las rutas, independientemente del rol
 export const getEmployeeRoutes = (role: string) => {
-  //if (role === employeeRoles.EMPLEADO) {
-    return [...AllEmployeeDinamicRoutes, ...EmployeeStaticRoutes];
- // } else if (role === employeeRoles.LOGISTICA) {
- //   return [...EmployeeStaticRoutes, ...LogisticaDinamicRoutes];
- // } else {
- //   return [...EmployeeStaticRoutes, ...NormalEmployeesDinamicRoutes];
- // }
+  return [...AllEmployeeDinamicRoutes, ...EmployeeStaticRoutes];
 };
+
 export default AllEmployeeDinamicRoutes;

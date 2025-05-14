@@ -11,6 +11,7 @@ import { CartProvider } from './context/CarritoProvider';
 import { useUser } from './context/UserProvider';
 import { useEffect } from 'react';
 import { getEmployeeRoutes } from './routes/EmployeeRoutesConfigs';
+import { FloatingCart } from './components/Header/FloatingCart';
 
 
 
@@ -37,6 +38,7 @@ function App() {
               <Route path="/callback" element={<CallbackPage />} />
               <Route path="*" element={<NotFoundView />} />
             </Routes>
+            <FloatingCart />
             <article className="flex-auto"></article>
             <Footer />
           </div>

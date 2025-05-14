@@ -20,7 +20,6 @@ import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { AxiosError } from 'axios';
 import { HardDeleteButton } from '../../Botones/HardDeleteButton';
 import { getOne } from '../../../API/Requests/BaseRequests';
-import { useAuth0 } from '@auth0/auth0-react';
 import { Loader } from '../../Loader/Loader';
 import { calcularCostoEstimado } from '../../../Utils/CalculosUtils';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
@@ -33,45 +32,46 @@ export const ProductoAddOrUpdate = () => {
   const [producto, setProducto] = useState<ArticuloManufacturado>(base_product);
   const [ingrediente, setIngrediente] = useState<ArticuloInsumo>(base_ingredient);
   const [loading, setLoading] = useState(false);
-  const { getAccessTokenSilently } = useAuth0();
   const navigate = useNavigate();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (id) {
-      await getAccessTokenSilently()
-        .then(async (accessToken) => {
-          await updateProductoThrottled({
-            producto: producto,
-            detalles: detalle,
-            imagen: imagen,
-            token: accessToken,
-            id: Number(id),
-          })!;
-        })
-        .catch((err) => {
-          const error = err as AxiosError;
-          notify(error.response?.data as string, 'error');
+    setLoading(true);
+    try {
+      console.log('Enviando formulario con datos:', {
+        producto,
+        detalles: detalle,
+        hayImagen: !!imagen,
+        id
+      });
+      
+      if (id) {
+        // Pasamos el ID sin convertir a número
+        await updateProductoThrottled({
+          producto: producto,
+          detalles: detalle,
+          imagen: imagen,
+          id: id, // Ya no convertimos a Number
         });
-    } else {
-      await getAccessTokenSilently()
-        .then(async (accessToken) => {
-          await createProductoThrottled({
-            producto: producto,
-            detalles: detalle,
-            imagen: imagen,
-            token: accessToken,
-          })!;
-        })
-        .catch((err) => {
-          const error = err as AxiosError;
-          notify(error.response?.data as string, 'error');
+      } else {
+        await createProductoThrottled({
+          producto: producto,
+          detalles: detalle,
+          imagen: imagen,
         });
+      }
+      
+      notify('Operación completada con éxito', 'success');
+      setTimeout(() => {
+        navigate('/employee/ABM/Productos');
+      }, DELAYED_REDIRECT_COMMON_TIME);
+    } catch (err) {
+      console.error('Error al enviar el formulario:', err);
+      const error = err as AxiosError;
+      notify(`Error: ${error.message}`, 'error');
+    } finally {
+      setLoading(false);
     }
-
-    return setTimeout(() => {
-      navigate('/employee/ABM/Productos');
-    }, DELAYED_REDIRECT_COMMON_TIME);
   }
 
   function handleIngredientesList(e: React.ChangeEvent<HTMLInputElement>) {
@@ -82,15 +82,44 @@ export const ProductoAddOrUpdate = () => {
   }
 
   const confirmarIngrediente = () => {
-    const nuevoDetalle: DetalleProducto = {
-      idArticuloInsumo: ingrediente.id,
-      denominacion: ingrediente.denominacion,
-      cantidad: cantidad,
-      articuloInsumo: ingrediente,
-      unidadMedida: ingrediente.unidadMedida,
-    };
-    setDetalle([...detalle, nuevoDetalle]);
-    notify('Se agrego el ingrediente', 'success');
+    // Verificar si el ingrediente ya existe en la lista
+    const ingredienteExistente = detalle.find(d => 
+      (d.idArticuloInsumo === ingrediente.id) || 
+      (d.articuloInsumo?.id === ingrediente.id)
+    );
+
+    if (ingredienteExistente) {
+      // Si el ingrediente ya existe, actualizar su cantidad
+      const nuevosDetalles = detalle.map(d => {
+        if ((d.idArticuloInsumo === ingrediente.id) || (d.articuloInsumo?.id === ingrediente.id)) {
+          // Convertir explícitamente a número para asegurar una suma numérica
+          const cantidadActual = parseFloat(d.cantidad?.toString() || '0');
+          const cantidadNueva = parseFloat(cantidad?.toString() || '0');
+          
+          return {
+            ...d,
+            cantidad: cantidadActual + cantidadNueva
+          };
+        }
+        return d;
+      });
+      
+      setDetalle(nuevosDetalles);
+      notify('Se actualizó la cantidad del ingrediente existente', 'success');
+    } else {
+      // Si es un ingrediente nuevo, agregarlo a la lista
+      const nuevoDetalle: DetalleProducto = {
+        idArticuloInsumo: ingrediente.id,
+        denominacion: ingrediente.denominacion,
+        cantidad: cantidad,
+        articuloInsumo: ingrediente,
+        unidadMedida: ingrediente.unidadMedida,
+      };
+      setDetalle([...detalle, nuevoDetalle]);
+      notify('Se agregó el ingrediente', 'success');
+    }
+    
+    // Resetear los campos
     setCantidad(0);
     setIngrediente(base_ingredient);
   };
@@ -98,31 +127,81 @@ export const ProductoAddOrUpdate = () => {
   const setPropsOfExistentProduct = async () => {
     try {
       setLoading(true);
-      getAccessTokenSilently()
-        .then(async (accessToken) => {
-          const productoData = await getOne({
-            id: Number(id),
-            endpoint: 'articulos-manufacturados',
-            token: accessToken,
-          });
-          const detalleData = await getDetalles({ id: Number(id), token: accessToken });
-          setDetalle(detalleData);
-          setProducto(productoData);
-        })
-        .catch((err) => {
-          const error = err as AxiosError;
-          notify(error.response?.data as string, 'error');
-        });
-
-      setLoading(false);
+      if (!id) {
+        throw new Error('ID de producto no proporcionado');
+      }
+      
+      console.log('Cargando producto con ID:', id);
+      
+      // Pasamos el ID sin convertir a Number para manejar IDs UUID
+      const productoData = await getOne({
+        id: id,
+        endpoint: 'articulos-manufacturados',
+      });
+      
+      console.log('Datos del producto recibidos:', productoData);
+      
+      // Obtenemos los detalles pasando el ID como string
+      const detalleData = await getDetalles({ id });
+      console.log('Detalles del producto recibidos:', detalleData);
+      
+      // Para cada detalle, asegurarse de que tenga toda la información necesaria
+      // especialmente que cada articuloInsumo tenga su precioCompra
+      if (detalleData && detalleData.length > 0) {
+        // Cargar información completa de los artículos insumo si es necesario
+        const detallesCompletos = await Promise.all(
+          detalleData.map(async (detalle: DetalleProducto) => {
+            if (!detalle.articuloInsumo || !detalle.articuloInsumo.precioCompra) {
+              try {
+                // Si no tiene información completa del artículo insumo, obtenerla
+                if (detalle.idArticuloInsumo || detalle.articuloInsumo?.id) {
+                  const articuloId = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
+                  console.log(`Obteniendo información completa del artículo ${articuloId}`);
+                  
+                  const articuloCompleto = await getOne({
+                    id: articuloId,
+                    endpoint: 'articulos-insumo',
+                  });
+                  
+                  console.log('Artículo completo obtenido:', articuloCompleto);
+                  return {
+                    ...detalle,
+                    articuloInsumo: articuloCompleto
+                  };
+                }
+              } catch (error) {
+                console.error('Error al obtener información del artículo:', error);
+              }
+            }
+            return detalle;
+          })
+        );
+        
+        console.log('Detalles completos con información de artículos:', detallesCompletos);
+        // Actualizamos el estado con los detalles completos
+        setDetalle(detallesCompletos);
+      } else {
+        setDetalle([]);
+      }
+      
+      setProducto(productoData);
+      
+      // Calcular el costo está implementado en TablaIngredientes a través de useEffect
+      console.log('Costo estimado actualizado con los ingredientes cargados');
     } catch (err) {
-      console.error(err);
+      console.error('Error al cargar el producto:', err);
+      const error = err as AxiosError;
+      notify(`Error al cargar el producto: ${error.message}`, 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    id !== undefined && setPropsOfExistentProduct();
-  }, []);
+    if (id) {
+      setPropsOfExistentProduct();
+    }
+  }, [id]);
 
   return (
     <div className="relative bg-neutral-100 py-6 dark:bg-neutral-800 sm:py-8 lg:py-12 ">
@@ -148,7 +227,7 @@ export const ProductoAddOrUpdate = () => {
               </h3>
             </div>
             {id !== undefined && (
-              <HardDeleteButton id={Number(id)} endpoint={'articulos-manufacturados'} />
+              <HardDeleteButton id={id} endpoint={'articulos-manufacturados'} />
             )}
           </div>
 
@@ -218,13 +297,16 @@ export const ProductoAddOrUpdate = () => {
               Imagen del producto
             </label>
             <div className="col-span-2 flex flex-col gap-3">
-              {id !== undefined && (
+              {id && producto.urlImagen && (
                 <img
-                  src={producto.urlImagen?.toString()}
-                  alt={'img'}
-                  className="mx-auto h-72  w-full rounded-md border-4 border-amber-400 object-cover mix-blend-multiply dark:border-neutral-400 dark:mix-blend-normal
-                "
-                ></img>
+                  src={producto.urlImagen.toString()}
+                  alt={producto.denominacion || 'Imagen del producto'}
+                  className="mx-auto h-72 w-full rounded-md border-4 border-amber-400 object-cover dark:border-neutral-400 dark:mix-blend-normal"
+                  onError={(e) => {
+                    console.error('Error al cargar la imagen');
+                    e.currentTarget.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2NjYyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgZmlsbD0iIzMzMyI+SW1hZ2VuIG5vIGRpc3BvbmlibGU8L3RleHQ+PC9zdmc+';
+                  }}
+                />
               )}
               <input
                 name="imagen"
@@ -308,7 +390,12 @@ export const ProductoAddOrUpdate = () => {
               )}
             </div>
           </form>
-          {detalle.length > 0 && <TablaIngredientes detalles={detalle} setDetalle={setDetalle} />}
+          <TablaIngredientes 
+            detalles={detalle} 
+            setDetalle={setDetalle} 
+            isLoading={loading} 
+            setLoading={setLoading} 
+          />
           <ToastAlert />
         </div>
       )}

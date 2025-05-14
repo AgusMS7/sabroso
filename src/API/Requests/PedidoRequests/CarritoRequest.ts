@@ -2,7 +2,7 @@ import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufactu
 import { DetallePedido } from '../../../Interfaces/ClientSide/DetallePedido';
 import { getOne } from '../BaseRequests';
 
-export const getProductosDelCarrito = async (userid: string, token: string) => {
+export const getProductosDelCarrito = async (userid: string) => {
   const productos: ArticuloManufacturado[] = [];
   let storedCart: string | null = '';
   if (userid !== undefined) {
@@ -12,9 +12,8 @@ export const getProductosDelCarrito = async (userid: string, token: string) => {
 
   const promises = detalles.map(async (item) => {
     const response = await getOne({
-      endpoint: 'articulos-manufacturados',
+      endpoint: '/articulos-manufacturados',
       id: Number(item.idArticuloManufacturado),
-      token: token,
     });
     productos.push(response);
   });

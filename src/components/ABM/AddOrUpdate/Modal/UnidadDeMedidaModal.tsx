@@ -4,22 +4,20 @@ import { UnidadDeMedida } from '../../../../Interfaces/ABM/UnidadDeMedida';
 import { Button } from '../../../Botones/Button';
 import { ToastAlert, notify } from '../../../Toast/ToastAlert';
 import { getAll, getAllActive } from '../../../../API/Requests/BaseRequests';
-import { useAuth0 } from '@auth0/auth0-react';
 import { AxiosError } from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight } from '@fortawesome/free-solid-svg-icons';
 export interface UnidadDeMedidaModalProps {
-  setUnidadMedida: React.Dispatch<React.SetStateAction<UnidadDeMedida>>;
-  id?: number;
+  setUnidadDeMedida: React.Dispatch<React.SetStateAction<UnidadDeMedida>>;
+  id?: string | number;
 }
 
 export const UnidadDeMedidaModal = ({
-  setUnidadMedida: unidadMedidaSet,
+  setUnidadDeMedida: unidadMedidaSet,
   id,
 }: UnidadDeMedidaModalProps) => {
   const [unidadesDeMedida, setUnidadesDeMedida] = useState<UnidadDeMedida[]>([]);
   const [visible, toggleVisible] = useState(false);
-  const { getAccessTokenSilently } = useAuth0();
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
@@ -32,23 +30,26 @@ export const UnidadDeMedidaModal = ({
   const handlePrevPage = () => {
     setCurrentPage((prevPage) => (prevPage > 1 ? prevPage - 1 : prevPage));
   };
+  
   const getUnidadesDeMedida = async () => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const data = await getAllActive({ endpoint: 'unidades-medida', token: accessToken });
-        setUnidadesDeMedida(data);
-      })
-      .catch((err) => {
-        const axiosError = err as AxiosError;
-        notify(axiosError.message, 'error');
-        console.log(axiosError);
-      });
+    try {
+      console.log('Obteniendo unidades de medida...');
+      const data = await getAllActive({ endpoint: 'unidades-medida' });
+      console.log('Unidades de medida obtenidas:', data);
+      setUnidadesDeMedida(data);
+    } catch (err) {
+      console.error('Error al obtener unidades de medida:', err);
+      const error = err as AxiosError;
+      notify(`Error: ${error.message}`, 'error');
+    }
   };
+  
   useEffect(() => {
     getUnidadesDeMedida();
-    return () => {};
   }, []);
+  
   const setFather = (unidad: UnidadDeMedida) => {
+    console.log('Unidad de medida seleccionada:', unidad);
     unidadMedidaSet(unidad);
     toggleVisible(false);
   };
@@ -141,7 +142,7 @@ export const UnidadDeMedidaModal = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {unidadesDeMedida != (null || undefined) &&
+                    {unidadesDeMedida && unidadesDeMedida.length > 0 &&
                       renderFilasUnidadDeMedida(unidadesDeMedida)}
                   </tbody>
                 </table>

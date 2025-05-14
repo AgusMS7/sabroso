@@ -6,60 +6,80 @@ import {
   throttleConfig,
   update,
   updateThrottled,
+  getOne
 } from '../../../API/Requests/BaseRequests';
 import { RubroArticulo } from '../../../Interfaces/ABM/RubroArticulo';
 import { base_category } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { CategoryModal } from './Modal/CategoriaModal';
-import { getCategoryComplete } from '../../../API/Requests/CategoriaRequests/CategoriaRequests';
+import { getAllFathers } from '../../../API/Requests/CategoriaRequests/CategoriaRequests';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { ClipLoader } from 'react-spinners';
 import { AxiosError } from 'axios';
-import { useAuth0 } from '@auth0/auth0-react';
 import { Loader } from '../../Loader/Loader';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 import { HardDeleteButton } from '../../Botones/HardDeleteButton';
 
 export const RubroArticuloAddOrUpdate = () => {
-  const { id } = useParams();
+  const { id } = useParams<{ id?: string }>();
   const [categoria, setCategoria] = useState<RubroArticulo>(base_category);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [isNew, setIsNew] = useState(true);
 
-  const { getAccessTokenSilently } = useAuth0();
+  // Determinar si es una creación nueva o una edición
+  useEffect(() => {
+    if (id && id !== 'undefined' && id !== 'null') {
+      setIsNew(false);
+    } else {
+      setIsNew(true);
+    }
+  }, [id]);
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (id) {
-      await getAccessTokenSilently()
-        .then(async (accessToken) => {
-          await updateThrottled({
-            endpoint: 'rubros-articulos',
-            object: categoria,
-            id: Number(id),
-            token: accessToken,
-          })!;
-        })
-        .catch((err) => {
-          const error = err as AxiosError;
-          notify(error.response?.data as string, 'error');
+    setLoading(true);
+    
+    try {
+      // Preparar los datos para enviar al backend
+      const dataToSend = {
+        denominacion: categoria.denominacion || '',
+        rubroPadreId: categoria.idRubroPadre || null
+      };
+      
+      console.log("Enviando datos:", dataToSend);
+      
+      if (!isNew && id) {
+        // Actualizar categoría existente
+        await updateThrottled({
+          endpoint: 'rubros-articulos',
+          object: dataToSend,
+          id: id
         });
-    } else {
-      await getAccessTokenSilently()
-        .then(async (accessToken) => {
-          await saveThrottled({
-            endpoint: 'rubros-articulos',
-            object: categoria,
-            token: accessToken,
-          })!;
-        })
-        .catch((err) => {
-          const error = err as AxiosError;
-          notify(error.response?.data as string, 'error');
+        notify('Categoría actualizada correctamente', 'success');
+      } else {
+        // Crear nueva categoría
+        await saveThrottled({
+          endpoint: 'rubros-articulos',
+          object: dataToSend
         });
+        notify('Categoría creada correctamente', 'success');
+      }
+      
+      setTimeout(() => {
+        navigate('/employee/ABM/RubroArticulos');
+      }, DELAYED_REDIRECT_COMMON_TIME);
+    } catch (err) {
+      const error = err as AxiosError;
+      
+      if (error.response?.data) {
+        notify(`Error: ${JSON.stringify(error.response.data)}`, 'error');
+      } else {
+        notify(`Error: ${error.message}`, 'error');
+      }
+    } finally {
+      setLoading(false);
     }
-    return setTimeout(() => {
-      navigate('/employee/ABM/RubroArticulos');
-    }, DELAYED_REDIRECT_COMMON_TIME);
   }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -70,24 +90,51 @@ export const RubroArticuloAddOrUpdate = () => {
   }
 
   const setPropsOfExistentCategoria = async () => {
+    if (!id || id === 'undefined' || id === 'null') {
+      console.log('ID no válido, operación cancelada');
+      return;
+    }
+    
     setLoading(true);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getCategoryComplete(Number(id), accessToken);
-        if (response !== undefined) {
-          setCategoria(response);
-        }
-        setLoading(false);
-      })
-      .catch((err) => {
-        setLoading(false);
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+    try {
+      console.log(`Cargando datos para ID: "${id}"`);
+      
+      // Obtener datos de la categoría por ID
+      const response = await getOne({
+        endpoint: 'rubros-articulos',
+        id: id
       });
+      
+      console.log('Datos de categoría recibidos:', response);
+      
+      if (response) {
+        setCategoria(response);
+      }
+    } catch (err) {
+      const error = err as AxiosError;
+      console.error('Error al cargar datos de la categoría:', error);
+      
+      if (error.response?.status === 404) {
+        notify('No se encontró la categoría solicitada', 'error');
+        // Redireccionar a la lista después de un tiempo
+        setTimeout(() => {
+          navigate('/employee/ABM/RubroArticulos');
+        }, 2000);
+      } else if (error.response?.data) {
+        notify(`Error: ${JSON.stringify(error.response.data)}`, 'error');
+      } else {
+        notify(`Error: ${error.message}`, 'error');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
+  
   useEffect(() => {
-    id !== undefined && setPropsOfExistentCategoria();
-  }, []);
+    if (!isNew) {
+      setPropsOfExistentCategoria();
+    }
+  }, [isNew]);
 
   return (
     <div className="relative min-h-600 bg-neutral-100 py-6 dark:bg-neutral-800 sm:py-8 lg:py-12 ">
@@ -98,7 +145,7 @@ export const RubroArticuloAddOrUpdate = () => {
           <div className="mb-10 flex w-full items-center justify-between md:mb-16">
             <div className="flex flex-col ">
               <h2 className=" text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100  lg:text-4xl">
-                {id === undefined ? (
+                {isNew ? (
                   <>
                     <span className="block">Carga de registro </span>
                   </>
@@ -113,6 +160,7 @@ export const RubroArticuloAddOrUpdate = () => {
               </h3>
             
             </div>
+            {!isNew && id && <HardDeleteButton id={id} endpoint='rubros-articulos' />}
           </div>
 
           <form
@@ -137,19 +185,22 @@ export const RubroArticuloAddOrUpdate = () => {
               Categoría padre
             </label>
             <div className="col-span-2 flex items-center gap-5">
-              {categoria.idRubroPadre === null && (
+              {categoria.idRubroPadre === null && categoria.rubroPadre === null && (
                 <>
                   <label>No posee</label>
-                  <CategoryModal setRubroArticuloPadre={setCategoria} id={categoria.id} />
+                  <CategoryModal 
+                    setRubroArticuloPadre={setCategoria} 
+                    id={categoria.id && categoria.id !== "undefined" ? categoria.id : undefined} 
+                  />
                 </>
               )}
-              {categoria.rubroPadre !== null && (
+              {(categoria.rubroPadre !== null || categoria.idRubroPadre !== null) && (
                 <>
                   <span
                     className="col-span-2 w-full rounded border bg-neutral-100 px-3 py-2 text-start text-neutral-800 outline-none
               ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
                   >
-                    {categoria.rubroPadre?.denominacion}
+                    {categoria.rubroPadre?.denominacion || 'Rubro padre seleccionado'}
                   </span>
                   <Button
                     callback={() => {
@@ -168,7 +219,7 @@ export const RubroArticuloAddOrUpdate = () => {
             </div>
 
             <div className="relative z-0 col-span-3 flex w-full gap-3">
-              <Button type="submit" content="add" fullsize={true} />
+              <Button type="submit" content={isNew ? "Agregar" : "Actualizar"} fullsize={true} />
               {loading && (
                 <div className="absolute -right-20 flex items-center">
                   <ClipLoader size={45} aria-label="Loading Spinner" data-testid="loader" />

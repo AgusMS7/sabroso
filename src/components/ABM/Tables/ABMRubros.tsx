@@ -22,32 +22,50 @@ export const ABMRubroArticulos = () => {
   const { getAccessTokenSilently } = useAuth0();
   const getRubroInsumo = async () => {
     setIsLoading(true);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getAll({ endpoint: 'rubros-articulos', token: accessToken });
-        setRubros(response);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+    try {
+      const response = await getAll({
+        endpoint: 'rubros-articulos',
       });
-
+      
+      console.log('Respuesta de la API:', response);
+      
+      if (Array.isArray(response)) {
+        setRubros(response);
+      } else if (response && typeof response === 'object') {
+        const possibleArrayProps = ['content', 'data', 'items', 'results'];
+        for (const prop of possibleArrayProps) {
+          if (Array.isArray(response[prop])) {
+            setRubros(response[prop]);
+            break;
+          }
+        }
+      } else {
+        console.error('Respuesta no esperada:', response);
+        setRubros([]);
+      }
+    } catch (err) {
+      const error = err as AxiosError;
+      if (error.response?.status === 500) {
+        notify('Error en el servidor. El servidor respondió con un error interno (500). Por favor, verifica que el servidor backend esté funcionando correctamente.', 'error');
+      } else {
+        notify(`Error: ${error.message}`, 'error');
+      }
+      console.error('Error completo:', error);
+      setRubros([]);
+    }
     setIsLoading(false);
   };
-  const handleDeleteRegister = async (id?: number) => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await softDelete({
-          endpoint: 'rubros-articulos',
-          token: accessToken,
-          id: id,
-        });
-        getRubroInsumo();
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+  const handleDeleteRegister = async (id?: string | number) => {
+    try {
+      await softDelete({
+        endpoint: 'rubros-articulos',
+        id: id,
       });
+      getRubroInsumo();
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message, 'error');
+    }
   };
 
   useEffect(() => {
@@ -58,7 +76,7 @@ export const ABMRubroArticulos = () => {
     <div className=" relative flex w-full flex-col gap-5 bg-neutral-100 px-5 pt-5 dark:bg-neutral-800 sm:px-8 md:px-16 ">
       {isLoading ? (
         <Loader
-          texto="Cargando los ingredientes..."
+          texto="Cargando los rubros de artículos..."
           closeLoading={setIsLoading}
           showCloseLoading={true}
         />
@@ -78,7 +96,7 @@ export const ABMRubroArticulos = () => {
             </Link>
           </div>
 
-          {rubros && rubros.length != 0 ? (
+          {rubros && Array.isArray(rubros) && rubros.length > 0 ? (
             <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-md dark:shadow-neutral-700">
               {' '}
               <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
@@ -95,12 +113,12 @@ export const ABMRubroArticulos = () => {
                         </tr>
                       </thead>
                       <tbody>
-                        {rubros.map((rubro) => (
+                        {rubros.map((rubro, index) => (
                           <tr
                             className={`border-b border-b-neutral-200 odd:bg-neutral-100 even:bg-neutral-100 hover:bg-neutral-200
                             dark:border-neutral-500 dark:border-b-neutral-700  dark:bg-neutral-800  dark:text-neutral-50
                              dark:hover:bg-neutral-900 uppercase `}
-                            key={rubro.id}
+                            key={rubro.id || `rubro-${index}`}
                           >
                             <td className="px-6 py-4 font-bold">{rubro.id}</td>
                             <td className="px-6 py-4">{rubro.denominacion}</td>
@@ -121,7 +139,7 @@ export const ABMRubroArticulos = () => {
 
                             <td className="px-6 py-4">
                               <div className="m-0 flex h-full items-center justify-center gap-16 p-0">
-                                <Link to={`/employee/ABM/RubroArticulos/edit/${rubro.id}`}>
+                                <Link to={`/employee/ABM/RubroArticulos/edit/${rubro.id}`} key={`edit-${rubro.id || index}`}>
                                   <Button
                                     color="azul"
                                     type="button"
@@ -134,7 +152,7 @@ export const ABMRubroArticulos = () => {
                                     }
                                   />
                                 </Link>
-                                <Link to={`/employee/ABM/RubroArticulos/${rubro.id}`}>
+                                <Link to={`/employee/ABM/RubroArticulos/${rubro.id}`} key={`view-${rubro.id || index}`}>
                                   <Button
                                     color="verde"
                                     type="button"
@@ -161,6 +179,7 @@ export const ABMRubroArticulos = () => {
                                       style={{ color: '#ffffff' }}
                                     />
                                   }
+                                  key={`delete-${rubro.id || index}`}
                                 />
                               </div>
                             </td>

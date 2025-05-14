@@ -44,8 +44,13 @@ export const DetallePedidoView = () => {
     getAccessTokenSilently()
       .then(async (accessToken) => {
         const promises = detallePedido.map(async (detalle) => {
+          const idArticulo = Number(detalle.articuloManufacturado?.id);
+          if (!idArticulo || isNaN(idArticulo)) {
+            return [];
+          }
+          
           const response = await getDetalles({
-            id: Number(detalle.articuloManufacturado?.id),
+            id: idArticulo,
             token: accessToken,
           });
           return response;

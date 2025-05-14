@@ -7,25 +7,25 @@ import { RankingView } from '../../views/EmployeeViews/RankingView';
 export const ProductoRoutes = [
   {
     path: 'employee/ABM/Productos',
-    element: <AuthenticationGuard component={ABMProductos} />,
+    element: <ABMProductos />,
   },
   {
     path: 'employee/ABM/Productos/:id',
-    element: <AuthenticationGuard component={ProductoDetail} />,
+    element: <ProductoDetail />,
   },
   {
     path: 'employee/ABM/Productos/newRegister',
-    element: <AuthenticationGuard component={ProductoAddOrUpdate} />,
+    element: <ProductoAddOrUpdate />,
   },
   {
     path: 'employee/ABM/Productos/edit/:id',
-    element: <AuthenticationGuard component={ProductoAddOrUpdate} />,
+    element: <ProductoAddOrUpdate />,
   },
 ];
 
 export const RankingRoutes = [
   {
     path: 'employee/Ranking/Productos',
-    element: <AuthenticationGuard component={RankingView} />,
+    element: <RankingView />,
   },
 ];

@@ -3,7 +3,7 @@ import { backend_url } from '../../../Utils/ConstUtils';
 import { PedidoStatus } from '../../../Utils/PlanillaUtils';
 import { notify } from '../../../components/Toast/ToastAlert';
 
-export const anularPedido = async (token: string, id?: number) => {
+export const anularPedido = async (id?: number) => {
   const cancelToken = axios.CancelToken.source();
 
   try {
@@ -17,81 +17,70 @@ export const anularPedido = async (token: string, id?: number) => {
         params: {
           id: id,
           estado: PedidoStatus.CANCELADO,
-        },
-        headers: {
-          Authorization: 'Bearer ' + token,
-        },
+        }
       }
     );
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    notify(error.response?.data as string, 'error');
+    notify(error.message, 'error');
   }
   return () => cancelToken.cancel();
 };
 
-export const getPedidos = async (estado: string | null, token: string) => {
+export const getPedidos = async (estado: string | null) => {
   try {
-    const response = await axios.get(`${backend_url}/pedidos/listar`, {
+    const response = await axios.get(`${backend_url}/pedidos`, {
       params: {
         estado: estado,
-      },
-      headers: {
-        Authorization: 'Bearer ' + token,
-      },
+      }
     });
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    console.log(error);
-    notify('Ocurrio un error: ' + (error.response?.data as string), 'error');
+    notify('Ocurrió un error: ' + error.message, 'error');
+    return [];
   }
 };
 
-export const getPedidosByUser = async (userId: string, token: string) => {
+export const getPedidosByUser = async (userId: string) => {
   try {
-    const response = await axios.get(`${backend_url}/pedidos/listar/usuario`, {
-      headers: { auth0Id: userId, Authorization: 'Bearer ' + token },
-    });
+    const response = await axios.get(`${backend_url}/pedidos/usuario/${userId}`);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    console.log(error);
-    notify('Ocurrio un error: ' + (error.response?.data as string), 'error');
+    notify('Ocurrió un error: ' + error.message, 'error');
+    return [];
   }
 };
 
-export const getPedido = async (token: string, id?: number) => {
+export const getPedido = async (id?: number) => {
   try {
-    const response = await axios.get(`${backend_url}/pedidos/${id}/detalles`, {
-      headers: {
-        Authorization: 'Bearer ' + token,
-      },
-    });
+    const response = await axios.get(`${backend_url}/pedidos/${id}/detalles`);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    notify('Ocurrio un error: ' + (error.response?.data as string), 'error');
+    notify('Ocurrió un error: ' + error.message, 'error');
+    return null;
   }
 };
 
-export const getPedidosDelivery = async (token: string) => {
-  const pendienteEnvio = await getPedidos(PedidoStatus.PENDIENTE_ENTREGA, token);
-  const en_camino = await getPedidos(PedidoStatus.EN_CAMINO, token);
-  return [...pendienteEnvio, ...en_camino];
+export const getPedidosDelivery = async () => {
+  const pendienteEnvio = await getPedidos(PedidoStatus.PENDIENTE_ENTREGA);
+  const en_camino = await getPedidos(PedidoStatus.EN_CAMINO);
+  return [...(pendienteEnvio || []), ...(en_camino || [])];
 };
 
-export const getPedidosCajero = async (token: string) => {
-  const pagadosCajero = await getPedidos(PedidoStatus.PAGADO, token);
-  const pendientesPagoCajero = await getPedidos(PedidoStatus.PENDIENTE_PAGO, token);
-  const pendienteEntregaCajero = await getPedidos(PedidoStatus.PENDIENTE_ENTREGA, token);
-  return [...pendientesPagoCajero, ...pagadosCajero,...pendienteEntregaCajero];
+export const getPedidosCajero = async () => {
+  const pagadosCajero = await getPedidos(PedidoStatus.PAGADO);
+  const pendientesPagoCajero = await getPedidos(PedidoStatus.PENDIENTE_PAGO);
+  const pendienteEntregaCajero = await getPedidos(PedidoStatus.PENDIENTE_ENTREGA);
+  return [...(pendientesPagoCajero || []), ...(pagadosCajero || []), ...(pendienteEntregaCajero || [])];
 };
 
-export const getPedidosCocinero = async (token: string) => {
-  const pagados = await getPedidos(PedidoStatus.PAGADO, token);
-  const pendientesCocinero = await getPedidos(PedidoStatus.PENDIENTE_PAGO, token);
-  const preparacion = await getPedidos(PedidoStatus.PREPARACION, token);
-  return [...pagados, ...pendientesCocinero, ...preparacion];
+export const getPedidosCocinero = async () => {
+  const pagados = await getPedidos(PedidoStatus.PAGADO);
+  const pendientesCocinero = await getPedidos(PedidoStatus.PENDIENTE_PAGO);
+  const preparacion = await getPedidos(PedidoStatus.PREPARACION);
+  return [...(pagados || []), ...(pendientesCocinero || []), ...(preparacion || [])];
 };

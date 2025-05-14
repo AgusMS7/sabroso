@@ -7,22 +7,22 @@ import { AgregarStockView } from '../../views/EmployeeViews/AgregarStockView';
 export const IngredienteABMRoutes = [
   {
     path: 'employee/ABM/Ingredientes',
-    element: <AuthenticationGuard component={ABMIngredientes} />,
+    element: <ABMIngredientes />,
   },
   {
     path: 'employee/ABM/Ingredientes/:id',
-    element: <AuthenticationGuard component={IngredientesDetail} />,
+    element: <IngredientesDetail />,
   },
   {
     path: 'employee/ABM/Ingredientes/newRegister',
-    element: <AuthenticationGuard component={IngredienteAddOrUpdate} />,
+    element: <IngredienteAddOrUpdate />,
   },
   {
     path: 'employee/ABM/Ingredientes/edit/:id',
-    element: <AuthenticationGuard component={IngredienteAddOrUpdate} />,
+    element: <IngredienteAddOrUpdate />,
   },
   {
     path: 'employee/ABM/Ingredientes/:id/agregarStock/',
-    element: <AuthenticationGuard component={AgregarStockView} />,
+    element: <AgregarStockView />,
   },
 ];

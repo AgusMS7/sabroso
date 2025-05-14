@@ -27,18 +27,34 @@ export const ProductsView = () => {
   const getProductos = async (filtro: string | null) => {
     setLoading(true);
     const cancelToken = axios.CancelToken.source();
-    await axios
-      .get(backend_url + '/articulos-manufacturados/listar', {
+    try {
+      const res = await axios.get(backend_url + '/articulos-manufacturados', {
         params: { filtro: filtro },
         cancelToken: cancelToken.token,
-      })
-      .then((res) => {
-        setProductos(res.data);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.message, 'error');
       });
+      // Asegurarse de que res.data sea un array
+      if (Array.isArray(res.data)) {
+        setProductos(res.data);
+      } else if (res.data && typeof res.data === 'object') {
+        // Si es un objeto con una propiedad que contiene el array
+        // Ejemplo: { content: [...], ... } o { data: [...], ... }
+        const possibleArrayProperties = ['content', 'data', 'items', 'results'];
+        for (const prop of possibleArrayProperties) {
+          if (Array.isArray(res.data[prop])) {
+            setProductos(res.data[prop]);
+            break;
+          }
+        }
+      } else {
+        // Si no es un array ni contiene uno, establecer como array vacío
+        console.error('La respuesta de la API no es un array:', res.data);
+        setProductos([]);
+      }
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message, 'error');
+      setProductos([]);
+    }
     setLoading(false);
     return () => cancelToken.cancel();
   };
@@ -56,7 +72,7 @@ export const ProductsView = () => {
     <div className="bg-neutral-100 pb-6 dark:bg-neutral-800">
       <div className="mx-auto max-w-screen-2xl overflow-hidden md:px-8">
         <div className="mb-6 flex w-full items-end justify-center gap-4">
-          {productos.length === 0 ? (
+          {!productos || productos.length === 0 ? (
             <div className="bg-normal-50 w-full pt-6 sm:pt-8 lg:pt-12">
               <div className="mx-auto max-w-screen-2xl p-4 md:px-8">
                 <div
@@ -118,9 +134,9 @@ export const ProductsView = () => {
               </div>
 
               <div className="grid grid-cols-1 gap-4 pt-5 sm:grid-cols-2 md:gap-x-6 lg:grid-cols-3">
-                {productos
+                {productos && Array.isArray(productos) && productos
                   .filter((product) =>
-                    product.denominacion?.toLowerCase().includes(inputValue.toLowerCase() || '')
+                    product?.denominacion?.toLowerCase().includes((inputValue || '').toLowerCase())
                   )
                   .map((product) => (
                     <ProductCard producto={product} key={product.id} />

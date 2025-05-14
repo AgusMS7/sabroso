@@ -17,7 +17,7 @@ export const AgregarStockView = () => {
     e.preventDefault();
     await getAccessTokenSilently()
       .then(async (accessToken) => {
-        await updateStock(Number(id), precio, cantidad, accessToken);
+        await updateStock(Number(id), cantidad, precio, accessToken);
         setTimeout(() => {
           navigate('/employee/ABM/Ingredientes');
         }, DELAYED_REDIRECT_COMMON_TIME);

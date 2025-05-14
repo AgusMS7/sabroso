@@ -17,21 +17,20 @@ export const IngredientesDetail = () => {
   const { getAccessTokenSilently } = useAuth0();
   const getRegisterData = async () => {
     setLoading(true);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getOne({
-          id: Number(id),
-          endpoint: 'articulos-insumo',
-          token: accessToken,
-        });
-        setInsumo(response);
-      })
-      .catch((err) => {
-        const axiosErr = err as AxiosError;
-        notify('Ocurrió un error: ' + axiosErr.response?.status, 'error');
+    try {
+      // Obtener datos sin token
+      const response = await getOne({
+        id: id, // Usando el ID directamente como string
+        endpoint: 'articulos-insumo'
       });
+      setInsumo(response);
+    } catch (err) {
+      const axiosErr = err as AxiosError;
+      notify('Ocurrió un error: ' + axiosErr.response?.status, 'error');
+    }
     setLoading(false);
   };
+  
   useEffect(() => {
     getRegisterData();
   }, []);

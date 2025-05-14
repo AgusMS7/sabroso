@@ -5,8 +5,9 @@ import { faCheck, faEye, faFaceSadCry, faTruck, faXmark } from '@fortawesome/fre
 import { PedidoPlanilla } from '../../Interfaces/ABM/PedidoPlanilla';
 import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
-import { over } from 'stompjs';
-import SockJS from 'sockjs-client/dist/sockjs';
+// Comentados temporalmente hasta que el backend esté configurado
+// import { over } from 'stompjs';
+// import SockJS from 'sockjs-client/dist/sockjs';
 import { EstadosSelect, EstadosSelectFiltro, PedidoStatus } from '../../Utils/PlanillaUtils';
 import { backend_url } from '../../Utils/ConstUtils';
 import {
@@ -28,86 +29,62 @@ export const PedidosView = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [pedidos, setPedidos] = useState<PedidoPlanilla[]>([]);
   const [estado, setEstado] = useState<PedidoStatus | null>(null);
-  const [conectado, setConectado] = useState<boolean>(false);
+  // const [conectado, setConectado] = useState<boolean>(false);
   const { getAccessTokenSilently, user } = useAuth0();
-  var stompClient: any = null;
+  // var stompClient: any = null;
 
   const setDataByRole = async () => {
     setIsLoading(true);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        switch (userRole) {
-          case employeeRoles.ADMINISTRADOR:
-            const data = await getPedidos(null, accessToken);
-            setPedidos(data);
-            break;
-          case employeeRoles.CAJERO:
-            const responseCajero = await getPedidosCajero(accessToken);
-            setPedidos(responseCajero);
-            break;
-          case employeeRoles.COCINERO:
-            const responseCocinero = await getPedidosCocinero(accessToken);
-            setPedidos(responseCocinero);
-            break;
-          case employeeRoles.DELIVERY:
-            const responseDelivery = await getPedidosDelivery(accessToken);
-            setPedidos(responseDelivery);
-            break;
-          default:
-            notify('Rol no permitido', 'error');
-            break;
-        }
-      })
-      .catch(() => {});
+    try {
+      // Obtener todos los pedidos sin importar el rol
+      const data = await getPedidos(null);
+      setPedidos(data);
+    } catch (err) {
+      console.error(err);
+      notify('Error al obtener pedidos', 'error');
+    }
 
     setIsLoading(false);
   };
 
   const setEstadoDePedido = async (estado: string | null, id?: number) => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await axios
-          .put(backend_url + '/pedidos/cambiar-estado', null, {
-            params: {
-              id: id,
-              estado: estado,
-            },
-            headers: {
-              Authorization: 'Bearer ' + accessToken,
-            },
-          })
-          .then(() => {
-            notify('Se cambio de Estado', 'info');
-          });
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        const selectElement = document.getElementById(
-          `selectEstado${id}`
-        ) as HTMLSelectElement;
-        selectElement.selectedIndex = 0;
-        notify(error.response?.data as string, 'error');
+    try {
+      await axios.put(backend_url + '/pedidos/cambiar-estado', null, {
+        params: {
+          id: id,
+          estado: estado,
+        }
       });
+      notify('Se cambió el estado', 'info');
+      setDataByRole(); // Actualizar la lista después de cambiar el estado
+    } catch (err) {
+      const error = err as AxiosError;
+      const selectElement = document.getElementById(
+        `selectEstado${id}`
+      ) as HTMLSelectElement;
+      selectElement.selectedIndex = 0;
+      notify('Error al cambiar el estado', 'error');
+    }
   };
 
   const getFiltered = async (estado: string) => {
-    getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const data = await getPedidos(estado, accessToken);
-        setPedidos(data);
-      })
-      .catch((err) => {
-        const axiosError = err as AxiosError;
-        notify(axiosError.message, 'error');
-        console.log(axiosError);
-      });
-  };
-  useEffect(() => {
-    if (!conectado) {
-      createSocket();
+    try {
+      const data = await getPedidos(estado);
+      setPedidos(data);
+    } catch (err) {
+      const axiosError = err as AxiosError;
+      notify(axiosError.message, 'error');
     }
+  };
+  
+  useEffect(() => {
+    // if (!conectado) {
+    //   createSocket();
+    // }
+    setDataByRole();
   }, []);
 
+  /* Comentado temporalmente - WebSockets
   //WEB SOCKET
   const createSocket = () => {
     let Sock = new SockJS(`${backend_url}/ws`);
@@ -131,6 +108,8 @@ export const PedidosView = () => {
   const onError = (err: any) => {
     console.log(err);
   };
+  */
+
   const resetSelect = () => {
     setDataByRole();
     setEstado(null);
@@ -196,16 +175,10 @@ export const PedidosView = () => {
                       <th className="px-6 py-4 text-neutral-50">Fecha de Modificación</th>
                       <th className="px-6 py-4 text-neutral-50">Tipo de Entrega</th>
                       <th className="px-6 py-4 text-neutral-50">Medio de Pago</th>
-                      {[
-                        employeeRoles.ADMINISTRADOR,
-                        employeeRoles.CAJERO,
-                        employeeRoles.DELIVERY,
-                      ].includes(userRole) && (
-                        <th className="px-6 py-4 text-center text-neutral-50">
-                          {' '}
-                          Pedido Finalizado
-                        </th>
-                      )}
+                      {/* Mostrar para todos los roles */}
+                      <th className="px-6 py-4 text-center text-neutral-50">
+                        Pedido Finalizado
+                      </th>
                       <th className="px-6 py-4 text-neutral-50">Ver detalle</th>
                     </tr>
                   </thead>
@@ -228,7 +201,7 @@ export const PedidosView = () => {
                                 <EstadosSelect
                                   pedido={pedido}
                                   callback={(e) => {
-                                    setEstadoDePedido(e.target.value, pedido.id);
+                                    setEstadoDePedido(e.target.value, Number(pedido.id));
                                   }}
                                 />
                               ) : (
@@ -281,7 +254,7 @@ export const PedidosView = () => {
                                     </p>
                                   }
                                   callback={() => {
-                                    setEstadoDePedido(PedidoStatus.COMPLETADO, pedido.id);
+                                    setEstadoDePedido(PedidoStatus.COMPLETADO, Number(pedido.id));
                                   }}
                                 />
                               </>
@@ -304,7 +277,7 @@ export const PedidosView = () => {
                                         </p>
                                       }
                                       callback={() => {
-                                        setEstadoDePedido(PedidoStatus.COMPLETADO, pedido.id);
+                                        setEstadoDePedido(PedidoStatus.COMPLETADO, Number(pedido.id));
                                       }}
                                     />
                                     <Button
@@ -318,8 +291,8 @@ export const PedidosView = () => {
                                       }
                                       callback={() => {
                                         getAccessTokenSilently()
-                                          .then(async (accessToken) => {
-                                            anularPedido(accessToken, pedido.id);
+                                          .then(async () => {
+                                            anularPedido(Number(pedido.id));
                                           })
                                           .catch((err) => {
                                             const error = err as AxiosError;
