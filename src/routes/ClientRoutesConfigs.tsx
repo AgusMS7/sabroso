@@ -5,13 +5,15 @@ import { ClientMain } from '../views/generalViews/ClientMain';
 import { PreguntasView } from '../views/staticViews/PreguntasView';
 import { ProductDetailView } from '../views/generalViews/ProductDetail';
 import { ProductsView } from '../views/generalViews/ProductsView';
-import { TeamView } from '../views/staticViews/TeamView';
 import { MP_PostPagoView } from '../views/generalViews/MP_PostPagoView';
 import { PostPagoView } from '../views/generalViews/PostPagoView';
 import { PerfilView } from '../views/generalViews/PerfilView';
 import { PedidoClienteView } from '../views/generalViews/PedidoClienteView';
 import DomicilioStandaloneView from '../views/generalViews/DomicilioStandaloneView';
 import RegistroView from '../views/generalViews/RegistroView';
+import ActualizarPerfilView from '../views/generalViews/ActualizarPerfilView';
+import { DetallePedidoClienteView } from '../views/generalViews/DetallePedidoClienteView';
+import SeleccionDomicilioView from '../views/generalViews/SeleccionDomicilioView';
 
 const ClientDinamicRoutes = [
   { path: 'Productos/:categoria', element: '' },
@@ -19,16 +21,19 @@ const ClientDinamicRoutes = [
   { path: '/Carrito', element: <CarritoView /> },
   { path: '/Domicilio', element: <CargaDomicilioView /> },
   { path: '/NuevoDomicilio', element: <DomicilioStandaloneView /> },
+  // Redirigimos la ruta de selección de domicilio al carrito ya que ahora se gestiona ahí
+  { path: '/seleccion-domicilio', element: <CarritoView /> },
   { path: '/MP_PostPayment', element: <MP_PostPagoView /> },
   { path: '/PostPayment', element: <PostPagoView /> },
   { name: '/Perfil', path: '/perfil', element: <PerfilView /> },
   { name: 'Registro', path: '/registro', element: <RegistroView /> },
+  { name: 'Actualizar Perfil', path: '/perfil/actualizar', element: <AuthenticationGuard component={ActualizarPerfilView} /> },
+  { path: '/detalle-pedido/:id', element: <DetallePedidoClienteView /> },
 ];
 
 export const ClientStaticRoutes = [
   { name: 'Inicio', path: '/', element: <ClientMain /> },
   { name: 'Productos', path: '/Productos', element: <ProductsView /> },
-  { name: 'Nuestro Equipo', path: '/NuestroEquipo', element: <TeamView /> },
   { name: 'Preguntas', path: '/Preguntas', element: <PreguntasView /> },
   {
     name: 'Tu pedido',

@@ -1,4 +1,3 @@
-import { withAuthenticationRequired } from '@auth0/auth0-react';
 import { Loader } from '../Loader/Loader';
 
 type Props = {
@@ -6,17 +5,7 @@ type Props = {
 };
 
 export const AuthenticationGuard = ({ component }: Props) => {
-  // Desactivamos la protección de autenticación
-  // Simplemente devolvemos el componente sin wrapping
+  // Protección desactivada: simplemente renderiza el componente recibido
   const Component = component;
-  
-  /* Código original comentado
-  const Component = withAuthenticationRequired(component, {
-    onRedirecting: () => (
-      <Loader texto='Redireccionando' showCloseLoading={false} />
-    ),
-  });
-  */
-
   return <Component />;
 };

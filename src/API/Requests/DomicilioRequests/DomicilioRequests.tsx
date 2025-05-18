@@ -3,12 +3,30 @@ import { backend_url } from '../../../Utils/ConstUtils';
 import { Domicilio } from '../../../Interfaces/ClientSide/Domicilio';
 
 export const postDomicilio = async (domicilio: Domicilio) => {
-  const response = await axios.post(`${backend_url}/domicilios`, domicilio);
-  return response;
+  // Usar el endpoint de creación con auth0Id para la compatibilidad
+  if (domicilio.auth0Id) {
+    const response = await axios.post(
+      `${backend_url}/domicilios/cliente/auth?auth0Id=${domicilio.auth0Id}`, 
+      domicilio
+    );
+    return response;
+  } else if (domicilio.clienteId) {
+    // Si tiene clienteId, usar el endpoint correspondiente
+    const response = await axios.post(
+      `${backend_url}/domicilios/cliente?clienteId=${domicilio.clienteId}`, 
+      domicilio
+    );
+    return response;
+  } else {
+    // Caso por defecto, usar el endpoint estándar
+    const response = await axios.post(`${backend_url}/domicilios`, domicilio);
+    return response;
+  }
 };
 
-export const getDomicilios = async (clienteId: string) => {
-  const response = await axios.get(`${backend_url}/domicilios/cliente?clienteId=${clienteId}`);
+export const getDomicilios = async (auth0Id: string) => {
+  // Usando el endpoint de la API actualizada para obtener domicilios por Auth0Id
+  const response = await axios.get(`${backend_url}/domicilios/cliente/auth?auth0Id=${auth0Id}`);
   return response;
 };
 

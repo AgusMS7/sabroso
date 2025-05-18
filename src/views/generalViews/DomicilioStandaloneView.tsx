@@ -216,14 +216,21 @@ const DomicilioStandaloneView: React.FC = () => {
       throw error;
     }
   };
-
   const handleRegistroCompleto = () => {
     console.log('Registro completado con éxito');
     notify('Cliente y domicilio registrados correctamente', 'success');
     
+    // Verificar si hay información de pedido en localStorage
+    const pedidoInfo = localStorage.getItem('informacionPedido');
+    
     setTimeout(() => {
-      // Redirección simplificada
-      navigate('/');
+      // Si venimos del flujo de compra, volver a la selección de domicilio
+      if (pedidoInfo) {
+        navigate('/seleccion-domicilio');
+      } else {
+        // Si no, redireccionar a la página principal
+        navigate('/');
+      }
     }, DELAYED_REDIRECT_COMMON_TIME);
   };
 

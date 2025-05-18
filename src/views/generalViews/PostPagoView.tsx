@@ -49,6 +49,19 @@ export const PostPagoView = () => {
       console.log('Pedido Original completo:', pedidoOriginal);
       console.log('Productos en el pedido original:', pedidoOriginal.productos);
       
+      // Verificar si el pedido tiene un domicilio seleccionado cuando es entrega a domicilio
+      if (pedidoOriginal.tipoEnvio === CartConstants.DELIVERY && !pedidoOriginal.idDomicilioEntrega) {
+        setError('Debes seleccionar un domicilio para la entrega');
+        setLoading(false);
+        
+        // Para mejorar la experiencia, guardamos de nuevo la información del pedido para que
+        // se mantenga al redirigir al carrito
+        localStorage.setItem('informacionPedido', JSON.stringify(pedidoOriginal));
+        
+        // No hacemos redirección automática, en su lugar añadimos un botón para volver al carrito
+        return;
+      }
+      
       // Crear un nuevo objeto para el backend
       const pedido = {
         auth0Id: pedidoOriginal.auth0Id,
@@ -120,12 +133,32 @@ export const PostPagoView = () => {
           text="Procesando tu pedido. Por favor espera..."
         />
       ) : error ? (
-        <Banner
-          color="rose"
-          icon={<FontAwesomeIcon icon={faFaceDizzy} size="lg" />}
-          text={`Error: ${error}. Serás redirigido en ${timer} segundos`}
-          homeButton={true}
-        />
+        error === 'Debes seleccionar un domicilio para la entrega' ? (
+          <div className="bg-white dark:bg-neutral-800 rounded-lg shadow-lg p-6 max-w-2xl mx-auto">
+            <div className="flex items-center text-rose-600 dark:text-rose-400 mb-4">
+              <FontAwesomeIcon icon={faFaceDizzy} size="lg" className="mr-3" />
+              <h2 className="text-xl font-bold">Error: {error}</h2>
+            </div>
+            <p className="mb-6 text-neutral-700 dark:text-neutral-300">
+              Para completar tu pedido con entrega a domicilio, es necesario seleccionar una dirección de entrega. Por favor, vuelve al carrito para seleccionar o añadir un domicilio.
+            </p>
+            <div className="flex justify-center">
+              <button
+                onClick={() => navigate('/carrito')}
+                className="bg-amber-500 hover:bg-amber-600 text-white py-3 px-6 rounded-lg shadow-md transition-all transform hover:scale-105 focus:outline-none"
+              >
+                Volver al carrito
+              </button>
+            </div>
+          </div>
+        ) : (
+          <Banner
+            color="rose"
+            icon={<FontAwesomeIcon icon={faFaceDizzy} size="lg" />}
+            text={`Error: ${error}. Serás redirigido en ${timer} segundos`}
+            homeButton={true}
+          />
+        )
       ) : (
         <Banner
           color="green"

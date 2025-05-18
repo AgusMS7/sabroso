@@ -154,127 +154,113 @@ export const PerfilView: React.FC = () => {
   }
   
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="bg-white dark:bg-neutral-800 rounded-lg shadow overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-b from-neutral-100 to-neutral-200 dark:from-neutral-900 dark:to-neutral-800 flex flex-col items-center py-10">
+      <div className="w-full max-w-3xl bg-white dark:bg-neutral-800 rounded-2xl shadow-xl overflow-hidden border border-neutral-200 dark:border-neutral-700">
         {/* Cabecera del perfil */}
-        <div className="px-6 py-8 border-b border-gray-200 dark:border-gray-700 flex flex-col md:flex-row items-center gap-6">
+        <div className="flex flex-col md:flex-row items-center gap-6 px-8 py-8 border-b border-neutral-200 dark:border-neutral-700 bg-gradient-to-r from-amber-50 to-white dark:from-neutral-900 dark:to-neutral-800">
           <div className="flex-shrink-0">
             {user?.picture ? (
               <img
                 src={user.picture}
                 alt="Foto de perfil"
-                className="h-24 w-24 rounded-full object-cover border-4 border-amber-400"
+                className="h-24 w-24 rounded-full object-cover border-4 border-amber-400 shadow-md"
               />
             ) : (
-              <div className="h-24 w-24 rounded-full bg-amber-400 flex items-center justify-center text-white text-3xl font-bold">
+              <div className="h-24 w-24 rounded-full bg-amber-400 flex items-center justify-center text-white text-3xl font-bold shadow-md">
                 {clienteInfo?.nombre?.charAt(0) || user?.name?.charAt(0) || '?'}
               </div>
             )}
           </div>
-          
-          <div className="text-center md:text-left">
-            <h1 className="text-2xl font-bold">
+          <div className="flex-1 text-center md:text-left">
+            <h1 className="text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white mb-1">
               {clienteInfo?.nombre && clienteInfo?.apellido
                 ? `${clienteInfo.nombre} ${clienteInfo.apellido}`
                 : user?.name || 'Usuario'}
             </h1>
-            <p className="text-gray-600 dark:text-gray-400">{user?.email}</p>
+            <p className="text-neutral-500 dark:text-neutral-300 text-base">{user?.email}</p>
             {userRole && (
-              <p className="mt-1 text-sm bg-amber-100 text-amber-800 dark:bg-amber-800 dark:text-amber-100 px-2 py-1 rounded inline-block">
+              <span className="mt-2 inline-block bg-amber-100 text-amber-800 dark:bg-amber-800 dark:text-amber-100 px-3 py-1 rounded-full text-xs font-semibold shadow">
                 {userRole.charAt(0).toUpperCase() + userRole.slice(1)}
-              </p>
+              </span>
             )}
           </div>
-          
-          <div className="ml-auto">
+          <div className="ml-0 md:ml-auto mt-4 md:mt-0">
             <Link
-              to="/registro"
-              className="bg-amber-400 hover:bg-amber-500 text-white py-2 px-4 rounded"
+              to={clienteInfo ? '/perfil/actualizar' : '/registro'}
+              className="bg-amber-400 hover:bg-amber-500 text-white font-bold py-2 px-6 rounded-lg shadow transition-all duration-150"
             >
               {clienteInfo ? 'Actualizar Perfil' : 'Completar Registro'}
             </Link>
           </div>
         </div>
-        
         {/* Contenido del perfil */}
-        <div className="p-6">
+        <div className="p-8 bg-white dark:bg-neutral-800">
           {error && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 text-center">
               {error}
             </div>
           )}
-          
           {!clienteInfo && !error && (
-            <div className="bg-amber-100 border border-amber-400 text-amber-700 px-4 py-3 rounded mb-4">
+            <div className="bg-amber-100 border border-amber-400 text-amber-700 px-4 py-3 rounded mb-6 text-center">
               No has completado tu información de cliente. Por favor, completa tu perfil.
             </div>
           )}
-          
           {clienteInfo && (
             <>
-              <div className="mb-8">
-                <h2 className="text-xl font-semibold mb-4 border-b pb-2">Información Personal</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Información Personal */}
+              <div className="mb-10">
+                <h2 className="text-lg font-bold mb-4 border-b pb-2 text-neutral-800 dark:text-neutral-100">Información Personal</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm">Nombre completo</p>
-                    <p className="font-medium">
+                    <p className="text-neutral-500 dark:text-neutral-400 text-xs mb-1">Nombre completo</p>
+                    <p className="font-semibold text-lg text-neutral-900 dark:text-white">
                       {clienteInfo.nombre} {clienteInfo.apellido}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm">Email</p>
-                    <p className="font-medium">{clienteInfo.email || user?.email}</p>
+                    <p className="text-neutral-500 dark:text-neutral-400 text-xs mb-1">Email</p>
+                    <p className="font-semibold text-lg text-neutral-900 dark:text-white">{clienteInfo.email || user?.email}</p>
                   </div>
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm">Teléfono</p>
-                    <p className="font-medium">{clienteInfo.telefono || 'No especificado'}</p>
+                    <p className="text-neutral-500 dark:text-neutral-400 text-xs mb-1">Teléfono</p>
+                    <p className="font-semibold text-lg text-neutral-900 dark:text-white">{clienteInfo.telefono || 'No especificado'}</p>
                   </div>
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm">Fecha de nacimiento</p>
-                    <p className="font-medium">
+                    <p className="text-neutral-500 dark:text-neutral-400 text-xs mb-1">Fecha de nacimiento</p>
+                    <p className="font-semibold text-lg text-neutral-900 dark:text-white">
                       {clienteInfo.fechaNacimiento
-                        ? new Date(clienteInfo.fechaNacimiento).toLocaleDateString()
+                        ? (() => {
+                            // Formatear correctamente la fecha para evitar problemas de zona horaria
+                            const fechaIso = clienteInfo.fechaNacimiento.split('T')[0]; // Extrae YYYY-MM-DD
+                            const [year, month, day] = fechaIso.split('-');
+                            return `${day}/${month}/${year}`;
+                          })()
                         : 'No especificada'}
                     </p>
                   </div>
                 </div>
               </div>
-              
-              <div className="mb-8">
-                <div className="flex justify-between items-center mb-4 border-b pb-2">
-                  <h2 className="text-xl font-semibold">Domicilios</h2>
-                  <Link
-                    to="/NuevoDomicilio"
-                    className="bg-amber-400 hover:bg-amber-500 text-white py-1 px-3 rounded text-sm"
-                  >
-                    Agregar Domicilio
-                  </Link>
-                </div>
-                
+              {/* Domicilios */}
+              <div className="mb-10">
+                <h2 className="text-lg font-bold mb-4 border-b pb-2 text-neutral-800 dark:text-neutral-100">Domicilios</h2>
                 {domicilios.length === 0 ? (
-                  <div className="text-center py-4 bg-gray-50 dark:bg-neutral-700 rounded">
+                  <div className="text-center py-6 bg-gray-50 dark:bg-neutral-700 rounded-lg text-neutral-500 dark:text-neutral-300">
                     <p>No tienes domicilios registrados</p>
-                    <Link
-                      to="/NuevoDomicilio"
-                      className="text-amber-500 hover:text-amber-600 mt-2 inline-block"
-                    >
-                      Agrega tu primer domicilio
-                    </Link>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {domicilios.map((domicilio, index) => (
                       <div
                         key={domicilio.id || index}
-                        className="border rounded-lg p-4 hover:shadow-md transition-shadow"
+                        className="border border-neutral-200 dark:border-neutral-600 rounded-xl p-5 bg-neutral-50 dark:bg-neutral-900 shadow-sm"
                       >
-                        <h3 className="font-semibold mb-2">Domicilio {index + 1}</h3>
-                        <p>
+                        <h3 className="font-bold mb-2 text-amber-600 dark:text-amber-400">Domicilio {index + 1}</h3>
+                        <p className="text-neutral-900 dark:text-white">
                           {domicilio.calle} {domicilio.numero}
                           {domicilio.numeroDpto && `, Dpto ${domicilio.numeroDpto}`}
                           {domicilio.pisoDpto && `, Piso ${domicilio.pisoDpto}`}
                         </p>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                        <p className="text-sm text-neutral-500 dark:text-neutral-400">
                           {domicilio.codigoPostal}, {domicilio.localidad}
                         </p>
                       </div>
@@ -282,12 +268,12 @@ export const PerfilView: React.FC = () => {
                   </div>
                 )}
               </div>
-              
-              <div>
-                <h2 className="text-xl font-semibold mb-4 border-b pb-2">Historial de Pedidos</h2>
+              {/* Historial de Pedidos */}
+              <div className="mb-2">
+                <h2 className="text-lg font-bold mb-4 border-b pb-2 text-neutral-800 dark:text-neutral-100">Historial de Pedidos</h2>
                 <Link
                   to="/TuPedido"
-                  className="text-amber-500 hover:text-amber-600 inline-block mb-4"
+                  className="text-amber-500 hover:text-amber-600 font-semibold inline-block mb-2 transition-colors"
                 >
                   Ver historial de pedidos
                 </Link>

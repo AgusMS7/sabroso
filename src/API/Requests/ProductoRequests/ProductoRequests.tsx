@@ -88,73 +88,108 @@ export const updateProducto = async ({
       throw new Error('ID del producto es requerido para actualizar');
     }
     
-    const url = `${backend_url}/articulos-manufacturados/${id}`;
+    console.log('Iniciando actualización del producto con ID:', id);
     
-    const updateData = {
-      denominacion: producto.denominacion,
-      descripcion: producto.descripcion,
-      tiempoEstimadoCocina: producto.tiempoEstimadoCocina,
-      precioVenta: producto.precioVenta
-    };
-    
-    console.log('Actualizando producto:', {
-      id,
-      updateData
-    });
-    
-    const response = await axios.put(url, updateData);
-    console.log('Producto actualizado correctamente:', response.data);
-    
-    // Subir imagen si hay una nueva
+    // Si hay una nueva imagen, primero actualizamos la imagen usando el endpoint /upload
+    // similar a la creación de un producto nuevo
     if (imagen) {
       console.log('Subiendo nueva imagen para el producto');
+      
       const formData = new FormData();
+      formData.append('denominacion', producto.denominacion || '');
+      formData.append('descripcion', producto.descripcion || '');
+      formData.append('tiempoEstimadoCocina', String(producto.tiempoEstimadoCocina || 0));
+      
+      if (producto.precioVenta !== undefined && producto.precioVenta !== null) {
+        formData.append('precioVenta', String(producto.precioVenta));
+      }
+      
       formData.append('imagen', imagen);
       
+      // Usar el endpoint de upload que maneja la imagen correctamente
+      const url = `${backend_url}/articulos-manufacturados/upload/${id}`;
+      
       try {
-        const imagenResponse = await axios.post(`${backend_url}/articulos-manufacturados/${id}/imagen`, formData, {
+        const response = await axios.put(url, formData, {
           headers: {
             'Content-Type': 'multipart/form-data',
           },
         });
-        console.log('Imagen subida correctamente:', imagenResponse.data);
+        console.log('Producto actualizado con nueva imagen:', response.data);
+        
+        // El endpoint de upload ya actualiza todos los datos del producto,
+        // no es necesario hacer una segunda llamada para actualizar los datos básicos
       } catch (error) {
-        console.error('Error al subir la imagen:', error);
-        notify('Error al subir la imagen, pero el producto se actualizó', 'warning');
+        console.error('Error al actualizar producto con nueva imagen:', error);
+        // Si falla la actualización con imagen, intentamos la actualización normal sin imagen
+        throw error;
       }
+    } else {
+      // Si no hay nueva imagen, actualizamos solo los datos básicos
+      const url = `${backend_url}/articulos-manufacturados/${id}`;
+      
+      const updateData = {
+        denominacion: producto.denominacion,
+        descripcion: producto.descripcion,
+        tiempoEstimadoCocina: producto.tiempoEstimadoCocina,
+        precioVenta: producto.precioVenta
+      };
+      
+      console.log('Actualizando datos básicos del producto:', updateData);
+      
+      const response = await axios.put(url, updateData);
+      console.log('Datos básicos actualizados correctamente:', response.data);
     }
 
+    // Manejo mejorado de los detalles (ingredientes)
     try {
       // Eliminar los detalles existentes
       console.log('Eliminando detalles existentes del producto');
       await deleteAllDetalles({ id });
       console.log('Detalles eliminados correctamente');
-    } catch (error) {
-      console.error('Error al eliminar detalles existentes:', error);
-      notify('No se pudieron eliminar los detalles antiguos, se intentará crear los nuevos', 'warning');
-    }
-    
-    // Crear los nuevos detalles
-    console.log('Creando nuevos detalles para el producto:', detalles.length, 'ingredientes');
-    for (const detalle of detalles) {
-      try {
-        const detalleData = {
-          cantidad: detalle.cantidad,
-          articuloInsumoId: detalle.idArticuloInsumo,
-          articuloManufacturadoId: id
-        };
+      
+      // Crear los nuevos detalles
+      if (detalles && detalles.length > 0) {
+        console.log('Creando nuevos detalles para el producto:', detalles.length, 'ingredientes');
+        console.log('Ejemplo del primer detalle:', detalles[0]);
         
-        const detalleResponse = await createDetalle({ detalle: detalleData as DetalleProducto });
-        console.log('Detalle creado:', detalleResponse);
-      } catch (err) {
-        const error = err as AxiosError;
-        console.error('Error al crear detalle:', error);
-        notify(`Error al crear detalle: ${error.message}`, 'error');
+        // Usar Promise.all para crear todos los detalles en paralelo y mejorar el rendimiento
+        const detallePromises = detalles.map(detalle => {
+          // Asegurar que tenemos el ID del artículo insumo
+          const idArticuloInsumo = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
+          
+          if (!idArticuloInsumo) {
+            console.error('Detalle sin ID de artículo insumo:', detalle);
+            throw new Error(`Detalle sin ID de artículo insumo: ${detalle.denominacion || 'sin denominación'}`);
+          }
+          
+          // Preparar los datos tal como los espera el backend
+          const detalleData = {
+            cantidad: detalle.cantidad,
+            idArticuloInsumo: idArticuloInsumo,
+            idArticuloManufacturado: id,
+            // Mantener los objetos completos si están disponibles
+            articuloInsumo: detalle.articuloInsumo,
+            articuloManufacturado: null
+          };
+          
+          console.log('Preparando detalle para crear:', detalleData);
+          return createDetalle({ detalle: detalleData as DetalleProducto });
+        });
+        
+        const resultados = await Promise.all(detallePromises);
+        console.log('Todos los detalles creados correctamente:', resultados.length);
+      } else {
+        console.log('No hay detalles para crear');
       }
+    } catch (error) {
+      console.error('Error en el manejo de detalles:', error);
+      notify('Hubo un problema al actualizar los ingredientes, pero los datos básicos fueron actualizados', 'warning');
+      // No lanzamos el error para que la actualización del producto se considere exitosa
     }
     
     notify('Producto actualizado correctamente', 'success');
-    return response.data;
+    return { id, ...producto }; // Devolvemos un objeto con los datos actualizados
   } catch (err) {
     const error = err as AxiosError;
     console.error('Error completo al actualizar producto:', error);

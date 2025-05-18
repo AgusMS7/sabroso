@@ -17,6 +17,7 @@ export enum PedidoStatus {
 interface EstadoSelect {
   pedido?: PedidoPlanilla | null;
   callback: (e: ChangeEvent<HTMLSelectElement>) => void;
+  className?: string; // Permitir estilos personalizados
 }
 export const EstadosSelect = ({ pedido, callback }: EstadoSelect) => {
   const { userRole } = useUser();
@@ -75,17 +76,18 @@ export const EstadosSelect = ({ pedido, callback }: EstadoSelect) => {
   );
 };
 
-export const EstadosSelectFiltro = ({  callback }: EstadoSelect) => {
+export const EstadosSelectFiltro = ({  callback, className }: EstadoSelect) => {
   const { userRole } = useUser();
 
   useEffect(() => {}, [userRole]);
 
   return (
     <select
-      className="rounded-md py-2 pr-8 text-xl font-bold text-neutral-900"
+      className={className ? className : "rounded-md py-2 pr-8 text-xl font-bold text-neutral-900"}
       onChange={(e) => callback(e)} id="selectFiltro"
+      defaultValue={''}
     >
-      <option selected hidden>
+      <option value="" hidden>
         {'Seleccione'}
       </option>
       {userRole === employeeRoles.ADMINISTRADOR && (

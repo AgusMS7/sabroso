@@ -9,6 +9,7 @@ export interface DetallePedido {
 }
 
 export interface DetallePedidoComplete extends Base {
+  denominacion: any;
   cantidad: number;
   subtotal: number;
   subtotalCosto: number;

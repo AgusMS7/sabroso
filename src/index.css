@@ -1,10 +1,18 @@
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
+  --color-primary: #f59e0b;
+  --color-primary-hover: #d97706;
+  --color-primary-dark: #b45309;
+  --color-bg-light: #f5f5f5;
+  --color-bg-dark: #1f2937;
+  --color-text-light: #171717;
+  --color-text-dark: #f3f4f6;
+  
+  font-family: 'Montserrat', Avenir, Helvetica, Arial, sans-serif;
   font-size: 16px;
   line-height: 24px;
   font-weight: 400;
@@ -15,14 +23,22 @@
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
 }
+
 html {
   min-height: 100vh;
   height: 100%;
 }
+
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+}
+
+/* Mejoras para modo oscuro */
+.dark body {
+  background-color: var(--color-bg-dark);
+  color: var(--color-text-dark);
 }
 
 html,
@@ -39,5 +55,25 @@ h4,
 h5,
 h6,
 a,select,label,.fontBebas {
-  font-family: 'Bebas Neue';
+  font-family: 'Bebas Neue', sans-serif;
+}
+
+/* Mejoras para botones y elementos interactivos */
+.btn-primary {
+  @apply bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-700 text-white transition duration-300;
+}
+
+/* Mejoras para tarjetas en modo oscuro */
+.card {
+  @apply bg-white dark:bg-neutral-800 rounded-lg shadow-md dark:shadow-amber-900/10 hover:shadow-lg dark:hover:shadow-amber-900/20 transition-all duration-300;
+}
+
+/* Animaciones para elementos en hover */
+.hover-lift {
+  @apply transition-all duration-300 hover:-translate-y-1;
+}
+
+/* Estilo para enlaces en modo oscuro */
+.dark a:hover {
+  @apply text-amber-400;
 }

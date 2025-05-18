@@ -2,6 +2,7 @@ import {
   faCreditCard,
   faFaceSadCry,
   faListCheck,
+  faMapMarkerAlt,
   faMinus,
   faMotorcycle,
   faPlus,
@@ -9,13 +10,14 @@ import {
   faTrashCan,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Button } from '../../components/Botones/Button';
 import { handleChange } from '../../Utils/FormUtils';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { Domicilio } from '../../Interfaces/ClientSide/Domicilio';
 import { useAuth0 } from '@auth0/auth0-react';
 import { getDomicilios } from '../../API/Requests/DomicilioRequests/DomicilioRequests';
+import { DomicilioSimpleForm } from '../../components/Formularios/DomicilioSimpleForm';
 import { useNavigate } from 'react-router-dom';
 import {
   calcularCostoEstimado,
@@ -48,6 +50,7 @@ export const CarritoView = () => {
   const { getAccessTokenSilently } = useAuth0();
   const [domicilios, setDomicilios] = useState<Domicilio[]>([]);
   const [informacionPedido, setInformacionPedido] = useState<Pedido>(base_pedido);
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [cartItems, setCartItems] = useState<CartArticuloManufacturado[]>([]);
 
   const savePedidoData = () => {
@@ -62,16 +65,72 @@ export const CarritoView = () => {
     localStorage.setItem('informacionPedido', JSON.stringify(informacionPedido));
   };
   const getDomiciliosUsuario = async () => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getDomicilios(user?.sub!);
+    try {
+      if (!user?.sub) {
+        console.error('No hay usuario autenticado');
+        return;
+      }
+
+      console.log('Obteniendo domicilios para el usuario:', user.sub);
+      const accessToken = await getAccessTokenSilently();
+      
+      // Configurar el token de autenticación en el header
+      const response = await axios.get(
+        `${backend_url}/domicilios/cliente/auth?auth0Id=${user.sub}`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      
+      console.log('Respuesta de domicilios:', response.data);
+      
+      if (response.data && Array.isArray(response.data)) {
         setDomicilios(response.data);
-        informacionPedido.idDomicilioEntrega = response.data[0].id;
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
-      });
+        
+        // Si hay domicilios disponibles, seleccionar el primero por defecto
+        if (response.data.length > 0) {
+          setInformacionPedido(prev => ({
+            ...prev,
+            idDomicilioEntrega: response.data[0].id
+          }));
+        } else {
+          // Si no hay domicilios, asegurar que el valor sea null
+          setInformacionPedido(prev => ({
+            ...prev,
+            idDomicilioEntrega: null
+          }));
+        }
+      } else {
+        setDomicilios([]);
+        setInformacionPedido(prev => ({
+          ...prev,
+          idDomicilioEntrega: null
+        }));
+      }
+    } catch (err) {
+      console.error('Error al obtener domicilios:', err);
+      const error = err as AxiosError;
+      
+      // Mostrar información más detallada del error
+      if (error.response) {
+        console.error('Respuesta del servidor:', error.response.data);
+        console.error('Estado:', error.response.status);
+        console.error('Headers:', error.response.headers);
+        
+        // Mostrar mensaje de error más específico
+        const errorMessage = typeof error.response.data === 'string' 
+          ? error.response.data
+          : error.response.data?.message || 'Error al cargar los domicilios';
+        
+        notify(`Error ${error.response.status}: ${errorMessage}`, 'error');
+      } else if (error.request) {
+        console.error('No se recibió respuesta:', error.request);
+        notify('Error de conexión: No se recibió respuesta del servidor', 'error');
+      } else {
+        console.error('Error en la configuración de la solicitud:', error.message);
+        notify(`Error: ${error.message}`, 'error');
+      }
+      
+      setDomicilios([]);
+    }
   };
 
   const obtenerProductosDelCarrito = async () => {
@@ -587,41 +646,107 @@ export const CarritoView = () => {
                 </div>
                 {informacionPedido.tipoEnvio === CartConstants.DELIVERY && (
                   <div className="flex flex-col gap-3 pt-5">
-                    {domicilios.length != 0 && (
-                      <>
-                        <h2 className="text-lg text-neutral-800 dark:text-neutral-300 md:text-xl">
-                          Selecciona tu domicilio
-                        </h2>
-                        <select
-                          name="domicilio"
-                          required
-                          className="focus:shadow-outline block w-full appearance-none rounded border border-neutral-400 bg-neutral-100 px-4 py-2 pr-8 leading-tight text-neutral-900 shadow hover:border-neutral-500 focus:outline-none"
-                          onChange={(e) => {
-                            informacionPedido.idDomicilioEntrega = Number(e.target.value);
-                          }}
-                        >
-                          {domicilios.map((domicilio) => (
-                            <option
-                              key={domicilio.id}
-                              value={domicilio.id?.toString()}
-                              className="text-neutral-900 "
+                    {domicilios.length === 0 ? (
+                        <>
+                          <div className="bg-amber-50 border-l-4 border-amber-500 p-4 dark:bg-amber-900/20 dark:border-amber-500">
+                            <p className="text-amber-800 dark:text-amber-300">
+                              <strong>¡Importante!</strong> Aún no tienes domicilios registrados. Por favor, agrega un domicilio para continuar.
+                            </p>
+                          </div>
+                          <div className="mt-4">
+                            <DomicilioSimpleForm
+                              onSuccess={(nuevoDomicilio) => {
+                                // Agregar el nuevo domicilio a la lista y seleccionarlo
+                                setDomicilios([...domicilios, nuevoDomicilio]);
+                                // Actualizar el domicilio seleccionado en el pedido
+                                setInformacionPedido(prev => ({
+                                  ...prev,
+                                  idDomicilioEntrega: nuevoDomicilio.id
+                                }));
+                                // Mostrar notificación
+                                notify('Domicilio agregado correctamente', 'success');
+                              }}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="bg-white dark:bg-neutral-800 rounded-lg shadow-lg p-5">
+                          <h3 className="text-lg font-bold mb-4 dark:text-white">Selecciona un domicilio de entrega</h3>
+                          <div className="space-y-4">
+                            {domicilios.map((domicilio) => (
+                              <label
+                                key={domicilio.id}
+                                className={`block relative border-2 rounded-lg p-3 cursor-pointer transition-all ${
+                                  informacionPedido.idDomicilioEntrega === domicilio.id
+                                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
+                                    : 'border-neutral-200 dark:border-neutral-700 hover:border-amber-300 dark:hover:border-amber-700'
+                                }`}
+                              >
+                                <div className="flex items-start">
+                                  <input
+                                    type="radio"
+                                    name="domicilioSeleccionado"
+                                    value={domicilio.id?.toString()}
+                                    checked={informacionPedido.idDomicilioEntrega === domicilio.id}
+                                    onChange={() => {
+                                      setInformacionPedido(prev => ({
+                                        ...prev,
+                                        idDomicilioEntrega: domicilio.id
+                                      }));
+                                    }}
+                                    className="mr-3 mt-1 h-4 w-4 text-amber-500"
+                                  />
+                                  <div>
+                                    <p className="font-medium dark:text-white">
+                                      {domicilio.calle} {domicilio.numero}
+                                      {domicilio.pisoDpto && `, Piso ${domicilio.pisoDpto}`}
+                                      {domicilio.numeroDpto && `, Dpto ${domicilio.numeroDpto}`}
+                                    </p>
+                                    <p className="text-sm text-neutral-600 dark:text-neutral-400">
+                                      {domicilio.localidad} ({domicilio.codigoPostal})
+                                    </p>
+                                  </div>
+                                </div>
+                              </label>
+                            ))}
+                          </div>
+                          
+                          <div className="mt-4 flex justify-between">
+                            <button
+                              type="button"
+                              onClick={() => setMostrarFormulario(!mostrarFormulario)}
+                              className="flex items-center text-amber-500 hover:text-amber-700 font-medium"
                             >
-                              {domicilio.calle + ' ' + domicilio.numero}
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    )}
-                    <h2 className="text-lg text-neutral-800 dark:text-neutral-300 md:text-xl">
-                      Agrega uno nuevo
-                    </h2>
-                    <Button
-                      type="button"
-                      content="Agrega un domicilio"
-                      color="rojo"
-                      callback={() => navigate('/Domicilio')}
-                      textSize="text-lg md:text-xl"
-                    />
+                              <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2" />
+                              {mostrarFormulario ? 'Cancelar' : 'Agregar nuevo domicilio'}
+                            </button>
+                          </div>
+                          
+                          {mostrarFormulario && (
+                            <div className="mt-4">
+                              <DomicilioSimpleForm
+                                onSuccess={(nuevoDomicilio) => {
+                                  // Agregar el nuevo domicilio a la lista y seleccionarlo
+                                  setDomicilios([...domicilios, nuevoDomicilio]);
+                                  // Actualizar el domicilio seleccionado en el pedido
+                                  setInformacionPedido(prev => ({
+                                    ...prev,
+                                    idDomicilioEntrega: nuevoDomicilio.id
+                                  }));
+                                  // Ocultar el formulario
+                                  setMostrarFormulario(false);
+                                  // Mostrar notificación
+                                  notify('Domicilio agregado correctamente', 'success');
+                                }}
+                                onCancel={() => {
+                                  // Ocultar el formulario
+                                  setMostrarFormulario(false);
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      )}
                   </div>
                 )}
               </div>
@@ -659,7 +784,7 @@ export const CarritoView = () => {
               </div>
             </div>
             {informacionPedido.validated ? (
-              <div className="flex w-full flex-col py-2  transition-all duration-300 ease-in-out ">
+              <div className="flex w-full flex-col py-2 transition-all duration-300 ease-in-out">
                 <Button
                   color="rojo"
                   fullsize={true}
@@ -667,7 +792,28 @@ export const CarritoView = () => {
                   textSize="text-2xl"
                   content="Confirmar pedido y pagar"
                   callback={() => {
+                    // Validar que si es delivery tenga un domicilio seleccionado
+                    if (informacionPedido.tipoEnvio === CartConstants.DELIVERY) {
+                      if (!informacionPedido.idDomicilioEntrega && domicilios.length > 0) {
+                        notify('Por favor, selecciona un domicilio para la entrega', 'warning');
+                        return;
+                      }
+                      
+                      if (domicilios.length === 0) {
+                        notify('Por favor, agrega un domicilio para continuar', 'warning');
+                        // Hacer scroll al formulario de domicilio
+                        const formContainer = document.getElementById('form-nuevo-domicilio');
+                        if (formContainer) {
+                          formContainer.scrollIntoView({ behavior: 'smooth' });
+                        }
+                        return;
+                      }
+                    }
+                    
+                    // Guardar los datos del pedido incluyendo toda la información actualizada
                     savePedidoData();
+                    
+                    // Ir directo al pago
                     navigate('/PostPayment');
                   }}
                 />

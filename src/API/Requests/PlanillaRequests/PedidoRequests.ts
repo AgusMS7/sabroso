@@ -54,13 +54,36 @@ export const getPedidosByUser = async (userId: string) => {
   }
 };
 
-export const getPedido = async (id?: number) => {
+export const getPedido = async (id?: string | number) => {
   try {
+    // Validar y corregir el tipo de ID
+    if (!id) throw new Error('ID de pedido es requerido');
+    
+    // Obtener los detalles del pedido
+    console.log(`Obteniendo detalles para pedido ID: ${id}`);
     const response = await axios.get(`${backend_url}/pedidos/${id}/detalles`);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    notify('Ocurrió un error: ' + error.message, 'error');
+    console.error(`Error al obtener detalles del pedido ${id}:`, error);
+    notify('Error al cargar detalles del pedido', 'error');
+    return [];
+  }
+};
+
+export const getPedidoCompleto = async (id?: string | number) => {
+  try {
+    // Validar y corregir el tipo de ID
+    if (!id) throw new Error('ID de pedido es requerido');
+    
+    // Obtener información completa del pedido en una sola llamada
+    console.log(`Obteniendo información completa para pedido ID: ${id}`);
+    const response = await axios.get(`${backend_url}/pedidos/${id}/completo`);
+    return response.data;
+  } catch (err) {
+    const error = err as AxiosError;
+    console.error(`Error al obtener información completa del pedido ${id}:`, error);
+    notify('Error al cargar información del pedido', 'error');
     return null;
   }
 };

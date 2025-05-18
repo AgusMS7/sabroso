@@ -5,22 +5,16 @@ import { faCheck, faEye, faFaceSadCry, faTruck, faXmark } from '@fortawesome/fre
 import { PedidoPlanilla } from '../../Interfaces/ABM/PedidoPlanilla';
 import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
-// Comentados temporalmente hasta que el backend esté configurado
-// import { over } from 'stompjs';
-// import SockJS from 'sockjs-client/dist/sockjs';
 import { EstadosSelect, EstadosSelectFiltro, PedidoStatus } from '../../Utils/PlanillaUtils';
 import { backend_url } from '../../Utils/ConstUtils';
 import {
   anularPedido,
   getPedidos,
-  getPedidosCajero,
-  getPedidosCocinero,
-  getPedidosDelivery,
 } from '../../API/Requests/PlanillaRequests/PedidoRequests';
 import { useUser } from '../../context/UserProvider';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
 import { useAuth0 } from '@auth0/auth0-react';
-import axios, { Axios, AxiosError } from 'axios';
+import axios, { AxiosError } from 'axios';
 import { Link } from 'react-router-dom';
 import CartConstants from '../../Utils/Constants/CartConstants';
 
@@ -29,21 +23,20 @@ export const PedidosView = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [pedidos, setPedidos] = useState<PedidoPlanilla[]>([]);
   const [estado, setEstado] = useState<PedidoStatus | null>(null);
-  // const [conectado, setConectado] = useState<boolean>(false);
-  const { getAccessTokenSilently, user } = useAuth0();
-  // var stompClient: any = null;
+  const { getAccessTokenSilently } = useAuth0();
 
   const setDataByRole = async () => {
     setIsLoading(true);
     try {
-      // Obtener todos los pedidos sin importar el rol
-      const data = await getPedidos(null);
+      const response = await getPedidos(null);
+      let data = response && Array.isArray(response.data) ? response.data : (Array.isArray(response) ? response : []);
+      if (!Array.isArray(data)) data = [];
       setPedidos(data);
     } catch (err) {
       console.error(err);
       notify('Error al obtener pedidos', 'error');
+      setPedidos([]);
     }
-
     setIsLoading(false);
   };
 
@@ -56,9 +49,8 @@ export const PedidosView = () => {
         }
       });
       notify('Se cambió el estado', 'info');
-      setDataByRole(); // Actualizar la lista después de cambiar el estado
+      setDataByRole();
     } catch (err) {
-      const error = err as AxiosError;
       const selectElement = document.getElementById(
         `selectEstado${id}`
       ) as HTMLSelectElement;
@@ -68,47 +60,23 @@ export const PedidosView = () => {
   };
 
   const getFiltered = async (estado: string) => {
+    setIsLoading(true);
     try {
-      const data = await getPedidos(estado);
+      const response = await getPedidos(estado);
+      let data = response && Array.isArray(response.data) ? response.data : (Array.isArray(response) ? response : []);
+      if (!Array.isArray(data)) data = [];
       setPedidos(data);
     } catch (err) {
       const axiosError = err as AxiosError;
       notify(axiosError.message, 'error');
+      setPedidos([]);
     }
+    setIsLoading(false);
   };
   
   useEffect(() => {
-    // if (!conectado) {
-    //   createSocket();
-    // }
     setDataByRole();
   }, []);
-
-  /* Comentado temporalmente - WebSockets
-  //WEB SOCKET
-  const createSocket = () => {
-    let Sock = new SockJS(`${backend_url}/ws`);
-    stompClient = over(Sock);
-    stompClient.connect({}, onConnected, onError);
-  };
-
-  const onConnected = () => {
-    setConectado(true);
-    setDataByRole();
-
-    stompClient.subscribe('/pedidos', onMessageReceived);
-  };
-
-  const onMessageReceived = (payload: any) => {
-    let payloadData = JSON.parse(payload.body);
-    console.log(payloadData);
-    setDataByRole();
-  };
-
-  const onError = (err: any) => {
-    console.log(err);
-  };
-  */
 
   const resetSelect = () => {
     setDataByRole();
@@ -118,7 +86,7 @@ export const PedidosView = () => {
   };
 
   return (
-    <div className=" relative flex w-full flex-1 flex-col gap-5 bg-neutral-100 px-5 pt-5 dark:bg-neutral-800 sm:px-8 md:px-16 ">
+    <div className="relative flex w-full flex-1 flex-col gap-8 bg-gradient-to-br from-neutral-100 via-neutral-200 to-neutral-300 px-2 pt-8 dark:from-neutral-900 dark:via-neutral-800 dark:to-neutral-700 sm:px-8 md:px-16 min-h-screen">
       {isLoading && (
         <Loader
           texto="Cargando los pedidos..."
@@ -126,28 +94,33 @@ export const PedidosView = () => {
           showCloseLoading={true}
         />
       )}
-      <div className="flex flex-col items-center justify-between md:flex-row">
-        <h1 className="flex items-center gap-3 text-3xl font-extrabold uppercase text-black dark:text-neutral-50">
+      <div className="flex flex-col items-center justify-between gap-6 md:flex-row md:gap-0">
+        <h1 className="flex items-center gap-3 text-3xl font-extrabold uppercase text-black dark:text-neutral-50 drop-shadow-md">
           <FontAwesomeIcon icon={faTruck} />
           Pedidos
         </h1>
-        <div className="flex flex-col gap-5 md:flex-row">
-          <label className="flex items-center gap-5 text-xl dark:text-neutral-100">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center">
+          <label className="flex items-center gap-3 text-lg font-semibold dark:text-neutral-100">
             Filtrar:
-            <EstadosSelectFiltro
-              pedido={null}
-              callback={(e) => {
-                getFiltered(e.target.value);
-                setEstado(e.target.value as PedidoStatus);
-              }}
-            />
+            <div className="relative">
+              <EstadosSelectFiltro
+                pedido={null}
+                callback={(e) => {
+                  getFiltered(e.target.value);
+                  setEstado(e.target.value as PedidoStatus);
+                }}
+                className="appearance-none rounded-lg border-2 border-neutral-300 bg-white px-4 py-2 pr-8 text-base font-bold text-neutral-800 shadow-md transition-all focus:border-blue-500 focus:outline-none dark:bg-neutral-900 dark:text-neutral-100 dark:border-neutral-600 dark:focus:border-blue-400"
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-300">
+                ▼
+              </span>
+            </div>
           </label>
-
           <Button
             type="button"
             content={'Mostrar todos'}
             color="negro"
-            textSize="text-xl"
+            textSize="text-lg"
             callback={() => {
               resetSelect();
             }}
@@ -155,39 +128,34 @@ export const PedidosView = () => {
         </div>
       </div>
       {estado !== null && (
-        <h2 className="flex items-center gap-3 text-2xl font-extrabold uppercase text-neutral-900 dark:text-neutral-50">
+        <h2 className="flex items-center gap-3 text-xl font-extrabold uppercase text-neutral-900 dark:text-neutral-50">
           Filtrado por : <span className="text-rose-500">{estado}</span>
         </h2>
       )}
       <ToastAlert />
       {pedidos.length != 0 ? (
-        <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-md dark:shadow-neutral-700">
-          <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
-            <div className="inline-block min-w-full py-2 sm:px-6 lg:px-8">
+        <div className="mb-10 flex flex-col gap-y-1 overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-neutral-900 dark:shadow-md dark:shadow-neutral-700">
+          <div className="overflow-x-auto">
+            <div className="inline-block min-w-full align-middle">
               <div className="overflow-hidden">
-                <table className="min-w-full table-fixed bg-neutral-900 text-left text-sm font-light ">
-                  <thead className="font-medium uppercase">
-                    <tr className="border-b-4 border-b-neutral-500 bg-neutral-900  dark:border-b-white ">
-                      <th className="px-6 py-4 text-neutral-50">ID</th>
-                      <th className="px-6 py-4 text-neutral-50">Total</th>
-                      <th className="px-6 py-4 text-neutral-50">Estado</th>
-                      <th className="px-6 py-4 text-neutral-50">Fecha de Alta</th>
-                      <th className="px-6 py-4 text-neutral-50">Fecha de Modificación</th>
-                      <th className="px-6 py-4 text-neutral-50">Tipo de Entrega</th>
-                      <th className="px-6 py-4 text-neutral-50">Medio de Pago</th>
-                      {/* Mostrar para todos los roles */}
-                      <th className="px-6 py-4 text-center text-neutral-50">
-                        Pedido Finalizado
-                      </th>
-                      <th className="px-6 py-4 text-neutral-50">Ver detalle</th>
+                <table className="min-w-full table-fixed bg-white text-left text-base font-light dark:bg-neutral-900">
+                  <thead className="bg-neutral-200 font-bold uppercase dark:bg-neutral-800">
+                    <tr className="border-b-4 border-b-neutral-400 dark:border-b-neutral-600">
+                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">ID</th>
+                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Total</th>
+                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Estado</th>
+                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Fecha de Alta</th>
+                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Fecha de Modificación</th>
+                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Tipo de Entrega</th>
+                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Medio de Pago</th>
+                      <th className="px-6 py-4 text-center text-neutral-700 dark:text-neutral-50">Pedido Finalizado</th>
+                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Ver detalle</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pedidos.map((pedido) => (
                       <tr
-                        className="border-b border-b-neutral-200 odd:bg-neutral-100 even:bg-neutral-100 hover:bg-neutral-200
-                         dark:border-neutral-500 dark:border-b-neutral-700  dark:bg-neutral-800  dark:text-neutral-50
-                          dark:hover:bg-neutral-900"
+                        className="border-b border-b-neutral-200 odd:bg-neutral-100 even:bg-neutral-50 hover:bg-neutral-200 dark:border-b-neutral-700 dark:odd:bg-neutral-800 dark:even:bg-neutral-900 dark:hover:bg-neutral-700 transition-colors"
                         key={pedido.id}
                       >
                         <td className="px-6 py-4">{pedido.id}</td>

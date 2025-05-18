@@ -646,3 +646,16 @@ export const registrarUsuarioCompleto = async (
     throw new Error(message.startsWith("Error: ") ? message : `Error: ${message}`);
   }
 };
+
+/**
+ * Obtiene todos los datos completos del cliente por su ID
+ * @param clienteId ID del cliente
+ * @param token Token de autenticación (opcional)
+ * @returns ClienteDTO completo
+ */
+export const obtenerClienteCompleto = async (clienteId: string, token?: string): Promise<ClienteDTO> => {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const response = await axios.get(`${backend_url}/clientes/${clienteId}`, { headers });
+  return response.data;
+};
