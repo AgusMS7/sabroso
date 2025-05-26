@@ -4,8 +4,13 @@ type Props = {
   component: React.ComponentType<object>;
 };
 
+/**
+ * Este componente actualmente no verifica autenticación
+ * y simplemente renderiza el componente recibido.
+ * En el futuro, puede restaurarse la lógica de protección.
+ */
 export const AuthenticationGuard = ({ component }: Props) => {
-  // Protección desactivada: simplemente renderiza el componente recibido
+  // Protección desactivada: simplemente renderiza el componente recibido sin verificar autenticación
   const Component = component;
   return <Component />;
 };

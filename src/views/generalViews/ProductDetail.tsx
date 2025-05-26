@@ -65,7 +65,7 @@ export const ProductDetailView = () => {
   }, [user]);
   
   return (
-    <div className="bg-neutral-100 px-5 pb-6 dark:bg-neutral-800 ">
+    <div className="page-container bg-neutral-100 px-5 pb-6 dark:bg-neutral-800 ">
       {loading ? (
         <Loader texto="Cargando detalle" closeLoading={isLoading} />
       ) : (
@@ -113,9 +113,9 @@ export const ProductDetailView = () => {
               <img
                 alt="ecommerce"
                 className="h-64 max-w-xl rounded-lg object-cover object-center  md:h-auto lg:w-1/2"
-                src={producto.urlImagen || '/placeholder-food.jpg'}
+                src="/burga.jpg"
                 onError={(e) => {
-                  e.currentTarget.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2NjYyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgZmlsbD0iIzMzMyI+SW1hZ2VuIG5vIGRpc3BvbmlibGU8L3RleHQ+PC9zdmc+';
+                  e.currentTarget.src = '/burga.jpg';
                 }}
               />
             </div>

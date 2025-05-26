@@ -10,6 +10,7 @@ import { faArrowLeft, faArrowRight } from '@fortawesome/free-solid-svg-icons';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useAuth0 } from '@auth0/auth0-react';
+import { MoonLoader } from 'react-spinners';
 
 export interface IngredienteModalProps {
   setInsumo: React.Dispatch<React.SetStateAction<ArticuloInsumo>>;
@@ -112,25 +113,24 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
     return currentItems.map((ingrediente) => (
       <React.Fragment key={ingrediente.id}>
         <tr
-          className="border-b border-b-neutral-200 odd:bg-neutral-100
-             even:bg-neutral-100 hover:bg-neutral-200 dark:border-neutral-500 
-              dark:border-b-neutral-400 dark:bg-neutral-500
-              dark:text-white dark:odd:bg-neutral-600 dark:even:bg-neutral-500 dark:hover:bg-neutral-700"
+          className="border-b border-border-dark-subtle even:bg-dark-primary hover:bg-dark-surface/70 text-text-dark-secondary"
         >
           <td className="hidden whitespace-nowrap px-6 py-4 md:block">{ingrediente.id}</td>
-          <td className="whitespace-nowrap px-6 py-4">{ingrediente.denominacion}</td>
+          <td className="whitespace-nowrap px-6 py-4 text-text-dark-primary">{ingrediente.denominacion}</td>
           <td className="px-6 py-4">
             <div className="flex justify-end gap-2">
               <Button
                 callback={() => getSetInsumo(ingrediente)}
                 content="Seleccionar"
                 type="button"
+                className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-3 py-1.5 rounded-md text-xs font-medium shadow-sm hover:shadow-md transition-all"
               />
               <Button
                 callback={() => ingrediente.id ? getDetallesIngrediente(ingrediente.id) : undefined}
                 content={isLoading ? "Cargando..." : "Ver Detalles"}
                 type="button"
-                color="info"
+                className="border border-accent-magenta text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary px-3 py-1.5 rounded-md text-xs font-medium transition-all shadow-sm hover:shadow-md"
+                disabled={isLoading}
               />
             </div>
           </td>
@@ -142,14 +142,24 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
   const openButton = (
     <Button
       callback={() => toggleVisible(true)}
-      content="Ver Ingredientes"
+      content="Buscar Ingredientes"
       type="button"
-      color="amarillo"
-      fullsize={true}
+      className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-lg w-full font-medium transition-all shadow-md hover:shadow-lg"
     />
   );
   
-  const closeButton = <Button callback={() => toggleVisible(false)} content="x" type="button" />;
+  const closeButton = (
+    <button 
+      onClick={() => toggleVisible(false)} 
+      type="button"
+      className="p-2 rounded-full text-text-dark-secondary hover:text-accent-cyan hover:bg-dark-primary/70 transition-colors"
+      aria-label="Cerrar modal"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+  );
   
   return (
     <div className="flex w-full">
@@ -161,49 +171,59 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
       />
       <div
         className={`${
-          visible ? 'visible' : 'hidden'
-        } fixed inset-0 z-10 overflow-y-auto bg-neutral-400 bg-opacity-75 transition-opacity dark:bg-neutral-700 dark:bg-opacity-75`}
+          visible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        } fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm transition-opacity duration-300`}
       >
-        <div className="flex min-h-screen items-center justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+        <div className="flex min-h-screen items-center justify-center px-4 py-6 text-center sm:p-0">
           <div
-            className="inline-block transform overflow-hidden rounded-lg bg-white p-5 text-left align-bottom shadow-xl transition-all 
-                    dark:bg-neutral-800 sm:my-8 sm:w-full sm:max-w-3xl sm:align-middle"
+            className="inline-block transform overflow-hidden rounded-xl bg-dark-surface border border-border-dark-subtle p-6 text-left align-bottom shadow-2xl transition-all 
+                    sm:my-8 sm:w-full sm:max-w-3xl lg:max-w-4xl sm:align-middle"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-headline"
           >
-            <div className="border-grey-100 rounded bg-white dark:bg-neutral-800">
-              <div className="flex items-center border-b border-b-neutral-200 p-3 dark:border-b-neutral-500">
-                <div className="flex-grow">
-                  <h1 className="text-center text-lg font-bold text-neutral-800 dark:text-neutral-100">
-                    Seleccionar Ingrediente
-                  </h1>
-                </div>
-                <div>{closeButton}</div>
+            <div className="bg-dark-surface rounded-t-lg">
+              <div className="flex items-center justify-between border-b border-border-dark-subtle p-4 mb-4">
+                <h1 id="modal-headline" className="text-xl font-display font-semibold text-text-dark-primary">
+                  🔍 Seleccionar Ingrediente CyberChic
+                </h1>
+                {closeButton}
               </div>
-              <div className="my-3 mx-3 h-96 overflow-y-auto">
+              <div className="my-3 h-96 overflow-y-auto px-1 custom-scrollbar">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full text-left text-sm font-light">
-                    <thead className="border-b border-b-neutral-200 font-medium dark:border-neutral-500">
-                      <tr>
-                        <th scope="col" className="hidden px-6 py-4 md:block">
+                  <table className="min-w-full text-left text-sm">
+                    <thead className="font-semibold uppercase">
+                      <tr className="border-b-2 border-border-dark-subtle bg-dark-primary/50 text-text-dark-secondary">
+                        <th scope="col" className="hidden px-6 py-4 md:table-cell">
                           ID
                         </th>
                         <th scope="col" className="px-6 py-4">
-                          DENOMINACIÓN
+                          INGREDIENTE
                         </th>
-                        <th scope="col" className="px-6 py-4">
+                        <th scope="col" className="px-6 py-4 text-center">
                           ACCIONES
                         </th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {ingredientes.length > 0 ? (
+                    <tbody className="divide-y divide-border-dark-subtle">
+                      {isLoading && ingredientes.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="py-12 text-center">
+                            <div className="flex flex-col justify-center items-center">
+                              <MoonLoader size={40} color="#00E0FF" />
+                              <p className="mt-3 text-text-dark-secondary">Cargando ingredientes...</p>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : ingredientes.length > 0 ? (
                         renderFilasIngredientes(ingredientes)
                       ) : (
                         <tr>
-                          <td colSpan={3} className="py-4 text-center">
-                            No hay ingredientes disponibles
+                          <td colSpan={3} className="py-12 text-center">
+                            <div className="text-text-dark-secondary">
+                              <p className="text-lg font-medium mb-2">Sin ingredientes disponibles</p>
+                              <p className="text-sm">No se encontraron ingredientes en el sistema.</p>
+                            </div>
                           </td>
                         </tr>
                       )}
@@ -211,32 +231,34 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                   </table>
                 </div>
               </div>
-              <div className="flex justify-between border-t border-t-neutral-200 p-3 dark:border-t-neutral-500">
+              <div className="flex justify-between items-center border-t border-border-dark-subtle p-4 mt-4 bg-dark-primary/30 rounded-b-lg">
                 <Button
                   callback={currentPage === 1 ? () => {} : handlePrevPage}
                   content={
-                    <FontAwesomeIcon
-                      icon={faArrowLeft}
-                      className="text-lg font-bold text-neutral-100"
-                    />
+                    <span className="flex items-center gap-2">
+                      <FontAwesomeIcon icon={faArrowLeft} className="text-sm" />
+                      <span className="hidden sm:inline">Anterior</span>
+                    </span>
                   }
                   type="button"
-                  color={currentPage === 1 ? "gris" : "primario"}
+                  className={`px-3 py-2 rounded-md transition-colors text-sm ${currentPage === 1 ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover shadow-md'}`}
+                  disabled={currentPage === 1}
                 />
-                <span className="flex items-center justify-center text-neutral-800 dark:text-neutral-100">
+                <span className="text-sm text-text-dark-secondary bg-dark-primary px-3 py-1 rounded-md">
                   Página {currentPage} de{' '}
-                  {Math.ceil(ingredientes.length / itemsPerPage)}
+                  {Math.ceil(ingredientes.length / itemsPerPage) || 1}
                 </span>
                 <Button
                   callback={currentPage === Math.ceil(ingredientes.length / itemsPerPage) ? () => {} : handleNextPage}
                   content={
-                    <FontAwesomeIcon
-                      icon={faArrowRight}
-                      className="text-lg font-bold text-neutral-100"
-                    />
+                    <span className="flex items-center gap-2">
+                      <span className="hidden sm:inline">Siguiente</span>
+                      <FontAwesomeIcon icon={faArrowRight} className="text-sm" />
+                    </span>
                   }
                   type="button"
-                  color={currentPage === Math.ceil(ingredientes.length / itemsPerPage) ? "gris" : "primario"}
+                  className={`px-3 py-2 rounded-md transition-colors text-sm ${currentPage === Math.ceil(ingredientes.length / itemsPerPage) ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover shadow-md'}`}
+                  disabled={currentPage === Math.ceil(ingredientes.length / itemsPerPage)}
                 />
               </div>
             </div>

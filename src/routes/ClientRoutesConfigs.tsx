@@ -24,10 +24,9 @@ const ClientDinamicRoutes = [
   // Redirigimos la ruta de selección de domicilio al carrito ya que ahora se gestiona ahí
   { path: '/seleccion-domicilio', element: <CarritoView /> },
   { path: '/MP_PostPayment', element: <MP_PostPagoView /> },
-  { path: '/PostPayment', element: <PostPagoView /> },
-  { name: '/Perfil', path: '/perfil', element: <PerfilView /> },
+  { path: '/PostPayment', element: <PostPagoView /> },  { name: '/Perfil', path: '/perfil', element: <PerfilView /> },
   { name: 'Registro', path: '/registro', element: <RegistroView /> },
-  { name: 'Actualizar Perfil', path: '/perfil/actualizar', element: <AuthenticationGuard component={ActualizarPerfilView} /> },
+  { name: 'Actualizar Perfil', path: '/perfil/actualizar', element: <ActualizarPerfilView /> },
   { path: '/detalle-pedido/:id', element: <DetallePedidoClienteView /> },
 ];
 

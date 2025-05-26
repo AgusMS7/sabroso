@@ -9,8 +9,6 @@ import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
 import {
   updateProducto,
   createProducto,
-  updateProductoThrottled,
-  createProductoThrottled,
 } from '../../../API/Requests/ProductoRequests/ProductoRequests';
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
 import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
@@ -19,7 +17,7 @@ import { ClipLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { AxiosError } from 'axios';
 import { HardDeleteButton } from '../../Botones/HardDeleteButton';
-import { getOne } from '../../../API/Requests/BaseRequests';
+import { getOne, getAll } from '../../../API/Requests/BaseRequests';
 import { Loader } from '../../Loader/Loader';
 import { calcularCostoEstimado } from '../../../Utils/CalculosUtils';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
@@ -32,7 +30,22 @@ export const ProductoAddOrUpdate = () => {
   const [producto, setProducto] = useState<ArticuloManufacturado>(base_product);
   const [ingrediente, setIngrediente] = useState<ArticuloInsumo>(base_ingredient);
   const [loading, setLoading] = useState(false);
+  const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Cambiar: obtener categorías desde /categorias
+    getAll({ endpoint: 'categorias' }).then((data) => {
+      // data puede ser un array o un objeto con data: []
+      let categoriasArray = [];
+      if (Array.isArray(data)) {
+        categoriasArray = data;
+      } else if (data && typeof data === 'object' && Array.isArray(data.data)) {
+        categoriasArray = data.data;
+      }
+      setCategorias(categoriasArray);
+    });
+  }, []);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -44,27 +57,36 @@ export const ProductoAddOrUpdate = () => {
         hayImagen: !!imagen,
         id
       });
-      
+      let result;
       if (id) {
-        // Pasamos el ID sin convertir a número
-        await updateProductoThrottled({
+        result = await updateProducto({
           producto: producto,
           detalles: detalle,
           imagen: imagen,
-          id: id, // Ya no convertimos a Number
+          id: id,
         });
+        if (!result || !result.id) {
+          notify('No se pudo actualizar el producto. Intente nuevamente.', 'error');
+          setLoading(false);
+          return;
+        }
       } else {
-        await createProductoThrottled({
+        result = await createProducto({
           producto: producto,
           detalles: detalle,
           imagen: imagen,
         });
+        if (!result || !result.id) {
+          notify('No se pudo crear el producto. Intente nuevamente.', 'error');
+          setLoading(false);
+          return;
+        }
       }
-      
       notify('Operación completada con éxito', 'success');
+      // Esperar al menos 2 segundos antes de redirigir para que el Toast sea visible
       setTimeout(() => {
         navigate('/employee/ABM/Productos');
-      }, DELAYED_REDIRECT_COMMON_TIME);
+      }, Math.max(DELAYED_REDIRECT_COMMON_TIME, 2000));
     } catch (err) {
       console.error('Error al enviar el formulario:', err);
       const error = err as AxiosError;
@@ -133,7 +155,7 @@ export const ProductoAddOrUpdate = () => {
       
       console.log('Cargando producto con ID:', id);
       
-      // Pasamos el ID sin convertir a Number para manejar IDs UUID
+      // Primero cargamos los datos del producto
       const productoData = await getOne({
         id: id,
         endpoint: 'articulos-manufacturados',
@@ -141,21 +163,40 @@ export const ProductoAddOrUpdate = () => {
       
       console.log('Datos del producto recibidos:', productoData);
       
-      // Obtenemos los detalles pasando el ID como string
-      const detalleData = await getDetalles({ id });
-      console.log('Detalles del producto recibidos:', detalleData);
+      // Verificar y limpiar la URL de imagen si es necesario
+      if (productoData && productoData.urlImagen) {
+        // Asegurarnos de que sea una string
+        productoData.urlImagen = String(productoData.urlImagen);
+        
+        // Verificar si necesita URL completa
+        if (!productoData.urlImagen.startsWith('http') && !productoData.urlImagen.startsWith('data:image')) {
+          // Si la URL es relativa, convertirla a absoluta
+          const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+          productoData.urlImagen = `${baseUrl}${productoData.urlImagen.startsWith('/') ? '' : '/'}${productoData.urlImagen}`;
+        }
+      }
+      
+      // Ahora obtenemos los detalles (ingredientes)
+      let detalleData: DetalleProducto[] = [];
+      try {
+        detalleData = await getDetalles({ id });
+        console.log('Detalles del producto recibidos:', detalleData);
+      } catch (detallesError) {
+        console.error('Error al obtener detalles del producto:', detallesError);
+        notify('No se pudieron cargar los ingredientes del producto', 'warning');
+        detalleData = [];
+      }
       
       // Para cada detalle, asegurarse de que tenga toda la información necesaria
-      // especialmente que cada articuloInsumo tenga su precioCompra
       if (detalleData && detalleData.length > 0) {
-        // Cargar información completa de los artículos insumo si es necesario
+        // Cargar información completa de los artículos insumo
         const detallesCompletos = await Promise.all(
           detalleData.map(async (detalle: DetalleProducto) => {
             if (!detalle.articuloInsumo || !detalle.articuloInsumo.precioCompra) {
               try {
-                // Si no tiene información completa del artículo insumo, obtenerla
-                if (detalle.idArticuloInsumo || detalle.articuloInsumo?.id) {
-                  const articuloId = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
+                // Obtener ID del artículo insumo
+                const articuloId = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
+                if (articuloId) {
                   console.log(`Obteniendo información completa del artículo ${articuloId}`);
                   
                   const articuloCompleto = await getOne({
@@ -166,7 +207,8 @@ export const ProductoAddOrUpdate = () => {
                   console.log('Artículo completo obtenido:', articuloCompleto);
                   return {
                     ...detalle,
-                    articuloInsumo: articuloCompleto
+                    articuloInsumo: articuloCompleto,
+                    denominacion: articuloCompleto.denominacion || detalle.denominacion
                   };
                 }
               } catch (error) {
@@ -178,16 +220,14 @@ export const ProductoAddOrUpdate = () => {
         );
         
         console.log('Detalles completos con información de artículos:', detallesCompletos);
-        // Actualizamos el estado con los detalles completos
-        setDetalle(detallesCompletos);
+        setDetalle(detallesCompletos.filter(Boolean)); // Filtramos valores nulos o undefined
       } else {
         setDetalle([]);
       }
       
+      // Actualizamos el producto después de procesar todo
       setProducto(productoData);
       
-      // Calcular el costo está implementado en TablaIngredientes a través de useEffect
-      console.log('Costo estimado actualizado con los ingredientes cargados');
     } catch (err) {
       console.error('Error al cargar el producto:', err);
       const error = err as AxiosError;
@@ -204,199 +244,246 @@ export const ProductoAddOrUpdate = () => {
   }, [id]);
 
   return (
-    <div className="relative bg-neutral-100 py-6 dark:bg-neutral-800 sm:py-8 lg:py-12 ">
+    <div className="bg-dark-primary min-h-screen py-8 sm:py-12 lg:py-16 font-body">
+      {/* Botón de volver */}
+      <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20 mb-6">
+        <button
+          type="button"
+          className="flex items-center gap-2 rounded-lg bg-dark-surface text-accent-cyan hover:bg-dark-hover hover:text-accent-cyan-hover px-4 py-2 transition-all shadow-card-dark border border-border-dark-subtle"
+          onClick={() => navigate('/employee/ABM/Productos')}
+        >
+          <span className="text-lg">←</span> Volver
+        </button>
+      </div>
+
+      {/* Mostrar advertencia si no hay categorías */}
+      {categorias.length === 0 && (
+        <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20 mb-4">
+          <div className="rounded-lg bg-red-900/30 border border-red-500/50 p-4 text-center text-red-300">
+            No hay categorías disponibles. No puedes crear productos hasta que exista al menos una categoría.
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <Loader texto="Cargando registros" closeLoading={setLoading} />
       ) : (
         <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20">
-          <div className="mb-5 flex w-full items-center justify-between ">
-            <div className="flex flex-col ">
-              <h2 className=" text-start text-2xl font-bold text-gray-800 dark:text-neutral-100  lg:text-4xl">
-                {id === undefined ? (
-                  <>
-                    <span className="block">Carga de registro </span>
-                  </>
-                ) : (
-                  <>
-                    <span>Edición de registro </span>
-                  </>
-                )}
-              </h2>{' '}
-              <h3 className="mb-4 text-start  text-xl font-bold text-amber-400 md:mb-6 ">
-                Producto | Artículo - Manufacturado
-              </h3>
-            </div>
-            {id !== undefined && (
-              <HardDeleteButton id={id} endpoint={'articulos-manufacturados'} />
-            )}
-          </div>
-
-          <form
-            encType="multipart/form-data"
-            className={`mx-auto grid w-full items-center gap-4 text-end dark:text-neutral-100 sm:grid-cols-3  md:w-11/12 lg:gap-10`}
-            onSubmit={(e) => handleSubmit(e)}
-          >
-            <label htmlFor="denominacion" className="lg:text-2xl">
-              Denominacion
-            </label>
-            <input
-              name={'denominacion'}
-              id={'denominacion'}
-              type="text"
-              className="col-span-2 w-full rounded border bg-gray-50 px-3 py-2 text-gray-800 outline-none
-            ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-              onChange={(e) => handleChange(e, producto, setProducto)}
-              placeholder="Denominación"
-              value={producto.denominacion || ''}
-              required
-            />
-            <label htmlFor="descripcion" className="lg:text-2xl">
-              Descripcion
-            </label>
-            <input
-              name={'descripcion'}
-              id={'descripcion'}
-              type="text"
-              className="col-span-2 w-full rounded border bg-gray-50 px-3 py-2 text-gray-800 outline-none
-            ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-              onChange={(e) => handleChange(e, producto, setProducto)}
-              value={producto.descripcion || ''}
-              placeholder="Descripción..."
-              required
-            />
-            <label htmlFor="tiempoEstimadoCocina" className="lg:text-2xl">
-              Tiempo estimado (Min)
-            </label>
-            <input
-              name={'tiempoEstimadoCocina'}
-              id={'tiempoEstimadoCocina'}
-              type="number"
-              className="col-span-2 w-full rounded border bg-gray-50 px-3 py-2 text-gray-800 outline-none
-            ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-              onChange={(e) => handleChange(e, producto, setProducto)}
-              placeholder="Tiempo Estimado..."
-              value={producto.tiempoEstimadoCocina || ''}
-              required
-            />
-            <label htmlFor="precioVenta" className="lg:text-2xl">
-              Precio de Venta
-            </label>
-            <input
-              name={'precioVenta'}
-              id={'precioVenta'}
-              type="number"
-              className="col-span-2 w-full rounded border bg-gray-50 px-3 py-2 text-gray-800 outline-none
-            ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-              onChange={(e) => handleChange(e, producto, setProducto)}
-              placeholder="Precio de Venta..."
-              value={producto.precioVenta || ''}
-              required
-            />
-
-            <label htmlFor="urlImagen" className="lg:text-2xl">
-              Imagen del producto
-            </label>
-            <div className="col-span-2 flex flex-col gap-3">
-              {id && producto.urlImagen && (
-                <img
-                  src={producto.urlImagen.toString()}
-                  alt={producto.denominacion || 'Imagen del producto'}
-                  className="mx-auto h-72 w-full rounded-md border-4 border-amber-400 object-cover dark:border-neutral-400 dark:mix-blend-normal"
-                  onError={(e) => {
-                    console.error('Error al cargar la imagen');
-                    e.currentTarget.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2NjYyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgZmlsbD0iIzMzMyI+SW1hZ2VuIG5vIGRpc3BvbmlibGU8L3RleHQ+PC9zdmc+';
-                  }}
-                />
+          <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
+            <div className="mb-6 md:mb-8 flex w-full items-center justify-between">
+              <div className="flex flex-col">
+                <h2 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+                  {id === undefined ? (
+                    <>
+                      <span className="block">Nuevo Producto </span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Editar Producto </span>
+                    </>
+                  )}
+                </h2>
+                <h3 className="text-md text-accent-cyan font-medium">
+                  Artículo Manufacturado CyberChic
+                </h3>
+              </div>
+              {id !== undefined && (
+                <HardDeleteButton id={id} endpoint={'articulos-manufacturados'} />
               )}
-              <input
-                name="imagen"
-                id="imagen"
-                type="file"
-                className="col-span-2 w-full rounded border bg-gray-50 px-3 py-2 text-gray-800 outline-none
-              ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-                onChange={(e) => handleImageChange(e, imagen, setImagen)}
-                {...(producto.id === null ? { required: true } : {})}
-              />
             </div>
 
-            <label htmlFor="idRubroArticulo" className="lg:text-2xl">
-              Agregar Ingrediente
-            </label>
-            <div className="z-0 col-span-2 flex items-center gap-5">
-              {ingrediente.id == null && <IngredienteModal setInsumo={setIngrediente} />}
-              {ingrediente.id != null && (
-                <div className="col-span-2 flex w-full flex-wrap justify-between gap-3">
-                  <div className="flex w-full gap-3 flex-wrap">
-                    <span
-                      className="flex w-full items-center rounded border bg-gray-50 px-3 py-2 text-start text-gray-800
-            outline-none ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-                    >
-                      {ingrediente.denominacion}
-                    </span>
-                    <input
-                      name={'cantidad'}
-                      id={'cantidad'}
-                      type="number"
-                      className="w-full rounded border bg-gray-50 px-3 py-2 text-gray-800 outline-none
-                  ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-                      onChange={(e) => {
-                        setCantidad(Number(e.target.value));
-                      }}
-                      placeholder="Cantidad..."
-                      step="0.01"
-                      value={cantidad || ''}
-                      required
-                    />
-                  </div>
-                  <input
-                    name={'id'}
-                    id={'idRubroArticulo'}
-                    className="hidden"
-                    onChange={(e) => handleIngredientesList(e)}
-                    value={ingrediente?.id || 0}
-                    required
+            <form
+              encType="multipart/form-data"
+              className="grid grid-cols-1 sm:grid-cols-6 gap-x-6 gap-y-5 items-center text-text-dark-secondary"
+              onSubmit={(e) => handleSubmit(e)}
+            >
+              <label htmlFor="denominacion" className="sm:col-span-2 sm:text-right text-sm font-medium">
+                Denominación
+              </label>
+              <input
+                name={'denominacion'}
+                id={'denominacion'}
+                type="text"
+                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={(e) => handleChange(e, producto, setProducto)}
+                placeholder="Denominación del producto..."
+                value={producto.denominacion || ''}
+                required
+              />
+
+              <label htmlFor="descripcion" className="sm:col-span-2 sm:text-right text-sm font-medium">
+                Descripción
+              </label>
+              <input
+                name={'descripcion'}
+                id={'descripcion'}
+                type="text"
+                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={(e) => handleChange(e, producto, setProducto)}
+                value={producto.descripcion || ''}
+                placeholder="Descripción del producto..."
+                required
+              />
+
+              <label htmlFor="tiempoEstimadoCocina" className="sm:col-span-2 sm:text-right text-sm font-medium">
+                Tiempo estimado (Min)
+              </label>
+              <input
+                name={'tiempoEstimadoCocina'}
+                id={'tiempoEstimadoCocina'}
+                type="number"
+                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={(e) => handleChange(e, producto, setProducto)}
+                placeholder="Tiempo estimado en minutos..."
+                value={producto.tiempoEstimadoCocina || ''}
+                required
+              />
+
+              <label htmlFor="precioVenta" className="sm:col-span-2 sm:text-right text-sm font-medium">
+                Precio de Venta
+              </label>
+              <input
+                name={'precioVenta'}
+                id={'precioVenta'}
+                type="number"
+                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={(e) => handleChange(e, producto, setProducto)}
+                placeholder="Precio de venta..."
+                value={producto.precioVenta || ''}
+                required
+              />
+
+              <label htmlFor="urlImagen" className="sm:col-span-2 sm:text-right text-sm font-medium self-start pt-2">
+                Imagen del producto
+              </label>
+              <div className="sm:col-span-4 flex flex-col gap-3">
+                {id && producto.urlImagen && (
+                  <img
+                    src="/burga.jpg"
+                    alt={producto.denominacion || 'Imagen del producto'}
+                    className="w-full max-w-xs h-auto rounded-lg border-2 border-border-dark-subtle object-cover shadow-md"
+                    onError={(e) => {
+                      console.error('Error al cargar la imagen');
+                      e.currentTarget.src = '/burga.jpg';
+                    }}
                   />
-                  {ingrediente.id !== null && (
-                    <div className="flex w-full gap-3">
-                      <Button
-                        callback={() => {
-                          confirmarIngrediente();
+                )}
+                <input
+                  name="imagen"
+                  id="imagen"
+                  type="file"
+                  accept="image/*"
+                  className="file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-accent-cyan file:text-dark-primary hover:file:bg-accent-cyan-hover w-full text-sm text-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan rounded-lg border border-border-dark-subtle bg-dark-primary cursor-pointer"
+                  onChange={(e) => handleImageChange(e, imagen, setImagen)}
+                  {...(producto.id === null ? { required: true } : {})}
+                />
+                <small className="text-xs text-text-dark-secondary/80">
+                  {id ? "Sube una nueva imagen solo si deseas cambiar la actual." : "Selecciona una imagen para el producto."}
+                </small>
+              </div>
+
+              <label htmlFor="categoriaId" className="sm:col-span-2 sm:text-right text-sm font-medium">
+                Categoría
+              </label>
+              <select
+                id="categoriaId"
+                name="categoriaId"
+                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                value={producto.categoriaId || ''}
+                onChange={e => setProducto({ ...producto, categoriaId: e.target.value })}
+                required
+                disabled={categorias.length === 0}
+              >
+                <option value="" disabled>Selecciona una categoría</option>
+                {categorias.map(cat => (
+                  <option key={cat.id} value={cat.id}>{cat.denominacion}</option>
+                ))}
+              </select>
+
+              <label htmlFor="idRubroArticulo" className="sm:col-span-2 sm:text-right text-sm font-medium">
+                Agregar Ingrediente
+              </label>
+              <div className="sm:col-span-4 flex items-center gap-3">
+                {ingrediente.id == null && <IngredienteModal setInsumo={setIngrediente} />}
+                {ingrediente.id != null && (
+                  <div className="flex w-full flex-col gap-3">
+                    <div className="flex w-full gap-3 flex-wrap">
+                      <span
+                        className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary"
+                      >
+                        {ingrediente.denominacion}
+                      </span>
+                      <input
+                        name={'cantidad'}
+                        id={'cantidad'}
+                        type="number"
+                        className="w-32 rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                        onChange={(e) => {
+                          setCantidad(Number(e.target.value));
                         }}
-                        type="button"
-                        content="Confirmar Ingrediente"
-                        fullsize={true}
-                      />
-                      <Button
-                        callback={() => {
-                          setIngrediente(base_ingredient);
-                        }}
-                        type="button"
-                        content="x"
-                        color="rojo"
-                        
+                        placeholder="Cantidad..."
+                        step="0.01"
+                        value={cantidad || ''}
+                        required
                       />
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
+                    <input
+                      name={'id'}
+                      id={'idRubroArticulo'}
+                      className="hidden"
+                      onChange={(e) => handleIngredientesList(e)}
+                      value={ingrediente?.id || 0}
+                      required
+                    />
+                    {ingrediente.id !== null && (
+                      <div className="flex w-full gap-3">
+                        <Button
+                          callback={() => {
+                            confirmarIngrediente();
+                          }}
+                          type="button"
+                          content="Confirmar Ingrediente"
+                          className="flex-grow bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg transition-colors font-medium"
+                        />
+                        <Button
+                          callback={() => {
+                            setIngrediente(base_ingredient);
+                          }}
+                          type="button"
+                          content="✕"
+                          className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-lg transition-colors"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
-            <div className=" col-span-2 col-start-2 flex w-full gap-3">
-              <Button type="submit" content={'Confirmar y agregar registro'} fullsize={true} />
-              {loading && (
-                <div className="absolute -right-20 flex items-center">
-                  <ClipLoader size={45} aria-label="Loading Spinner" data-testid="loader" />
-                </div>
-              )}
+              <div className="sm:col-span-6 flex justify-end mt-6 pt-6 border-t border-border-dark-subtle mb-8">
+                <Button 
+                  type="submit" 
+                  content={loading ? 
+                    <span className="flex items-center gap-2">
+                      <ClipLoader size={20} color="#10141D" />
+                      <span>Guardando...</span>
+                    </span> : 
+                    'Confirmar y agregar registro'
+                  } 
+                  disabled={categorias.length === 0 || loading}
+                  className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface font-semibold px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center"
+                />
+              </div>
+            </form>
+            
+            {/* Separación clara entre el formulario y la tabla de ingredientes */}
+            <div className="mt-12">
+              <TablaIngredientes 
+                detalles={detalle} 
+                setDetalle={setDetalle} 
+              />
             </div>
-          </form>
-          <TablaIngredientes 
-            detalles={detalle} 
-            setDetalle={setDetalle} 
-            isLoading={loading} 
-            setLoading={setLoading} 
-          />
-          <ToastAlert />
+            <ToastAlert />
+          </div>
         </div>
       )}
     </div>

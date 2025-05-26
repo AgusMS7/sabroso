@@ -32,7 +32,12 @@ const SeleccionDomicilioView: React.FC = () => {
       setError(null);
       
       try {
-        const accessToken = await getAccessTokenSilently();
+        const accessToken = await getAccessTokenSilently({
+          authorizationParams: {
+            // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+          },
+          timeoutInSeconds: 10, // Agregar timeout
+        });
         const response = await getDomicilios(user?.sub!);
         
         if (response.data && Array.isArray(response.data) && response.data.length > 0) {

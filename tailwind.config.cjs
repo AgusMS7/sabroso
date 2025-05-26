@@ -7,23 +7,36 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        'sans': ['Montserrat', 'sans-serif'],
-        'display': ['Bebas Neue', 'sans-serif'],
+        'sans': ['Inter', 'Open Sans', 'sans-serif'],
+        'display': ['Playfair Display', 'serif'],
       },
       colors: {
-        'sabroso': {
-          50: '#fff8eb',
-          100: '#ffecc6',
-          200: '#ffd88a',
-          300: '#ffc14d',
-          400: '#ffaa24',
-          500: '#f59e0b', // Color principal
-          600: '#e27b06',
-          700: '#c25e09',
-          800: '#9a4a0e',
-          900: '#7c3c10',
-          950: '#431c06',
-        }
+        // Nueva Paleta "CyberChic Eatery"
+        'dark-primary': '#10141D',         // Fondo principal oscuro
+        'dark-surface': '#1A202C',        // Fondo de superficies oscuras (cards, etc.)
+        'text-dark-primary': '#E2E8F0',    // Texto principal sobre oscuro
+        'text-dark-secondary': '#A0AEC0', // Texto secundario sobre oscuro
+        'accent-cyan': {
+          DEFAULT: '#00E0FF',
+          hover: '#00B8D4' // Un tono ligeramente más oscuro para hover
+        },
+        'accent-magenta': {
+          DEFAULT: '#D400FF',
+          hover: '#A700CC' // Un tono ligeramente más oscuro para hover
+        },
+        'neutral-light-bg': '#F7FAFC',   // Fondo claro (para modo claro o contraste)
+        'border-dark-subtle': '#3E4C5F', // Bordes sutiles
+      },
+      spacing: {
+        'container-x': '1.5rem',
+        'container-y': '2rem',
+      },
+      borderRadius: {
+        'card': '1rem',
+      },
+      boxShadow: {
+        'card': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+        'card-dark': '0 10px 15px -3px rgba(0, 224, 255, 0.07), 0 4px 6px -4px rgba(0, 224, 255, 0.05)' // Sombra sutil con tinte cian para tema oscuro
       },
       minHeight: {
         600: '600px',
@@ -40,29 +53,28 @@ module.exports = {
       keyframes: {
         loadinGradient: {
           '0%': {
-            'background-color': '#171717',
-            'color': '#fafafa',
+            'background-color': '#10141D', // dark-primary
+            'color': '#E2E8F0', // text-dark-primary
           },
           '25%': {
-            'background-color': '#737373',
-            'color': '#404040',
+            'background-color': '#1A202C', // dark-surface
+            'color': '#A0AEC0', // text-dark-secondary
           },
           '50%': {
-            'background-color': '#fafafa',
-            'color': '#171717',
+            'background-color': '#00E0FF', // accent-cyan
+            'color': '#10141D',
           },
           '75%': {
-            'background-color': '#737373',
-            'color': '#404040',
+            'background-color': '#1A202C', // dark-surface
+            'color': '#A0AEC0', // text-dark-secondary
           },
           '100%': {
-            'background-color': '#171717',
-            'color': '#fafafa',
+            'background-color': '#10141D', // dark-primary
+            'color': '#E2E8F0', // text-dark-primary
           },
         },
       },
     },
   },
-  darkMode: 'class',
   plugins: [require('@tailwindcss/forms')],
 };

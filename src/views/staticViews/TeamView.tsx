@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 export const TeamView = () => {
   return (
-    <div className="bg-neutral-100 py-6 dark:bg-neutral-800">
+    <div className="page-container bg-neutral-100 py-6 dark:bg-neutral-800">
       <div className="mx-auto flex max-w-screen-xl flex-col items-center px-4 md:px-8">
         {/* text - start */}
         <div className="mb-10 md:mb-16">
@@ -95,7 +95,7 @@ export const TeamView = () => {
           </div>
           {/* person - end */}
         </div>
-      </div>{' '}
+      </div>
     </div>
   );
 };

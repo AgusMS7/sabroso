@@ -1,5 +1,5 @@
-import { Fragment, useEffect } from 'react';
-import { Disclosure, Menu, Transition } from '@headlessui/react';
+import { Fragment, useEffect, useState } from 'react';
+import { Menu, Transition } from '@headlessui/react';
 import {
   Bars3Icon,
   MoonIcon,
@@ -8,52 +8,75 @@ import {
   UserIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
-import { Link } from 'react-router-dom';
+import { Link, NavLink as RouterNavLink, useLocation } from 'react-router-dom';
 import { useUser } from '../../context/UserProvider';
 import { EmployeeStaticRoutes } from '../../routes/EmployeeRoutesConfigs';
 import { ClientStaticRoutes } from '../../routes/ClientRoutesConfigs';
-import { DropdownHeader } from './HeaderComponents/DropdownHeader';
-import EmployeeRoutes, {
-  ABMRoutes,
-  PlanillaRoutes,
-} from '../../Interfaces/NavigationInterfaces/Routes';
+import { DashboardHeaderButton } from './HeaderComponents/DropdownHeader';
 import { useTheme } from '../../context/ThemeProvider';
 import { useAuth0 } from '@auth0/auth0-react';
-import styles from './Header.module.css';
-import { frontend_url } from '../../Utils/ConstUtils';
 import { useCart } from '../../context/CarritoProvider';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
 
 // Componente ThemeToggler interno
 const ThemeToggler = () => {
   const { isDarkMode, toggleTheme } = useTheme();
+  const [scrolled, setScrolled] = useState(false);
+  
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
   
   return (
     <button
       onClick={toggleTheme}
       type="button"
-      className="rounded-full bg-neutral-800 p-1 text-neutral-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-neutral-800"
+      className={`rounded-full p-1.5 transition-colors duration-200 focus:outline-none 
+        text-text-dark-secondary hover:text-accent-cyan 
+        ${scrolled ? 'hover:bg-dark-primary' : 'hover:bg-dark-primary/50'}`}
+      aria-label={isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
     >
       {isDarkMode ? (
-        <MoonIcon className="h-6 w-6" aria-hidden="true" />
+        <SunIcon className="h-5 w-5" aria-hidden="true" /> 
       ) : (
-        <SunIcon className="h-6 w-6" aria-hidden="true" />
+        <MoonIcon className="h-5 w-5" aria-hidden="true" />
       )}
     </button>
   );
 };
 
 // Componente Login interno
-const Login = () => {
+interface LoginProps {
+  scrolled: boolean;
+  isMobileMenuOpen: boolean;
+}
+
+const Login = ({ scrolled, isMobileMenuOpen }: LoginProps) => {
   const { user, isAuthenticated, loginWithRedirect, logout } = useAuth0();
   
   return (
     <Menu as="div" className="relative">
       <div>
-        <Menu.Button className="flex rounded-full bg-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-neutral-800">
-          <span className="rounded-full bg-neutral-800 p-1 text-neutral-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-neutral-800">
-            <UserIcon className="h-6 w-6" aria-hidden="true" />
-          </span>
+        <Menu.Button 
+          className={`flex items-center justify-center rounded-full transition-colors duration-200 focus:outline-none 
+            text-text-dark-secondary hover:text-accent-cyan 
+            ${scrolled || isMobileMenuOpen ? 'hover:bg-dark-primary' : 'hover:bg-dark-primary/50'}`}
+        >
+          {isAuthenticated && user?.picture ? (
+            <img 
+              src={user.picture} 
+              alt={user.name || "Usuario"} 
+              className="h-8 w-8 rounded-full object-cover border-2 border-accent-cyan"
+            />
+          ) : (
+            <span className="p-1.5">
+              <UserIcon className="h-5 w-5 text-text-dark-secondary group-hover:text-accent-cyan" aria-hidden="true" />
+            </span>
+          )}
         </Menu.Button>
       </div>
       <Transition
@@ -65,64 +88,76 @@ const Login = () => {
         leaveFrom="transform opacity-100 scale-100"
         leaveTo="transform opacity-0 scale-95"
       >
-        <Menu.Items className="absolute right-0 z-10 mt-2 w-48 origin-top-right overflow-hidden rounded-md bg-neutral-100 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+        <Menu.Items className="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-xl bg-dark-surface shadow-xl ring-1 ring-accent-cyan/30 focus:outline-none overflow-hidden">
           {isAuthenticated ? (
-            <Menu.Item>
-              <Link
-                to="/perfil"
-                className={`inline-block px-3 py-2 text-start text-sm font-semibold
-                text-neutral-900 outline-none transition duration-100
-                focus-visible:ring 
-                ${styles.header_button} w-full hover:bg-gray-200`}
-              >
-                {user?.name}
-              </Link>
-            </Menu.Item>
+            <>
+              <div className="px-4 py-3 border-b border-border-dark-subtle">
+                <p className="text-sm text-text-dark-secondary">Conectado como</p>
+                <p className="truncate text-sm font-medium text-text-dark-primary">{user?.name || user?.email}</p>
+              </div>
+              <Menu.Item>
+                {({ active }) => (
+                  <RouterNavLink
+                    to="/perfil"
+                    className={`${active ? 'bg-dark-primary text-accent-cyan' : 'text-text-dark-secondary'} flex items-center gap-3 px-4 py-2 text-sm hover:bg-dark-primary hover:text-accent-cyan`}
+                  >
+                    <UserIcon className={`h-5 w-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
+                    Mi Perfil
+                  </RouterNavLink>
+                )}
+              </Menu.Item>
+              <Menu.Item>
+                {({ active }) => (
+                  <RouterNavLink
+                    to="/TuPedido"
+                    className={`${active ? 'bg-dark-primary text-accent-cyan' : 'text-text-dark-secondary'} flex items-center gap-3 px-4 py-2 text-sm hover:bg-dark-primary hover:text-accent-cyan`}
+                  >
+                    <ShoppingCartIcon className={`h-5 w-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
+                    Mis Pedidos
+                  </RouterNavLink>
+                )}
+              </Menu.Item>
+              <Menu.Item>
+                {({ active }) => (
+                  <button
+                    onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}
+                    className={`${active ? 'bg-dark-primary' : ''} flex w-full items-center gap-3 px-4 py-2 text-sm text-accent-magenta hover:bg-dark-primary hover:text-accent-magenta/80`}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 flex-shrink-0 text-accent-magenta" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M3 3a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9.414l-1 1V16H4V4h9v2.586l1-1V4a1 1 0 0 0-1-1H3zm14.707 3.707a1 1 0 0 0-1.414-1.414L10 11.586l-2.293-2.293a1 1 0 1 0-1.414 1.414L8.586 13l-2.293 2.293a1 1 0 0 0 1.414 1.414L10 14.414l2.293 2.293a1 1 0 0 0 1.414-1.414L11.414 13l2.293-2.293z" clipRule="evenodd" />
+                    </svg>
+                    Cerrar sesión
+                  </button>
+                )}
+              </Menu.Item>
+            </>
           ) : (
-            <Menu.Item>
-              <Link
-                to="/registro"
-                className={`inline-block px-3 py-2 text-start text-sm font-semibold
-                text-neutral-900 outline-none transition duration-100
-                focus-visible:ring 
-                ${styles.header_button} w-full hover:bg-gray-200`}
-              >
-                Registrarse
-              </Link>
-            </Menu.Item>
-          )}
-          {isAuthenticated ? (
-            <Menu.Item>
-              <button
-                onClick={() =>
-                  logout({ logoutParams: { returnTo: window.location.origin } })
-                }
-                className={`inline-block px-3 py-2 text-start text-sm font-semibold
-                text-neutral-900 outline-none transition duration-100
-                focus-visible:ring 
-                ${styles.header_button} w-full hover:bg-gray-200`}
-              >
-                Cerrar sesión
-              </button>
-            </Menu.Item>
-          ) : (
-            <Menu.Item>
-              <button
-                onClick={() =>
-                  loginWithRedirect({
-                    appState: {
-                      returnTo: window.location.pathname,
-                    },
-                  })
-                }
-                className={`inline-block px-3 py-2 text-start text-sm font-semibold
-                text-neutral-900 outline-none transition duration-100
-                focus-visible:ring 
-                ${styles.header_button} w-full hover:bg-gray-200`}
-              >
-                Iniciar sesión
-              </button>
-            </Menu.Item>
+            <>
+              <Menu.Item>
+                {({ active }) => (
+                  <button
+                    onClick={() => loginWithRedirect({ appState: { returnTo: window.location.pathname } })}
+                    className={`${active ? 'bg-dark-primary text-accent-cyan' : 'text-accent-cyan'} flex w-full items-center gap-3 px-4 py-3 text-sm font-medium hover:bg-dark-primary hover:text-accent-cyan/80`}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 flex-shrink-0 text-accent-cyan" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm.75-11.25a.75.75 0 0 0-1.5 0v2.5h-2.5a.75.75 0 0 0 0 1.5h2.5v2.5a.75.75 0 0 0 1.5 0v-2.5h2.5a.75.75 0 0 0 0-1.5h-2.5v-2.5z" clipRule="evenodd" />
+                    </svg>
+                    Iniciar sesión
+                  </button>
+                )}
+              </Menu.Item>
+              <Menu.Item>
+                {({ active }) => (
+                  <RouterNavLink
+                    to="/registro"
+                    className={`${active ? 'bg-dark-primary text-accent-cyan' : 'text-text-dark-secondary'} flex items-center gap-3 px-4 py-3 text-sm hover:bg-dark-primary hover:text-accent-cyan`}
+                  >
+                    <UserIcon className={`h-5 w-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
+                    Registrarse
+                  </RouterNavLink>
+                )}
+              </Menu.Item>
+            </>
           )}
         </Menu.Items>
       </Transition>
@@ -133,60 +168,118 @@ const Login = () => {
 export const Header = () => {
   const { userRole } = useUser();
   const { cart } = useCart();
-  const { isDarkMode } = useTheme();
+  const location = useLocation();
+  const [scrolled, setScrolled] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  useEffect(() => {}, [cart.length, userRole]);
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const navigation = Object.values(employeeRoles).includes(userRole)
     ? EmployeeStaticRoutes
     : ClientStaticRoutes;
+  
+  const isEmployeeRole = Object.values(employeeRoles).includes(userRole);
+
+  const headerBaseClass = "bg-dark-surface shadow-card-dark backdrop-blur-md";
+  const headerPaddingClass = scrolled || isMobileMenuOpen ? "py-2" : "py-4";
+
   return (
-    <header className="bg-neutral-100 dark:bg-neutral-900 shadow-md sticky top-0 z-50 w-full">
-      <div className="max-w-7xl mx-auto flex items-center justify-between px-4 py-2 md:py-3">
-        {/* Logo y navegación */}
-        <div className="flex items-center gap-8 w-full">
-          <Link to="/" reloadDocument={true} className="flex items-center gap-2">
-            <img
-              src={isDarkMode ? '/logo-dark.png' : '/logo.png'}
-              width="140"
-              height="60"
-              alt="El Buen Sabroso Logo"
-              className="object-contain"
-            />
-          </Link>
-          <nav className="flex-1 flex justify-center gap-2 md:gap-4">
-            {navigation.map((item) => (
-              <Link
-                key={item.path}
-                to={item.path}
-                className="flex items-center rounded-md px-3 py-2 text-sm text-amber-400 hover:border-b-4 hover:border-b-neutral-700 hover:bg-neutral-800 hover:text-amber-500 transition-all duration-150 lg:text-lg"
-              >
-                {item.name}
-              </Link>
-            ))}
-            {[employeeRoles.ADMINISTRADOR, employeeRoles.LOGISTICA]
-              .toLocaleString()
-              .toLowerCase()
-              .includes(userRole.toLowerCase()) && (
-              <DropdownHeader
-                routes={
-                  userRole === employeeRoles.ADMINISTRADOR
-                    ? [...ABMRoutes, ...PlanillaRoutes]
-                    : [...ABMRoutes]
-                }
-              />
-            )}
-          </nav>
-          {/* Botones a la derecha */}
-          <div className="flex items-center gap-2 ml-auto">
-            <Link to="/employee">
-              <button className="flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-5 py-2.5 text-center text-sm font-medium text-white hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-700 shadow">
-                Panel de Administrador
-              </button>
-            </Link>
-            <ThemeToggler />
-            <Login />
+    <header 
+      className={`fixed top-0 z-50 w-full transition-all duration-300 ${headerBaseClass} ${headerPaddingClass}`}
+    >
+      <div className="max-w-7xl mx-auto flex items-center justify-between px-container-x">
+        <RouterNavLink to="/" className="flex items-center space-x-2 group relative z-10">
+          <div className="w-9 h-9 flex items-center justify-center border-2 border-accent-cyan rounded-full group-hover:border-accent-magenta transition-colors duration-300">
+            <span className="font-display text-2xl text-accent-cyan group-hover:text-accent-magenta transition-colors duration-300">S</span>
           </div>
+          <span className="font-display text-3xl text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300">Sabroso</span>
+        </RouterNavLink>
+        
+        <div className="md:hidden">
+          <button 
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="relative z-10 inline-flex items-center justify-center p-2 rounded-md text-text-dark-secondary hover:text-accent-cyan hover:bg-dark-primary focus:outline-none focus:ring-2 focus:ring-inset focus:ring-accent-cyan"
+            aria-label="Menú principal"
+          >
+            {isMobileMenuOpen ? (
+              <XMarkIcon className="block h-6 w-6 text-text-dark-secondary" aria-hidden="true" />
+            ) : (
+              <Bars3Icon className="block h-6 w-6 text-text-dark-secondary" aria-hidden="true" />
+            )}
+          </button>
+          
+          {isMobileMenuOpen && (
+            <div className="absolute top-full inset-x-0 p-4 mt-0 shadow-lg bg-dark-surface border-t border-border-dark-subtle">
+              <div className="flex flex-col gap-2">
+                {navigation.map((item) => (
+                  <RouterNavLink
+                    key={item.name}
+                    to={item.path}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={({ isActive: active }) => 
+                      `${active ? 'text-accent-cyan bg-dark-primary' : 'text-text-dark-secondary'} block px-3 py-2 rounded-md text-base font-medium hover:text-accent-cyan hover:bg-dark-primary transition-colors`
+                    }
+                  >
+                    {item.name}
+                  </RouterNavLink>
+                ))}
+                <DashboardHeaderButton />
+              </div>
+            </div>
+          )}
+        </div>
+        
+        <nav className="hidden md:flex flex-1 justify-center items-center space-x-2">
+          {navigation.map((item) => (
+            <RouterNavLink
+              key={item.name}
+              to={item.path}
+              className={({ isActive: active }) =>
+                `relative px-3 py-2 text-base font-medium transition-colors duration-200 nav-link 
+                ${active ? 'text-accent-cyan nav-active font-semibold' : 'text-text-dark-secondary hover:text-accent-cyan'}`
+              }
+            >
+              {item.name}
+            </RouterNavLink>
+          ))}
+          <DashboardHeaderButton />
+        </nav>
+        
+        <div className="flex items-center gap-3">
+          {isEmployeeRole && (
+            <RouterNavLink 
+              to="/employee" 
+              className="hidden md:flex items-center gap-2 rounded-full bg-accent-magenta hover:bg-accent-magenta-hover px-5 py-2 text-sm font-medium text-text-dark-primary transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-px focus:outline-none focus:ring-2 focus:ring-accent-magenta focus:ring-offset-2 focus:ring-offset-dark-surface"
+              aria-label="Acceder al panel de empleado"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-text-dark-primary" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clipRule="evenodd" />
+              </svg>
+              Panel
+            </RouterNavLink>
+          )}
+          
+          <RouterNavLink to="/Carrito" className="relative text-text-dark-secondary hover:text-accent-cyan p-1.5">
+            {cart.length > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent-cyan text-xs font-bold text-dark-primary">
+                {cart.length}
+              </span>
+            )}
+            <ShoppingCartIcon className="h-6 w-6 text-text-dark-secondary group-hover:text-accent-cyan" aria-hidden="true" />
+          </RouterNavLink>
+          
+          <ThemeToggler />
+          <Login scrolled={scrolled} isMobileMenuOpen={isMobileMenuOpen} />
         </div>
       </div>
     </header>

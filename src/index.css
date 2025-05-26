@@ -1,44 +1,44 @@
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@400;600&family=Open+Sans:wght@400;600&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --color-primary: #f59e0b;
-  --color-primary-hover: #d97706;
-  --color-primary-dark: #b45309;
-  --color-bg-light: #f5f5f5;
-  --color-bg-dark: #1f2937;
-  --color-text-light: #171717;
-  --color-text-dark: #f3f4f6;
-  
-  font-family: 'Montserrat', Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
+  /* Variables CSS globales si aún son necesarias para estilos fuera de Tailwind.
+     Por ahora, las antiguas variables de color y espaciado se eliminan o comentan,
+     ya que la tematización principal se hará con clases de Tailwind.
+     Si necesitas variables CSS globales, puedes definirlas aquí usando los nuevos tokens.
+     Ejemplo: --global-accent-cyan: #00E0FF;
+  */
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
+  /* Colores primarios anteriores comentados/eliminados */
+  /* --color-primary: #f59e0b; ... etc */
+  
+  /* Espaciados consistentes anteriores comentados/eliminados */
+  /* --space-unit: 1rem; ... etc */
 }
 
 html {
   min-height: 100vh;
   height: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  /* Aplicamos el fondo oscuro y el color de texto primario del tema CyberChic Eatery */
+  /* Estas clases vienen de tailwind.config.cjs */
+  @apply bg-dark-primary text-text-dark-primary;
 }
 
-/* Mejoras para modo oscuro */
+/* Mejoras para modo oscuro (si se mantiene la clase .dark explícita) */
+/* Si el tema por defecto es oscuro, esta sección podría ser para un modo claro si se implementa */
 .dark body {
-  background-color: var(--color-bg-dark);
-  color: var(--color-text-dark);
+  /* Esto podría ser redundante si el body ya es oscuro por defecto,
+     o usarse para una variante aún más oscura si es necesario. */
+  @apply bg-dark-primary text-text-dark-primary; 
 }
 
 html,
@@ -48,32 +48,63 @@ body,
   height: 100%;
 }
 
+/* Sistema tipográfico */
 h1,
 h2,
 h3,
 h4,
 h5,
 h6,
-a,select,label,.fontBebas {
-  font-family: 'Bebas Neue', sans-serif;
+.fontBebas { /* Renombrar .fontBebas o eliminar si no se usa */
+  font-family: 'Playfair Display', serif;
+  letter-spacing: -0.02em;
+  /* El color de los encabezados vendrá de clases de Tailwind o herencia (text-text-dark-primary) */
 }
 
-/* Mejoras para botones y elementos interactivos */
-.btn-primary {
-  @apply bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-700 text-white transition duration-300;
+select, 
+label {
+  font-family: 'Inter', 'Open Sans', sans-serif;
+  letter-spacing: normal;
+  /* El color también por herencia o clases de Tailwind */
 }
 
-/* Mejoras para tarjetas en modo oscuro */
-.card {
-  @apply bg-white dark:bg-neutral-800 rounded-lg shadow-md dark:shadow-amber-900/10 hover:shadow-lg dark:hover:shadow-amber-900/20 transition-all duration-300;
+a {
+  position: relative;
+  transition: color 0.3s ease;
+  @apply text-accent-cyan hover:text-accent-cyan-hover; /* Enlaces con acento cian */
 }
 
-/* Animaciones para elementos en hover */
+/* Efectos de interacción para elementos de la UI */
+button, 
+a.btn, 
+.clickable {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+button:active, 
+a.btn:active, 
+.clickable:active {
+  transform: translateY(1px);
+}
+
+/* Selección de texto */
+::selection {
+  @apply bg-accent-cyan text-dark-primary; /* Selección con acento cian */
+}
+
+.dark ::selection {
+  @apply bg-accent-cyan text-dark-primary; /* Igual para .dark si se mantiene */
+}
+
+/* Estilos de .card eliminados de index.css, se manejarán en el componente EbCard con Tailwind */
+
+/* Efectos de hover */
 .hover-lift {
-  @apply transition-all duration-300 hover:-translate-y-1;
+  transition: transform 0.3s ease;
 }
 
-/* Estilo para enlaces en modo oscuro */
-.dark a:hover {
-  @apply text-amber-400;
+.hover-lift:hover {
+  transform: translateY(-5px);
 }

@@ -19,20 +19,32 @@ export const FloatingCart = () => {
   }, [cart]);
 
   if (!isVisible) return null;
-
   return (
-    <Link
-      to="/Carrito"
-      className="fixed bottom-6 right-6 z-50 flex h-16 w-16 items-center justify-center rounded-full bg-amber-500 text-white shadow-lg transition-all hover:bg-amber-600 hover:scale-110"
-    >
-      <div className="relative">
-        <FontAwesomeIcon icon={faShoppingCart} className="text-2xl" />
+    <div className="fixed bottom-8 right-8 z-40">
+      <Link
+        to="/Carrito"
+        className="group relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-sabroso-500 to-sabroso-600 text-white shadow-xl hover:shadow-sabroso-500/20 transition-all duration-300 hover:scale-105"
+        aria-label="Ver carrito"
+      >
+        <span className="absolute inset-0 rounded-full bg-white opacity-0 transition-opacity duration-300 group-hover:opacity-15"></span>
+        <span className="absolute inset-0 rounded-full border-4 border-white border-opacity-20"></span>
+        
+        <div className="relative flex items-center justify-center">
+          <FontAwesomeIcon icon={faShoppingCart} className="text-2xl transition-transform duration-300 group-hover:scale-110" />
+          
+          {itemCount > 0 && (
+            <div className="absolute -top-3 -right-3 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-xs font-bold shadow-md transition-transform duration-300 group-hover:scale-110 group-hover:bg-red-700">
+              {itemCount}
+            </div>
+          )}
+        </div>
+        
         {itemCount > 0 && (
-          <div className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs font-bold">
-            {itemCount}
-          </div>
+          <span className="absolute -bottom-10 whitespace-nowrap rounded-md bg-neutral-800 px-3 py-1 text-xs font-medium text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+            {itemCount} {itemCount === 1 ? 'producto' : 'productos'}
+          </span>
         )}
-      </div>
-    </Link>
+      </Link>
+    </div>
   );
 }; 

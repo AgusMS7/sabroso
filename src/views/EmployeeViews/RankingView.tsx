@@ -22,20 +22,22 @@ import {
   Title,
 } from 'chart.js';
 import {
-  defineMultiDatasetChart,
-  defineOnlyDatasetChart,
   generatePieChart,
   generatePolarChart,
   generateVerticalBarChart,
 } from '../../Utils/ChartUtils';
-import DatePicker from 'react-datepicker';
+import DatePicker, { registerLocale } from 'react-datepicker';
+import es from 'date-fns/locale/es';
 import 'react-datepicker/dist/react-datepicker.css';
+import '../../components/Formularios/DatePickerStyles.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChartBar, faFaceSadCry, faFileExcel, faTrophy } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faCalendarDays, faChartBar, faDownload, faFaceSadCry, faFileExcel, faSearch, faTrophy } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../components/Botones/Button';
 import { parseDate } from '../../Utils/StringUtils';
-import { Banner } from '../../components/Banner/Banner';
 import { Pie, PolarArea, Line } from 'react-chartjs-2';
+import { Link, useNavigate } from 'react-router-dom';
+
+registerLocale('es', es);
 
 ChartJS.register(
   ArcElement,
@@ -46,273 +48,243 @@ ChartJS.register(
   LinearScale,
   PointElement,
   LineElement,
-  Title,
-  Tooltip,
-  Legend
+  Title
 );
-type ChartDataItem = ChartData<'pie'> | ChartData<'line'> | ChartData<'polarArea'>;
 
 export const RankingView = () => {
+  const navigate = useNavigate();
   const [rankedArticles, setRankedArticles] = useState<RankedManufacturados[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [startDate, setStartDate] = useState<Date | null>(null);
-  const [endDate, setEndDate] = useState<Date | null>(null);
+  const [startDate, setStartDate] = useState<Date | null>(new Date(new Date().setDate(new Date().getDate() - 30)));
+  const [endDate, setEndDate] = useState<Date | null>(new Date());
   const [lineChartData, setLineChartData] = useState<ChartData<'line'> | null>(null);
   const [pieChartData, setPieChartData] = useState<ChartData<'pie'> | null>(null);
   const [polarChartData, setPolarChartData] = useState<ChartData<'polarArea'> | null>(null);
-  const handleChange = (range: [Date, Date]) => {
-    const [startDate, endDate] = range;
-    setStartDate(startDate);
-    setEndDate(endDate);
-  };
+  
   const { getAccessTokenSilently } = useAuth0();
 
+  const handleDateChange = (dates: [Date | null, Date | null]) => {
+    const [start, end] = dates;
+    setStartDate(start);
+    setEndDate(end);
+  };
+
   const getRankedArticles = async () => {
+    if (!startDate || !endDate) {
+      notify('Por favor seleccione un rango de fechas válido', 'warning');
+      return;
+    }
+    if (startDate > endDate) {
+      notify('La fecha de inicio no puede ser posterior a la fecha de fin', 'warning');
+      return;
+    }
+    
     setLoading(true);
+    setRankedArticles(null);
     setPieChartData(null);
     setPolarChartData(null);
     setLineChartData(null);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getRankedProductos(accessToken, [
-          parseDate(startDate!),
-          parseDate(endDate!),
-        ]);
-        console.log(response);
-        setRankedArticles(response);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+    
+    try {
+      const fechaDesde = parseDate(startDate);
+      const fechaHasta = parseDate(endDate);
+      const token = await getAccessTokenSilently({
+        authorizationParams: {
+          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+        },
+        timeoutInSeconds: 10, // Agregar timeout
       });
+      const response = await getRankedProductos([fechaDesde, fechaHasta], token);
 
-    setLoading(false);
+      if (!response || (Array.isArray(response) && response.length === 0)) {
+        notify('No hay datos de ranking disponibles para el período seleccionado', 'info');
+        setRankedArticles([]);
+        return;
+      }
+      if (!Array.isArray(response)) {
+        console.error('Respuesta inesperada del servidor:', response);
+        const errorMessage = (response as any)?.message || 'Error: Formato de respuesta inesperado del servidor.';
+        notify(errorMessage, 'error');
+        setRankedArticles([]);
+        if (typeof errorMessage === 'string' && errorMessage.includes("no existe la columna")){
+            console.warn(`Error de BD detectado: ${errorMessage}. Revisa el backend.`)
+        }
+        return;
+      }
+
+      setRankedArticles(response as RankedManufacturados[]);
+
+      if (response.length > 0) {
+        const validData = response as RankedManufacturados[];
+        generatePieChart({
+          chartData: validData,
+          dataToGraph: ['cantidadVendida'],
+          labelToGraph: 'Cantidad Vendida',
+          charDataSeter: setPieChartData,
+        });
+        generatePolarChart({
+          chartData: validData,
+          dataToGraph: ['totalCosto'],
+          labelToGraph: 'Total Costo',
+          charDataSeter: setPolarChartData,
+        });
+        generateVerticalBarChart({
+          chartData: validData,
+          dataToGraph: ['totalVentas'], 
+          labelToGraph: 'Total Ventas ($)',
+          charDataSeter: setLineChartData,
+        });
+      }
+
+    } catch (error: any) { // Tipar el error
+      if (error.message === 'Timeout') {
+        notify('La solicitud de autenticación tardó demasiado. Inténtalo de nuevo.', 'error');
+      } else {
+        notify('Error al obtener el token de autenticación.', 'error');
+      }
+      console.error('Error en getAccessTokenSilently:', error);
+      const err = error as AxiosError;
+      console.error('Error al obtener el ranking:', err);
+      notify((err.response?.data as any)?.message || err.message || 'Error desconocido al obtener el ranking', 'error');
+      setRankedArticles([]);
+    } finally {
+      setLoading(false);
+    }
   };
+
   const getExcel = async () => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await downloadExcelRankedProductos(accessToken, [
-          parseDate(startDate!),
-          parseDate(endDate!),
-        ]);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
-      });
+    if (!rankedArticles || rankedArticles.length === 0) {
+      notify('No hay datos para exportar. Por favor, consulte un ranking primero.', 'warning');
+      return;
+    }
+    if (!startDate || !endDate) {
+        notify('Fechas no seleccionadas para el nombre del archivo.', 'warning');
+        return;
+    }
+    setLoading(true);
+    try {
+      const fechaDesde = parseDate(startDate);
+      const fechaHasta = parseDate(endDate);
+      const accessToken = await getAccessTokenSilently();
+      await downloadExcelRankedProductos([fechaDesde, fechaHasta], accessToken);
+      notify('Excel descargado correctamente', 'success');
+    } catch (error) {
+      console.error('Error al descargar Excel:', error);
+      notify('Error al descargar el archivo Excel', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const generateGraph = (dataToGraph: string[], labelToGraph: string) => {
-    generatePieChart({
-      chartData: rankedArticles!,
-      charDataSeter: setPieChartData,
-      dataToGraph: dataToGraph,
-      labelToGraph: labelToGraph,
-    });
-    generatePolarChart({
-      chartData: rankedArticles!,
-      charDataSeter: setPolarChartData,
-      dataToGraph: dataToGraph,
-      labelToGraph: labelToGraph,
-    });
-    generateVerticalBarChart({
-      chartData: rankedArticles!,
-      charDataSeter: setLineChartData,
-      dataToGraph: dataToGraph,
-      labelToGraph: labelToGraph,
-    });
-  };
-  useEffect(() => {}, []);
+  useEffect(() => {
+    getRankedArticles();
+  }, []);
+
   return (
-    <div className=" relative flex w-full flex-col gap-5 bg-neutral-100 px-5 pt-5 dark:bg-neutral-800 sm:px-8 md:px-16 ">
-      {loading ? (
-        <Loader
-          texto="Cargando la vista de rankigs..."
-          closeLoading={setLoading}
-          showCloseLoading={true}
-        />
-      ) : (
-        <>
-          <div className="flex w-full flex-col gap-4 ">
-            <h1 className="md:text-star group mr-auto flex gap-3 text-center text-xl dark:text-neutral-100 md:text-2xl xl:text-start xl:text-4xl ">
-              <FontAwesomeIcon
-                icon={faTrophy}
-                className="md:texl-2xl text-xl group-hover:text-amber-400 xl:text-4xl"
-              />
-              Ranking de Productos
+    <div className="bg-dark-primary min-h-screen py-8 px-4 md:px-6 lg:px-8 font-body text-text-dark-primary">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-6 flex justify-start">
+          <Button 
+            type="button"
+            callback={() => navigate('/employee')} 
+            content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" /> Volver al Dashboard</>}
+            className="bg-dark-surface hover:bg-dark-hover text-text-dark-secondary font-medium py-2 px-4 rounded-lg shadow-sm hover:shadow-card-dark transition-all"
+          />
+        </div>
+
+        <header className="mb-8 p-6 bg-dark-surface shadow-card-dark rounded-xl">
+          <div className="flex flex-col sm:flex-row justify-between items-center mb-6">
+            <h1 className="text-3xl md:text-4xl font-display text-accent-cyan flex items-center">
+              <FontAwesomeIcon icon={faTrophy} className="mr-3" />
+              Ranking de Productos CyberChic
             </h1>
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-8 ">
-              <div className="col-span-1 mx-auto flex w-full flex-col gap-5 lg:col-span-2">
-                <h2 className="lg:texl-2xl rounded-md bg-blue-700 p-2 text-center text-lg text-neutral-100 shadow-md md:text-xl">
-                  Selecciona un Periodo de tiempo para generar el rankinng
-                </h2>
-                <DatePicker
-                  selected={startDate}
-                  onChange={handleChange}
-                  startDate={startDate}
-                  placeholderText="Selecciona un Periodo de tiempo"
-                  endDate={endDate}
-                  dateFormat="dd/MM/yyyy"
-                  selectsRange
-                  className="w-full text-center"
-                  maxDate={new Date(Date.now())}
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div className="md:col-span-2">
+              <label htmlFor="date-range-picker" className="block text-sm font-semibold text-text-dark-secondary mb-1.5">
+                Seleccione Rango de Fechas <FontAwesomeIcon icon={faCalendarDays} className="ml-1"/>
+              </label>
+              <DatePicker
+                selectsRange={true}
+                startDate={startDate}
+                endDate={endDate}
+                onChange={handleDateChange}
+                isClearable={true}
+                dateFormat="dd/MM/yyyy"
+                locale="es"
+                placeholderText="Desde - Hasta"
+                className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300 shadow-sm"
+                calendarClassName="cyberchic-datepicker"
+                wrapperClassName="w-full"
+              />
+            </div>
+            <div className="flex flex-col sm:flex-row md:flex-col gap-3 pt-2 md:pt-0 items-stretch md:items-end h-full">
+                <Button 
+                    type="button"
+                    content={<><FontAwesomeIcon icon={faSearch} className="mr-2" /> Consultar</>}
+                    callback={getRankedArticles}
+                    className="w-full sm:w-auto md:w-full bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
+                    disabled={loading}
                 />
-                {endDate && startDate && (
-                  <h2 className="lg:texl-2xl flex flex-col justify-center gap-3 rounded-md bg-green-500 p-2 text-center text-lg text-neutral-100 shadow-md md:text-xl">
-                    Periodo seleccionado
-                    <span>{parseDate(startDate) + ' - ' + parseDate(endDate)}</span>
-                    <Button
-                      type="button"
-                      content={'Confirmar período'}
-                      color="verde"
-                      fullsize={true}
-                      callback={() => {
-                        getRankedArticles();
-                      }}
-                    />
-                    {rankedArticles != null && rankedArticles.length > 0 && (
-                      <Button
-                        type="button"
-                        content={
-                          <>
-                            Descargar excel <FontAwesomeIcon icon={faFileExcel} size="lg" />
-                          </>
-                        }
-                        color="verde"
-                        fullsize={true}
-                        callback={() => {
-                          getExcel();
-                        }}
-                      />
-                    )}
-                  </h2>
-                )}
-              </div>
-              {rankedArticles !== null && rankedArticles.length > 0 ? (
-                <>
-                  <div className="col-span-1 xl:col-span-6 ">
-                    <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-neutral-800">
-                      <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
-                        <div className="inline-block min-w-full py-2 sm:px-6 lg:px-8">
-                          <div className="overflow-hidden">
-                            <table className="min-w-full table-fixed bg-neutral-900 text-left text-sm font-light">
-                              <thead className="font-medium uppercase">
-                                <tr className="border-b-4 border-b-neutral-500 bg-neutral-900  text-white dark:border-b-white">
-                                  <th className="px-6 py-4">Ranking</th>
-                                  <th className="px-6 py-4">Denominación</th>
-                                  <th className="px-6 py-4">Cantidad Vendida</th>
-                                  <th className="px-6 py-4">Costo</th>
-                                  <th className="px-6 py-4">Costo Total</th>
-                                  <th className="px-6 py-4">Precio de Venta</th>
-                                  <th className="px-6 py-4">Utilidad</th>
-                                  <th className="px-6 py-4">Venta Total</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {rankedArticles.map((articulo, index) => (
-                                  <tr
-                                    className="border-b border-b-neutral-200 odd:bg-neutral-100 even:bg-neutral-100 hover:bg-green-300 dark:border-neutral-500 dark:border-b-neutral-400 dark:bg-neutral-500 dark:text-white dark:odd:bg-neutral-600 dark:even:bg-neutral-700 dark:hover:bg-green-700 "
-                                    key={articulo.denominacion}
-                                  >
-                                    <td className="px-6 py-4 font-bold">{index + 1}</td>
-                                    <td className="px-6 py-4">{articulo.denominacion}</td>
-                                    <td className="px-6 py-4">{articulo.cantidadVendida}</td>
-                                    <td className="px-6 py-4 font-bold text-green-600 dark:text-green-300">
-                                      $ {articulo.costo}
-                                    </td>
-                                    <td className="px-6 py-4 font-bold text-blue-600 dark:text-blue-300">
-                                      $ {articulo.costoTotal}
-                                    </td>
-                                    <td className="px-6 py-4 font-bold text-purple-600 dark:text-purple-300">
-                                      $ {articulo.precioVenta}
-                                    </td>
-                                    <td className="px-6 py-4 font-bold text-red-600 dark:text-red-300">
-                                      $ {articulo.utilidadTotal}
-                                    </td>
-                                    <td className="px-6 py-4 font-bold text-indigo-600 dark:text-indigo-300">
-                                      $ {articulo.ventaTotal}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="col-span-1 lg:col-span-8">
-                    <Banner
-                      content={
-                        <div className="flex gap-5">
-                          <Button
-                            callback={() => {
-                              generateGraph(['costoTotal', 'ventaTotal'], 'Costo Total');
-                            }}
-                            color="azul"
-                            content={'Generar graficos en base a costo total'}
-                            type="button"
-                          />
-
-                          <Button
-                            callback={() => {
-                              generateGraph(['utilidadTotal', 'ventaTotal'], 'Utilidad Total');
-                            }}
-                            color="azul"
-                            content={'Generar graficos en base a la utilidad'}
-                            type="button"
-                          />
-
-                          <Button
-                            callback={() => {
-                              generateGraph(['ventaTotal', 'costoTotal'], 'Venta Total');
-                            }}
-                            color="azul"
-                            content={'Generar graficos en base a las ventas'}
-                            type="button"
-                          />
-                        </div>
-                      }
-                      color="blue"
-                      icon={<FontAwesomeIcon icon={faChartBar} size="lg" />}
-                      text="Información lista. Dale al Boton si quieres generar gráficos"
-                    />
-
-                    <div className="grid grid-cols-1 gap-10  text-2xl lg:grid-cols-3">
-                      {pieChartData && (
-                        <div className="flex flex-col items-center rounded-lg p-5 shadow-md dark:bg-neutral-100 ">
-                          <h3>Gráfico de torta</h3>
-                          <Pie data={pieChartData as ChartData<'pie'>} />
-                        </div>
-                      )}
-                      {lineChartData && (
-                        <div className="flex flex-col items-center rounded-lg p-5 shadow-md dark:bg-neutral-100 ">
-                          <h3>Gráfico de Líneas</h3>
-                          <Line data={lineChartData as ChartData<'line'>} />
-                        </div>
-                      )}
-                      {polarChartData && (
-                        <div className="flex flex-col items-center rounded-lg p-5 shadow-md dark:bg-neutral-100  ">
-                          <h3>Gráfico de Área Polar</h3>
-                          <PolarArea data={polarChartData as ChartData<'polarArea'>} />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="col-span-1 xl:col-span-6">
-                  <Banner
-                    color="red"
-                    icon={<FontAwesomeIcon icon={faFaceSadCry} size="lg" />}
-                    text="No hay datos"
-                  />
-                </div>
-              )}
+                <Button 
+                    type="button"
+                    content={<><FontAwesomeIcon icon={faDownload} className="mr-2" /> Descargar Excel</>}
+                    callback={getExcel}
+                    className="w-full sm:w-auto md:w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
+                    disabled={loading || !rankedArticles || rankedArticles.length === 0}
+                />
             </div>
           </div>
-        </>
-      )}
+        </header>
+
+        {loading && <Loader texto="Analizando datos CyberChic... Esto puede tardar unos momentos."/>}
+
+        {!loading && rankedArticles === null && (
+          <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center">
+            <FontAwesomeIcon icon={faChartBar} className="text-5xl text-text-dark-secondary mb-4" />
+            <h2 className="text-2xl font-display text-text-dark-primary mb-2">Consultar Ranking</h2>
+            <p className="text-text-dark-secondary">Seleccione un rango de fechas y presione "Consultar" para ver las estadísticas.</p>
+          </div>
+        )}
+
+        {!loading && rankedArticles && rankedArticles.length === 0 && (
+          <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center">
+            <FontAwesomeIcon icon={faFaceSadCry} className="text-5xl text-accent-magenta mb-4" />
+            <h2 className="text-2xl font-display text-text-dark-primary mb-2">Sin Datos de Ranking</h2>
+            <p className="text-text-dark-secondary">No se encontraron productos vendidos en el período seleccionado.</p>
+          </div>
+        )}
+
+        {!loading && rankedArticles && rankedArticles.length > 0 && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+            {pieChartData && (
+              <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
+                <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Cantidad Vendida</h2>
+                <div className="h-72 md:h-96 mx-auto max-w-md">
+                    <Pie data={pieChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}}}/>
+                </div>
+              </div>
+            )}
+            {polarChartData && (
+              <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
+                <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Costo Total</h2>
+                <div className="h-72 md:h-96 mx-auto max-w-md">
+                    <PolarArea data={polarChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}, scales: { r: { ticks: { color: '#e0e0e0', backdropColor: 'transparent' }, grid: { color: 'rgba(128, 128, 128, 0.2)' } }} }}/>
+                </div>
+              </div>
+            )}
+            {lineChartData && (
+              <div className="lg:col-span-2 bg-dark-surface shadow-card-dark rounded-xl p-6">
+                <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Total de Ventas ($)</h2>
+                <div className="h-80 md:h-96">
+                    <Line data={lineChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#e0e0e0'}}}, scales: { y: { ticks: { color: '#e0e0e0' }, grid: { color: 'rgba(128, 128, 128, 0.2)'}}, x: { ticks: { color: '#e0e0e0'}, grid: { color: 'rgba(128,128,128,0.2)'}}} }} />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
       <ToastAlert />
     </div>
   );

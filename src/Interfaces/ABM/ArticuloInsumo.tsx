@@ -16,4 +16,6 @@ export interface ArticuloInsumo extends Base {
   rubroArticulo?: RubroArticulo | null;
   unidadMedidaNombre?: string | null;
   rubroArticuloNombre?: string | null;
+  fechaAlta?: string | Date;
+  fechaModificacion?: string | Date;
 }

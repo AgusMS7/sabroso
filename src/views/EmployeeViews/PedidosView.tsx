@@ -1,322 +1,278 @@
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faEye, faFaceSadCry, faTruck, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faEye, faListAlt, faBan, faArrowLeft, faFilterCircleXmark, faClipboardQuestion } from '@fortawesome/free-solid-svg-icons';
 import { PedidoPlanilla } from '../../Interfaces/ABM/PedidoPlanilla';
 import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
-import { EstadosSelect, EstadosSelectFiltro, PedidoStatus } from '../../Utils/PlanillaUtils';
-import { backend_url } from '../../Utils/ConstUtils';
+import { PedidoStatus, statusMapping, getStatusStylesForPlanilla, EstadosSelectFiltro } from '../../Utils/PlanillaUtils.tsx';
 import {
   anularPedido,
   getPedidos,
+  cambiarEstadoPedido 
 } from '../../API/Requests/PlanillaRequests/PedidoRequests';
 import { useUser } from '../../context/UserProvider';
-import { employeeRoles } from '../../Utils/Constants/UserRoles';
 import { useAuth0 } from '@auth0/auth0-react';
-import axios, { AxiosError } from 'axios';
-import { Link } from 'react-router-dom';
+import { AxiosError } from 'axios';
+import { Link, useNavigate } from 'react-router-dom';
 import CartConstants from '../../Utils/Constants/CartConstants';
+import { formatearFecha } from '../../Utils/DateUtils';
+import { ConfirmationModal } from '../../components/Modal/ConfirmationModal';
 
-export const PedidosView = () => {
-  const { userRole } = useUser();
+export const PedidosView = () => {  
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [pedidos, setPedidos] = useState<PedidoPlanilla[]>([]);
-  const [estado, setEstado] = useState<PedidoStatus | null>(null);
+  const [filtroEstado, setFiltroEstado] = useState<string>('TODOS');
   const { getAccessTokenSilently } = useAuth0();
 
-  const setDataByRole = async () => {
+  const fetchPedidos = async (estadoQuery?: string | null, attempt = 1) => {
     setIsLoading(true);
     try {
-      const response = await getPedidos(null);
-      let data = response && Array.isArray(response.data) ? response.data : (Array.isArray(response) ? response : []);
-      if (!Array.isArray(data)) data = [];
-      setPedidos(data);
-    } catch (err) {
-      console.error(err);
-      notify('Error al obtener pedidos', 'error');
-      setPedidos([]);
-    }
-    setIsLoading(false);
-  };
-
-  const setEstadoDePedido = async (estado: string | null, id?: number) => {
-    try {
-      await axios.put(backend_url + '/pedidos/cambiar-estado', null, {
-        params: {
-          id: id,
-          estado: estado,
-        }
+      const token = await getAccessTokenSilently({
+        authorizationParams: {
+          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, 
+        },
       });
-      notify('Se cambió el estado', 'info');
-      setDataByRole();
+      const estadoParaAPI = (estadoQuery === 'TODOS' || !estadoQuery) ? null : estadoQuery;
+      console.log(`[fetchPedidos] Attempt ${attempt} para estado: ${estadoParaAPI || 'TODOS'}`);
+      const data: PedidoPlanilla[] = await getPedidos(estadoParaAPI, token);
+      
+      const pedidosOrdenados = data.sort((a: PedidoPlanilla, b: PedidoPlanilla) => 
+        new Date(b.fechaAlta || 0).getTime() - new Date(a.fechaAlta || 0).getTime()
+      );
+      setPedidos(pedidosOrdenados);
+      setIsLoading(false); // Desactivar isLoading aquí tras éxito
+
     } catch (err) {
-      const selectElement = document.getElementById(
-        `selectEstado${id}`
-      ) as HTMLSelectElement;
-      selectElement.selectedIndex = 0;
-      notify('Error al cambiar el estado', 'error');
+      console.error(`[fetchPedidos] Error en intento ${attempt} al obtener pedidos:`, err);
+      const axiosError = err as AxiosError<any>; 
+      
+      if (axiosError.message === 'Timeout' && attempt < 3) {
+        notify(`Timeout obteniendo pedidos (intento ${attempt}). Reintentando...`, 'warning');
+        setTimeout(() => fetchPedidos(estadoQuery, attempt + 1), 2000 * attempt);
+      } else {
+        notify(axiosError.response?.data?.message || `Error al obtener pedidos (intento ${attempt})`, 'error');
+        setPedidos([]); 
+        setIsLoading(false); // Desactivar isLoading aquí en error final
+      }
+    } 
+    // No hay finally para setIsLoading, se maneja en los bloques try/catch
+  };
+
+  const handleCambiarEstado = async (idPedido: number, nuevoEstado: string) => {
+    try {
+      const token = await getAccessTokenSilently({
+        authorizationParams: {
+          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
+        },
+      });
+      await cambiarEstadoPedido(idPedido, nuevoEstado, token);
+      notify('Estado del pedido actualizado correctamente', 'success');
+      fetchPedidos(filtroEstado); 
+    } catch (err) {
+      console.error('Error al cambiar estado del pedido:', err);
+      const axiosError = err as AxiosError<any>; 
+      notify(axiosError.response?.data?.message || 'Error al cambiar el estado', 'error');
     }
   };
 
-  const getFiltered = async (estado: string) => {
-    setIsLoading(true);
+  const handleAnularPedido = async (idPedido: number) => {
     try {
-      const response = await getPedidos(estado);
-      let data = response && Array.isArray(response.data) ? response.data : (Array.isArray(response) ? response : []);
-      if (!Array.isArray(data)) data = [];
-      setPedidos(data);
+      const token = await getAccessTokenSilently({
+        authorizationParams: {
+          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
+        },
+      });
+      await anularPedido(idPedido, token);
+      notify('Pedido anulado correctamente', 'success');
+      fetchPedidos(filtroEstado);
     } catch (err) {
-      const axiosError = err as AxiosError;
-      notify(axiosError.message, 'error');
-      setPedidos([]);
+      const axiosError = err as AxiosError<any>; 
+      notify(axiosError.response?.data?.message || 'Error al anular el pedido', 'error');
     }
-    setIsLoading(false);
   };
   
   useEffect(() => {
-    setDataByRole();
-  }, []);
+    fetchPedidos(filtroEstado);
+  }, [filtroEstado]);
 
-  const resetSelect = () => {
-    setDataByRole();
-    setEstado(null);
-    const selectElement = document.getElementById('selectFiltro') as HTMLSelectElement;
-    selectElement.selectedIndex = 0;
+  const handleFiltroChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setFiltroEstado(e.target.value as string);
   };
 
+  const resetFiltro = () => {
+    setFiltroEstado('TODOS');
+  };
+
+  if (isLoading && pedidos.length === 0) { 
+    return <Loader texto="Cargando pedidos CyberChic..." />;
+  }
+
   return (
-    <div className="relative flex w-full flex-1 flex-col gap-8 bg-gradient-to-br from-neutral-100 via-neutral-200 to-neutral-300 px-2 pt-8 dark:from-neutral-900 dark:via-neutral-800 dark:to-neutral-700 sm:px-8 md:px-16 min-h-screen">
-      {isLoading && (
-        <Loader
-          texto="Cargando los pedidos..."
-          closeLoading={setIsLoading}
-          showCloseLoading={true}
-        />
-      )}
-      <div className="flex flex-col items-center justify-between gap-6 md:flex-row md:gap-0">
-        <h1 className="flex items-center gap-3 text-3xl font-extrabold uppercase text-black dark:text-neutral-50 drop-shadow-md">
-          <FontAwesomeIcon icon={faTruck} />
-          Pedidos
-        </h1>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center">
-          <label className="flex items-center gap-3 text-lg font-semibold dark:text-neutral-100">
-            Filtrar:
-            <div className="relative">
-              <EstadosSelectFiltro
-                pedido={null}
-                callback={(e) => {
-                  getFiltered(e.target.value);
-                  setEstado(e.target.value as PedidoStatus);
-                }}
-                className="appearance-none rounded-lg border-2 border-neutral-300 bg-white px-4 py-2 pr-8 text-base font-bold text-neutral-800 shadow-md transition-all focus:border-blue-500 focus:outline-none dark:bg-neutral-900 dark:text-neutral-100 dark:border-neutral-600 dark:focus:border-blue-400"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-300">
-                ▼
-              </span>
-            </div>
-          </label>
-          <Button
+    <div className="bg-dark-primary min-h-screen py-8 px-4 md:px-6 lg:px-8 font-body">
+      <div className="max-w-full mx-auto">
+        <div className="mb-6 flex justify-start">
+          <Button 
             type="button"
-            content={'Mostrar todos'}
-            color="negro"
-            textSize="text-lg"
-            callback={() => {
-              resetSelect();
-            }}
+            callback={() => navigate('/employee')} 
+            content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" /> Volver al Dashboard</>}
+            className="bg-dark-surface hover:bg-dark-hover text-text-dark-secondary font-medium py-2 px-4 rounded-lg shadow-sm hover:shadow-card-dark transition-all"
           />
         </div>
-      </div>
-      {estado !== null && (
-        <h2 className="flex items-center gap-3 text-xl font-extrabold uppercase text-neutral-900 dark:text-neutral-50">
-          Filtrado por : <span className="text-rose-500">{estado}</span>
-        </h2>
-      )}
-      <ToastAlert />
-      {pedidos.length != 0 ? (
-        <div className="mb-10 flex flex-col gap-y-1 overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-neutral-900 dark:shadow-md dark:shadow-neutral-700">
-          <div className="overflow-x-auto">
-            <div className="inline-block min-w-full align-middle">
-              <div className="overflow-hidden">
-                <table className="min-w-full table-fixed bg-white text-left text-base font-light dark:bg-neutral-900">
-                  <thead className="bg-neutral-200 font-bold uppercase dark:bg-neutral-800">
-                    <tr className="border-b-4 border-b-neutral-400 dark:border-b-neutral-600">
-                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">ID</th>
-                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Total</th>
-                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Estado</th>
-                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Fecha de Alta</th>
-                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Fecha de Modificación</th>
-                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Tipo de Entrega</th>
-                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Medio de Pago</th>
-                      <th className="px-6 py-4 text-center text-neutral-700 dark:text-neutral-50">Pedido Finalizado</th>
-                      <th className="px-6 py-4 text-neutral-700 dark:text-neutral-50">Ver detalle</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pedidos.map((pedido) => (
-                      <tr
-                        className="border-b border-b-neutral-200 odd:bg-neutral-100 even:bg-neutral-50 hover:bg-neutral-200 dark:border-b-neutral-700 dark:odd:bg-neutral-800 dark:even:bg-neutral-900 dark:hover:bg-neutral-700 transition-colors"
-                        key={pedido.id}
-                      >
-                        <td className="px-6 py-4">{pedido.id}</td>
-                        <td className="px-6 py-4">{pedido.total}</td>
-                        <td className="px-6 py-4">
-                          {pedido.estado !== PedidoStatus.COMPLETADO &&
-                          pedido.estado !== PedidoStatus.NOTA_CREDITO &&
-                          pedido.estado !== PedidoStatus.CANCELADO ? (
-                            <div className="flex gap-5">
-                              {userRole !== employeeRoles.CAJERO ? (
-                                <EstadosSelect
-                                  pedido={pedido}
-                                  callback={(e) => {
-                                    setEstadoDePedido(e.target.value, Number(pedido.id));
-                                  }}
-                                />
-                              ) : (
-                                <span className="fontBebas text-xl text-neutral-900 dark:text-neutral-100">
-                                  {pedido.estado}
-                                </span>
-                              )}
-                            </div>
+
+        <header className="mb-8 flex flex-col md:flex-row items-center justify-between gap-4">
+          <h1 className="text-3xl md:text-4xl font-display text-accent-cyan flex items-center">
+            <FontAwesomeIcon icon={faListAlt} className="mr-3" />
+            Planilla de Pedidos CyberChic
+          </h1>
+          <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+            <EstadosSelectFiltro
+                value={filtroEstado}
+                callback={handleFiltroChange}
+            />
+            {filtroEstado !== 'TODOS' && (
+              <Button
+                type="button"
+                title="Quitar Filtro"
+                content={<FontAwesomeIcon icon={faFilterCircleXmark} />}
+                className="bg-dark-surface hover:bg-dark-hover text-accent-magenta p-2.5 rounded-lg shadow-sm transition-colors"
+                callback={resetFiltro}
+              />
+            )}
+          </div>
+        </header>
+
+        {isLoading && pedidos.length > 0 && <Loader texto="Actualizando lista de pedidos..." />} 
+
+        {!isLoading && pedidos.length === 0 && (
+          <div className="bg-dark-surface rounded-xl shadow-card-dark p-10 text-center flex flex-col items-center">
+            <FontAwesomeIcon icon={faClipboardQuestion} className="text-6xl text-text-dark-secondary mb-6" />
+            <h2 className="text-2xl font-display text-text-dark-primary mb-2">
+              {filtroEstado === 'TODOS' ? 'No hay pedidos registrados' : `No hay pedidos con estado: ${statusMapping[filtroEstado as PedidoStatus]?.label || filtroEstado}`}
+            </h2>
+            <p className="text-text-dark-secondary max-w-md">
+              {filtroEstado === 'TODOS' 
+                ? 'Cuando se registre un nuevo pedido, aparecerá aquí.' 
+                : 'Intenta con otro filtro o revisa más tarde.'}
+            </p>
+            {filtroEstado !== 'TODOS' && (
+                <Button
+                type="button"
+                content='Mostrar Todos los Pedidos'
+                className="mt-6 bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-2.5 px-5 rounded-lg shadow-md"
+                callback={resetFiltro}
+                />
+            )}
+          </div>
+        )}
+
+        {!isLoading && pedidos.length > 0 && (
+          <div className="bg-dark-surface rounded-xl shadow-card-dark overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm text-left">
+                <thead className="bg-dark-hover">
+                  <tr>
+                    {['ID', 'Total', 'Estado', 'Fecha Alta', 'Últ. Modif.', 'Envío', 'Pago', 'Acciones'].map(header => (
+                        <th key={header} scope="col" className="px-5 py-3 text-xs font-semibold text-text-dark-secondary uppercase tracking-wider whitespace-nowrap">
+                            {header}
+                        </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-dark-subtle">
+                  {pedidos.map((pedido: PedidoPlanilla) => {
+                    const estiloEstado = getStatusStylesForPlanilla(pedido.estado as PedidoStatus);
+                    const esModificable = ![PedidoStatus.COMPLETADO, PedidoStatus.NOTA_CREDITO, PedidoStatus.CANCELADO].includes(pedido.estado as PedidoStatus);
+
+                    return (
+                      <tr key={pedido.id} className="hover:bg-dark-hover/70 transition-colors duration-150">
+                        <td className="px-5 py-4 whitespace-nowrap font-bold text-accent-cyan">
+                            <Link to={`/employee/pedidos/${pedido.id}`} className="hover:underline">
+                                #{pedido.id}
+                            </Link>
+                        </td>
+                        <td className="px-5 py-4 whitespace-nowrap text-emerald-400 font-semibold">
+                          ${Number(pedido.total || 0).toFixed(2)}
+                        </td>
+                        <td className="px-5 py-4 whitespace-nowrap min-w-[200px]">
+                          {esModificable ? (
+                            <select 
+                                value={pedido.estado || ''}
+                                onChange={(e) => handleCambiarEstado(Number(pedido.id), e.target.value as string)}
+                                className={`w-full appearance-none rounded-md py-1.5 pl-3 pr-8 text-xs font-semibold shadow-sm 
+                                            focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-dark-surface focus:ring-accent-cyan 
+                                            transition-colors duration-200 
+                                            ${estiloEstado.bgColor} ${estiloEstado.textColor} border ${estiloEstado.borderColor}`}
+                            >
+                                <option value={pedido.estado || ''} hidden>{statusMapping[pedido.estado as PedidoStatus]?.label || pedido.estado}</option>
+                                
+                                {statusMapping[pedido.estado as PedidoStatus]?.transiciones?.map(estadoTransicion => (
+                                    <option key={estadoTransicion} value={estadoTransicion}>
+                                        {statusMapping[estadoTransicion]?.label}
+                                    </option>
+                                ))}
+                                {!statusMapping[pedido.estado as PedidoStatus]?.transiciones?.length && Object.entries(statusMapping)
+                                  .filter(([key, val]) => val.esInicial || key === pedido.estado)
+                                  .map(([key, statusMeta])=> (
+                                    key !== pedido.estado && <option key={key} value={key}>{statusMeta.label}</option>
+                                  ))
+                                }
+                            </select>
                           ) : (
-                            <h2 className="flex gap-3 py-2 pr-8 text-xl font-bold">
-                              {pedido.estado === PedidoStatus.COMPLETADO ? (
-                                <FontAwesomeIcon icon={faCheck} size="lg" />
-                              ) : (
-                                <FontAwesomeIcon icon={faXmark} size="lg" />
-                              )}
-                              {pedido.estado}
-                            </h2>
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${estiloEstado.bgColor} ${estiloEstado.textColor}`}>
+                              <FontAwesomeIcon icon={estiloEstado.icon} className="mr-1.5" />
+                              {estiloEstado.label}
+                            </span>
                           )}
                         </td>
-
-                        <td className="px-6 py-4">{pedido.fechaAlta}</td>
-                        <td className="px-6 py-4">{pedido.fechaModificacion}</td>
-                        <td
-                          className={`px-6 py-4 ${
-                            pedido.tipoEnvio === CartConstants.DELIVERY
-                              ? 'text-rose-500'
-                              : 'text-amber-500'
-                          } font-semibold `}
-                        >
-                          {pedido.tipoEnvio}
+                        <td className="px-5 py-4 whitespace-nowrap text-text-dark-secondary">{formatearFecha(pedido.fechaAlta)}</td>
+                        <td className="px-5 py-4 whitespace-nowrap text-text-dark-secondary">{formatearFecha(pedido.fechaModificacion)}</td>
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold 
+                            ${pedido.tipoEnvio === CartConstants.DELIVERY ? 'bg-sky-500/20 text-sky-400' : 'bg-purple-500/20 text-purple-400'}
+                          `}>
+                            {pedido.tipoEnvio === CartConstants.DELIVERY ? 'Delivery' : 'Retiro'}
+                          </span>
                         </td>
-                        <td
-                          className={`px-6 py-4 ${
-                            pedido.formaPago === 'EFECTIVO' ? 'text-green-500' : 'text-blue-500'
-                          } font-semibold `}
-                        >
-                          {pedido.formaPago}
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold 
+                            ${pedido.formaPago === CartConstants.EFECTIVO ? 'bg-emerald-500/20 text-emerald-400' : 'bg-cyan-500/20 text-cyan-400'}
+                          `}>
+                            {pedido.formaPago}
+                          </span>
                         </td>
-                        <td className="px-6 py-4">
-                          <div className="m-0 flex h-full items-center justify-center gap-16 p-0">
-                            {userRole === employeeRoles.DELIVERY && (
-                              <>
-                                <Button
-                                  type="button"
-                                  color="verde"
-                                  content={
-                                    <p className="flex gap-3">
-                                      Confirmar finalizado
-                                      <FontAwesomeIcon icon={faXmark} size="lg" />
-                                    </p>
-                                  }
-                                  callback={() => {
-                                    setEstadoDePedido(PedidoStatus.COMPLETADO, Number(pedido.id));
-                                  }}
-                                />
-                              </>
-                            )}
-                            {[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO].includes(
-                              userRole
-                            ) && (
-                              <>
-                                {pedido.estado !== PedidoStatus.COMPLETADO &&
-                                pedido.estado !== PedidoStatus.NOTA_CREDITO &&
-                                pedido.estado !== PedidoStatus.CANCELADO ? (
-                                  <>
-                                    <Button
-                                      type="button"
-                                      color="verde"
-                                      content={
-                                        <p className="flex gap-3">
-                                          Confirmar finalizado
-                                          <FontAwesomeIcon icon={faXmark} size="lg" />
-                                        </p>
-                                      }
-                                      callback={() => {
-                                        setEstadoDePedido(PedidoStatus.COMPLETADO, Number(pedido.id));
-                                      }}
-                                    />
-                                    <Button
-                                      type="button"
-                                      color="rojo"
-                                      content={
-                                        <p className="flex gap-3">
-                                          Anular pedido
-                                          <FontAwesomeIcon icon={faXmark} size="lg" />
-                                        </p>
-                                      }
-                                      callback={() => {
-                                        getAccessTokenSilently()
-                                          .then(async () => {
-                                            anularPedido(Number(pedido.id));
-                                          })
-                                          .catch((err) => {
-                                            const error = err as AxiosError;
-                                            notify(error.message, 'error');
-                                          });
-                                      }}
-                                    />
-                                  </>
-                                ) : (
-                                  <h5 className="text- flex gap-3 md:text-xl">
-                                    Pedido {pedido.estado}
-                                    {pedido.estado === PedidoStatus.COMPLETADO ? (
-                                      <FontAwesomeIcon icon={faCheck} size="lg" />
-                                    ) : (
-                                      <FontAwesomeIcon icon={faXmark} size="lg" />
-                                    )}
-                                  </h5>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <Link
-                            to={`/employee/Planilla/Pedidos/${pedido.id}`}
-                            className="flex justify-center"
-                          >
-                            <Button
-                              color="verde"
-                              type="button"
-                              content={
-                                <FontAwesomeIcon
-                                  icon={faEye}
-                                  size="sm"
-                                  style={{ color: '#ffffff' }}
-                                />
-                              }
+                        <td className="px-5 py-4 whitespace-nowrap text-center space-x-2">
+                          <Link to={`/employee/pedidos/${pedido.id}`} title="Ver Detalle">
+                            <Button 
+                                type="button"
+                                content={<FontAwesomeIcon icon={faEye} />} 
+                                className="text-accent-cyan hover:text-accent-cyan-hover p-2 rounded-md transition-colors"
                             />
                           </Link>
+                          {esModificable && (
+                            <ConfirmationModal
+                                triggerButtonContent={<FontAwesomeIcon icon={faBan} />}
+                                triggerButtonClassName="text-accent-magenta hover:text-accent-magenta-hover p-2 rounded-md transition-colors"
+                                callback={() => handleAnularPedido(Number(pedido.id))}
+                                contentText="Confirmar Anulación de Pedido"
+                                confirmationText="Sí, Anular Pedido"
+                                aditionalInfo={`Estás a punto de anular el pedido #${pedido.id}. Esta acción no se puede deshacer.`}
+                                confirmButtonClassName="bg-accent-magenta hover:bg-accent-magenta-hover text-white"
+                                cancelButtonClassName="bg-dark-input hover:bg-dark-hover text-text-dark-secondary"
+                            />
+                          )}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    )}
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
-        </div>
-      ) : (
-        <h2
-          className="my-6 rounded-md bg-rose-700 p-2 text-center font-semibold text-zinc-100
-    shadow-lg"
-        >
-          <FontAwesomeIcon icon={faFaceSadCry} size="lg" /> Lo siento! No hay información disponible
-        </h2>
-      )}
+        )}
+      </div>
+      <ToastAlert />
     </div>
   );
 };

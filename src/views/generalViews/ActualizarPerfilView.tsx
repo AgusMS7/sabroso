@@ -35,7 +35,12 @@ const ActualizarPerfilView: React.FC = () => {
         let token: string | undefined = undefined;
         if (isAuthenticated) {
           try {
-            token = await getAccessTokenSilently();
+            token = await getAccessTokenSilently({
+              authorizationParams: {
+                // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+              },
+              timeoutInSeconds: 10, // Agregar timeout
+            });
           } catch (tokenErr) {
             console.error('Error al obtener token:', tokenErr);
           }
@@ -150,9 +155,19 @@ const ActualizarPerfilView: React.FC = () => {
       let token: string | undefined = undefined;
       if (isAuthenticated) {
         try {
-          token = await getAccessTokenSilently();
-        } catch (tokenErr) {
-          console.error('Error al obtener token:', tokenErr);
+          token = await getAccessTokenSilently({
+            authorizationParams: {
+              // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+            },
+            timeoutInSeconds: 10, // Agregar timeout
+          });
+        } catch (error: any) {
+          if (error.message === 'Timeout') {
+            notify('La solicitud de autenticación tardó demasiado. Inténtalo de nuevo.', 'error');
+          } else {
+            notify('Error al obtener el token de autenticación.', 'error');
+          }
+          console.error('Error en getAccessTokenSilently:', error);
         }
       }
         // Preparar datos para actualizar

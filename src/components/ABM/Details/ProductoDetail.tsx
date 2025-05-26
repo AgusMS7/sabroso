@@ -8,54 +8,50 @@ import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProdu
 import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
-import { Loader } from '../../Loader/Loader';
+import { MoonLoader } from 'react-spinners';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faArrowLeft, faBurger, faListAlt, faClock } from '@fortawesome/free-solid-svg-icons';
 
 export const ProductoDetail = () => {
   const { id } = useParams();
   const [producto, setProducto] = useState<ArticuloManufacturado>(base_product);
   const [detalles, setDetalles] = useState<DetalleProducto[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const getProductoData = async () => {
     if (!id) {
       notify("ID de producto no encontrado", "error");
+      setIsLoading(false);
       return;
     }
     
-    setLoading(true);
-    console.log("Cargando detalles del producto con ID:", id);
-    
+    setIsLoading(true);
     try {
-      // Obtener información del producto
       const productoData = await getOne({
-        id: id, // Pasamos el ID directamente sin convertir a número
+        id: id,
         endpoint: 'articulos-manufacturados',
       });
-      
-      console.log("Datos del producto:", productoData);
       setProducto(productoData);
       
-      // Obtener los detalles (ingredientes) del producto
-      try {
-        const detallesData = await getDetalles({ id });
-        console.log("Detalles del producto:", detallesData);
-        setDetalles(detallesData);
-      } catch (err) {
-        console.error("Error al obtener detalles:", err);
-        setDetalles([]);
+      if (productoData && productoData.id) {
+        try {
+          const detallesData = await getDetalles({ id: String(productoData.id) });
+          setDetalles(detallesData);
+        } catch (err) {
+          console.error("Error al obtener detalles:", err);
+          setDetalles([]); 
+        }
       }
-      
     } catch (err) {
-      console.error("Error al cargar datos del producto:", err);
       const error = err as AxiosError;
-      
       if (error.response?.status === 404) {
         notify("El producto solicitado no existe", "error");
       } else {
-        notify(`Error: ${error.message}`, "error");
+        notify(`Error al cargar datos del producto: ${error.message}`, "error");
       }
+      setProducto(base_product); 
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
@@ -63,97 +59,111 @@ export const ProductoDetail = () => {
     getProductoData();
   }, [id]);
 
-  return (
-    <div className="flex w-full px-5 lg:px-0">
-      {loading ? (
-        <Loader texto="Cargando datos del producto" closeLoading={setLoading} />
-      ) : (
-        <div
-          className="mx-auto my-10 w-full max-w-4xl rounded-lg border-b-4 border-l-4 border-neutral-300 bg-neutral-100 p-5 py-3 px-4 text-xl shadow-lg 
-         dark:border-b-neutral-500 dark:border-l-neutral-500 dark:bg-neutral-700 md:text-2xl lg:py-8"
-        >
-          <div className="mb-6 w-full lg:mb-0 lg:py-6 lg:pr-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="title-font text-sm tracking-widest text-neutral-500 dark:text-neutral-100">
-                  ARTÍCULO MANUFACTURADO
-                </h1>
-                <h2 className="title-font mb-4 text-3xl font-medium text-amber-500 dark:text-white">
-                  {producto.denominacion}
-                </h2>
-              </div>
-              <Link to={`/employee/ABM/Productos`} className="shadow-md">
-                <Button content="Volver" color="amarillo" type="button" />
-              </Link>{' '}
-            </div>
+  if (isLoading) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary">
+        <MoonLoader size={60} color="#00E0FF" />
+        <p className="mt-4 text-text-dark-primary text-lg">Cargando detalles del producto...</p>
+      </div>
+    );
+  }
 
-            <div className="flex flex-col gap-3 border-t border-neutral-200 py-2 dark:border-t-neutral-500">
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">ID</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
-                  {producto.id}
-                </span>
-              </p>
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">DESCRIPCIÓN</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
-                  {producto.descripcion}
-                </span>
-              </p>
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">PRECIO DE VENTA</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">$ {producto.precioVenta}</span>
-              </p>
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">TIEMPO ESTIMADO EN COCINA</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
-                  {producto.tiempoEstimadoCocina} MINUTOS
-                </span>
-              </p>
-              <div className="flex flex-col gap-3">
-                <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                  <span className="text-neutral-500 dark:text-neutral-100">INSUMOS DISPONIBLES</span>
-                </p>
-                <div className="flex flex-col gap-3">
-                  {detalles.map((detalle: DetalleProducto, index) => (
-                    <div key={index} className="flex items-center justify-between gap-3">
-                      <div className="flex flex-col">
-                        <p className="text-lg font-bold dark:text-neutral-100">{detalle.articuloInsumo?.denominacion || detalle.denominacion}</p>
-                        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                          Cantidad: {detalle.cantidad} {detalle.articuloInsumo?.unidadMedida?.abreviatura || detalle.unidadMedida?.abreviatura || ''}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                  {detalles.length === 0 && (
-                    <p className="text-center text-neutral-500 dark:text-neutral-400">
-                      No hay ingredientes registrados para este producto
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
+  if (!producto || !producto.id) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary p-8 text-center">
+        <FontAwesomeIcon icon={faBurger} className="text-6xl text-accent-magenta mb-6" />
+        <h2 className="text-2xl font-display text-text-dark-primary mb-3">Producto no Encontrado</h2>
+        <p className="text-text-dark-secondary mb-6">No pudimos encontrar los detalles para el producto solicitado.</p>
+        <Link to={`/employee/ABM/Productos`}>
+          <Button 
+            content={<span><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver a Productos</span>} 
+            type="button" 
+            className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md transition-colors"
+          />
+        </Link>
+      </div>
+    );
+  }
+  
+  const infoItems = [
+    { label: 'ID', value: producto.id },
+    { label: 'Descripción', value: producto.descripcion || 'Sin descripción' },
+    { label: 'Precio de Venta', value: `$${producto.precioVenta?.toFixed(2) || 'N/A'}`, className: 'text-accent-magenta font-bold' },
+    { label: 'Tiempo Estimado Cocina', value: producto.tiempoEstimadoCocina ? `${producto.tiempoEstimadoCocina} min` : 'N/A',
+      icon: faClock
+    },
+    { label: 'Categoría', value: producto.categoria?.denominacion || producto.categoriaNombre || 'N/A' },
+    { label: 'Fecha de Alta', value: producto.fechaAlta ? new Date(producto.fechaAlta).toLocaleDateString() : 'N/A' },
+    { label: 'Fecha de Modificación', value: producto.fechaModificacion ? new Date(producto.fechaModificacion).toLocaleDateString() : 'N/A' },
+    { label: 'Fecha de Baja', value: producto.fechaBaja ? new Date(producto.fechaBaja).toLocaleDateString() : 'Activo',
+      className: producto.fechaBaja ? 'text-accent-magenta' : 'text-green-400'
+    }
+  ];
+
+  return (
+    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+      <div className="max-w-4xl mx-auto bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
+        <div className="flex flex-col sm:flex-row items-start justify-between mb-6 pb-6 border-b border-border-dark-subtle">
+          <div>
+            <h3 className="text-sm font-semibold tracking-wider text-accent-cyan uppercase mb-1">Detalle de Producto</h3>
+            <h1 className="text-3xl lg:text-4xl font-display font-bold text-text-dark-primary break-words">
+              {producto.denominacion}
+            </h1>
           </div>
-          {producto.urlImagen && (
-            <div className="w-full">
+          <Link to={`/employee/ABM/Productos`} className="mt-4 sm:mt-0 self-start sm:self-center">
+            <Button 
+              content={<span><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver</span>} 
+              type="button" 
+              className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm whitespace-nowrap"
+            />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6 mb-8">
+          <div>
+            {producto.urlImagen && (
               <img
-                src={
-                  producto.urlImagen && 
-                  typeof producto.urlImagen === 'string' && 
-                  producto.urlImagen.includes('placeholder.com')
-                    ? '/placeholder-food.jpg'
-                    : producto.urlImagen.toString()
-                }
-                alt={producto.denominacion || 'Producto'}
-                className="mx-auto mt-4 h-72 w-full rounded-md border-4 border-amber-400 object-cover object-center dark:border-neutral-400"
-                onError={(e) => {
-                  e.currentTarget.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2NjYyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgZmlsbD0iIzMzMyI+SW1hZ2VuIG5vIGRpc3BvbmlibGU8L3RleHQ+PC9zdmc+';
-                }}
+                src="/burga.jpg"
+                alt={producto.denominacion?.toString() || 'Imagen del Producto'}
+                className="w-full max-h-[450px] object-contain rounded-lg border border-border-dark-subtle bg-dark-primary p-2 shadow-md"
+                onError={(e) => (e.currentTarget.src = '/burga.jpg')} 
               />
-            </div>
+            )}
+          </div>
+          <div className="flex flex-col gap-y-1">
+            {infoItems.map(item => (
+              <div key={item.label} className="py-2.5 border-b border-border-dark-subtle last:border-b-0">
+                <p className="text-xs font-medium text-text-dark-secondary uppercase tracking-wider flex items-center">
+                  {item.icon && <FontAwesomeIcon icon={item.icon} className="mr-2 text-accent-cyan/80" />} 
+                  {item.label}
+                </p>
+                <p className={`text-lg text-text-dark-primary ${item.className || ''}`}>{String(item.value)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="border-t border-border-dark-subtle pt-8">
+          <h2 className="text-xl font-display font-semibold text-text-dark-primary mb-4 flex items-center">
+            <FontAwesomeIcon icon={faListAlt} className="mr-3 text-accent-magenta" />
+            Ingredientes CyberChic
+          </h2>
+          {detalles && detalles.length > 0 ? (
+            <ul className="space-y-3">
+              {detalles.map((detalle, index) => (
+                <li key={detalle.idArticuloInsumo || `detalle-${index}`} className="flex justify-between items-center p-3 bg-dark-primary rounded-md border border-border-dark-subtle hover:shadow-lg transition-shadow">
+                  <span className="text-text-dark-primary">{detalle.articuloInsumo?.denominacion || detalle.denominacion}</span>
+                  <span className="text-sm text-accent-cyan font-medium">
+                    {detalle.cantidad} {detalle.articuloInsumo?.unidadMedida?.abreviatura || detalle.unidadMedida?.abreviatura || ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-center text-text-dark-secondary py-4">No hay ingredientes registrados para este producto.</p>
           )}
         </div>
-      )}
+      </div>
       <ToastAlert />
     </div>
   );

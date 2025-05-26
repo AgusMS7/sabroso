@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Banner } from '../../components/Banner/Banner';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faFaceDizzy, faWarning } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faFaceDizzy, faWarning, faCheckCircle, faTimesCircle, faHourglassHalf } from '@fortawesome/free-solid-svg-icons';
 import { useEffect, useState } from 'react';
 import axios, { AxiosError } from 'axios';
 import { backend_url } from '../../Utils/ConstUtils';
@@ -11,6 +11,7 @@ import { useCart } from '../../context/CarritoProvider';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { delayedRedirect } from '../../Utils/NavigationUtils';
 import { useAuth0 } from '@auth0/auth0-react';
+import { Button } from '../../components/Botones/Button';
 
 export const PostPagoView = () => {
   const navigate = useNavigate();
@@ -83,7 +84,12 @@ export const PostPagoView = () => {
       // Mostrar estructura final del pedido
       console.log('Enviando pedido al servidor (estructura final):', JSON.stringify(pedido, null, 2));
       
-      const accessToken = await getAccessTokenSilently();
+      const accessToken = await getAccessTokenSilently({
+        authorizationParams: {
+          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+        },
+        timeoutInSeconds: 10, // Agregar timeout
+      });
       const response = await axios.post(`${backend_url}/pedidos/alta`, pedido, {
         headers: {
           Authorization: 'Bearer ' + accessToken,
@@ -128,43 +134,50 @@ export const PostPagoView = () => {
       
       {loading ? (
         <Banner
-          color="amber"
-          icon={<FontAwesomeIcon icon={faWarning} size="lg" />}
+          icon={<FontAwesomeIcon icon={faWarning} size="lg" className="text-yellow-400"/>}
           text="Procesando tu pedido. Por favor espera..."
+          className="bg-yellow-500/10 border border-yellow-500/30 text-yellow-300"
+          textClassName="text-xl font-display"
         />
       ) : error ? (
         error === 'Debes seleccionar un domicilio para la entrega' ? (
-          <div className="bg-white dark:bg-neutral-800 rounded-lg shadow-lg p-6 max-w-2xl mx-auto">
-            <div className="flex items-center text-rose-600 dark:text-rose-400 mb-4">
+          <div className="bg-dark-surface rounded-lg shadow-card-dark p-6 max-w-2xl mx-auto">
+            <div className="flex items-center text-accent-magenta mb-4">
               <FontAwesomeIcon icon={faFaceDizzy} size="lg" className="mr-3" />
-              <h2 className="text-xl font-bold">Error: {error}</h2>
+              <h2 className="text-xl font-display text-text-dark-primary">Error: {error}</h2>
             </div>
-            <p className="mb-6 text-neutral-700 dark:text-neutral-300">
+            <p className="mb-6 text-text-dark-secondary">
               Para completar tu pedido con entrega a domicilio, es necesario seleccionar una dirección de entrega. Por favor, vuelve al carrito para seleccionar o añadir un domicilio.
             </p>
             <div className="flex justify-center">
-              <button
-                onClick={() => navigate('/carrito')}
-                className="bg-amber-500 hover:bg-amber-600 text-white py-3 px-6 rounded-lg shadow-md transition-all transform hover:scale-105 focus:outline-none"
-              >
-                Volver al carrito
-              </button>
+              <Button
+                type="button"
+                callback={() => navigate('/carrito')}
+                content="Volver al Carrito"
+                className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-3 px-6 rounded-lg shadow-md transition-all"
+              />
             </div>
           </div>
         ) : (
           <Banner
-            color="rose"
-            icon={<FontAwesomeIcon icon={faFaceDizzy} size="lg" />}
+            icon={<FontAwesomeIcon icon={faTimesCircle} size="lg" className="text-red-400" />}
             text={`Error: ${error}. Serás redirigido en ${timer} segundos`}
-            homeButton={true}
+            className="bg-red-500/10 border border-red-500/30 text-red-300"
+            textClassName="text-xl font-display"
+            buttonClassName="bg-red-500 hover:bg-red-600 text-dark-primary"
+            homeButton
+            onHomeClick={() => navigate('/')}
           />
         )
       ) : (
-        <Banner
-          color="green"
-          icon={<FontAwesomeIcon icon={faCheck} size="lg" />}
-          text={`¡Pedido realizado con éxito! Recuerda abonar al recibirlo. Serás redirigido en ${timer} segundos`}
-          homeButton={true}
+        <Banner 
+          icon={<FontAwesomeIcon icon={faCheckCircle} className="text-green-400" />}
+          text="¡Pedido Confirmado con Éxito!"
+          className="bg-green-500/10 border border-green-500/30 text-green-300"
+          textClassName="text-2xl font-display"
+          buttonClassName="bg-green-500 hover:bg-green-600 text-dark-primary"
+          homeButton
+          onHomeClick={() => navigate('/')}
         />
       )}
     </div>

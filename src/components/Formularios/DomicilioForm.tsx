@@ -1,26 +1,27 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { throttle } from 'lodash';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faHome, faInfoCircle, faUser } from '@fortawesome/free-solid-svg-icons';
+import { faHome, faInfoCircle, faUser, faSpinner, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 import { Domicilio } from '../../Interfaces/ClientSide/Domicilio';
 import { base_domicilio } from '../../Interfaces/ABM/InterfaceDelivery';
 import { handleChange, handleCheckboxChange } from '../../Utils/FormUtils';
 import { Button } from '../Botones/Button';
 import { notify } from '../../components/Toast/ToastAlert';
 import { 
-  postDomicilioWithClienteId, 
-  getClienteId, 
   extractErrorMessage,
-  crearUsuarioDomicilioCliente
 } from '../../API/Requests/DomicilioRequests/DomicilioRequests';
 import { THROTTLE_DELAY_SAVE_UPDATE, throttleConfig } from '../../API/Requests/BaseRequests';
+import { useAuth0 } from '@auth0/auth0-react';
+import axios from 'axios';
+import { backend_url } from '../../Utils/ConstUtils';
 
 interface DomicilioFormProps {
   onSuccess?: (domicilioId?: number, clienteId?: string) => void;
   onError?: (error: Error) => void;
   className?: string;
-  clienteId?: string; // ID de cliente opcional, si no se proporciona se obtendrá automáticamente
-  usarFlujoCompleto?: boolean; // Nueva prop para indicar si usar el flujo completo
+  clienteId?: string;
+  usarFlujoCompleto?: boolean;
+  onCancel?: () => void;
 }
 
 export const DomicilioForm = ({ 
@@ -28,15 +29,16 @@ export const DomicilioForm = ({
   onError, 
   className = '', 
   clienteId: propClienteId,
-  usarFlujoCompleto = true // Por defecto usar el flujo completo
+  usarFlujoCompleto = true,
+  onCancel
 }: DomicilioFormProps) => {
+  const { user, getAccessTokenSilently } = useAuth0();
   const [domicilio, setDomicilio] = useState<Domicilio>(base_domicilio);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [clienteIdState, setClienteIdState] = useState<string | null>(propClienteId || null);
+  const [clienteIdState, setClienteIdState] = useState<string | undefined>(propClienteId);
   const [isLoadingClienteId, setIsLoadingClienteId] = useState(!propClienteId && !usarFlujoCompleto);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
   
-  // Datos de cliente para el flujo completo
   const [datosCliente, setDatosCliente] = useState({
     nombre: '',
     apellido: '',
@@ -45,33 +47,54 @@ export const DomicilioForm = ({
     fechaNacimiento: ''
   });
 
-  // Si no se proporciona clienteId y no estamos usando el flujo completo, intentamos obtener uno
   useEffect(() => {
     if (propClienteId || usarFlujoCompleto) {
-      setClienteIdState(propClienteId || null);
+      setClienteIdState(propClienteId || undefined);
+      setIsLoadingClienteId(false);
       return;
     }
 
-    const obtenerCliente = async () => {
+    const obtenerClienteAuto = async () => {
+      if (!user?.sub) {
+        setErrorDetail('Usuario no autenticado. No se puede obtener el cliente.');
+        setIsLoadingClienteId(false);
+        return;
+      }
       try {
         setIsLoadingClienteId(true);
         setErrorDetail(null);
-        const id = await getClienteId();
-        console.log('Se obtuvo clienteId automáticamente:', id);
-        setClienteIdState(id);
-      } catch (error) {
-        console.error('Error al obtener clienteId automático:', error);
-        setErrorDetail(error instanceof Error ? error.message : 'Error desconocido');
-        if (onError && error instanceof Error) {
-          onError(error);
+        const accessToken = await getAccessTokenSilently({
+          authorizationParams: {
+            // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+          },
+          timeoutInSeconds: 10, // Agregar timeout
+        });
+        const response = await axios.get(`${backend_url}/clientes/auth/${user.sub}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (response.data && response.data.id) {
+          console.log('Se obtuvo clienteId automáticamente:', response.data.id);
+          setClienteIdState(response.data.id);
+        } else {
+          console.warn('No se encontró un cliente existente para este usuario. Se procederá a crear uno si es necesario.');
         }
+      } catch (error: any) { // Tipar el error
+        if (error.message === 'Timeout') {
+          notify('La solicitud de autenticación tardó demasiado. Inténtalo de nuevo.', 'error');
+        } else {
+          notify('Error al obtener el token de autenticación.', 'error');
+        }
+        console.error('Error en getAccessTokenSilently:', error);
+        const errorMsg = extractErrorMessage(error);
+        setErrorDetail(`Error obteniendo cliente: ${errorMsg}`);
+        if (onError && error instanceof Error) onError(error);
       } finally {
         setIsLoadingClienteId(false);
       }
     };
 
-    obtenerCliente();
-  }, [propClienteId, onError, usarFlujoCompleto]);
+    obtenerClienteAuto();
+  }, [propClienteId, usarFlujoCompleto, user?.sub, getAccessTokenSilently, onError]);
 
   const handleClienteChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -89,58 +112,66 @@ export const DomicilioForm = ({
     setErrorDetail(null);
     
     try {
-      // Verificar datos requeridos
-      if (!datosCliente.nombre || !datosCliente.apellido || !datosCliente.telefono) {
-        throw new Error('Por favor complete todos los campos obligatorios del cliente');
+      if (!datosCliente.nombre || !datosCliente.apellido || !datosCliente.telefono || !datosCliente.email) {
+        throw new Error('Por favor complete Nombre, Apellido, Teléfono y Email del cliente.');
       }
-      
       if (!domicilio.calle || !domicilio.numero || !domicilio.localidad || !domicilio.codigoPostal) {
-        throw new Error('Por favor complete todos los campos obligatorios del domicilio');
+        throw new Error('Por favor complete Calle, Número, Localidad y Código Postal del domicilio.');
+      }
+
+      const accessToken = await getAccessTokenSilently({
+        authorizationParams: {
+          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+        },
+        timeoutInSeconds: 10, // Agregar timeout
+      });
+      const payload = {
+        cliente: {
+            nombre: datosCliente.nombre,
+            apellido: datosCliente.apellido,
+            telefono: datosCliente.telefono,
+            email: datosCliente.email,
+            fechaNacimiento: datosCliente.fechaNacimiento || undefined,
+            auth0Id: user?.sub
+        },
+        domicilio: {
+            calle: domicilio.calle || '',
+            numero: parseInt(String(domicilio.numero), 10),
+            codigoPostal: domicilio.codigoPostal || '',
+            localidad: domicilio.localidad || '',
+            numeroDpto: domicilio.esDepartamento && domicilio.numeroDpto ? parseInt(String(domicilio.numeroDpto), 10) : undefined,
+            pisoDpto: domicilio.esDepartamento && domicilio.pisoDpto ? parseInt(String(domicilio.pisoDpto), 10) : undefined,
+            esDepartamento: domicilio.esDepartamento || false,
+        }
+      };
+
+      if (isNaN(payload.domicilio.numero)) throw new Error('El Número del domicilio debe ser un valor numérico.');
+      if (payload.domicilio.esDepartamento) {
+        if (payload.domicilio.pisoDpto && isNaN(payload.domicilio.pisoDpto)) throw new Error('El Piso (Dpto) debe ser un valor numérico.');
+        if (payload.domicilio.numeroDpto && isNaN(payload.domicilio.numeroDpto)) throw new Error('El Número (Dpto) debe ser un valor numérico.');
       }
       
-      const resultado = await crearUsuarioDomicilioCliente({
-        nombre: datosCliente.nombre,
-        apellido: datosCliente.apellido,
-        telefono: datosCliente.telefono,
-        email: datosCliente.email,
-        fechaNacimiento: datosCliente.fechaNacimiento,
-        calle: domicilio.calle || '',
-        numero: parseInt(domicilio.numero || "0", 10),
-        codigoPostal: domicilio.codigoPostal || '',
-        localidad: domicilio.localidad || '',
-        numeroDpto: domicilio.esDepartamento ? parseInt(domicilio.numeroDpto || "0", 10) : undefined,
-        pisoDpto: domicilio.esDepartamento ? parseInt(domicilio.pisoDpto || "0", 10) : undefined
+      const response = await axios.post(`${backend_url}/clientes/domicilio-completo`, payload, {
+        headers: { Authorization: `Bearer ${accessToken}` }
       });
       
-      console.log('Flujo completo ejecutado con éxito:', resultado);
+      console.log('Flujo completo ejecutado con éxito:', response.data);
       notify('Cliente y domicilio registrados correctamente', 'success');
       
-      // Resetear formularios
       setDomicilio(base_domicilio);
-      setDatosCliente({
-        nombre: '',
-        apellido: '',
-        telefono: '',
-        email: '',
-        fechaNacimiento: ''
-      });
+      setDatosCliente({ nombre: '', apellido: '', telefono: '', email: '', fechaNacimiento: '' });
       
-      // Llamar callback de éxito si existe
       if (onSuccess) {
-        const domicilioId = parseInt(resultado.domicilioId, 10) || undefined;
-        onSuccess(domicilioId, resultado.clienteId);
+        const newClienteId = response.data?.cliente?.id || response.data?.clienteId;
+        const newDomicilioId = response.data?.domicilio?.id || response.data?.domicilioId;
+        onSuccess(newDomicilioId ? Number(newDomicilioId) : undefined, newClienteId);
       }
     } catch (error) {
       console.error('Error en el flujo completo de registro:', error);
-      
-      // Extraer mensaje de error más legible
       const errorMsg = extractErrorMessage(error);
       setErrorDetail(errorMsg);
-      
       notify('Error al registrar: ' + errorMsg, 'error');
-      if (onError && error instanceof Error) {
-        onError(error);
-      }
+      if (onError && error instanceof Error) onError(error);
     } finally {
       setIsSubmitting(false);
     }
@@ -148,46 +179,58 @@ export const DomicilioForm = ({
 
   const handleSubmitDomicilio = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isSubmitting || !clienteIdState) return;
+    if (isSubmitting || !clienteIdState) {
+      if(!clienteIdState) setErrorDetail("No se pudo determinar el ID del cliente para asociar el domicilio.");
+      return;
+    }
     
     setIsSubmitting(true);
     setErrorDetail(null);
     
     try {
-      console.log('Usando clienteId:', clienteIdState);
-      
-      // Enviar petición para crear domicilio con clienteId
-      const response = await postDomicilioWithClienteId({
-        calle: domicilio.calle,
-        numero: parseInt(domicilio.numero || "0", 10),
-        codigoPostal: domicilio.codigoPostal,
-        localidad: domicilio.localidad,
-        numeroDpto: domicilio.esDepartamento ? parseInt(domicilio.numeroDpto || "0", 10) : undefined,
-        pisoDpto: domicilio.esDepartamento ? parseInt(domicilio.pisoDpto || "0", 10) : undefined,
+      if (!domicilio.calle || !domicilio.numero || !domicilio.localidad || !domicilio.codigoPostal) {
+        throw new Error('Por favor complete Calle, Número, Localidad y Código Postal del domicilio.');
+      }
+      const accessToken = await getAccessTokenSilently({
+        authorizationParams: {
+          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+        },
+        timeoutInSeconds: 10, // Agregar timeout
+      });
+      const payload = {
+        calle: domicilio.calle || '',
+        numero: parseInt(String(domicilio.numero), 10),
+        codigoPostal: domicilio.codigoPostal || '',
+        localidad: domicilio.localidad || '',
+        numeroDpto: domicilio.esDepartamento && domicilio.numeroDpto ? parseInt(String(domicilio.numeroDpto), 10) : undefined,
+        pisoDpto: domicilio.esDepartamento && domicilio.pisoDpto ? parseInt(String(domicilio.pisoDpto), 10) : undefined,
+        esDepartamento: domicilio.esDepartamento || false,
         clienteId: clienteIdState
+      };
+
+      if (isNaN(payload.numero)) throw new Error('El Número del domicilio debe ser un valor numérico.');
+      if (payload.esDepartamento) {
+        if (payload.pisoDpto && isNaN(payload.pisoDpto)) throw new Error('El Piso (Dpto) debe ser un valor numérico.');
+        if (payload.numeroDpto && isNaN(payload.numeroDpto)) throw new Error('El Número (Dpto) debe ser un valor numérico.');
+      }
+
+      const response = await axios.post(`${backend_url}/domicilios`, payload, { 
+          headers: { Authorization: `Bearer ${accessToken}` }
       });
       
       notify('Domicilio registrado correctamente', 'success');
-      
-      // Resetear formulario
       setDomicilio(base_domicilio);
       
-      // Llamar callback de éxito si existe
       if (onSuccess) {
-        const domicilioId = response.data?.id || null;
-        onSuccess(domicilioId);
+        const domicilioId = response.data?.id ? Number(response.data.id) : undefined;
+        onSuccess(domicilioId, clienteIdState);
       }
     } catch (error) {
       console.error('Error al registrar domicilio:', error);
-      
-      // Extraer mensaje de error más legible
       const errorMsg = extractErrorMessage(error);
       setErrorDetail(errorMsg);
-      
       notify('Error al registrar domicilio: ' + errorMsg, 'error');
-      if (onError && error instanceof Error) {
-        onError(error);
-      }
+      if (onError && error instanceof Error) onError(error);
     } finally {
       setIsSubmitting(false);
     }
@@ -195,404 +238,269 @@ export const DomicilioForm = ({
 
   const handleSubmit = usarFlujoCompleto ? handleSubmitFlujoCompleto : handleSubmitDomicilio;
 
-  const submitDomicilioThrottled = throttle(
-    handleSubmit,
-    THROTTLE_DELAY_SAVE_UPDATE,
-    throttleConfig
-  );
+  const submitThrottled = throttle(handleSubmit, THROTTLE_DELAY_SAVE_UPDATE, throttleConfig);
 
-  const handleTestDirectApi = async () => {
-    if (!clienteIdState && !usarFlujoCompleto) return;
-    
-    try {
-      setIsSubmitting(true);
-      setErrorDetail(null);
-      
-      if (usarFlujoCompleto) {
-        // Probar flujo completo
-        const testResult = await crearUsuarioDomicilioCliente({
-          nombre: "Usuario Test",
-          apellido: "Prueba",
-          telefono: "123456789",
-          email: `test${Date.now()}@ejemplo.com`,
-          calle: "Calle Test",
-          numero: 123,
-          codigoPostal: "5500",
-          localidad: "Test City"
-        });
-        
-        console.log('Respuesta de prueba directa (flujo completo):', testResult);
-        notify('Prueba exitosa (flujo completo)', 'success');
-      } else {
-        // Probar solo la creación de domicilio
-        const testData = {
-          calle: "Calle Test",
-          numero: 123,
-          codigoPostal: "5500",
-          localidad: "Test City",
-          clienteId: clienteIdState!
-        };
-        
-        console.log('Probando API directamente con:', testData);
-        const response = await postDomicilioWithClienteId(testData);
-        console.log('Respuesta de prueba directa:', response);
-        notify('Prueba exitosa', 'success');
-      }
-    } catch (error) {
-      console.error('Error en prueba directa:', error);
-      
-      // Extraer mensaje de error más legible
-      const errorMsg = extractErrorMessage(error);
-      setErrorDetail(errorMsg);
-      
-      notify('Error en prueba directa: ' + errorMsg, 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const formTitle = usarFlujoCompleto ? "Registro Completo CyberChic" : "Agregar Nuevo Domicilio";
+  const formSubtitle = usarFlujoCompleto 
+    ? "Ingresa tus datos y el domicilio para una experiencia futurista."
+    : "Completa los datos de tu nuevo punto de entrega.";
 
-  if (isLoadingClienteId) {
+  if (isLoadingClienteId && !usarFlujoCompleto) {
     return (
-      <div className={`bg-neutral-100 p-6 text-center dark:bg-neutral-800 ${className}`}>
-        <p className="text-xl">Preparando formulario...</p>
-      </div>
-    );
-  }
-
-  if (!clienteIdState && !usarFlujoCompleto) {
-    return (
-      <div className={`bg-neutral-100 p-6 text-center dark:bg-neutral-800 ${className}`}>
-        <p className="text-red-500">No se pudo obtener un ID de cliente válido.</p>
-        {errorDetail && (
-          <div className="mt-2 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-            <p className="font-bold">Detalle del error:</p>
-            <p>{errorDetail}</p>
-          </div>
-        )}
-        <button 
-          onClick={() => window.location.reload()} 
-          className="mt-4 rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600"
-        >
-          Reintentar
-        </button>
+      <div className={`bg-dark-surface rounded-xl shadow-card-dark p-8 ${className} flex flex-col items-center justify-center min-h-[300px]`}>
+        <FontAwesomeIcon icon={faSpinner} className="animate-spin text-accent-cyan text-4xl mb-4" />
+        <p className="text-text-dark-secondary">Verificando información del cliente...</p>
       </div>
     );
   }
 
   return (
-    <div className={`bg-neutral-100 p-6 dark:bg-neutral-800 ${className}`}>
-      <div className="mx-auto">
-        <div className="flex items-center gap-1 py-3 text-neutral-800 dark:text-zinc-100">
-          <FontAwesomeIcon icon={faHome} size="lg" />
-          <h2 className="m-0 self-end p-0 text-2xl">Registro {usarFlujoCompleto ? "de cliente y domicilio" : "de domicilio"}</h2>
-          
-          {/* Botón para probar API directamente */}
-          <button
-            onClick={handleTestDirectApi}
-            className="ml-2 rounded bg-gray-800 px-2 py-1 text-xs text-white hover:bg-gray-700"
-            title="Probar API directamente"
-            disabled={isSubmitting}
-          >
-            Test API
-          </button>
-          
-          {/* Mostrar ClienteID actual si no estamos en flujo completo */}
-          {!usarFlujoCompleto && clienteIdState && (
-            <div className="ml-auto text-xs">
-              <span className="text-gray-500">ClienteID:</span>
-              <span className="ml-1 font-mono text-gray-700" title={clienteIdState}>
-                {clienteIdState ? `${clienteIdState.substring(0, 8)}...` : 'N/A'}
-              </span>
-            </div>
-          )}
-        </div>
-
+    <div className={`bg-dark-surface rounded-xl shadow-card-dark ${className}`}>
+      <div className="bg-dark-primary/50 p-6 rounded-t-xl border-b border-border-dark-subtle">
+        <h2 className="text-2xl font-display text-accent-cyan flex items-center">
+          <FontAwesomeIcon icon={usarFlujoCompleto ? faUser : faHome} className="mr-3 text-xl" /> 
+          {formTitle}
+        </h2>
+        <p className="text-sm text-text-dark-secondary ml-9">{formSubtitle}</p>
+      </div>
+      
+      <form onSubmit={submitThrottled} className="p-6 space-y-6">
         {errorDetail && (
-          <div className="mb-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-            <div className="flex items-start">
-              <FontAwesomeIcon icon={faInfoCircle} className="mt-1 mr-2" />
-              <div>
-                <p className="font-bold">Error al procesar la solicitud:</p>
-                <p>{errorDetail}</p>
-              </div>
+          <div className="bg-accent-magenta/10 border-l-4 border-accent-magenta p-4 rounded-md flex items-start">
+            <FontAwesomeIcon icon={faExclamationTriangle} className="text-accent-magenta mr-3 mt-1 text-xl" />
+            <div>
+                <h4 className="font-semibold text-accent-magenta">Error en la Operación</h4>
+                <p className="text-accent-magenta/90 text-sm">{errorDetail}</p>
             </div>
           </div>
         )}
 
-        <form className="w-full max-w-lg" onSubmit={(e) => submitDomicilioThrottled(e)}>
-          {/* Sección de datos del cliente (solo para flujo completo) */}
-          {usarFlujoCompleto && (
-            <>
-              <div className="mb-4 flex items-center">
-                <FontAwesomeIcon icon={faUser} className="mr-2" />
-                <h3 className="text-xl font-bold">Datos del cliente</h3>
+        {usarFlujoCompleto && (
+          <section className="space-y-6 p-5 rounded-lg border border-border-dark-subtle bg-dark-primary/20">
+            <h3 className="text-xl font-display text-accent-magenta flex items-center mb-5">
+              <FontAwesomeIcon icon={faUser} className="mr-2" />
+              Datos del Cliente
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="nombre">
+                  Nombre <span className="text-accent-magenta">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="nombre"
+                  name="nombre"
+                  value={datosCliente.nombre}
+                  onChange={handleClienteChange}
+                  className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+                  required
+                  placeholder='Ej: Alex'
+                />
               </div>
-              
-              <div className="-mx-3 mb-6 flex flex-wrap">
-                <div className="mb-6 w-full px-3 md:mb-0 md:w-1/2">
-                  <label
-                    className="mb-2 block text-lg font-bold uppercase tracking-wide text-neutral-700"
-                    htmlFor="nombre"
-                  >
-                    Nombre *
-                  </label>
-                  <input
-                    className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                    type="text"
-                    id="nombre"
-                    name="nombre"
-                    placeholder="Tu nombre..."
-                    required
-                    value={datosCliente.nombre}
-                    onChange={handleClienteChange}
-                    disabled={isSubmitting}
-                  />
-                </div>
-                <div className="w-full px-3 md:w-1/2">
-                  <label
-                    className="mb-2 block text-lg font-bold uppercase tracking-wide text-neutral-700"
-                    htmlFor="apellido"
-                  >
-                    Apellido *
-                  </label>
-                  <input
-                    className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                    type="text"
-                    id="apellido"
-                    name="apellido"
-                    placeholder="Tu apellido..."
-                    required
-                    value={datosCliente.apellido}
-                    onChange={handleClienteChange}
-                    disabled={isSubmitting}
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="apellido">
+                  Apellido <span className="text-accent-magenta">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="apellido"
+                  name="apellido"
+                  value={datosCliente.apellido}
+                  onChange={handleClienteChange}
+                  className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+                  required
+                  placeholder='Ej: Ryder'
+                />
               </div>
-              
-              <div className="-mx-3 mb-6 flex flex-wrap">
-                <div className="mb-6 w-full px-3 md:mb-0 md:w-1/2">
-                  <label
-                    className="mb-2 block text-lg font-bold uppercase tracking-wide text-neutral-700"
-                    htmlFor="telefono"
-                  >
-                    Teléfono *
-                  </label>
-                  <input
-                    className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                    type="text"
-                    id="telefono"
-                    name="telefono"
-                    placeholder="Tu teléfono..."
-                    required
-                    value={datosCliente.telefono}
-                    onChange={handleClienteChange}
-                    disabled={isSubmitting}
-                  />
-                </div>
-                <div className="w-full px-3 md:w-1/2">
-                  <label
-                    className="mb-2 block text-lg font-bold uppercase tracking-wide text-neutral-700"
-                    htmlFor="email"
-                  >
-                    Email
-                  </label>
-                  <input
-                    className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="telefono">
+                Teléfono <span className="text-accent-magenta">*</span>
+              </label>
+              <input
+                type="tel"
+                id="telefono"
+                name="telefono"
+                value={datosCliente.telefono}
+                onChange={handleClienteChange}
+                className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+                required
+                placeholder='Ej: 261-555-CYBR'
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="email">
+                    Email <span className="text-accent-magenta">*</span>
+                    </label>
+                    <input
                     type="email"
                     id="email"
                     name="email"
-                    placeholder="tu@email.com"
                     value={datosCliente.email}
                     onChange={handleClienteChange}
-                    disabled={isSubmitting}
-                  />
+                    className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+                    required
+                    placeholder='ej: alex.ryder@mail.com'
+                    />
                 </div>
-              </div>
-              
-              <div className="-mx-3 mb-6 flex flex-wrap">
-                <div className="w-full px-3">
-                  <label
-                    className="mb-2 block text-lg font-bold uppercase tracking-wide text-neutral-700"
-                    htmlFor="fechaNacimiento"
-                  >
+                <div>
+                    <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="fechaNacimiento">
                     Fecha de Nacimiento
-                  </label>
-                  <input
-                    className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
+                    </label>
+                    <input
                     type="date"
                     id="fechaNacimiento"
                     name="fechaNacimiento"
                     value={datosCliente.fechaNacimiento}
                     onChange={handleClienteChange}
-                    disabled={isSubmitting}
+                    className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300 appearance-none"
+                    />
+                </div>
+            </div>
+          </section>
+        )}
+
+        <section className={`space-y-6 ${usarFlujoCompleto ? 'pt-6 mt-6 border-t border-border-dark-subtle' : ''}`}>
+            {usarFlujoCompleto && (
+                 <h3 className="text-xl font-display text-accent-cyan flex items-center mb-1">
+                    <FontAwesomeIcon icon={faHome} className="mr-2" />
+                    Datos del Domicilio
+                </h3>
+            )}
+          <div>
+            <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="calle-dom">
+              Calle <span className="text-accent-magenta">*</span>
+            </label>
+            <input
+              type="text"
+              id="calle-dom"
+              name="calle"
+              value={domicilio.calle || ''}
+              onChange={(e) => handleChange(e, domicilio, setDomicilio)}
+              className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+              required
+              placeholder='Ej: Av. Cyberpunk'
+            />
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="numero-dom">
+                Número <span className="text-accent-magenta">*</span>
+              </label>
+              <input
+                type="text" 
+                id="numero-dom"
+                name="numero"
+                value={domicilio.numero || ''}
+                onChange={(e) => handleChange(e, domicilio, setDomicilio)}
+                className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+                required
+                placeholder='Ej: 2077'
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="codigoPostal-dom">
+                Código Postal <span className="text-accent-magenta">*</span>
+              </label>
+              <input
+                type="text"
+                id="codigoPostal-dom"
+                name="codigoPostal"
+                value={domicilio.codigoPostal || ''}
+                onChange={(e) => handleChange(e, domicilio, setDomicilio)}
+                className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+                required
+                placeholder='Ej: N1GHT C1TY'
+              />
+            </div>
+          </div>
+          
+          <div>
+            <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="localidad-dom">
+              Localidad <span className="text-accent-magenta">*</span>
+            </label>
+            <input
+              type="text"
+              id="localidad-dom"
+              name="localidad"
+              value={domicilio.localidad || ''}
+              onChange={(e) => handleChange(e, domicilio, setDomicilio)}
+              className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+              required
+              placeholder='Ej: Distrito Watson'
+            />
+          </div>
+          
+          <div className="pt-2">
+            <div className="flex items-center mb-3">
+              <input
+                type="checkbox"
+                id="esDepartamento-dom"
+                name="esDepartamento"
+                checked={domicilio.esDepartamento || false}
+                onChange={(e) => handleCheckboxChange(e, domicilio, setDomicilio)}
+                className="h-4 w-4 rounded border-border-dark-text-input bg-dark-input text-accent-cyan focus:ring-accent-cyan focus:ring-offset-dark-surface transition-colors duration-300"
+              />
+              <label htmlFor="esDepartamento-dom" className="ml-2 text-sm font-semibold text-text-dark-secondary">
+                Es departamento / Unidad funcional
+              </label>
+            </div>
+            
+            {domicilio.esDepartamento && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pl-6 border-l-2 border-accent-cyan/30 ml-1 py-4 space-y-0">
+                <div>
+                  <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="pisoDpto-dom">
+                    Piso
+                  </label>
+                  <input
+                    type="text"
+                    id="pisoDpto-dom"
+                    name="pisoDpto"
+                    value={domicilio.pisoDpto || ''}
+                    onChange={(e) => handleChange(e, domicilio, setDomicilio)}
+                    className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+                    placeholder='Ej: 77'
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-text-dark-secondary mb-1.5" htmlFor="numeroDpto-dom">
+                    Número Depto / Unidad
+                  </label>
+                  <input
+                    type="text"
+                    id="numeroDpto-dom"
+                    name="numeroDpto"
+                    value={domicilio.numeroDpto || ''}
+                    onChange={(e) => handleChange(e, domicilio, setDomicilio)}
+                    className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
+                    placeholder='Ej: BLCK-01'
                   />
                 </div>
               </div>
-              
-              <div className="mb-4 flex items-center">
-                <FontAwesomeIcon icon={faHome} className="mr-2" />
-                <h3 className="text-xl font-bold">Datos del domicilio</h3>
-              </div>
-            </>
+            )}
+          </div>
+        </section>
+
+        <div className="flex flex-col sm:flex-row justify-end gap-4 pt-6 border-t border-border-dark-subtle">
+          {onCancel && (
+              <Button
+                type="button"
+                callback={onCancel}
+                content="Cancelar"
+                className="bg-dark-primary hover:bg-dark-primary/70 text-text-dark-secondary font-medium py-2.5 px-6 rounded-lg transition-colors w-full sm:w-auto order-2 sm:order-1"
+                disabled={isSubmitting}
+              />
           )}
-
-          {/* Sección de datos del domicilio (para ambos flujos) */}
-          <div className="-mx-3 mb-6 flex flex-wrap">
-            <div className="mb-6 w-full px-3 md:mb-0 md:w-1/2">
-              <label
-                className="mb-2 block text-xl font-bold uppercase tracking-wide text-neutral-700 lg:text-2xl"
-                htmlFor="calle"
-              >
-                Calle *
-              </label>
-              <input
-                className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                type="text"
-                id="calle"
-                placeholder="Calle..."
-                required
-                aria-errormessage="Debe ingresar el nombre de la calle."
-                name="calle"
-                onChange={(e) => handleChange(e, domicilio, setDomicilio)}
-                value={domicilio.calle || ''}
-                disabled={isSubmitting}
-              />
-            </div>
-            <div className="w-full px-3 md:w-1/2">
-              <label
-                className="mb-2 block text-xl font-bold uppercase tracking-wide text-neutral-700 lg:text-2xl"
-                htmlFor="numero"
-              >
-                Número *
-              </label>
-              <input
-                className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                id="numero"
-                type="text"
-                placeholder="123..."
-                required
-                aria-errormessage="Debe ingresar el numero de la calle."
-                name="numero"
-                onChange={(e) => handleChange(e, domicilio, setDomicilio)}
-                value={domicilio.numero || ''}
-                disabled={isSubmitting}
-              />
-            </div>
-          </div>
-          <div className="-mx-3 mb-2 flex flex-wrap">
-            <div className="mb-6 w-full px-3 md:mb-0 md:w-1/2">
-              <label
-                className="mb-2 block text-xl font-bold uppercase tracking-wide text-neutral-700 lg:text-2xl"
-                htmlFor="localidad"
-              >
-                Localidad *
-              </label>
-              <input
-                className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                id="localidad"
-                type="text"
-                placeholder="4ta sección..."
-                required
-                aria-errormessage="Debe ingresar la localidad."
-                name="localidad"
-                onChange={(e) => handleChange(e, domicilio, setDomicilio)}
-                value={domicilio.localidad || ''}
-                disabled={isSubmitting}
-              />
-            </div>
-            <div className="mb-6 w-full px-3 md:mb-0 md:w-1/2">
-              <label
-                className="mb-2 block text-xl font-bold uppercase tracking-wide text-neutral-700 lg:text-2xl"
-                htmlFor="codigoPostal"
-              >
-                Código Postal *
-              </label>
-              <input
-                className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                id="codigoPostal"
-                type="text"
-                required
-                aria-errormessage="Debe ingresar el código postal."
-                placeholder="5500..."
-                name="codigoPostal"
-                onChange={(e) => handleChange(e, domicilio, setDomicilio)}
-                value={domicilio.codigoPostal || ''}
-                disabled={isSubmitting}
-              />
-            </div>
-          </div>
-          <div className="my-6 flex flex-wrap items-center gap-3">
-            <label
-              className="block text-xl font-bold uppercase tracking-wide text-neutral-700 lg:text-2xl"
-              htmlFor="esDepartamento"
-            >
-              Departamento
-            </label>
-            <input
-              id="esDepartamento"
-              type="checkbox"
-              name="esDepartamento"
-              className="border-neutral-300 bg-neutral-100 text-amber-400 focus:ring-amber-500 dark:border-neutral-600 dark:bg-neutral-700"
-              onChange={(e) => handleCheckboxChange(e, domicilio, setDomicilio)}
-              checked={domicilio.esDepartamento || false}
-              disabled={isSubmitting}
-            />
-          </div>
-
-          <div
-            className={`-mx-3 mb-6 flex flex-wrap ${
-              domicilio.esDepartamento ? 'visible' : 'hidden'
-            }`}
-          >
-            <div className="mb-6 w-full px-3 md:mb-0 md:w-1/2">
-              <label
-                className="mb-2 block text-xl font-bold uppercase tracking-wide text-neutral-700 lg:text-2xl"
-                htmlFor="numeroDpto"
-              >
-                Número Departamento
-              </label>
-              <input
-                className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                type="text"
-                id="numeroDpto"
-                placeholder="Departamento 1..."
-                aria-errormessage="Debe ingresar el departamento."
-                name="numeroDpto"
-                onChange={(e) => handleChange(e, domicilio, setDomicilio)}
-                value={domicilio.numeroDpto || ''}
-                disabled={isSubmitting}
-              />
-            </div>
-            <div className="w-full px-3 md:w-1/2">
-              <label
-                className="mb-2 block text-xl font-bold uppercase tracking-wide text-neutral-700 lg:text-2xl"
-                htmlFor="pisoDpto"
-              >
-                Piso
-              </label>
-              <input
-                className="block w-full appearance-none rounded border border-neutral-200 bg-neutral-200 py-3 px-4 leading-tight text-neutral-700 focus:border-neutral-500 focus:bg-neutral-100 focus:outline-none"
-                id="pisoDpto"
-                type="text"
-                placeholder="Primer piso..."
-                aria-errormessage="Debe ingresar el piso."
-                name="pisoDpto"
-                onChange={(e) => handleChange(e, domicilio, setDomicilio)}
-                value={domicilio.pisoDpto || ''}
-                disabled={isSubmitting}
-              />
-            </div>
-          </div>
-          <div className="my-6 flex flex-wrap items-center gap-3">
-            <Button 
-              type="submit" 
-              color="negro" 
-              fullsize={true} 
-              content={isSubmitting ? "Procesando..." : (usarFlujoCompleto ? "Registrar cliente y domicilio" : "Agregar domicilio")}
-            />
-          </div>
-        </form>
-      </div>
+          <Button
+            type="submit"
+            content={isSubmitting ? <><FontAwesomeIcon icon={faSpinner} className="animate-spin mr-2" /> Procesando Solicitud...</> : (usarFlujoCompleto ? "Registrar Cliente y Domicilio" : "Guardar Domicilio")}
+            className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-2.5 px-6 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out w-full sm:w-auto order-1 sm:order-2"
+            disabled={isSubmitting || (isLoadingClienteId && !usarFlujoCompleto)}
+          />
+        </div>
+      </form>
     </div>
   );
 }; 

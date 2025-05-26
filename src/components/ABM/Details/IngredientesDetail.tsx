@@ -6,106 +6,118 @@ import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { ArticuloInsumo } from '../../../Interfaces/ABM/ArticuloInsumo';
-import { Loader } from '../../Loader/Loader';
-import { useAuth0 } from '@auth0/auth0-react';
+import { MoonLoader } from 'react-spinners';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faArrowLeft, faBoxOpen } from '@fortawesome/free-solid-svg-icons';
 
 export const IngredientesDetail = () => {
   const { id } = useParams();
   const [insumo, setInsumo] = useState<ArticuloInsumo>(base_ingredient);
-  const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const { getAccessTokenSilently } = useAuth0();
   const getRegisterData = async () => {
-    setLoading(true);
+    setIsLoading(true);
     try {
-      // Obtener datos sin token
       const response = await getOne({
-        id: id, // Usando el ID directamente como string
+        id: id,
         endpoint: 'articulos-insumo'
       });
       setInsumo(response);
     } catch (err) {
       const axiosErr = err as AxiosError;
-      notify('Ocurrió un error: ' + axiosErr.response?.status, 'error');
+      notify('Ocurrió un error: ' + (axiosErr.response?.status || axiosErr.message), 'error');
+    } finally {
+      setIsLoading(false);
     }
-    setLoading(false);
   };
   
   useEffect(() => {
-    getRegisterData();
-  }, []);
+    if (id) {
+      getRegisterData();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary">
+        <MoonLoader size={60} color="#00E0FF" />
+        <p className="mt-4 text-text-dark-primary text-lg">Cargando detalles del insumo...</p>
+      </div>
+    );
+  }
+
+  if (!insumo || !insumo.id) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary p-8 text-center">
+        <FontAwesomeIcon icon={faBoxOpen} className="text-6xl text-accent-magenta mb-6" />
+        <h2 className="text-2xl font-display text-text-dark-primary mb-3">Insumo no Encontrado</h2>
+        <p className="text-text-dark-secondary mb-6">No pudimos encontrar los detalles para el insumo solicitado.</p>
+        <Link to={`/employee/ABM/Ingredientes`}>
+          <Button 
+            content={<span><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver a Insumos</span>} 
+            type="button" 
+            className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md transition-colors"
+          />
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex w-full px-5 lg:px-0">
-      {loading ? (
-        <Loader texto="Cargando registros" closeLoading={setLoading} />
-      ) : (
-        <div
-          className="mx-auto my-10  w-full max-w-4xl rounded-lg border-b-4 border-l-4 border-neutral-300 bg-neutral-100 p-5 py-3 px-4 text-xl shadow-lg 
-dark:border-b-neutral-500 dark:border-l-neutral-500 dark:bg-neutral-700 md:text-2xl lg:py-8"
-        >
-          <div className="mb-6 w-full  lg:mb-0 lg:py-6 lg:pr-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="title-font text-sm tracking-widest text-neutral-500 dark:text-neutral-200">
-                  Artículo Insumo
-                </h1>
-                <h2 className="title-font mb-4 text-3xl font-medium text-amber-500 dark:text-white">
-                  {insumo.denominacion}
-                </h2>
-              </div>
-              <Link to={`/employee/ABM/Ingredientes`} className="shadow-md">
-                <Button content="Volver" color="amarillo" type="button" />
-              </Link>{' '}
-            </div>
-
-            <div className="flex flex-col gap-3 border-t border-neutral-200 py-2 dark:border-t-neutral-500">
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">ID</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">{insumo.id}</span>
-              </p>
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">Stock Actual</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
-                  {insumo.stockActual} {insumo.unidadMedida?.abreviatura}
-                </span>
-              </p>
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">Stock Mínimo</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
-                  {insumo.stockMinimo} {insumo.unidadMedida?.abreviatura}
-                </span>
-              </p>
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">Unidad de Medida</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
-                  {insumo.unidadMedida?.denominacion}
-                </span>
-              </p>
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">Rubro del Artículo</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
-                  {insumo.rubroArticulo?.denominacion}
-                </span>
-              </p>
-              <p className="fontBebas flex w-full justify-between border-b-2 border-b-neutral-200 dark:border-b-neutral-500">
-                <span className="text-neutral-500 dark:text-neutral-100">Precio de compra</span>
-                <span className="ml-auto text-neutral-900 dark:text-neutral-300">
-                  {insumo.precioCompra}
-                </span>
-              </p>
-              <p className="flex w-full justify-center">
-                <img
-                  src={insumo.urlImagen?.toString()}
-                  alt={insumo.denominacion?.toString()}
-                  className="max-h-96 max-w-md rounded-lg  object-cover "
-                />
-              </p>
-            </div>
+    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+      <div className="max-w-3xl mx-auto bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
+        <div className="flex flex-col sm:flex-row items-start justify-between mb-6 pb-6 border-b border-border-dark-subtle">
+          <div>
+            <h3 className="text-sm font-semibold tracking-wider text-accent-cyan uppercase mb-1">Detalle de Insumo</h3>
+            <h1 className="text-3xl lg:text-4xl font-display font-bold text-text-dark-primary">
+              {insumo.denominacion}
+            </h1>
           </div>
-          <ToastAlert />
+          <Link to={`/employee/ABM/Ingredientes`} className="mt-4 sm:mt-0">
+            <Button 
+              content={<span><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver</span>} 
+              type="button" 
+              className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+            />
+          </Link>
         </div>
-      )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+          <div className="md:col-span-2">
+            {insumo.urlImagen && (
+              <img
+                src={insumo.urlImagen.toString()}
+                alt={insumo.denominacion?.toString()}
+                className="w-full max-h-[400px] object-contain rounded-lg border border-border-dark-subtle bg-dark-primary p-2 mb-6"
+                onError={(e) => (e.currentTarget.src = '/placeholder-image.svg')}
+              />
+            )}
+          </div>
+
+          {[ 
+            { label: 'ID', value: insumo.id },
+            { label: 'Precio de Compra', value: `$${insumo.precioCompra?.toFixed(2)}` },
+            { label: 'Stock Actual', value: `${insumo.stockActual ?? 'N/A'} ${insumo.unidadMedida?.abreviatura || ''}`,
+              className: typeof insumo.stockActual === 'number' && typeof insumo.stockMinimo === 'number' && insumo.stockActual <= insumo.stockMinimo ? 'text-accent-magenta font-bold' : ''
+            },
+            { label: 'Stock Mínimo', value: `${insumo.stockMinimo ?? 'N/A'} ${insumo.unidadMedida?.abreviatura || ''}` },
+            { label: 'Unidad de Medida', value: insumo.unidadMedida?.denominacion || 'N/A' },
+            { label: 'Categoría (Rubro)', value: insumo.rubroArticulo?.denominacion || 'N/A' },
+            { label: 'Fecha de Alta', value: insumo.fechaAlta ? new Date(insumo.fechaAlta).toLocaleDateString() : 'N/A' },
+            { label: 'Fecha de Modificación', value: insumo.fechaModificacion ? new Date(insumo.fechaModificacion).toLocaleDateString() : 'N/A' },
+            { label: 'Fecha de Baja', value: insumo.fechaBaja ? new Date(insumo.fechaBaja).toLocaleDateString() : 'Activo',
+              className: insumo.fechaBaja ? 'text-accent-magenta' : 'text-green-400'
+            }
+          ].map(item => (
+            <div key={item.label} className="py-3 border-b border-border-dark-subtle">
+              <p className="text-xs font-medium text-text-dark-secondary uppercase tracking-wider">{item.label}</p>
+              <p className={`text-lg text-text-dark-primary ${item.className || ''}`}>{String(item.value)}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <ToastAlert />
     </div>
   );
 };

@@ -12,50 +12,44 @@ import { base_unidad } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { HardDeleteButton } from '../../Botones/HardDeleteButton';
 import { Button } from '../../Botones/Button';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
-import { ClipLoader } from 'react-spinners';
+import { ClipLoader, MoonLoader } from 'react-spinners';
 import { AxiosError } from 'axios';
 import { handleChange, handleCheckboxChange } from '../../../Utils/FormUtils';
-import { Loader } from '../../Loader/Loader';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 
 export const UnidadDeMedidaAddOrUpdate = () => {
   const { id } = useParams();
   const [unidadDeMedida, setUnidadDeMedida] = useState<UnidadDeMedida>(base_unidad);
-  const [loading, setLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingPage, setIsLoadingPage] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    console.log("UnidadDeMedidaAddOrUpdate - Componente montado");
-    console.log("ID de URL:", id);
+    // No es necesario loguear aquí, se puede remover si no es para debug específico
   }, [id]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setLoading(true);
-    console.log("Enviando formulario...", unidadDeMedida);
-    
+    setIsSubmitting(true);
     try {
       const dataToSend = {
         ...unidadDeMedida,
         denominacion: unidadDeMedida.denominacion || '',
         abreviatura: unidadDeMedida.abreviatura || '',
+        activa: unidadDeMedida.activa === undefined ? true : unidadDeMedida.activa,
       };
       
-      console.log("Datos a enviar:", dataToSend);
-      
       if (id) {
-        const response = await updateThrottled({
+        await updateThrottled({
           endpoint: 'unidades-medida',
           object: dataToSend,
           id: id,
         });
-        console.log("Actualización exitosa:", response);
       } else {
-        const response = await saveThrottled({
+        await saveThrottled({
           endpoint: 'unidades-medida',
           object: dataToSend,
         });
-        console.log("Creación exitosa:", response);
       }
       
       notify("Operación completada con éxito", "success");
@@ -63,49 +57,30 @@ export const UnidadDeMedidaAddOrUpdate = () => {
         navigate('/employee/ABM/UnidadDeMedida');
       }, DELAYED_REDIRECT_COMMON_TIME);
     } catch (err) {
-      console.error("Error en handleSubmit:", err);
       const error = err as AxiosError;
-      
       if (error.response?.data) {
         notify(`Error: ${JSON.stringify(error.response.data)}`, "error");
       } else {
         notify(`Error: ${error.message}`, "error");
       }
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   }
 
   const getRegisterData = async () => {
     if (!id) return;
-    
-    // No convertimos el ID a número ya que puede ser un UUID (string)
-    setLoading(true);
-    console.log("Cargando unidad de medida con ID:", id);
-    console.log("URL API configurada:", import.meta.env.VITE_API_SERVER_URL);
-    
+    setIsLoadingPage(true);
     try {
-      // Intento directo usando fetch para depurar
-      const apiUrl = `${import.meta.env.VITE_API_SERVER_URL}/unidades-medida/${id}`;
-      console.log("URL completa para obtener unidad:", apiUrl);
-      
-      const fetchResponse = await fetch(apiUrl);
-      const jsonData = await fetchResponse.json();
-      console.log("Respuesta directa de fetch:", jsonData);
-      
-      // Ahora usamos getOne pasando el ID directamente
       const response = await getOne({
         id: id,
         endpoint: 'unidades-medida',
       });
       
-      console.log("Datos recibidos de la API (getOne):", response);
-      
       if (!response || typeof response !== 'object') {
         throw new Error("La respuesta del servidor no contiene datos válidos");
       }
       
-      // Asegurar que todos los campos requeridos estén presentes
       const unidadData: UnidadDeMedida = {
         ...base_unidad,
         ...response,
@@ -120,21 +95,17 @@ export const UnidadDeMedidaAddOrUpdate = () => {
       setUnidadDeMedida(unidadData);
       notify("Datos cargados correctamente", "success");
     } catch (err) {
-      console.error("Error al cargar datos:", err);
       const error = err as AxiosError;
-      
       if (error.response?.status === 404) {
         notify("La unidad de medida solicitada no existe", "error");
       } else if (error.response?.status === 500) {
         notify("Error en el servidor. Intente nuevamente más tarde", "error");
       } else {
-        notify(`Error: ${error.message}`, "error");
+        notify(`Error al cargar datos: ${error.message}`, "error");
       }
-      
-      // En caso de error, asegurarse de mantener la form vacía/default
       setUnidadDeMedida(base_unidad);
     } finally {
-      setLoading(false);
+      setIsLoadingPage(false);
     }
   };
 
@@ -142,18 +113,25 @@ export const UnidadDeMedidaAddOrUpdate = () => {
     if (id) {
       getRegisterData();
     } else {
-      // Reset form cuando no hay ID (nuevo registro)
       setUnidadDeMedida(base_unidad);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  if (isLoadingPage) {
+    return (
+      <div className="flex justify-center items-center min-h-screen bg-dark-primary">
+        <MoonLoader size={60} color="#00E0FF" />
+        <p className="ml-4 text-text-dark-primary text-lg">Cargando datos de la unidad...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="relative bg-neutral-100 py-6 dark:bg-neutral-800 sm:py-8 lg:py-12 ">
-      {loading ? (
-        <Loader texto="Cargando datos de unidad de medida" closeLoading={setLoading} />
-      ) : (
-        <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20">
-          <div className="mb-10 flex w-full items-center justify-between md:mb-16">
+    <div className="bg-dark-primary py-8 sm:py-12 lg:py-16 min-h-screen font-body">
+      <div className="mx-auto max-w-screen-md px-4 md:px-8">
+        <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
+          <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col ">
               <h2 className=" text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100  lg:text-4xl">
                 {id === undefined ? (
@@ -221,22 +199,23 @@ export const UnidadDeMedidaAddOrUpdate = () => {
               </label>
             </div>
             
-            <div className="relative z-0 col-span-3 flex w-full gap-3">
-              <Button type="submit" content={id ? "Actualizar" : "Agregar"} fullsize={true} />
-              {loading && (
-                <div className="absolute -right-20 flex items-center">
-                  <ClipLoader
-                    size={45}
-                    aria-label="Loading Spinner"
-                    data-testid="loader"
-                    color=""
-                  />
-                </div>
-              )}
+            <div className="sm:col-span-3 flex justify-end mt-6 pt-6 border-t border-border-dark-subtle">
+              <Button 
+                type="submit" 
+                content={isSubmitting ? 
+                  <span className="flex items-center gap-2">
+                    <ClipLoader size={20} color="#10141D" />
+                    <span>Guardando...</span>
+                  </span> : 
+                  (id ? "Actualizar Unidad" : "Crear Unidad")
+                }
+                disabled={isSubmitting}
+                className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface font-semibold px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center"
+              />
             </div>
           </form>
         </div>
-      )}
+      </div>
       <ToastAlert />
     </div>
   );

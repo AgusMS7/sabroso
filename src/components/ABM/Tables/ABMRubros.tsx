@@ -1,67 +1,63 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faBarcode,
+  faTags,
   faEye,
   faPenToSquare,
   faPlus,
   faTrashCan,
 } from '@fortawesome/free-solid-svg-icons';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { getAll, softDelete } from '../../../API/Requests/BaseRequests';
-import { Loader } from '../../Loader/Loader';
 import { AxiosError } from 'axios';
 import { RubroArticulo } from '../../../Interfaces/ABM/RubroArticulo';
-import { useAuth0 } from '@auth0/auth0-react';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
+import { MoonLoader } from 'react-spinners';
 
 export const ABMRubroArticulos = () => {
   const [rubros, setRubros] = useState<RubroArticulo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { getAccessTokenSilently } = useAuth0();
-  const getRubroInsumo = async () => {
+  const navigate = useNavigate();
+
+  const getRubros = async () => {
     setIsLoading(true);
     try {
       const response = await getAll({
         endpoint: 'rubros-articulos',
       });
       
-      console.log('Respuesta de la API:', response);
-      
       if (Array.isArray(response)) {
         setRubros(response);
       } else if (response && typeof response === 'object') {
-        const possibleArrayProps = ['content', 'data', 'items', 'results'];
-        for (const prop of possibleArrayProps) {
-          if (Array.isArray(response[prop])) {
-            setRubros(response[prop]);
-            break;
-          }
-        }
+        const dataSources = [response.data, response.content, response.items, response.results];
+        const foundArray = dataSources.find(Array.isArray);
+        setRubros(foundArray || []);
       } else {
-        console.error('Respuesta no esperada:', response);
         setRubros([]);
       }
     } catch (err) {
       const error = err as AxiosError;
       if (error.response?.status === 500) {
-        notify('Error en el servidor. El servidor respondió con un error interno (500). Por favor, verifica que el servidor backend esté funcionando correctamente.', 'error');
+        notify('Error en el servidor (500). Verifica que el backend esté funcionando.', 'error');
       } else {
-        notify(`Error: ${error.message}`, 'error');
+        notify(`Error al cargar rubros: ${error.message}`, 'error');
       }
-      console.error('Error completo:', error);
       setRubros([]);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
+
   const handleDeleteRegister = async (id?: string | number) => {
+    if (id === undefined) return;
     try {
       await softDelete({
         endpoint: 'rubros-articulos',
         id: id,
       });
-      getRubroInsumo();
+      notify('Rubro eliminado (soft delete) correctamente', 'success');
+      getRubros();
     } catch (err) {
       const error = err as AxiosError;
       notify(error.message, 'error');
@@ -69,138 +65,125 @@ export const ABMRubroArticulos = () => {
   };
 
   useEffect(() => {
-    getRubroInsumo();
+    getRubros();
   }, []);
 
   return (
-    <div className=" relative flex w-full flex-col gap-5 bg-neutral-100 px-5 pt-5 dark:bg-neutral-800 sm:px-8 md:px-16 ">
-      {isLoading ? (
-        <Loader
-          texto="Cargando los rubros de artículos..."
-          closeLoading={setIsLoading}
-          showCloseLoading={true}
-        />
-      ) : (
-        <>
-          <div className="flex items-center justify-between">
-            <h1 className="flex items-center gap-3 text-3xl font-extrabold uppercase text-black dark:text-white">
-              <FontAwesomeIcon icon={faBarcode} />
-              Rubros de los Artículos | Categorías
-            </h1>
-            <Link to={`/employee/ABM/RubroArticulos/newRegister`}>
-              <Button
-                content={<FontAwesomeIcon icon={faPlus} size="sm" />}
-                type="button"
-                color="violeta"
-              />
-            </Link>
+    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+      <div className="max-w-screen-xl mx-auto">
+        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
+          <Button
+            content="Volver al Dashboard"
+            type="button"
+            callback={() => navigate('/employee')}
+            className="mb-4 sm:mb-0 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+          />
+          <Link to={`/employee/ABM/RubroArticulos/newRegister`}>
+            <Button
+              content={<FontAwesomeIcon icon={faPlus} />}
+              type="button"
+              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center gap-2 text-sm"
+              title="Añadir Nuevo Rubro"
+            />
+          </Link>
+        </div>
+        <div className="flex items-center gap-3 mb-6 md:mb-8">
+          <FontAwesomeIcon icon={faTags} className="text-3xl lg:text-4xl text-accent-cyan" />
+          <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+            Gestión de Rubros CyberChic
+          </h1>
+        </div>
+
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
+            <MoonLoader size={50} color="#00E0FF" />
+            <p className="mt-4 text-text-dark-secondary">Cargando rubros...</p>
           </div>
-
-          {rubros && Array.isArray(rubros) && rubros.length > 0 ? (
-            <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-md dark:shadow-neutral-700">
-              {' '}
-              <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
-                <div className="inline-block min-w-full py-2 sm:px-6 lg:px-8">
-                  <div className="overflow-hidden">
-                    <table className="min-w-full table-fixed bg-neutral-900 text-left text-sm font-light">
-                      <thead className="font-medium uppercase">
-                        <tr className="border-b-4 border-b-neutral-500 bg-neutral-900  text-white dark:border-b-white">
-                          <th className="px-6 py-4">ID</th>
-                          <th className="px-6 py-4">Denominación</th>
-                          <th className="px-6 py-4">Id rubro padre</th>
-                          <th className="px-6 py-4">Denominacion rubro padre</th>
-                          <th className="px-6 py-4 text-center text-white"> Acciones</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rubros.map((rubro, index) => (
-                          <tr
-                            className={`border-b border-b-neutral-200 odd:bg-neutral-100 even:bg-neutral-100 hover:bg-neutral-200
-                            dark:border-neutral-500 dark:border-b-neutral-700  dark:bg-neutral-800  dark:text-neutral-50
-                             dark:hover:bg-neutral-900 uppercase `}
-                            key={rubro.id || `rubro-${index}`}
-                          >
-                            <td className="px-6 py-4 font-bold">{rubro.id}</td>
-                            <td className="px-6 py-4">{rubro.denominacion}</td>
-                            <td className="px-6 py-4">
-                              {rubro?.rubroPadre?.id ? (
-                                rubro.rubroPadre.id
-                              ) : (
-                                <span className=" text-rose-600 dark:text-rose-500">No posee</span>
-                              )}
-                            </td>
-                            <td className="px-6 py-4">
-                              {rubro.rubroPadre?.denominacion ? (
-                                rubro.rubroPadre.denominacion
-                              ) : (
-                                <span className=" text-rose-600 dark:text-rose-500">No posee</span>
-                              )}
-                            </td>
-
-                            <td className="px-6 py-4">
-                              <div className="m-0 flex h-full items-center justify-center gap-16 p-0">
-                                <Link to={`/employee/ABM/RubroArticulos/edit/${rubro.id}`} key={`edit-${rubro.id || index}`}>
-                                  <Button
-                                    color="azul"
-                                    type="button"
-                                    content={
-                                      <FontAwesomeIcon
-                                        icon={faPenToSquare}
-                                        size="sm"
-                                        style={{ color: '#ffffff' }}
-                                      />
-                                    }
-                                  />
-                                </Link>
-                                <Link to={`/employee/ABM/RubroArticulos/${rubro.id}`} key={`view-${rubro.id || index}`}>
-                                  <Button
-                                    color="verde"
-                                    type="button"
-                                    content={
-                                      <FontAwesomeIcon
-                                        icon={faEye}
-                                        size="sm"
-                                        style={{ color: '#ffffff' }}
-                                      />
-                                    }
-                                  />
-                                </Link>
-
+        ) : (
+          <>
+            {rubros && rubros.length > 0 ? (
+              <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm text-left text-text-dark-secondary">
+                    <thead className="bg-dark-primary/50 uppercase font-semibold">
+                      <tr className="border-b border-border-dark-subtle">
+                        <th className="px-5 py-3">ID</th>
+                        <th className="px-5 py-3">Denominación</th>
+                        <th className="px-5 py-3">ID Padre</th>
+                        <th className="px-5 py-3">Denominación Padre</th>
+                        <th className="px-5 py-3 text-center">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-dark-subtle">
+                      {rubros.map((rubro, index) => (
+                        <tr
+                          key={rubro.id || `rubro-${index}`}
+                          className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
+                            rubro.fechaBaja != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
+                          }`}
+                        >
+                          <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{rubro.id}</td>
+                          <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{rubro.denominacion}</td>
+                          <td className="px-5 py-3 whitespace-nowrap">
+                            {rubro.rubroPadre?.id ? rubro.rubroPadre.id : <span className="text-accent-magenta/70">N/A</span>}
+                          </td>
+                          <td className="px-5 py-3 whitespace-nowrap">
+                            {rubro.rubroPadre?.denominacion ? rubro.rubroPadre.denominacion : <span className="text-accent-magenta/70">N/A</span>}
+                          </td>
+                          <td className="px-5 py-3">
+                            <div className="flex items-center justify-center gap-2">
+                              <Link to={`/employee/ABM/RubroArticulos/edit/${rubro.id}`} key={`edit-${rubro.id || index}`}>
                                 <Button
                                   type="button"
-                                  color="rojo"
-                                  callback={() => {
-                                    handleDeleteRegister(rubro.id);
-                                  }}
-                                  content={
-                                    <FontAwesomeIcon
-                                      icon={faTrashCan}
-                                      size="sm"
-                                      style={{ color: '#ffffff' }}
-                                    />
-                                  }
-                                  key={`delete-${rubro.id || index}`}
+                                  content={<FontAwesomeIcon icon={faPenToSquare} />}
+                                  className="text-accent-cyan hover:text-accent-cyan-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                  title="Editar Rubro"
                                 />
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                              </Link>
+                              <Link to={`/employee/ABM/RubroArticulos/${rubro.id}`} key={`view-${rubro.id || index}`}>
+                                <Button
+                                  type="button"
+                                  content={<FontAwesomeIcon icon={faEye} />}
+                                  className="text-text-dark-secondary hover:text-accent-cyan p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                  title="Ver Detalles"
+                                />
+                              </Link>
+                              <Button
+                                type="button"
+                                callback={() => handleDeleteRegister(rubro.id)}
+                                content={<FontAwesomeIcon icon={faTrashCan} />}
+                                className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${rubro.fechaBaja ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                disabled={!!rubro.fechaBaja}
+                                title={rubro.fechaBaja ? "Rubro ya eliminado" : "Eliminar"}
+                                key={`delete-${rubro.id || index}`}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            </div>
-          ) : (
-            <h2
-              className="my-6 rounded-md bg-rose-700 p-2 text-center font-semibold text-zinc-100
-shadow-lg"
-            >
-              Ups! Aun no has agregado ningún registro.
-            </h2>
-          )}
-        </>
-      )}
+            ) : (
+              <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
+                 <img src="/no-results.svg" alt="No hay rubros" className="mx-auto mb-6 h-32 w-32 opacity-60" />
+                <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Rubros CyberChic</h3>
+                <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                  Define las categorías para tus creaciones futuristas. ¡Añade tu primer rubro!
+                </p>
+                <Link to={`/employee/ABM/RubroArticulos/newRegister`}>
+                  <Button
+                    content="Añadir Primer Rubro"
+                    type="button"
+                    className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                  />
+                </Link>
+              </div>
+            )}
+          </>
+        )}
+      </div>
       <ToastAlert />
     </div>
   );

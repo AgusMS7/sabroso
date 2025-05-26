@@ -5,4 +5,7 @@ export interface RubroArticulo extends Base {
   rubroPadre: RubroArticulo | null;
   idRubroPadre?: string | number | null;
   subRubros: RubroArticulo[] | null;
+  activo?: boolean;
+  fechaAlta?: string | Date;
+  fechaModificacion?: string | Date;
 }

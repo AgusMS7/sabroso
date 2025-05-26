@@ -32,6 +32,7 @@ export const base_product: ArticuloManufacturado = {
   urlImagen: null,
   precioVenta: null,
   tiempoEstimadoCocina: null,
+  categoriaId: null,
 };
 
 export const base_ingredient: ArticuloInsumo = {

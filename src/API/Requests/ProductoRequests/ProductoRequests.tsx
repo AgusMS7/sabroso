@@ -7,6 +7,7 @@ import { debounce, throttle } from 'lodash';
 import { THROTTLE_DELAY_SAVE_UPDATE, throttleConfig } from '../BaseRequests';
 import { notify } from '../../../components/Toast/ToastAlert';
 import { saveAs } from 'file-saver';
+import { calcularCostoEstimado } from '../../../Utils/CalculosUtils';
 
 interface ProductoRequestProps {
   producto: ArticuloManufacturado;
@@ -15,63 +16,82 @@ interface ProductoRequestProps {
   id?: string | number | null;
 }
 
-export const createProducto = async ({
-  producto,
-  detalles,
-  imagen,
-}: ProductoRequestProps) => {
+// Función para convertir la imagen a base64 (igual que en IngredienteRequests)
+const convertImageToBase64 = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = (error) => reject(error);
+  });
+};
+
+export const createProducto = async ({ producto, detalles, imagen }: ProductoRequestProps) => {
   try {
-    const url = `${backend_url}/articulos-manufacturados/upload`;
-    
-    const formData = new FormData();
-    
-    formData.append('denominacion', producto.denominacion || '');
-    formData.append('descripcion', producto.descripcion || '');
-    formData.append('tiempoEstimadoCocina', String(producto.tiempoEstimadoCocina || 0));
-    
-    if (producto.precioVenta !== undefined && producto.precioVenta !== null) {
-      formData.append('precioVenta', String(producto.precioVenta));
-    }
-    
+    // Calcular el costo automáticamente antes de enviar
+    const costoCalculado = calcularCostoEstimado(detalles);
+    producto.costo = costoCalculado;
+
+    const url = `${backend_url}/articulos-manufacturados`;
+    let response;
+    let idArticuloManufacturado;
+
+    // --- LOG DE ENTRADA ---
+    console.log('[createProducto] Iniciando creación de producto:', { producto, detalles, imagen });
+
+    // Si hay imagen, convertirla a base64 y enviarla como urlImagen
     if (imagen) {
-      formData.append('imagen', imagen);
-    }
-
-    console.log('Enviando datos a la API:', {
-      url,
-      producto,
-      hayImagen: !!imagen
-    });
-
-    const response = await axios.post(url, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-
-    const idArticuloManufacturado = response.data.id;
-    console.log('Producto creado con ID:', idArticuloManufacturado);
-
-    for (const detalle of detalles) {
       try {
-        const detalleData = {
-          cantidad: detalle.cantidad,
-          articuloInsumoId: detalle.idArticuloInsumo,
-          articuloManufacturadoId: idArticuloManufacturado
-        };
-        
-        await createDetalle({ detalle: detalleData as DetalleProducto });
-      } catch (err) {
-        const error = err as AxiosError;
-        notify(`Error al crear detalle: ${error.message}`, 'error');
-        throw error;
+        const base64Image = await convertImageToBase64(imagen);
+        producto.urlImagen = base64Image;
+      } catch (imgErr) {
+        console.error('Error al convertir imagen a base64:', imgErr);
+        producto.urlImagen = 'https://via.placeholder.com/150';
       }
     }
-    
+
+    // Enviar siempre como JSON plano (no FormData)
+    const data: any = {
+      denominacion: producto.denominacion,
+      descripcion: producto.descripcion,
+      tiempoEstimadoCocina: producto.tiempoEstimadoCocina,
+      precioVenta: producto.precioVenta,
+      costo: producto.costo,
+      urlImagen: producto.urlImagen,
+    };
+    if (producto.categoriaId) data.categoriaId = producto.categoriaId;
+    console.log('[createProducto] Enviando JSON a la API:', { url, data });
+    response = await axios.post(url, data, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+    idArticuloManufacturado = response?.data?.id;
+    console.log('[createProducto] Producto creado con ID:', idArticuloManufacturado);
+
+    // Crear detalles si existen y hay ID
+    if (detalles && detalles.length > 0 && idArticuloManufacturado) {
+      for (const detalle of detalles) {
+        try {
+          const detalleData = {
+            cantidad: detalle.cantidad,
+            articuloInsumoId: detalle.idArticuloInsumo,
+            articuloManufacturadoId: idArticuloManufacturado,
+          };
+          await createDetalle({ detalle: detalleData as DetalleProducto });
+        } catch (err) {
+          const error = err as AxiosError;
+          console.error('[createProducto] Error al crear detalle:', error);
+          notify(`Error al crear detalle: ${error.message}`, 'error');
+          throw error;
+        }
+      }
+    }
+
     notify('Producto creado correctamente', 'success');
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
+    console.error('[createProducto] Error:', error);
     notify(`Error al crear producto: ${error.message}`, 'error');
     throw error;
   }
@@ -99,6 +119,11 @@ export const updateProducto = async ({
       formData.append('denominacion', producto.denominacion || '');
       formData.append('descripcion', producto.descripcion || '');
       formData.append('tiempoEstimadoCocina', String(producto.tiempoEstimadoCocina || 0));
+      
+      if (producto.categoriaId) {
+        formData.append('categoriaId', producto.categoriaId);
+        formData.append('categoria_id', producto.categoriaId); // compatibilidad snake_case
+      }
       
       if (producto.precioVenta !== undefined && producto.precioVenta !== null) {
         formData.append('precioVenta', String(producto.precioVenta));
@@ -132,7 +157,8 @@ export const updateProducto = async ({
         denominacion: producto.denominacion,
         descripcion: producto.descripcion,
         tiempoEstimadoCocina: producto.tiempoEstimadoCocina,
-        precioVenta: producto.precioVenta
+        precioVenta: producto.precioVenta,
+        categoriaId: producto.categoriaId,
       };
       
       console.log('Actualizando datos básicos del producto:', updateData);
@@ -199,27 +225,60 @@ export const updateProducto = async ({
   }
 };
 
-export const getRankedProductos = async (fechas: [string, string]) => {
+export const getRankedProductos = async (fechas: [string, string], accessToken?: string) => {
   try {
+    console.log(`Solicitando ranking desde ${fechas[0]} hasta ${fechas[1]}`);
+    
+    const headers: Record<string, string> = {};
+    
+    // Solo agregar el token si está disponible
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+    
     const response = await axios.get(
-      `${backend_url}/articulos-manufacturados/ranking?desde=${fechas[0]}&hasta=${fechas[1]}`
+      `${backend_url}/articulos-manufacturados/ranking?desde=${fechas[0]}&hasta=${fechas[1]}`,
+      {
+        headers
+      }
     );
+    
+    console.log('Respuesta del ranking:', response.data);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    notify(error.message, 'error');
+    console.error('Error al obtener ranking:', error.response?.data || error.message);
+    notify(
+          typeof error.response?.data === 'object' && error.response?.data !== null && 'message' in error.response.data
+            ? String((error.response.data as { message?: string }).message)
+            : typeof error.response?.data === 'string'
+              ? error.response.data
+              : 'Error al obtener el ranking',
+          'error'
+        );
     throw error;
   }
 };
 
-export const downloadExcelRankedProductos = async (fechas: [string, string]) => {
+export const downloadExcelRankedProductos = async (fechas: [string, string], accessToken?: string) => {
   try {
+    console.log(`Solicitando excel de ranking desde ${fechas[0]} hasta ${fechas[1]}`);
+    
+    const headers: Record<string, string> = {};
+    
+    // Solo agregar el token si está disponible
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+    
     const response = await axios.get(
       `${backend_url}/articulos-manufacturados/ranking/excel?desde=${fechas[0]}&hasta=${fechas[1]}`,
       {
         responseType: 'blob',
+        headers
       }
     );
+    
     const blob = new Blob([response.data], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
@@ -228,7 +287,18 @@ export const downloadExcelRankedProductos = async (fechas: [string, string]) => 
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    notify(error.message, 'error');
+    console.error('Error al descargar excel:', error.response?.data || error.message);
+    notify(
+          typeof error.response?.data === 'object' &&
+          error.response?.data !== null &&
+          'message' in error.response.data &&
+          typeof (error.response.data as { message?: string }).message === 'string'
+            ? (error.response.data as { message?: string }).message ?? 'Error al descargar el excel'
+            : typeof error.response?.data === 'string'
+              ? error.response.data
+              : 'Error al descargar el excel',
+          'error'
+        );
     throw error;
   }
 };

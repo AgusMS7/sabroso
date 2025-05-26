@@ -14,20 +14,19 @@ import { CategoryModal } from './Modal/CategoriaModal';
 import { getAllFathers } from '../../../API/Requests/CategoriaRequests/CategoriaRequests';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
-import { ClipLoader } from 'react-spinners';
+import { ClipLoader, MoonLoader } from 'react-spinners';
 import { AxiosError } from 'axios';
-import { Loader } from '../../Loader/Loader';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 import { HardDeleteButton } from '../../Botones/HardDeleteButton';
 
 export const RubroArticuloAddOrUpdate = () => {
   const { id } = useParams<{ id?: string }>();
   const [categoria, setCategoria] = useState<RubroArticulo>(base_category);
-  const [loading, setLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingPage, setIsLoadingPage] = useState(false);
   const navigate = useNavigate();
   const [isNew, setIsNew] = useState(true);
 
-  // Determinar si es una creación nueva o una edición
   useEffect(() => {
     if (id && id !== 'undefined' && id !== 'null') {
       setIsNew(false);
@@ -38,30 +37,26 @@ export const RubroArticuloAddOrUpdate = () => {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setLoading(true);
+    setIsSubmitting(true);
     
     try {
-      // Preparar los datos para enviar al backend
       const dataToSend = {
         denominacion: categoria.denominacion || '',
-        rubroPadreId: categoria.idRubroPadre || null
+        rubroPadreId: categoria.idRubroPadre ? String(categoria.idRubroPadre) : undefined,
+        activo: categoria.activo === undefined ? true : categoria.activo
       };
       
-      console.log("Enviando datos:", dataToSend);
-      
       if (!isNew && id) {
-        // Actualizar categoría existente
         await updateThrottled({
           endpoint: 'rubros-articulos',
-          object: dataToSend,
+          object: dataToSend as any,
           id: id
         });
         notify('Categoría actualizada correctamente', 'success');
       } else {
-        // Crear nueva categoría
         await saveThrottled({
           endpoint: 'rubros-articulos',
-          object: dataToSend
+          object: dataToSend as any
         });
         notify('Categoría creada correctamente', 'success');
       }
@@ -71,14 +66,13 @@ export const RubroArticuloAddOrUpdate = () => {
       }, DELAYED_REDIRECT_COMMON_TIME);
     } catch (err) {
       const error = err as AxiosError;
-      
       if (error.response?.data) {
         notify(`Error: ${JSON.stringify(error.response.data)}`, 'error');
       } else {
         notify(`Error: ${error.message}`, 'error');
       }
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -90,43 +84,29 @@ export const RubroArticuloAddOrUpdate = () => {
   }
 
   const setPropsOfExistentCategoria = async () => {
-    if (!id || id === 'undefined' || id === 'null') {
-      console.log('ID no válido, operación cancelada');
-      return;
-    }
+    if (!id || id === 'undefined' || id === 'null') return;
     
-    setLoading(true);
+    setIsLoadingPage(true);
     try {
-      console.log(`Cargando datos para ID: "${id}"`);
-      
-      // Obtener datos de la categoría por ID
       const response = await getOne({
         endpoint: 'rubros-articulos',
         id: id
       });
-      
-      console.log('Datos de categoría recibidos:', response);
-      
       if (response) {
         setCategoria(response);
       }
     } catch (err) {
       const error = err as AxiosError;
-      console.error('Error al cargar datos de la categoría:', error);
-      
       if (error.response?.status === 404) {
         notify('No se encontró la categoría solicitada', 'error');
-        // Redireccionar a la lista después de un tiempo
-        setTimeout(() => {
-          navigate('/employee/ABM/RubroArticulos');
-        }, 2000);
+        setTimeout(() => navigate('/employee/ABM/RubroArticulos'), 2000);
       } else if (error.response?.data) {
         notify(`Error: ${JSON.stringify(error.response.data)}`, 'error');
       } else {
         notify(`Error: ${error.message}`, 'error');
       }
     } finally {
-      setLoading(false);
+      setIsLoadingPage(false);
     }
   };
   
@@ -134,73 +114,73 @@ export const RubroArticuloAddOrUpdate = () => {
     if (!isNew) {
       setPropsOfExistentCategoria();
     }
-  }, [isNew]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew, id]); // Añadir id a dependencias
+
+  if (isLoadingPage) {
+    return (
+      <div className="flex justify-center items-center min-h-screen bg-dark-primary">
+        <MoonLoader size={60} color="#00E0FF" />
+        <p className="ml-4 text-text-dark-primary text-lg">Cargando datos de la categoría...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="relative min-h-600 bg-neutral-100 py-6 dark:bg-neutral-800 sm:py-8 lg:py-12 ">
-      {loading ? (
-        <Loader texto="Cargando registros" closeLoading={setLoading} />
-      ) : (
-        <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20">
-          <div className="mb-10 flex w-full items-center justify-between md:mb-16">
-            <div className="flex flex-col ">
-              <h2 className=" text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100  lg:text-4xl">
-                {isNew ? (
-                  <>
-                    <span className="block">Carga de registro </span>
-                  </>
-                ) : (
-                  <>
-                    <span>Edición de registro </span>
-                  </>
-                )}
-              </h2>{' '}
-              <h3 className="mb-4 text-start  text-xl font-bold text-amber-400 md:mb-6 ">
-                Categoría | Rubro - Artículo
-              </h3>
-            
+    <div className="bg-dark-primary py-8 sm:py-12 lg:py-16 min-h-screen font-body">
+      <div className="mx-auto max-w-screen-md px-4 md:px-8">
+        <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
+          <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+            <div className="mb-4 sm:mb-0">
+              <h2 className="text-center sm:text-left text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+                {isNew ? 'Nueva Categoría' : 'Editar Categoría'}
+              </h2>
+              <p className="text-center sm:text-left text-md text-accent-cyan">
+                Rubro de Artículo CyberChic
+              </p>
             </div>
-            {!isNew && id && <HardDeleteButton id={id} endpoint='rubros-articulos' />}
+            {!isNew && id && 
+              <HardDeleteButton 
+                id={id} 
+                endpoint='rubros-articulos' 
+                // TODO: Estilizar HardDeleteButton con CyberChic
+              />}
           </div>
 
           <form
-            className={`mx-auto grid max-w-2xl items-center gap-4 text-end dark:text-neutral-100 sm:grid-cols-3 lg:gap-10`}
+            className={`grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-5 items-center text-text-dark-secondary`}
             onSubmit={(e) => handleSubmit(e)}
           >
-            <label htmlFor="denominacion" className="lg:text-2xl">
-              Denominación
-            </label>
+            {/* Denominación */}
+            <label htmlFor="denominacion" className="sm:col-span-1 sm:text-right text-sm font-medium">Denominación</label>
             <input
               name={'denominacion'}
               id={'denominacion'}
-              className="col-span-2 w-full rounded border bg-neutral-50 px-3 py-2 text-neutral-800 outline-none
-            ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
+              className="sm:col-span-2 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
               onChange={(e) => handleChange(e)}
               value={categoria.denominacion || ''}
-              placeholder="Denominación..."
+              placeholder="Ej: Pizzas Cyberpunk"
               required
             />
 
-            <label htmlFor="idRubroPadre" className="col-span-1 lg:text-2xl">
-              Categoría padre
-            </label>
-            <div className="col-span-2 flex items-center gap-5">
-              {categoria.idRubroPadre === null && categoria.rubroPadre === null && (
+            {/* Categoría Padre */}
+            <label htmlFor="idRubroPadre" className="sm:col-span-1 sm:text-right text-sm font-medium">Categoría Padre</label>
+            <div className="sm:col-span-2 flex items-center gap-3 flex-wrap">
+              {(categoria.idRubroPadre === null && categoria.rubroPadre === null) ? (
                 <>
-                  <label>No posee</label>
+                  <span className="text-sm text-text-dark-secondary/80">No posee</span>
+                  {/* CategoryModal ya está estilizado */}
                   <CategoryModal 
                     setRubroArticuloPadre={setCategoria} 
                     id={categoria.id && categoria.id !== "undefined" ? categoria.id : undefined} 
                   />
                 </>
-              )}
-              {(categoria.rubroPadre !== null || categoria.idRubroPadre !== null) && (
+              ) : (
                 <>
                   <span
-                    className="col-span-2 w-full rounded border bg-neutral-100 px-3 py-2 text-start text-neutral-800 outline-none
-              ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
+                    className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary truncate"
                   >
-                    {categoria.rubroPadre?.denominacion || 'Rubro padre seleccionado'}
+                    {categoria.rubroPadre?.denominacion || categoria.idRubroPadre || 'Rubro padre seleccionado'}
                   </span>
                   <Button
                     callback={() => {
@@ -211,24 +191,31 @@ export const RubroArticuloAddOrUpdate = () => {
                       }));
                     }}
                     type="button"
-                    content="x"
-                    color="rojo"
+                    content="Quitar"
+                    className="text-xs border border-accent-magenta text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary px-3 py-1.5 rounded-md transition-colors"
                   />
                 </>
               )}
             </div>
 
-            <div className="relative z-0 col-span-3 flex w-full gap-3">
-              <Button type="submit" content={isNew ? "Agregar" : "Actualizar"} fullsize={true} />
-              {loading && (
-                <div className="absolute -right-20 flex items-center">
-                  <ClipLoader size={45} aria-label="Loading Spinner" data-testid="loader" />
-                </div>
-              )}
+            {/* Botón de Envío */}
+            <div className="sm:col-span-3 flex justify-end mt-6 pt-6 border-t border-border-dark-subtle">
+              <Button 
+                type="submit" 
+                content={isSubmitting ? 
+                  <span className="flex items-center gap-2">
+                    <ClipLoader size={20} color="#10141D" />
+                    <span>Guardando...</span>
+                  </span> : 
+                  (isNew ? "Crear Categoría" : "Actualizar Categoría")
+                }
+                disabled={isSubmitting}
+                className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface font-semibold px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center"
+              />
             </div>
           </form>
         </div>
-      )}
+      </div>
       <ToastAlert />
     </div>
   );

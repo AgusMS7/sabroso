@@ -2,52 +2,55 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Button } from '../Botones/Button';
 import { faHome } from '@fortawesome/free-solid-svg-icons';
 
-interface Banner {
-  color: string;
+interface BannerProps {
   text: string;
-  icon: JSX.Element;
+  icon?: JSX.Element;
   content?: JSX.Element;
   homeButton?: boolean;
-  callback?: () => void;
+  onHomeClick?: () => void;
+  className?: string;
+  textClassName?: string;
+  buttonClassName?: string;
 }
 
-export const Banner = ({ color, text, icon, callback, homeButton, content }: Banner) => {
-  // Fallback para colores no soportados por Tailwind (como 'rose', 'green', etc.)
-  const colorMap: Record<string, string> = {
-    amber: 'bg-amber-500',
-    rose: 'bg-rose-500',
-    green: 'bg-green-500',
-    red: 'bg-red-500',
-    blue: 'bg-blue-500',
-    yellow: 'bg-yellow-500',
-    neutral: 'bg-neutral-500',
-  };
-  const bgColor = colorMap[color] || 'bg-amber-500';
+export const Banner = ({ 
+  text, 
+  icon, 
+  content, 
+  homeButton, 
+  onHomeClick, 
+  className = 'bg-dark-surface text-text-dark-primary',
+  textClassName = 'text-xl md:text-2xl', 
+  buttonClassName = 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover'
+}: BannerProps) => {
 
   return (
-    <div className="bg-normal-50">
-      <div className="mx-auto max-w-screen-2xl p-4 md:px-8">
-        <div
-          className={`relative flex flex-col flex-wrap rounded-lg ${bgColor} p-8 shadow-lg sm:flex-nowrap sm:items-center sm:justify-center sm:gap-3 sm:pr-8 md:gap-6 md:px-8`}
-        >
-          <h2 className="text-xl text-neutral-100 md:text-2xl">
-            {icon} {text}
-          </h2>
-          {content}
-          {homeButton && (
+    <div className={`mx-auto max-w-screen-2xl p-4 md:px-8`}>
+      <div
+        className={`relative flex flex-col flex-wrap rounded-lg p-6 md:p-8 shadow-card-dark sm:flex-nowrap sm:items-center sm:justify-center sm:gap-4 md:gap-6 ${className}`}
+      >
+        <div className="flex items-center gap-3">
+          {icon && <span className="text-2xl md:text-3xl opacity-80">{icon}</span>}
+          <h2 className={`${textClassName}`}>{text}</h2>
+        </div>
+
+        {content && <div className="mt-4 sm:mt-0 sm:ml-6 flex-grow">{content}</div>}
+
+        {homeButton && (
+          <div className="mt-4 sm:mt-0 sm:ml-auto">
             <Button
               content={
-                <p>
-                  Volver al Inicio <FontAwesomeIcon icon={faHome} size="xl" />
-                </p>
+                <span className="flex items-center">
+                  <FontAwesomeIcon icon={faHome} className="mr-2" />
+                  Volver al Inicio
+                </span>
               }
               type="button"
-              color="negro"
-              textSize="text-lg"
-              callback={callback}
+              callback={onHomeClick}
+              className={`px-5 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold text-sm ${buttonClassName}`}
             />
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

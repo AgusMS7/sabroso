@@ -4,6 +4,11 @@ import { useUser } from '../../context/UserProvider';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { backend_url } from '../../Utils/ConstUtils';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faUserCircle, faEdit, faMapMarkerAlt, faPlusCircle, faSpinner, faExclamationTriangle, faSignInAlt, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
+import { Loader } from '../../components/Loader/Loader';
+import { Button } from '../../components/Botones/Button';
+import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 
 interface ClienteInfo {
   id?: string;
@@ -26,7 +31,7 @@ interface DomicilioInfo {
 }
 
 export const PerfilView: React.FC = () => {
-  const { isAuthenticated, user, loginWithRedirect } = useAuth0();
+  const { isAuthenticated, user, loginWithRedirect, getAccessTokenSilently } = useAuth0();
   const { userRole, clienteId, isLoading: userContextLoading } = useUser();
   const navigate = useNavigate();
   
@@ -35,22 +40,21 @@ export const PerfilView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
-  // Redirigir al login si no está autenticado
   useEffect(() => {
     if (!isAuthenticated && !userContextLoading) {
-      loginWithRedirect({
-        appState: {
-          returnTo: '/perfil',
-        },
-      });
+      loginWithRedirect({ appState: { returnTo: '/perfil' } });
     }
   }, [isAuthenticated, userContextLoading, loginWithRedirect]);
   
-  // Cargar información del cliente cuando tenemos clienteId
   useEffect(() => {
     const fetchClienteInfo = async () => {
-      if (!clienteId) {
+      if (!clienteId || !isAuthenticated) {
         setIsLoading(false);
+        if (isAuthenticated && !clienteId) {
+            // Puede que el cliente aún no esté en la BD o falte el registro completo
+            // setError('Completa tu registro para ver tu perfil.'); 
+            // Decidimos no mostrar error aquí, el botón de 'Completar Registro' guiará al usuario
+        }
         return;
       }
       
@@ -58,229 +62,265 @@ export const PerfilView: React.FC = () => {
       setError(null);
       
       try {
-        // Obtener información del cliente
-        const clienteResponse = await axios.get(`${backend_url}/clientes/${clienteId}`);
+        const token = await getAccessTokenSilently({
+          authorizationParams: {
+            // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+          },
+          timeoutInSeconds: 10, // Agregar timeout
+        });
+        const config = { headers: { Authorization: `Bearer ${token}` } };
+
+        const clienteResponse = await axios.get(`${backend_url}/clientes/${clienteId}`, config);
         
-        if (!clienteResponse.data || 
-            clienteResponse.data.error || 
-            (typeof clienteResponse.data === 'string' && clienteResponse.data.includes('Error'))) {
-          console.error('Error en respuesta de cliente:', clienteResponse.data);
-          throw new Error('No se pudo obtener la información del cliente');
+        if (clienteResponse.data && clienteResponse.data.id) {
+            setClienteInfo(clienteResponse.data);
+        } else {
+            // Si no hay datos de cliente pero está autenticado, es probable que falte el registro.
+            // No se considera un error bloqueante, el botón guiará.
+            setClienteInfo(null); 
         }
-        
-        setClienteInfo(clienteResponse.data);
         
         // Obtener domicilios del cliente
         try {
-          const domiciliosResponse = await axios.get(`${backend_url}/domicilios/cliente?clienteId=${clienteId}`);
-          
+          const domiciliosResponse = await axios.get(`${backend_url}/domicilios/cliente/auth?auth0Id=${user?.sub}`, config); // Usar auth0Id
           if (Array.isArray(domiciliosResponse.data)) {
             setDomicilios(domiciliosResponse.data);
-          } else if (domiciliosResponse.data && typeof domiciliosResponse.data === 'object') {
-            // Si es un objeto único, lo convertimos a array
-            console.log('Respuesta de domicilio no es array, intentando convertir:', domiciliosResponse.data);
-            if (domiciliosResponse.data.id || domiciliosResponse.data._id) {
-              setDomicilios([domiciliosResponse.data]);
-            } else {
-              console.warn('La respuesta de domicilios no es un array ni un objeto válido:', domiciliosResponse.data);
-              setDomicilios([]);
-            }
           } else {
-            console.warn('La respuesta de domicilios no tiene formato esperado:', domiciliosResponse.data);
             setDomicilios([]);
           }
         } catch (domErr) {
           console.error('Error al cargar domicilios:', domErr);
-          // No mostramos este error al usuario, simplemente mostramos que no hay domicilios
           setDomicilios([]);
         }
-      } catch (err) {
-        console.error('Error al cargar información del perfil:', err);
-        
-        // Intentar determinar un mensaje de error más específico
-        if (axios.isAxiosError(err)) {
-          if (err.response?.status === 404) {
-            setError('No se encontró la información de tu perfil. Por favor, completa tu registro.');
-          } else if (err.response?.status === 401 || err.response?.status === 403) {
-            setError('No tienes permiso para ver esta información. Por favor, inicia sesión nuevamente.');
-          } else if (err.code === 'ECONNABORTED' || err.message.includes('timeout')) {
-            setError('Tiempo de espera agotado. Por favor, verifica tu conexión e intenta nuevamente.');
-          } else if (!navigator.onLine) {
-            setError('No hay conexión a internet. Por favor, verifica tu conexión e intenta nuevamente.');
+      } catch (error: any) {
+        if (error.message === 'Timeout') {
+          notify('La solicitud de autenticación tardó demasiado. Inténtalo de nuevo.', 'error');
+        } else {
+          notify('Error al obtener el token de autenticación.', 'error');
+        }
+        console.error('Error en getAccessTokenSilently:', error);
+        if (axios.isAxiosError(error)) {
+          if (error.response?.status === 404) {
+            // No se encontró el cliente, no es un error fatal, se mostrará 'Completar Registro'
+            setClienteInfo(null);
           } else {
-            setError(`Error del servidor: ${err.response?.statusText || 'Problema desconocido'}`);
+            setError('No se pudo cargar la información de tu perfil.');
           }
         } else {
-          setError('No se pudo cargar la información de tu perfil. Intenta nuevamente más tarde.');
+          setError('Ocurrió un error inesperado.');
         }
       } finally {
         setIsLoading(false);
       }
     };
     
-    fetchClienteInfo();
-  }, [clienteId]);
+    if(isAuthenticated) fetchClienteInfo(); // Solo llamar si está autenticado
+
+  }, [clienteId, isAuthenticated, getAccessTokenSilently, user?.sub]); // Añadir user?.sub como dependencia
   
-  if (!isAuthenticated) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="bg-neutral-100 dark:bg-neutral-800 rounded-lg shadow p-6 text-center">
-          <h2 className="text-xl font-bold mb-4">Acceso Requerido</h2>
-          <p className="mb-4">Debes iniciar sesión para ver tu perfil.</p>
-          <button
-            onClick={() => loginWithRedirect()}
-            className="bg-sabroso-primary hover:bg-sabroso-primary-dark text-white font-bold py-2 px-4 rounded"
-          >
-            Iniciar Sesión
-          </button>
-        </div>
-      </div>
-    );
-  }
-  
+  // Estado de Carga General
   if (isLoading || userContextLoading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="bg-neutral-100 dark:bg-neutral-800 rounded-lg shadow p-6 text-center">
-          <div className="animate-pulse flex flex-col items-center">
-            <div className="rounded-full bg-slate-300 h-24 w-24 mb-4"></div>
-            <div className="h-4 bg-slate-300 rounded w-3/4 mb-2"></div>
-            <div className="h-4 bg-slate-300 rounded w-1/2 mb-2"></div>
-            <div className="h-4 bg-slate-300 rounded w-2/3"></div>
-          </div>
-        </div>
+      <div className="bg-dark-primary min-h-screen flex items-center justify-center p-4">
+        <Loader texto="Cargando tu Nido Cybernético..." />
       </div>
     );
   }
   
+  // No Autenticado (aunque el useEffect ya redirige, es un fallback)
+  if (!isAuthenticated) {
+    return (
+      <div className="bg-dark-primary min-h-screen flex flex-col items-center justify-center text-center p-8">
+        <FontAwesomeIcon icon={faSignInAlt} className="text-accent-cyan text-6xl mb-6" />
+        <h2 className="text-3xl font-display text-text-dark-primary mb-3">Acceso Denegado</h2>
+        <p className="text-text-dark-secondary mb-8 max-w-md">
+          Necesitas iniciar sesión en tu cuenta CyberChic para ver esta sección.
+        </p>
+        <Button
+          type="button"
+          callback={() => loginWithRedirect({ appState: { returnTo: '/perfil' } })}
+          content="Iniciar Sesión Digital"
+          className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-3 px-6 rounded-lg shadow-md hover:shadow-lg transition-all text-lg"
+        />
+      </div>
+    );
+  }
+  
+  // Si hay un error crítico al cargar
+  if (error && !clienteInfo) { // Mostrar error solo si no hay nada de cliente info
+    return (
+      <div className="bg-dark-primary min-h-screen flex flex-col items-center justify-center text-center p-8">
+        <FontAwesomeIcon icon={faExclamationTriangle} className="text-accent-magenta text-6xl mb-6" />
+        <h2 className="text-3xl font-display text-text-dark-primary mb-3">Error en la Matrix</h2>
+        <p className="text-text-dark-secondary mb-2">{error}</p>
+        <p className="text-text-dark-tertiary mb-8 max-w-md">
+          Intenta recargar la página o contacta a soporte si el problema persiste.
+        </p>
+        <Button
+          type="button"
+          callback={() => window.location.reload()}
+          content="Recargar Interfaz"
+          className="bg-accent-magenta hover:bg-accent-magenta-hover text-white font-semibold py-3 px-6 rounded-lg shadow-md hover:shadow-lg transition-all text-lg"
+        />
+      </div>
+    );
+  }
+
+  const nombreUsuario = clienteInfo?.nombre && clienteInfo?.apellido
+    ? `${clienteInfo.nombre} ${clienteInfo.apellido}`
+    : user?.name || 'Usuario CyberChic';
+  const emailUsuario = clienteInfo?.email || user?.email || 'No disponible';
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-neutral-100 to-neutral-200 dark:from-neutral-900 dark:to-neutral-800 flex flex-col items-center py-10">
-      <div className="w-full max-w-3xl bg-white dark:bg-neutral-800 rounded-2xl shadow-xl overflow-hidden border border-neutral-200 dark:border-neutral-700">
-        {/* Cabecera del perfil */}
-        <div className="flex flex-col md:flex-row items-center gap-6 px-8 py-8 border-b border-neutral-200 dark:border-neutral-700 bg-gradient-to-r from-amber-50 to-white dark:from-neutral-900 dark:to-neutral-800">
-          <div className="flex-shrink-0">
-            {user?.picture ? (
-              <img
-                src={user.picture}
-                alt="Foto de perfil"
-                className="h-24 w-24 rounded-full object-cover border-4 border-amber-400 shadow-md"
-              />
-            ) : (
-              <div className="h-24 w-24 rounded-full bg-amber-400 flex items-center justify-center text-white text-3xl font-bold shadow-md">
-                {clienteInfo?.nombre?.charAt(0) || user?.name?.charAt(0) || '?'}
-              </div>
-            )}
+    <div className="min-h-screen bg-dark-primary py-10 px-4 md:px-6 lg:px-8 text-text-dark-primary font-body">
+      <div className="container mx-auto max-w-3xl">
+        {/* Cabecera del perfil */} 
+        <header className="bg-dark-surface rounded-xl shadow-card-dark p-6 md:p-8 mb-10">
+          <div className="flex flex-col md:flex-row items-center gap-6">
+            <div className="relative flex-shrink-0">
+              {user?.picture ? (
+                <img
+                  src={user.picture}
+                  alt="Avatar Cyberpunk"
+                  className="h-28 w-28 rounded-full object-cover border-4 border-accent-cyan shadow-lg"
+                />
+              ) : (
+                <div className="h-28 w-28 rounded-full bg-gradient-to-br from-accent-cyan to-accent-magenta flex items-center justify-center text-dark-primary text-5xl font-bold shadow-lg">
+                  <FontAwesomeIcon icon={faUserCircle} /> 
+                </div>
+              )}
+               {/* Badge de rol */} 
+              {userRole && (
+                <span className="absolute -bottom-2 -right-2 bg-dark-primary px-2.5 py-1 rounded-full text-xs font-semibold border-2 border-accent-magenta shadow-md text-accent-magenta">
+                  {userRole.charAt(0).toUpperCase() + userRole.slice(1).toLowerCase().replace('_', ' ')}
+                </span>
+              )}
+            </div>
+            <div className="flex-1 text-center md:text-left mt-4 md:mt-0">
+              <h1 className="text-3xl lg:text-4xl font-display text-accent-cyan mb-1">
+                {nombreUsuario}
+              </h1>
+              <p className="text-text-dark-secondary text-base mb-3">{emailUsuario}</p>
+              <Link 
+                to={clienteInfo ? '/perfil/actualizar' : '/registro'}
+                className="inline-flex items-center bg-accent-magenta hover:bg-accent-magenta-hover text-white font-semibold py-2 px-5 rounded-lg shadow-md hover:shadow-lg transition-all text-sm duration-300 ease-in-out transform hover:scale-105"
+              >
+                <FontAwesomeIcon icon={clienteInfo ? faEdit : faPlusCircle} className="mr-2" />
+                {clienteInfo ? 'Actualizar Perfil' : 'Completar Registro'}
+              </Link>
+            </div>
           </div>
-          <div className="flex-1 text-center md:text-left">
-            <h1 className="text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white mb-1">
-              {clienteInfo?.nombre && clienteInfo?.apellido
-                ? `${clienteInfo.nombre} ${clienteInfo.apellido}`
-                : user?.name || 'Usuario'}
-            </h1>
-            <p className="text-neutral-500 dark:text-neutral-300 text-base">{user?.email}</p>
-            {userRole && (
-              <span className="mt-2 inline-block bg-amber-100 text-amber-800 dark:bg-amber-800 dark:text-amber-100 px-3 py-1 rounded-full text-xs font-semibold shadow">
-                {userRole.charAt(0).toUpperCase() + userRole.slice(1)}
-              </span>
-            )}
-          </div>
-          <div className="ml-0 md:ml-auto mt-4 md:mt-0">
-            <Link
-              to={clienteInfo ? '/perfil/actualizar' : '/registro'}
-              className="bg-amber-400 hover:bg-amber-500 text-white font-bold py-2 px-6 rounded-lg shadow transition-all duration-150"
+        </header>
+
+        {/* Contenido del perfil */}
+        {error && clienteInfo && ( // Mostrar error como alerta si ya tenemos algo de info de cliente
+            <div className="mb-8 p-4 bg-accent-magenta/10 border border-accent-magenta/30 rounded-lg text-accent-magenta text-sm flex items-center">
+                <FontAwesomeIcon icon={faExclamationTriangle} className="mr-3 text-lg"/> 
+                {error}
+            </div>
+        )}
+
+        {(!clienteInfo && !error && isAuthenticated) && (
+          <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center mb-10">
+            <FontAwesomeIcon icon={faInfoCircle} className="text-5xl text-accent-cyan mb-5" />
+            <h2 className="text-2xl font-display text-text-dark-primary mb-3">Perfil Incompleto</h2>
+            <p className="text-text-dark-secondary mb-6 max-w-md mx-auto">
+              Parece que tu holo-perfil aún necesita algunos datos. ¡Complétalo para una experiencia CyberChic total!
+            </p>
+            <Link 
+              to='/registro'
+              className="inline-flex items-center bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-2.5 px-6 rounded-lg shadow-md hover:shadow-lg transition-all text-sm"
             >
-              {clienteInfo ? 'Actualizar Perfil' : 'Completar Registro'}
+              <FontAwesomeIcon icon={faPlusCircle} className="mr-2" />
+              Completar Registro Ahora
             </Link>
           </div>
-        </div>
-        {/* Contenido del perfil */}
-        <div className="p-8 bg-white dark:bg-neutral-800">
-          {error && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 text-center">
-              {error}
-            </div>
-          )}
-          {!clienteInfo && !error && (
-            <div className="bg-amber-100 border border-amber-400 text-amber-700 px-4 py-3 rounded mb-6 text-center">
-              No has completado tu información de cliente. Por favor, completa tu perfil.
-            </div>
-          )}
-          {clienteInfo && (
-            <>
-              {/* Información Personal */}
-              <div className="mb-10">
-                <h2 className="text-lg font-bold mb-4 border-b pb-2 text-neutral-800 dark:text-neutral-100">Información Personal</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <p className="text-neutral-500 dark:text-neutral-400 text-xs mb-1">Nombre completo</p>
-                    <p className="font-semibold text-lg text-neutral-900 dark:text-white">
-                      {clienteInfo.nombre} {clienteInfo.apellido}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-neutral-500 dark:text-neutral-400 text-xs mb-1">Email</p>
-                    <p className="font-semibold text-lg text-neutral-900 dark:text-white">{clienteInfo.email || user?.email}</p>
-                  </div>
-                  <div>
-                    <p className="text-neutral-500 dark:text-neutral-400 text-xs mb-1">Teléfono</p>
-                    <p className="font-semibold text-lg text-neutral-900 dark:text-white">{clienteInfo.telefono || 'No especificado'}</p>
-                  </div>
-                  <div>
-                    <p className="text-neutral-500 dark:text-neutral-400 text-xs mb-1">Fecha de nacimiento</p>
-                    <p className="font-semibold text-lg text-neutral-900 dark:text-white">
-                      {clienteInfo.fechaNacimiento
-                        ? (() => {
-                            // Formatear correctamente la fecha para evitar problemas de zona horaria
-                            const fechaIso = clienteInfo.fechaNacimiento.split('T')[0]; // Extrae YYYY-MM-DD
-                            const [year, month, day] = fechaIso.split('-');
-                            return `${day}/${month}/${year}`;
-                          })()
-                        : 'No especificada'}
-                    </p>
-                  </div>
+        )}
+
+        {clienteInfo && (
+          <div className="space-y-10">
+            {/* Información Personal */}
+            <section className="bg-dark-surface rounded-xl shadow-card-dark p-6 md:p-8">
+              <h2 className="text-xl font-display text-accent-magenta border-b-2 border-accent-magenta/30 pb-3 mb-6 flex items-center">
+                <FontAwesomeIcon icon={faUserCircle} className="mr-3" /> Información Personal Cybernética
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                <div>
+                  <label className="block text-xs font-medium text-text-dark-tertiary mb-1">Nombre de Usuario</label>
+                  <p className="text-lg text-text-dark-primary">{nombreUsuario}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-dark-tertiary mb-1">Identificador Electrónico (Email)</label>
+                  <p className="text-lg text-text-dark-primary">{emailUsuario}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-dark-tertiary mb-1">Comunicador (Teléfono)</label>
+                  <p className="text-lg text-text-dark-primary">{clienteInfo.telefono || 'No conectado'}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-dark-tertiary mb-1">Fecha de Ensamblaje (Nacimiento)</label>
+                  <p className="text-lg text-text-dark-primary">
+                    {clienteInfo.fechaNacimiento
+                      ? new Date(clienteInfo.fechaNacimiento + 'T00:00:00').toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' })
+                      : 'No registrada'}
+                  </p>
                 </div>
               </div>
-              {/* Domicilios */}
-              <div className="mb-10">
-                <h2 className="text-lg font-bold mb-4 border-b pb-2 text-neutral-800 dark:text-neutral-100">Domicilios</h2>
-                {domicilios.length === 0 ? (
-                  <div className="text-center py-6 bg-gray-50 dark:bg-neutral-700 rounded-lg text-neutral-500 dark:text-neutral-300">
-                    <p>No tienes domicilios registrados</p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {domicilios.map((domicilio, index) => (
-                      <div
-                        key={domicilio.id || index}
-                        className="border border-neutral-200 dark:border-neutral-600 rounded-xl p-5 bg-neutral-50 dark:bg-neutral-900 shadow-sm"
-                      >
-                        <h3 className="font-bold mb-2 text-amber-600 dark:text-amber-400">Domicilio {index + 1}</h3>
-                        <p className="text-neutral-900 dark:text-white">
-                          {domicilio.calle} {domicilio.numero}
-                          {domicilio.numeroDpto && `, Dpto ${domicilio.numeroDpto}`}
-                          {domicilio.pisoDpto && `, Piso ${domicilio.pisoDpto}`}
-                        </p>
-                        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                          {domicilio.codigoPostal}, {domicilio.localidad}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {/* Historial de Pedidos */}
-              <div className="mb-2">
-                <h2 className="text-lg font-bold mb-4 border-b pb-2 text-neutral-800 dark:text-neutral-100">Historial de Pedidos</h2>
-                <Link
-                  to="/TuPedido"
-                  className="text-amber-500 hover:text-amber-600 font-semibold inline-block mb-2 transition-colors"
+            </section>
+
+            {/* Domicilios */}
+            <section className="bg-dark-surface rounded-xl shadow-card-dark p-6 md:p-8">
+              <div className="flex justify-between items-center border-b-2 border-accent-magenta/30 pb-3 mb-6">
+                <h2 className="text-xl font-display text-accent-magenta flex items-center">
+                  <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-3" /> Puntos de Entrega (Domicilios)
+                </h2>
+                <Link 
+                  to="/perfil/domicilios/nuevo" // Ruta para agregar nuevo domicilio
+                  className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-1.5 px-4 rounded-md shadow-sm hover:shadow-md transition-all text-xs flex items-center"
                 >
-                  Ver historial de pedidos
+                  <FontAwesomeIcon icon={faPlusCircle} className="mr-1.5" /> Agregar Punto
                 </Link>
               </div>
-            </>
-          )}
-        </div>
+              {domicilios.length === 0 ? (
+                <div className="text-center py-8">
+                  <FontAwesomeIcon icon={faMapMarkerAlt} className="text-4xl text-text-dark-tertiary mb-4 opacity-50" />
+                  <p className="text-text-dark-secondary">Aún no tienes puntos de entrega guardados en la red.</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {domicilios.map((dom, index) => (
+                    <div key={dom.id || index} className="bg-dark-input p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow flex justify-between items-center">
+                      <div>
+                        <p className="font-semibold text-text-dark-primary">{`${dom.calle} ${dom.numero}`}</p>
+                        <p className="text-sm text-text-dark-secondary">
+                          {`${dom.localidad}, CP ${dom.codigoPostal}`}
+                          {dom.pisoDpto && `, Piso ${dom.pisoDpto}`}
+                          {dom.numeroDpto && `, Dpto ${dom.numeroDpto}`}
+                        </p>
+                      </div>
+                      <Link 
+                        to={`/perfil/domicilios/editar/${dom.id}`} // Ruta para editar domicilio
+                        className="text-accent-cyan hover:text-accent-cyan-hover text-sm p-2 rounded-md hover:bg-dark-hover"
+                        title="Editar Punto de Entrega"
+                      >
+                        <FontAwesomeIcon icon={faEdit} />
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+             {/* Botón para ir a Mis Pedidos (si es relevante) */}
+            <section className="text-center mt-12">
+                <Link 
+                    to="/MisPedidos"
+                    className="bg-dark-input hover:bg-dark-hover border border-border-dark-subtle text-accent-cyan font-semibold py-3 px-8 rounded-lg shadow hover:shadow-md transition-all text-base"
+                >
+                    Ver Mis Pedidos Cybernéticos
+                </Link>
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );

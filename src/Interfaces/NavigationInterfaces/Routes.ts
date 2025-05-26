@@ -48,7 +48,7 @@ export const PlanillaRoutes: Route[] = [
   },
   {
     name: 'Ranking Productos',
-    imagen: '/ranks.jpg',
+    imagen: '/burga.jpg',
     route: 'Productos',
     dropdown: 'Ranking Productos',
     type: 'Ranking',

@@ -24,7 +24,7 @@ export const EmployeeStaticRoutes = [
   {
     name: 'Empleado',
     path: '/employee',
-    element: <AuthenticationGuard component={EmployeeMain} />,
+    element: <EmployeeMain />,
   },
 ];
 

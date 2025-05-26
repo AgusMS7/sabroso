@@ -61,7 +61,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     try {
       const token = await getAccessTokenSilently({
       authorizationParams: {
-        audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+        // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
       },
       }).catch(err => {
         console.error('Error al obtener token:', err);
@@ -107,11 +107,12 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
             
             // Intentar diferentes rutas para encontrar el rol
             let rol = null;
-            const audienceKey = `${import.meta.env.VITE_AUTH0_AUDIENCE}/roles`;
+            // const audienceKey = `${import.meta.env.VITE_AUTH0_AUDIENCE}/roles`; // Comentado temporalmente
             
-            if (decodedToken[audienceKey] && Array.isArray(decodedToken[audienceKey]) && decodedToken[audienceKey].length > 0) {
-              rol = decodedToken[audienceKey][0];
-            } else if (decodedToken.roles && Array.isArray(decodedToken.roles) && decodedToken.roles.length > 0) {
+            // if (decodedToken[audienceKey] && Array.isArray(decodedToken[audienceKey]) && decodedToken[audienceKey].length > 0) {
+            //   rol = decodedToken[audienceKey][0];
+            // } else 
+            if (decodedToken.roles && Array.isArray(decodedToken.roles) && decodedToken.roles.length > 0) {
               rol = decodedToken.roles[0];
             } else if (decodedToken.role) {
               rol = decodedToken.role;

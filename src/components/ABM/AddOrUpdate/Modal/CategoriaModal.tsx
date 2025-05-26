@@ -8,6 +8,7 @@ import { AxiosError } from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight } from '@fortawesome/free-solid-svg-icons';
 import { getAllFathers } from '../../../../API/Requests/CategoriaRequests/CategoriaRequests';
+import { MoonLoader } from 'react-spinners';
 
 export interface CategoryModalProps {
   setRubroArticuloPadre?: React.Dispatch<React.SetStateAction<RubroArticulo>>;
@@ -106,7 +107,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
     if (categorias.length === 0) {
       return (
         <tr>
-          <td colSpan={4} className="py-4 text-center text-neutral-700 dark:text-neutral-300">
+          <td colSpan={4} className="py-4 text-center text-text-dark-secondary">
             No hay categorías disponibles
           </td>
         </tr>
@@ -120,13 +121,10 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
     return currentItems.map((categoria) => (
       <tr
         key={categoria.id || `cat-${Math.random()}`}
-        className="border-b border-b-neutral-200 odd:bg-neutral-100
-           even:bg-neutral-100 hover:bg-neutral-200 dark:border-neutral-500 
-            dark:border-b-neutral-400 dark:bg-neutral-500
-            dark:text-neutral-100 dark:odd:bg-neutral-600 dark:even:bg-neutral-500 dark:hover:bg-neutral-700"
+        className="border-b border-border-dark-subtle even:bg-dark-primary hover:bg-dark-surface/70 text-text-dark-secondary"
       >
          <td className="whitespace-nowrap px-3 py-4 md:px-6 hidden md:block">{categoria.id}</td>
-        <td className="whitespace-nowrap px-3 py-4 md:px-6">{categoria.denominacion}</td>
+        <td className="whitespace-nowrap px-3 py-4 md:px-6 text-text-dark-primary">{categoria.denominacion}</td>
         <td className="hidden whitespace-nowrap px-3 py-4 md:block md:px-6">
           {categoria.idRubroPadre ? categoria.idRubroPadre : 'No posee'}
         </td>
@@ -139,6 +137,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
               content="Seleccionar"
               type="button"
               fullsize={true}
+              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-md"
             />
           </div>
         </td>
@@ -151,12 +150,23 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
       callback={() => toggleVisible(true)}
       content="Ver categorias"
       type="button"
-      color="amarillo"
       fullsize={true}
+      className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md"
     />
   );
   
-  const closeButton = <Button callback={() => toggleVisible(false)} content="x" type="button" />;
+  const closeButton = (
+    <button 
+      onClick={() => toggleVisible(false)} 
+      type="button"
+      className="p-2 rounded-full text-text-dark-secondary hover:text-accent-cyan hover:bg-dark-surface transition-colors"
+      aria-label="Cerrar modal"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+  );
   
   return (
     <div className="w-full">
@@ -164,55 +174,56 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
       <ToastAlert />
       <div
         className={`${
-          visible ? 'visible' : 'hidden'
-        } fixed inset-0 z-10 overflow-y-auto bg-neutral-400 bg-opacity-75 transition-opacity dark:bg-neutral-700 dark:bg-opacity-75`}
+          visible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        } fixed inset-0 z-50 overflow-y-auto bg-black/80 transition-opacity duration-300`}
         aria-labelledby="modal-title"
         role="dialog"
         aria-modal={true}
       >
         <div className='h-20 top-0 sm:hidden sm:h-0'></div>
-        <div className="flex h-full w-full items-start md:items-center justify-center text-center top-10 right-10 scroll-auto">
-          {/*Modal panel : This is where you put the pop-up's content, the div on top this coment is the wrapper */}
+        <div className="flex min-h-full w-full items-center justify-center p-4 text-center">
           <div
-            className="h-min transform overflow-hidden rounded-lg bg-neutral-900 p-5 py-10
-          text-left align-bottom shadow-2xl transition-all sm:top-auto sm:my-8 md:mx-32 lg:mx-52"
+            className="transform overflow-hidden rounded-xl bg-dark-surface p-6 shadow-card-dark
+            text-left align-middle transition-all sm:my-8 w-full max-w-2xl lg:max-w-3xl"
           >
-            <div className="flex gap-16">
-              <h2 className="w-full flex-grow text-2xl text-neutral-100">
+            <div className="flex items-center justify-between pb-4 border-b border-border-dark-subtle mb-4">
+              <h2 id="modal-title" className="text-xl font-display font-semibold text-text-dark-primary">
                 Elige la categoría padre
               </h2>
               {closeButton}
             </div>
-            <div className="overflow-hidden overflow-x-auto rounded-lg px-1 sm:-mx-6 sm:px-4 md:px-6 lg:-mx-8 lg:px-10">
-              <div className="mt-3 overflow-hidden rounded-lg text-left">
-                <table className="min-w-full bg-neutral-100 text-left text-sm font-light dark:bg-neutral-900">
-                  <thead className="rounded-t-md font-medium uppercase">
-                    <tr className="rounded-t-md border-b-4 border-b-neutral-500 bg-neutral-100 dark:border-b-white dark:bg-neutral-800">
-                      <th scope="col" className="px-6 py-4 text-neutral-900 dark:text-neutral-100 hidden md:block">
+            <div className="overflow-hidden overflow-x-auto rounded-lg ">
+              <div className="overflow-hidden rounded-lg text-left">
+                <table className="min-w-full text-left text-sm">
+                  <thead className="font-semibold uppercase">
+                    <tr className="border-b-2 border-border-dark-subtle bg-dark-primary text-text-dark-primary">
+                      <th scope="col" className="px-6 py-3 hidden md:table-cell">
                         ID
                       </th>
-                      <th scope="col" className="px-6 py-4 text-neutral-900 dark:text-neutral-100">
+                      <th scope="col" className="px-6 py-3">
                         Denominación
                       </th>
                       <th
                         scope="col"
-                        className="hidden px-3 py-4 text-neutral-900 dark:text-neutral-100 md:block md:px-6"
+                        className="hidden px-6 py-3 md:table-cell"
                       >
                         ID Rubro Padre
                       </th>
                       <th
                         scope="col"
-                        className="px-3 py-4 text-center text-neutral-900 dark:text-neutral-100 md:px-6"
+                        className="px-6 py-3 text-center"
                       >
                         Seleccionar
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="bg-dark-surface divide-y divide-border-dark-subtle">
                     {loading ? (
                       <tr>
-                        <td colSpan={4} className="py-4 text-center">
-                          Cargando categorías...
+                        <td colSpan={4} className="py-8 text-center text-text-dark-secondary">
+                          <div className="flex justify-center items-center">
+                            <MoonLoader size={40} color="#00E0FF" />
+                          </div>
                         </td>
                       </tr>
                     ) : (
@@ -222,12 +233,13 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
                 </table>
               </div>
             </div>
-            <div className="flex w-full justify-end gap-5 mt-5 px-2">
+            <div className="flex w-full justify-end gap-3 mt-6 pt-4 border-t border-border-dark-subtle">
               {currentPage !== 1 && categorias.length > 0 && (
                 <Button
                   callback={() => handlePrevPage()}
                   content={<FontAwesomeIcon icon={faArrowLeft} />}
                   type="button"
+                  className="bg-dark-primary text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary p-2 rounded-md"
                 />
               )}
               {categorias.length > itemsPerPage && (
@@ -235,7 +247,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
                   callback={() => handleNextPage()}
                   content={<FontAwesomeIcon icon={faArrowRight} />}
                   type="button"
-                  color='amarillo'
+                  className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover p-2 rounded-md"
                 />
               )}
             </div>
