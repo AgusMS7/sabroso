@@ -42,7 +42,7 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
         aria-label={`Ver detalles de ${producto.denominacion || 'producto'}`}
       >
         <img
-          src="/burga.jpg"
+          src={producto.urlImagen || "/burga.jpg"}
           loading="lazy"
           alt={producto.denominacion || 'Imagen de producto'}
           className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-110"

@@ -121,14 +121,12 @@ export const ProductoDetail = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6 mb-8">
           <div>
-            {producto.urlImagen && (
-              <img
-                src="/burga.jpg"
-                alt={producto.denominacion?.toString() || 'Imagen del Producto'}
-                className="w-full max-h-[450px] object-contain rounded-lg border border-border-dark-subtle bg-dark-primary p-2 shadow-md"
-                onError={(e) => (e.currentTarget.src = '/burga.jpg')} 
-              />
-            )}
+            <img
+              src={producto.urlImagen || "/burga.jpg"}
+              alt={producto.denominacion?.toString() || 'Imagen del Producto'}
+              className="w-full max-h-[450px] object-contain rounded-lg border border-border-dark-subtle bg-dark-primary p-2 shadow-md"
+              onError={(e) => (e.currentTarget.src = '/burga.jpg')} 
+            />
           </div>
           <div className="flex flex-col gap-y-1">
             {infoItems.map(item => (

@@ -4,16 +4,18 @@ import { PedidoStatus } from '../../../Utils/PlanillaUtils';
 import { notify } from '../../../components/Toast/ToastAlert';
 
 // Función para cambiar el estado de un pedido
-export const cambiarEstadoPedido = async (idPedido: number, nuevoEstado: string, token: string) => {
+export const cambiarEstadoPedido = async (idPedido: number, nuevoEstado: string, token?: string) => {
   try {
+    const config = token ? {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    } : {};
+    
     const response = await axios.put(
       `${backend_url}/pedidos/${idPedido}/estado`,
       { estado: nuevoEstado }, // El cuerpo de la solicitud con el nuevo estado
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
+      config
     );
     return response.data;
   } catch (err) {
@@ -31,7 +33,12 @@ export const anularPedido = async (id?: number, token?: string) => { // Añadir 
     if (id === undefined) { // Comparación estricta
       throw Error('Invalid id');
     }
-    const config = token ? { headers: { Authorization: `Bearer ${token}` }, cancelToken: cancelToken.token } : { cancelToken: cancelToken.token };
+    const config = token ? { 
+      headers: { Authorization: `Bearer ${token}` }, 
+      cancelToken: cancelToken.token 
+    } : { 
+      cancelToken: cancelToken.token 
+    };
     
     // La API espera que el estado se pase en el cuerpo, no como parámetro de consulta para PUT /pedidos/cambiar-estado
     // Endpoint más específico sería /pedidos/:id/estado con body { estado: nuevoEstado }

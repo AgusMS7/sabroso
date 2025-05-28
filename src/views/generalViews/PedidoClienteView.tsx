@@ -6,9 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { Loader } from '../../components/Loader/Loader';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faTableList,
   faHistory,
-  faShippingFast,
   faExclamationCircle,
   faEye,
   faReceipt,
@@ -24,7 +22,7 @@ export const PedidoClienteView = () => {
   const [pedidos, setPedidos] = useState<PedidoPlanilla[]>([]);
   const [isLoading, setLoading] = useState<boolean>(true);
   const navigate = useNavigate();
-  const { user, isAuthenticated, getAccessTokenSilently, loginWithRedirect } = useAuth0();
+  const { user, isAuthenticated, loginWithRedirect } = useAuth0();
 
   useEffect(() => {
     const fetchPedidosCliente = async () => {
@@ -38,35 +36,21 @@ export const PedidoClienteView = () => {
 
       setLoading(true);
       try {
-        const token = await getAccessTokenSilently({
-          authorizationParams: {
-            // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
-          },
-          timeoutInSeconds: 10, // Agregar timeout
-        });
         const auth0IdParaPeticion = user.sub;
-        console.log('[PedidoClienteView] Intentando obtener pedidos para auth0Id:', auth0IdParaPeticion);
+        console.log('[PedidoClienteView] Obteniendo pedidos para auth0Id:', auth0IdParaPeticion);
         const url = `${backend_url}/pedidos/usuario/${auth0IdParaPeticion}`;
         console.log('[PedidoClienteView] URL de petición:', url);
 
-        const response = await fetch(url, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const response = await fetch(url);
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({ message: 'No se pudieron obtener los pedidos del cliente' }));
           throw new Error(errorData.message || 'Error al cargar pedidos');
         }
         const data = await response.json();
         setPedidos(Array.isArray(data) ? data : []);
-      } catch (error: any) { // Tipar el error
-        if (error.message === 'Timeout') {
-          notify('La solicitud de autenticación tardó demasiado. Inténtalo de nuevo.', 'error');
-        } else {
-          notify('Error al obtener el token de autenticación.', 'error');
-        }
-        console.error('Error en getAccessTokenSilently:', error);
+      } catch (error: any) {
+        notify('Error al obtener los pedidos.', 'error');
+        console.error('Error al obtener pedidos:', error);
         setPedidos([]);
       } finally {
         setLoading(false);
@@ -74,7 +58,7 @@ export const PedidoClienteView = () => {
     };
 
     fetchPedidosCliente();
-  }, [isAuthenticated, user?.sub, getAccessTokenSilently, loginWithRedirect]);
+  }, [isAuthenticated, user?.sub, loginWithRedirect]);
 
   const pedidosEnProceso = pedidos.filter(
     (p) => ['PENDIENTE_PAGO', 'PAGADO', 'PREPARACION', 'EN_CAMINO', 'PENDIENTE_ENTREGA'].includes(p.estado || '')

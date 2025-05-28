@@ -34,7 +34,7 @@ export const ProductoAddOrUpdate = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Cambiar: obtener categorías desde /categorias
+    // Obtener categorías desde /categorias
     getAll({ endpoint: 'categorias' }).then((data) => {
       // data puede ser un array o un objeto con data: []
       let categoriasArray = [];
@@ -44,52 +44,89 @@ export const ProductoAddOrUpdate = () => {
         categoriasArray = data.data;
       }
       setCategorias(categoriasArray);
+      console.log('Categorías cargadas:', categoriasArray);
+    }).catch((error) => {
+      console.error('Error al cargar categorías:', error);
+      notify('Error al cargar categorías', 'error');
+      setCategorias([]);
     });
   }, []);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
+    
     try {
-      console.log('Enviando formulario con datos:', {
-        producto,
-        detalles: detalle,
-        hayImagen: !!imagen,
-        id
-      });
+      console.log('=== INICIANDO ENVÍO DE FORMULARIO ===');
+      console.log('Datos del producto:', producto);
+      console.log('Detalles (ingredientes):', detalle);
+      console.log('Cantidad de ingredientes:', detalle.length);
+      console.log('Hay imagen nueva:', !!imagen);
+      console.log('ID del producto (modo edición):', id);
+      
+      // Validar que tengamos datos básicos
+      if (!producto.denominacion || !producto.precioVenta) {
+        notify('Debe completar los campos básicos del producto', 'error');
+        setLoading(false);
+        return;
+      }
+
+      // Validar que tengamos al menos una categoría
+      if (!producto.categoriaId) {
+        notify('Debe seleccionar una categoría para el producto', 'error');
+        setLoading(false);
+        return;
+      }
+
       let result;
       if (id) {
+        console.log('=== MODO ACTUALIZACIÓN ===');
         result = await updateProducto({
           producto: producto,
           detalles: detalle,
           imagen: imagen,
           id: id,
         });
+        
         if (!result || !result.id) {
           notify('No se pudo actualizar el producto. Intente nuevamente.', 'error');
           setLoading(false);
           return;
         }
+        console.log('Producto actualizado exitosamente:', result);
       } else {
+        console.log('=== MODO CREACIÓN ===');
         result = await createProducto({
           producto: producto,
           detalles: detalle,
           imagen: imagen,
         });
+        
         if (!result || !result.id) {
           notify('No se pudo crear el producto. Intente nuevamente.', 'error');
           setLoading(false);
           return;
         }
+        console.log('Producto creado exitosamente:', result);
       }
+      
       notify('Operación completada con éxito', 'success');
+      
       // Esperar al menos 2 segundos antes de redirigir para que el Toast sea visible
       setTimeout(() => {
         navigate('/employee/ABM/Productos');
       }, Math.max(DELAYED_REDIRECT_COMMON_TIME, 2000));
+      
     } catch (err) {
-      console.error('Error al enviar el formulario:', err);
+      console.error('=== ERROR EN ENVÍO DE FORMULARIO ===');
+      console.error('Error completo:', err);
       const error = err as AxiosError;
+      
+      if (error.response) {
+        console.error('Respuesta del servidor:', error.response.data);
+        console.error('Status del error:', error.response.status);
+      }
+      
       notify(`Error: ${error.message}`, 'error');
     } finally {
       setLoading(false);
@@ -104,6 +141,19 @@ export const ProductoAddOrUpdate = () => {
   }
 
   const confirmarIngrediente = () => {
+    // Validaciones antes de proceder
+    if (!ingrediente || !ingrediente.id) {
+      notify('Debe seleccionar un ingrediente válido', 'error');
+      return;
+    }
+
+    if (!cantidad || cantidad <= 0) {
+      notify('Debe ingresar una cantidad válida mayor a 0', 'error');
+      return;
+    }
+
+    console.log('Confirmando ingrediente:', { ingrediente, cantidad });
+
     // Verificar si el ingrediente ya existe en la lista
     const ingredienteExistente = detalle.find(d => 
       (d.idArticuloInsumo === ingrediente.id) || 
@@ -137,6 +187,8 @@ export const ProductoAddOrUpdate = () => {
         articuloInsumo: ingrediente,
         unidadMedida: ingrediente.unidadMedida,
       };
+      
+      console.log('Nuevo detalle a agregar:', nuevoDetalle);
       setDetalle([...detalle, nuevoDetalle]);
       notify('Se agregó el ingrediente', 'success');
     }
@@ -359,7 +411,7 @@ export const ProductoAddOrUpdate = () => {
               <div className="sm:col-span-4 flex flex-col gap-3">
                 {id && producto.urlImagen && (
                   <img
-                    src="/burga.jpg"
+                    src={producto.urlImagen}
                     alt={producto.denominacion || 'Imagen del producto'}
                     className="w-full max-w-xs h-auto rounded-lg border-2 border-border-dark-subtle object-cover shadow-md"
                     onError={(e) => {
@@ -404,14 +456,14 @@ export const ProductoAddOrUpdate = () => {
                 Agregar Ingrediente
               </label>
               <div className="sm:col-span-4 flex items-center gap-3">
-                {ingrediente.id == null && <IngredienteModal setInsumo={setIngrediente} />}
-                {ingrediente.id != null && (
+                {(!ingrediente.id || ingrediente.id === null) && <IngredienteModal setInsumo={setIngrediente} />}
+                {(ingrediente.id && ingrediente.id !== null) && (
                   <div className="flex w-full flex-col gap-3">
                     <div className="flex w-full gap-3 flex-wrap">
                       <span
                         className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary"
                       >
-                        {ingrediente.denominacion}
+                        {ingrediente.denominacion || 'Ingrediente seleccionado'}
                       </span>
                       <input
                         name={'cantidad'}
@@ -419,10 +471,13 @@ export const ProductoAddOrUpdate = () => {
                         type="number"
                         className="w-32 rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
                         onChange={(e) => {
-                          setCantidad(Number(e.target.value));
+                          const nuevaCantidad = Number(e.target.value);
+                          console.log('Cantidad ingresada:', nuevaCantidad);
+                          setCantidad(nuevaCantidad);
                         }}
                         placeholder="Cantidad..."
                         step="0.01"
+                        min="0.01"
                         value={cantidad || ''}
                         required
                       />
@@ -435,10 +490,11 @@ export const ProductoAddOrUpdate = () => {
                       value={ingrediente?.id || 0}
                       required
                     />
-                    {ingrediente.id !== null && (
+                    {(ingrediente.id && ingrediente.id !== null && cantidad > 0) && (
                       <div className="flex w-full gap-3">
                         <Button
                           callback={() => {
+                            console.log('Botón confirmar ingrediente presionado');
                             confirmarIngrediente();
                           }}
                           type="button"
@@ -447,7 +503,9 @@ export const ProductoAddOrUpdate = () => {
                         />
                         <Button
                           callback={() => {
+                            console.log('Cancelando selección de ingrediente');
                             setIngrediente(base_ingredient);
+                            setCantidad(0);
                           }}
                           type="button"
                           content="✕"

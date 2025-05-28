@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { useAuth0 } from '@auth0/auth0-react';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
@@ -26,18 +26,14 @@ import {
   generatePolarChart,
   generateVerticalBarChart,
 } from '../../Utils/ChartUtils';
-import DatePicker, { registerLocale } from 'react-datepicker';
-import es from 'date-fns/locale/es';
-import 'react-datepicker/dist/react-datepicker.css';
-import '../../components/Formularios/DatePickerStyles.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faCalendarDays, faChartBar, faDownload, faFaceSadCry, faFileExcel, faSearch, faTrophy } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faChartBar, faDownload, faFaceSadCry, faSearch, faTrophy } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../components/Botones/Button';
 import { parseDate } from '../../Utils/StringUtils';
 import { Pie, PolarArea, Line } from 'react-chartjs-2';
-import { Link, useNavigate } from 'react-router-dom';
-
-registerLocale('es', es);
+import { useNavigate } from 'react-router-dom';
+import { RankingTable } from '../../components/Ranking/RankingTable';
+import { DateRangeSelector } from '../../components/Ranking/DateRangeSelector';
 
 ChartJS.register(
   ArcElement,
@@ -196,27 +192,17 @@ export const RankingView = () => {
           <div className="flex flex-col sm:flex-row justify-between items-center mb-6">
             <h1 className="text-3xl md:text-4xl font-display text-accent-cyan flex items-center">
               <FontAwesomeIcon icon={faTrophy} className="mr-3" />
-              Ranking de Productos CyberChic
+              Ranking de Productos - El Buen Sabroso
             </h1>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <div className="md:col-span-2">
-              <label htmlFor="date-range-picker" className="block text-sm font-semibold text-text-dark-secondary mb-1.5">
-                Seleccione Rango de Fechas <FontAwesomeIcon icon={faCalendarDays} className="ml-1"/>
-              </label>
-              <DatePicker
-                selectsRange={true}
+              <DateRangeSelector
                 startDate={startDate}
                 endDate={endDate}
                 onChange={handleDateChange}
-                isClearable={true}
-                dateFormat="dd/MM/yyyy"
-                locale="es"
-                placeholderText="Desde - Hasta"
-                className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300 shadow-sm"
-                calendarClassName="cyberchic-datepicker"
-                wrapperClassName="w-full"
+                loading={loading}
               />
             </div>
             <div className="flex flex-col sm:flex-row md:flex-col gap-3 pt-2 md:pt-0 items-stretch md:items-end h-full">
@@ -238,7 +224,7 @@ export const RankingView = () => {
           </div>
         </header>
 
-        {loading && <Loader texto="Analizando datos CyberChic... Esto puede tardar unos momentos."/>}
+        {loading && <Loader texto="Analizando datos de ventas... Esto puede tardar unos momentos."/>}
 
         {!loading && rankedArticles === null && (
           <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center">
@@ -257,32 +243,40 @@ export const RankingView = () => {
         )}
 
         {!loading && rankedArticles && rankedArticles.length > 0 && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
-            {pieChartData && (
-              <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
-                <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Cantidad Vendida</h2>
-                <div className="h-72 md:h-96 mx-auto max-w-md">
-                    <Pie data={pieChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}}}/>
+          <>
+            {/* Tabla de Ranking */}
+            <div className="mt-8">
+              <RankingTable rankedArticles={rankedArticles} showSummary={true} />
+            </div>
+
+            {/* Gráficos */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+              {pieChartData && (
+                <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
+                  <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Cantidad Vendida</h2>
+                  <div className="h-72 md:h-96 mx-auto max-w-md">
+                      <Pie data={pieChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}}}/>
+                  </div>
                 </div>
-              </div>
-            )}
-            {polarChartData && (
-              <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
-                <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Costo Total</h2>
-                <div className="h-72 md:h-96 mx-auto max-w-md">
-                    <PolarArea data={polarChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}, scales: { r: { ticks: { color: '#e0e0e0', backdropColor: 'transparent' }, grid: { color: 'rgba(128, 128, 128, 0.2)' } }} }}/>
+              )}
+              {polarChartData && (
+                <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
+                  <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Costo Total</h2>
+                  <div className="h-72 md:h-96 mx-auto max-w-md">
+                      <PolarArea data={polarChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}, scales: { r: { ticks: { color: '#e0e0e0', backdropColor: 'transparent' }, grid: { color: 'rgba(128, 128, 128, 0.2)' } }} }}/>
+                  </div>
                 </div>
-              </div>
-            )}
-            {lineChartData && (
-              <div className="lg:col-span-2 bg-dark-surface shadow-card-dark rounded-xl p-6">
-                <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Total de Ventas ($)</h2>
-                <div className="h-80 md:h-96">
-                    <Line data={lineChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#e0e0e0'}}}, scales: { y: { ticks: { color: '#e0e0e0' }, grid: { color: 'rgba(128, 128, 128, 0.2)'}}, x: { ticks: { color: '#e0e0e0'}, grid: { color: 'rgba(128,128,128,0.2)'}}} }} />
+              )}
+              {lineChartData && (
+                <div className="lg:col-span-2 bg-dark-surface shadow-card-dark rounded-xl p-6">
+                  <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Total de Ventas ($)</h2>
+                  <div className="h-80 md:h-96">
+                      <Line data={lineChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#e0e0e0'}}}, scales: { y: { ticks: { color: '#e0e0e0' }, grid: { color: 'rgba(128, 128, 128, 0.2)'}}, x: { ticks: { color: '#e0e0e0'}, grid: { color: 'rgba(128,128,128,0.2)'}}} }} />
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          </>
         )}
       </div>
       <ToastAlert />

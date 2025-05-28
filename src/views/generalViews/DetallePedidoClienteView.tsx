@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
 import { formatearFecha, formatearHora } from '../../Utils/DateUtils';
@@ -9,7 +9,7 @@ import { useAuth0 } from '@auth0/auth0-react';
 import { backend_url } from '../../Utils/ConstUtils';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
 import { PedidoCompletoDto } from '../../Interfaces/ClientSide/PedidoCompletoDto';
-import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
+import { notify } from '../../components/Toast/ToastAlert';
 
 // Interfaces para los artículos del pedido obtenidos del endpoint de detalles
 interface ArticuloDto {
@@ -28,15 +28,13 @@ interface DetalleArticuloDto {
 }
 
 export const DetallePedidoClienteView = () => {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const { getAccessTokenSilently } = useAuth0();
+  const { id } = useParams<{ id: string }>();  const navigate = useNavigate();
+  const { user, isAuthenticated, loginWithRedirect } = useAuth0();
 
   const [pedido, setPedido] = useState<PedidoCompletoDto | null>(null);
   const [articulos, setArticulos] = useState<DetalleArticuloDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
     const fetchPedidoYArticulos = async () => {
       if (!id) {
@@ -44,25 +42,21 @@ export const DetallePedidoClienteView = () => {
         setIsLoading(false);
         return;
       }
+
+      if (!isAuthenticated || !user?.sub) {
+        setIsLoading(false);
+        if (!isAuthenticated) {
+          loginWithRedirect({ appState: { returnTo: `/detalle-pedido/${id}` } });
+        }
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
       setPedido(null);
-      setArticulos([]);
-
-      try {
-        const token = await getAccessTokenSilently({
-          authorizationParams: {
-            // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
-          },
-          timeoutInSeconds: 10, // Agregar timeout
-        });
-        
+      setArticulos([]);try {
         // 1. Obtener datos principales del pedido
-        const pedidoResponse = await fetch(`${backend_url}/pedidos/${id}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-          },
-        });
+        const pedidoResponse = await fetch(`${backend_url}/pedidos/${id}`);
 
         if (!pedidoResponse.ok) {
           const errorData = await pedidoResponse.json().catch(() => ({}));
@@ -72,11 +66,7 @@ export const DetallePedidoClienteView = () => {
         setPedido(pedidoData);
 
         // 2. Obtener detalles (artículos) del pedido
-        const articulosResponse = await fetch(`${backend_url}/detalle-pedido/pedido/${id}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-          },
-        });
+        const articulosResponse = await fetch(`${backend_url}/detalle-pedido/pedido/${id}`);
 
         if (!articulosResponse.ok) {
           const errorDataArticulos = await articulosResponse.json().catch(() => ({}));
@@ -109,22 +99,16 @@ export const DetallePedidoClienteView = () => {
           setArticulos(mappedArticulos);
         }
 
-      } catch (error: any) { // Tipar el error
-        if (error.message === 'Timeout') {
-          notify('La solicitud de autenticación tardó demasiado. Inténtalo de nuevo.', 'error');
-        } else {
-          notify('Error al obtener el token de autenticación.', 'error');
-        }
-        console.error('Error en getAccessTokenSilently:', error);
+      } catch (error: any) {
+        notify('Error al obtener los detalles del pedido.', 'error');
+        console.error('Error al obtener detalles del pedido:', error);
         const e = error as Error;
         setError(e.message || 'Ocurrió un error desconocido al cargar los datos del pedido.');
       } finally {
         setIsLoading(false);
       }
-    };
-
-    fetchPedidoYArticulos();
-  }, [id, getAccessTokenSilently]);
+    };    fetchPedidoYArticulos();
+  }, [id, isAuthenticated, user?.sub, loginWithRedirect]);
 
   if (isLoading) {
     return (
@@ -263,9 +247,8 @@ export const DetallePedidoClienteView = () => {
                 {articulos.map((detalle) => (
                   <div key={detalle.id} 
                        className="bg-dark-primary p-4 sm:p-5 rounded-xl shadow-lg border border-border-dark-subtle 
-                                  flex flex-col sm:flex-row items-center gap-4 sm:gap-5 transition-all hover:shadow-accent-cyan/20">
-                    <img
-                      src="/burga.jpg"
+                                  flex flex-col sm:flex-row items-center gap-4 sm:gap-5 transition-all hover:shadow-accent-cyan/20">                    <img
+                      src={detalle.articuloManufacturado?.urlImagen || "/burga.jpg"}
                       alt={detalle.articuloManufacturado?.denominacion || 'Imagen de producto'}
                       className="w-24 h-24 sm:w-28 sm:h-28 rounded-lg object-cover border-2 border-accent-magenta/50 shadow-md flex-shrink-0"
                       onError={(e) => {

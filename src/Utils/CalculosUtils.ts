@@ -16,11 +16,25 @@ export const calcularSubtotal = (
 };
 
 export const calcularTiempoEspera = (productosPedido: ArticuloManufacturado[]) => {
-  let promedioT = 0;
+  let tiempoTotal = 0;
+  let itemsConTiempo = 0;
   for (let producto of productosPedido) {
-    if (producto.tiempoEstimadoCocina !== null) promedioT += producto.tiempoEstimadoCocina;
+    if (producto.tiempoEstimadoCocina !== null && producto.tiempoEstimadoCocina > 0) {
+      tiempoTotal += producto.tiempoEstimadoCocina;
+      itemsConTiempo++;
+    }
   }
-  return Number((promedioT / productosPedido.length).toFixed(0));
+  // Si no hay productos o ninguno tiene tiempo de cocina, devuelve 0 o un valor por defecto.
+  // O podrías sumar los tiempos en lugar de promediar, dependiendo de la lógica de negocio.
+  // Por ahora, si no hay items con tiempo, devolvemos un default (ej. 15 minutos), o 0 si prefieres.
+  if (itemsConTiempo === 0) {
+    return 15; // O el valor por defecto que consideres apropiado, ej: 0
+  }
+  // Ejemplo: Suma de todos los tiempos de cocina (si un pedido tiene varios items)
+  // return tiempoTotal;
+
+  // Ejemplo: Promedio de los tiempos de cocina
+  return Number((tiempoTotal / itemsConTiempo).toFixed(0));
 };
 
 export const calcularCostoEstimado = (detallesProducto: DetalleProducto[]) => {

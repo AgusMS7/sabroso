@@ -169,44 +169,82 @@ export const updateProducto = async ({
 
     // Manejo mejorado de los detalles (ingredientes)
     try {
-      // Eliminar los detalles existentes
-      console.log('Eliminando detalles existentes del producto');
-      await deleteAllDetalles({ id });
-      console.log('Detalles eliminados correctamente');
+      console.log('=== PROCESANDO INGREDIENTES ===');
+      console.log('Detalles recibidos:', detalles);
+      console.log('Cantidad de detalles:', detalles?.length || 0);
       
-      // Crear los nuevos detalles
+      // Primero eliminar los detalles existentes
+      console.log('Eliminando detalles existentes del producto');
+      try {
+        await deleteAllDetalles({ id });
+        console.log('Detalles existentes eliminados correctamente');
+      } catch (deleteError) {
+        console.warn('Error al eliminar detalles existentes (puede que no haya detalles):', deleteError);
+        // Continuamos aunque falle la eliminación, puede que no haya detalles existentes
+      }
+      
+      // Crear los nuevos detalles solo si hay ingredientes
       if (detalles && detalles.length > 0) {
         console.log('Creando nuevos detalles para el producto:', detalles.length, 'ingredientes');
-        console.log('Ejemplo del primer detalle:', detalles[0]);
         
-        // Usar Promise.all para crear todos los detalles en paralelo y mejorar el rendimiento
-        const detallePromises = detalles.map(detalle => {
-          // Asegurar que tenemos el ID del artículo insumo
+        // Validar cada detalle antes de enviarlo
+        const detallesValidos = detalles.filter(detalle => {
           const idArticuloInsumo = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
+          const tieneId = !!idArticuloInsumo;
+          const tieneCantidad = detalle.cantidad && detalle.cantidad > 0;
           
-          if (!idArticuloInsumo) {
+          if (!tieneId) {
             console.error('Detalle sin ID de artículo insumo:', detalle);
-            throw new Error(`Detalle sin ID de artículo insumo: ${detalle.denominacion || 'sin denominación'}`);
+          }
+          if (!tieneCantidad) {
+            console.error('Detalle sin cantidad válida:', detalle);
           }
           
-          // Preparar los datos tal como los espera el backend
-          const detalleData = {
-            cantidad: detalle.cantidad,
-            idArticuloInsumo: idArticuloInsumo,
-            idArticuloManufacturado: id,
-            // Mantener los objetos completos si están disponibles
-            articuloInsumo: detalle.articuloInsumo,
-            articuloManufacturado: null
-          };
-          
-          console.log('Preparando detalle para crear:', detalleData);
-          return createDetalle({ detalle: detalleData as DetalleProducto });
+          return tieneId && tieneCantidad;
         });
         
-        const resultados = await Promise.all(detallePromises);
-        console.log('Todos los detalles creados correctamente:', resultados.length);
+        console.log(`Detalles válidos: ${detallesValidos.length} de ${detalles.length}`);
+        
+        if (detallesValidos.length > 0) {
+          // Crear detalles uno por uno para mejor manejo de errores
+          const resultados = [];
+          for (let i = 0; i < detallesValidos.length; i++) {
+            const detalle = detallesValidos[i];
+            try {
+              const idArticuloInsumo = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
+              
+              const detalleData = {
+                cantidad: Number(detalle.cantidad),
+                idArticuloInsumo: idArticuloInsumo,
+                idArticuloManufacturado: id,
+                articuloInsumo: detalle.articuloInsumo,
+                articuloManufacturado: null
+              };
+              
+              console.log(`Creando detalle ${i + 1}/${detallesValidos.length}:`, detalleData);
+              const resultado = await createDetalle({ detalle: detalleData as DetalleProducto });
+              resultados.push(resultado);
+              console.log(`Detalle ${i + 1} creado exitosamente:`, resultado);
+              
+            } catch (detalleError) {
+              console.error(`Error al crear detalle ${i + 1}:`, detalleError);
+              // Continuamos con los demás detalles
+            }
+          }
+          
+          console.log(`Detalles creados exitosamente: ${resultados.length}/${detallesValidos.length}`);
+          
+          if (resultados.length === 0) {
+            notify('No se pudieron crear los ingredientes. Verifique los datos.', 'warning');
+          } else if (resultados.length < detallesValidos.length) {
+            notify(`Se crearon ${resultados.length} de ${detallesValidos.length} ingredientes`, 'warning');
+          }
+        } else {
+          console.warn('No hay detalles válidos para crear');
+          notify('No se encontraron ingredientes válidos para agregar', 'warning');
+        }
       } else {
-        console.log('No hay detalles para crear');
+        console.log('No hay detalles para crear (producto sin ingredientes)');
       }
     } catch (error) {
       console.error('Error en el manejo de detalles:', error);

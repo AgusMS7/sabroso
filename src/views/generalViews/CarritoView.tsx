@@ -1,5 +1,4 @@
 import {
-  faCreditCard,
   faFaceSadCry,
   faListCheck,
   faMapMarkerAlt,
@@ -14,20 +13,17 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useState, useRef } from 'react';
 import { Button } from '../../components/Botones/Button';
-import { handleChange } from '../../Utils/FormUtils';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { Domicilio } from '../../Interfaces/ClientSide/Domicilio';
 import { useAuth0 } from '@auth0/auth0-react';
-import { getDomicilios } from '../../API/Requests/DomicilioRequests/DomicilioRequests';
 import { DomicilioSimpleForm } from '../../components/Formularios/DomicilioSimpleForm';
 import { useNavigate } from 'react-router-dom';
 import {
-  calcularCostoEstimado,
   calcularSubtotal,
   calcularTiempoEspera,
 } from '../../Utils/CalculosUtils';
 import { useCart } from '../../context/CarritoProvider';
-import axios, { AxiosError } from 'axios';
+import axios from 'axios';
 import { backend_url } from '../../Utils/ConstUtils';
 import { Wallet } from '@mercadopago/sdk-react';
 import CartConstants from '../../Utils/Constants/CartConstants';
@@ -36,9 +32,9 @@ import { getProductosDelCarrito } from '../../API/Requests/PedidoRequests/Carrit
 import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturado';
 import { Pedido } from '../../Interfaces/ClientSide/Pedido';
 import { useTheme } from '../../context/ThemeProvider';
-import { faFaceSmileWink } from '@fortawesome/free-regular-svg-icons';
-import { Banner } from '../../components/Banner/Banner';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
+import { postPedido } from '../../API/Requests/PedidoRequests/PedidoRequests'; // Cambiado de altaPedido a postPedido
+import { AltaPedidoDto } from '../../Interfaces/ClientSide/AltaPedidoDto'; // Asegúrate que la ruta sea correcta
 
 // Extender la interfaz ArticuloManufacturado para incluir idArticuloManufacturado
 interface CartArticuloManufacturado extends ArticuloManufacturado {
@@ -48,7 +44,7 @@ interface CartArticuloManufacturado extends ArticuloManufacturado {
 export const CarritoView = () => {
   const navigate = useNavigate();
   const { cart, removeFromCart, addToCart, reduceAmountFromCart, resetCart } = useCart();
-  const { user, isAuthenticated, loginWithRedirect, getAccessTokenSilently } = useAuth0();
+  const { user, isAuthenticated, loginWithRedirect } = useAuth0();
   const { isDarkMode } = useTheme();
   const [domicilios, setDomicilios] = useState<Domicilio[]>([]);
   const [informacionPedido, setInformacionPedido] = useState<Pedido>(base_pedido);
@@ -65,14 +61,8 @@ export const CarritoView = () => {
   const getDomiciliosUsuario = async () => {
     try {
       if (!user?.sub) return;
-      const accessToken = await getAccessTokenSilently({
-        authorizationParams: {
-          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
-        },
-      });
       const response = await axios.get(
-        `${backend_url}/domicilios/cliente/auth?auth0Id=${user.sub}`,
-        { headers: { Authorization: `Bearer ${accessToken}` } }
+        `${backend_url}/domicilios/cliente/auth?auth0Id=${user.sub}`
       );
       if (response.data && Array.isArray(response.data)) {
         setDomicilios(response.data);
@@ -127,11 +117,6 @@ export const CarritoView = () => {
     try {
       console.log('Intentando obtener productos para user.sub:', user.sub);
       console.log('Carrito actual (localStorage):', JSON.stringify(cart));
-      const accessToken = await getAccessTokenSilently({
-        authorizationParams: {
-          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
-        },
-      });
       const productosData = await getProductosDelCarrito(user.sub);
       console.log('Productos recibidos del backend (productosData):', JSON.stringify(productosData));
 
@@ -165,11 +150,6 @@ export const CarritoView = () => {
       return true;
     }
     try {
-      const accessToken = await getAccessTokenSilently({
-        authorizationParams: {
-          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
-        },
-      });
       const ids = cart
         .filter(item => item.idArticuloManufacturado != null)
         .map((item) => String(item.idArticuloManufacturado));
@@ -187,8 +167,7 @@ export const CarritoView = () => {
 
       const response = await axios.post(
         `${backend_url}/articulos-manufacturados/stock`,
-        { ids },
-        { headers: { Authorization: `Bearer ${accessToken}` } }
+        { ids }
       );
       const stockData = response.data as Record<string, boolean>;
       const problematicos: string[] = [];
@@ -221,16 +200,11 @@ export const CarritoView = () => {
   const sendUserData = async () => {
     if (isAuthenticated && user?.sub && user?.email) {
       try {
-        const accessToken = await getAccessTokenSilently({
-          authorizationParams: {
-            // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
-          },
-        });
         await axios.post(`${backend_url}/v1/usuarios`, {
           auth0Id: user.sub,
           username: user.name || user.nickname || user.email,
           role: 'CLIENTE',
-        }, { headers: { Authorization: `Bearer ${accessToken}` } });
+        });
       } catch (error) {
         console.error('Error al enviar datos de usuario:', error);
         if (axios.isAxiosError(error) && error.response?.status === 400) {
@@ -311,24 +285,70 @@ export const CarritoView = () => {
   };
 
   const handleCrearPedido = async () => {
-    if (!isAuthenticated) {
-      loginWithRedirect({ appState: { returnTo: '/Carrito' } });
+    if (!isAuthenticated || !user?.sub) {
+      notify('Debes iniciar sesión para realizar un pedido.', 'info');
+      loginWithRedirect({
+        appState: { returnTo: window.location.pathname },
+      });
       return;
     }
     if (cart.length === 0) {
-      notify('Tu carrito está vacío', 'error');
+      notify('Tu carrito está vacío.', 'warning');
       return;
     }
-    const stockValido = await validateStock();
-    if (!stockValido) return;
+
+    // const stockValido = await validateStock(); // Comentamos la validación de stock
+    // if (!stockValido) {
+    //   notify(
+    //     `Los siguientes productos no tienen stock suficiente: ${productosSinStock.join(
+    //       ', '
+    //     )}. Por favor, ajusta tu pedido.`,
+    //     'error',
+    //     8000
+    //   );
+    //   return;
+    // }
 
     if (informacionPedido.tipoEnvio === CartConstants.DELIVERY && !informacionPedido.idDomicilioEntrega) {
-      notify('Selecciona o agrega un domicilio para el envío', 'warning');
+      notify('Por favor, selecciona un domicilio de entrega.', 'warning');
+      setMostrarFormulario(true); // O la lógica que tengas para mostrar el selector de domicilio
       return;
     }
+
     setIsSubmittingOrder(true);
-    setInformacionPedido(prev => ({...prev, medioDePago: CartConstants.EFECTIVO}));
-    navigate('/TuPedido');
+
+    const pedidoDto: AltaPedidoDto = {
+      auth0Id: user.sub,
+      tipoEnvio: informacionPedido.tipoEnvio ?? '',
+      idDomicilioEntrega: informacionPedido.tipoEnvio === CartConstants.DELIVERY
+        ? (informacionPedido.idDomicilioEntrega != null ? String(informacionPedido.idDomicilioEntrega) : undefined)
+        : undefined,
+      tiempoEstimadoFinalizacion: calcularTiempoEspera(cartItems),
+      factura: {
+        formaPago: CartConstants.EFECTIVO,
+      },
+      productos: cart.map(item => ({
+        idArticuloManufacturado: String(item.idArticuloManufacturado),
+        cantidad: item.cantidad,
+      })),
+    };
+
+    console.log('Enviando Pedido DTO al backend:', pedidoDto); // <--- NUEVO CONSOLE.LOG
+
+    try {
+      const nuevoPedidoResponse = await postPedido(pedidoDto); 
+      notify('Pedido creado exitosamente!', 'success');
+      resetCart(); // Limpiar carrito
+      // Guardar el ID del pedido o la información necesaria para la siguiente vista
+      if (nuevoPedidoResponse.data && nuevoPedidoResponse.data.id) { 
+            localStorage.setItem('ultimoPedidoId', nuevoPedidoResponse.data.id);
+        }
+      navigate('/TuPedido'); // O a donde quieras redirigir después de un pedido exitoso
+    } catch (error) {
+      console.error('Error al crear el pedido:', error);
+      notify('Hubo un error al procesar tu pedido. Por favor, inténtalo de nuevo.', 'error');
+    }
+
     setIsSubmittingOrder(false);
   };
 
@@ -350,11 +370,6 @@ export const CarritoView = () => {
     }
     setIsLoadingMP(true);
     try {
-      const accessToken = await getAccessTokenSilently({
-        authorizationParams: {
-          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
-        },
-      });
       const pedidoDtoParaMP = {
         auth0Id: user?.sub,
         idDomicilioEntrega: informacionPedido.tipoEnvio === CartConstants.DELIVERY ? informacionPedido.idDomicilioEntrega : null,
@@ -371,8 +386,7 @@ export const CarritoView = () => {
 
       const response = await axios.post(
         `${backend_url}/pedidos/create-preference`,
-        pedidoDtoParaMP,
-        { headers: { Authorization: `Bearer ${accessToken}` } }
+        pedidoDtoParaMP
       );
       if (response.data.preferenceId) {
         setPreferenceId(response.data.preferenceId);
@@ -455,7 +469,7 @@ export const CarritoView = () => {
                   className="flex items-center bg-dark-surface p-4 rounded-xl shadow-md hover:shadow-card-dark transition-shadow duration-300"
                 >
                   <img
-                    src="/burga.jpg"
+                    src={item.urlImagen || "/burga.jpg"}
                     alt={item.denominacion || 'Imagen de producto'}
                     className="w-24 h-24 md:w-28 md:h-28 object-cover rounded-lg mr-4 border-2 border-accent-cyan/50"
                     onError={(e) => (e.currentTarget.src = '/burga.jpg')}

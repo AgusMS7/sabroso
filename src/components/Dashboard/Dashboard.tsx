@@ -24,8 +24,10 @@ export const Dashboard: React.FC = () => {
         </h1>
         <p className="text-lg text-text-dark-secondary max-w-2xl mx-auto">
           Visualiza y gestiona la operativa futurista de tu restaurante desde esta consola central.
-        </p>
-      </header>
+        </p>      </header>
+
+      {/* Sección de accesos rápidos a ABM - Movida al principio */}
+      <DashboardABMSection />
 
       {/* KPIs de pedidos y ventas */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
@@ -44,9 +46,6 @@ export const Dashboard: React.FC = () => {
         <DashboardSucursalesActivas />
         <DashboardAlertas />
       </div>
-
-      {/* Sección de accesos rápidos a ABM */}
-      <DashboardABMSection />
     </section>
   );
 };

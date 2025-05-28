@@ -11,8 +11,6 @@ import {
   getPedidos,
   cambiarEstadoPedido 
 } from '../../API/Requests/PlanillaRequests/PedidoRequests';
-import { useUser } from '../../context/UserProvider';
-import { useAuth0 } from '@auth0/auth0-react';
 import { AxiosError } from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import CartConstants from '../../Utils/Constants/CartConstants';
@@ -20,23 +18,14 @@ import { formatearFecha } from '../../Utils/DateUtils';
 import { ConfirmationModal } from '../../components/Modal/ConfirmationModal';
 
 export const PedidosView = () => {  
-  const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();  const [isLoading, setIsLoading] = useState(false);
   const [pedidos, setPedidos] = useState<PedidoPlanilla[]>([]);
   const [filtroEstado, setFiltroEstado] = useState<string>('TODOS');
-  const { getAccessTokenSilently } = useAuth0();
 
-  const fetchPedidos = async (estadoQuery?: string | null, attempt = 1) => {
-    setIsLoading(true);
-    try {
-      const token = await getAccessTokenSilently({
-        authorizationParams: {
-          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, 
-        },
-      });
+  const fetchPedidos = async (estadoQuery?: string | null, attempt = 1) => {    setIsLoading(true);    try {
       const estadoParaAPI = (estadoQuery === 'TODOS' || !estadoQuery) ? null : estadoQuery;
       console.log(`[fetchPedidos] Attempt ${attempt} para estado: ${estadoParaAPI || 'TODOS'}`);
-      const data: PedidoPlanilla[] = await getPedidos(estadoParaAPI, token);
+      const data: PedidoPlanilla[] = await getPedidos(estadoParaAPI, undefined);
       
       const pedidosOrdenados = data.sort((a: PedidoPlanilla, b: PedidoPlanilla) => 
         new Date(b.fechaAlta || 0).getTime() - new Date(a.fechaAlta || 0).getTime()
@@ -59,15 +48,9 @@ export const PedidosView = () => {
     } 
     // No hay finally para setIsLoading, se maneja en los bloques try/catch
   };
-
   const handleCambiarEstado = async (idPedido: number, nuevoEstado: string) => {
     try {
-      const token = await getAccessTokenSilently({
-        authorizationParams: {
-          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
-        },
-      });
-      await cambiarEstadoPedido(idPedido, nuevoEstado, token);
+      await cambiarEstadoPedido(idPedido, nuevoEstado, undefined);
       notify('Estado del pedido actualizado correctamente', 'success');
       fetchPedidos(filtroEstado); 
     } catch (err) {
@@ -79,12 +62,7 @@ export const PedidosView = () => {
 
   const handleAnularPedido = async (idPedido: number) => {
     try {
-      const token = await getAccessTokenSilently({
-        authorizationParams: {
-          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
-        },
-      });
-      await anularPedido(idPedido, token);
+      await anularPedido(idPedido, undefined);
       notify('Pedido anulado correctamente', 'success');
       fetchPedidos(filtroEstado);
     } catch (err) {
@@ -186,9 +164,8 @@ export const PedidosView = () => {
                     const esModificable = ![PedidoStatus.COMPLETADO, PedidoStatus.NOTA_CREDITO, PedidoStatus.CANCELADO].includes(pedido.estado as PedidoStatus);
 
                     return (
-                      <tr key={pedido.id} className="hover:bg-dark-hover/70 transition-colors duration-150">
-                        <td className="px-5 py-4 whitespace-nowrap font-bold text-accent-cyan">
-                            <Link to={`/employee/pedidos/${pedido.id}`} className="hover:underline">
+                      <tr key={pedido.id} className="hover:bg-dark-hover/70 transition-colors duration-150">                        <td className="px-5 py-4 whitespace-nowrap font-bold text-accent-cyan">
+                            <Link to={`/employee/Planilla/Pedidos/${pedido.id}`} className="hover:underline">
                                 #{pedido.id}
                             </Link>
                         </td>
@@ -241,9 +218,8 @@ export const PedidosView = () => {
                           `}>
                             {pedido.formaPago}
                           </span>
-                        </td>
-                        <td className="px-5 py-4 whitespace-nowrap text-center space-x-2">
-                          <Link to={`/employee/pedidos/${pedido.id}`} title="Ver Detalle">
+                        </td>                        <td className="px-5 py-4 whitespace-nowrap text-center space-x-2">
+                          <Link to={`/employee/Planilla/Pedidos/${pedido.id}`} title="Ver Detalle">
                             <Button 
                                 type="button"
                                 content={<FontAwesomeIcon icon={faEye} />} 

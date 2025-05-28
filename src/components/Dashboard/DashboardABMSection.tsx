@@ -1,27 +1,123 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { ABMRoutes, PlanillaRoutes } from '../../Interfaces/NavigationInterfaces/Routes';
-import { ImageLink } from '../ImageLink/ImageLink';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { 
+  faCogs, 
+  faBoxOpen, 
+  faBoxesStacked, 
+  faTag, 
+  faClipboardList, 
+  faReceipt, 
+  faRankingStar,
+  faChevronRight 
+} from '@fortawesome/free-solid-svg-icons';
+
+// Mapeo de nombres de ruta a iconos y rutas específicas
+const routeMap: { [key: string]: { icon: any, path: string } } = {
+  'Rubro de los Artículos | Categorías': { 
+    icon: faCogs, 
+    path: 'employee/ABM/RubroArticulos' 
+  },
+  'Artículos Insumos | Ingredientes': { 
+    icon: faBoxOpen, 
+    path: 'employee/ABM/Ingredientes' 
+  },
+  'Artículos Manufacturados | Productos': { 
+    icon: faBoxesStacked, 
+    path: 'employee/ABM/Productos' 
+  },
+  'Unidad De Medida': { 
+    icon: faTag, 
+    path: 'employee/ABM/UnidadDeMedida' 
+  },
+  'Pedidos': { 
+    icon: faClipboardList, 
+    path: 'employee/Planilla/Pedidos' 
+  },
+  'Facturas': { 
+    icon: faReceipt, 
+    path: 'employee/Planilla/Facturas' 
+  },
+  'Ranking Productos': { 
+    icon: faRankingStar, 
+    path: 'employee/Ranking/Productos' 
+  },
+};
 
 export const DashboardABMSection: React.FC = () => {
-  // Unir ABMRoutes y PlanillaRoutes para mostrar todas las secciones admin
-  const allAdminSections = [...ABMRoutes, ...PlanillaRoutes];
-
   return (
-    <section className="mt-16">
-      <h2 className="text-2xl md:text-3xl font-bold font-display text-text-dark-primary mb-6 text-center">
+    <section className="mb-16">
+      <h2 className="text-2xl md:text-3xl font-bold font-display text-text-dark-primary mb-8 text-center">
         Consola de Gestión Rápida
       </h2>
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 max-w-6xl mx-auto">
-        {allAdminSections.map((route) => (
-          <ImageLink
-            key={route.name + route.type}
-            dropdown={route.dropdown}
-            imagen={route.imagen}
-            name={route.name}
-            type={route.type}
-            route={route.route}
-          />
-        ))}
+      
+      <div className="max-w-6xl mx-auto">
+        {/* Sección ABM */}
+        <div className="mb-10">
+          <h3 className="text-xl font-semibold text-text-dark-primary mb-6 px-3 border-l-4 border-accent-cyan flex items-center">
+            <FontAwesomeIcon icon={faCogs} className="mr-3 text-accent-cyan" />
+            Administración de Datos (ABM)
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">            {ABMRoutes.map((route) => (
+              <Link
+                to={`/${routeMap[route.name]?.path || route.route}`}
+                key={route.name + route.type}
+                className="group flex flex-col items-center p-6 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-cyan transform hover:-translate-y-1"
+              >
+                <FontAwesomeIcon 
+                  icon={routeMap[route.name]?.icon || faCogs}
+                  className="text-3xl text-accent-cyan group-hover:text-accent-purple transition-colors duration-300 mb-4" 
+                />
+                <div className="text-center">
+                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-purple transition-colors duration-300 block mb-1">
+                    {route.name.split(' | ')[0]}
+                  </span>
+                  {route.name.split(' | ')[1] && (
+                    <span className="text-xs text-text-dark-secondary group-hover:text-accent-purple/80 transition-colors duration-300">
+                      {route.name.split(' | ')[1]}
+                    </span>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Sección Planillas y Reportes */}
+        <div className="mb-8">
+          <h3 className="text-xl font-semibold text-text-dark-primary mb-6 px-3 border-l-4 border-accent-purple flex items-center">
+            <FontAwesomeIcon icon={faClipboardList} className="mr-3 text-accent-purple" />
+            Planillas y Reportes
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">            {PlanillaRoutes.map((route) => (
+              <Link
+                to={`/${routeMap[route.name]?.path || route.route}`}
+                key={route.name + route.type}
+                className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-purple transform hover:-translate-y-1"
+              >
+                <div className="flex items-center space-x-4">
+                  <FontAwesomeIcon 
+                    icon={routeMap[route.name]?.icon || faClipboardList}
+                    className="text-2xl text-accent-purple group-hover:text-accent-cyan transition-colors duration-300" 
+                  />
+                  <div>
+                    <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                      {route.name}
+                    </span>
+                    <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                      {route.type}
+                    </span>
+                  </div>
+                </div>
+                <FontAwesomeIcon 
+                  icon={faChevronRight}
+                  className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+                />
+              </Link>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

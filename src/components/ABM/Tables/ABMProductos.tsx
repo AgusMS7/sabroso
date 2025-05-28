@@ -72,7 +72,7 @@ export const ABMProductos = () => {
   }, []);
 
   useEffect(() => {
-    getAll({ endpoint: 'categorias' }).then((data) => {
+    getAll({ endpoint: 'rubros-articulos' }).then((data) => {
       let categoriasArray = [];
       if (Array.isArray(data)) {
         categoriasArray = data;
@@ -158,7 +158,7 @@ export const ABMProductos = () => {
                               <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{producto.denominacion}</td>
                               <td className="px-5 py-3">
                                 <img
-                                  src="/burga.jpg"
+                                  src={producto.urlImagen || "/burga.jpg"}
                                   alt={producto.denominacion?.toString()}
                                   className="w-16 h-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
                                   onError={(e) => (e.currentTarget.src = '/burga.jpg')}

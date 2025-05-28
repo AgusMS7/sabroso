@@ -113,7 +113,7 @@ export const ProductDetailView = () => {
               <img
                 alt="ecommerce"
                 className="h-64 max-w-xl rounded-lg object-cover object-center  md:h-auto lg:w-1/2"
-                src="/burga.jpg"
+                src={producto.urlImagen || "/burga.jpg"}
                 onError={(e) => {
                   e.currentTarget.src = '/burga.jpg';
                 }}
