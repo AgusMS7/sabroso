@@ -25,7 +25,7 @@ const TablaIngredientes = ({
     const copiaDetalles = detalles.filter(d => d !== elemento);
 
     if (elemento.id !== undefined) {
-      deleteDetalle(elemento.id)
+      deleteDetalle({ id: elemento.id })
         .then(() => {
           notify('Ingrediente desvinculado correctamente', 'success');
         })

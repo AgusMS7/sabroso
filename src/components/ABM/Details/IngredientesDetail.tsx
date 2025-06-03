@@ -1,41 +1,46 @@
 import { Link, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { getOne } from '../../../API/Requests/BaseRequests';
-import { base_ingredient } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
-import { ArticuloInsumo } from '../../../Interfaces/ABM/ArticuloInsumo';
+import { InsumoDto } from '../../../Interfaces/ABM/Insumo';
+import InsumoService from '../../../API/Requests/InsumoRequests/InsumoService';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faBoxOpen } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faBoxOpen, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 
 export const IngredientesDetail = () => {
-  const { id } = useParams();
-  const [insumo, setInsumo] = useState<ArticuloInsumo>(base_ingredient);
+  const { id } = useParams<{ id: string }>();
+  const [insumo, setInsumo] = useState<InsumoDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const getRegisterData = async () => {
-    setIsLoading(true);
-    try {
-      const response = await getOne({
-        id: id,
-        endpoint: 'articulos-insumo'
-      });
-      setInsumo(response);
-    } catch (err) {
-      const axiosErr = err as AxiosError;
-      notify('Ocurrió un error: ' + (axiosErr.response?.status || axiosErr.message), 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  
   useEffect(() => {
-    if (id) {
-      getRegisterData();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    const getRegisterData = async () => {
+      if (!id) {
+        setError('ID de insumo no proporcionado.');
+        setIsLoading(false);
+        return;
+      }
+      setIsLoading(true);
+      setError(null);
+      try {
+        const data = await InsumoService.getInsumoById(id);
+        setInsumo(data);
+      } catch (err) {
+        const axiosErr = err as AxiosError;
+        const errorMessage = axiosErr.response?.status === 404 
+          ? 'Insumo no encontrado.' 
+          : `Error al cargar el insumo: ${axiosErr.message}`;
+        setError(errorMessage);
+        notify(errorMessage, 'error');
+        setInsumo(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    getRegisterData();
   }, [id]);
 
   if (isLoading) {
@@ -47,12 +52,12 @@ export const IngredientesDetail = () => {
     );
   }
 
-  if (!insumo || !insumo.id) {
+  if (error) {
     return (
       <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary p-8 text-center">
-        <FontAwesomeIcon icon={faBoxOpen} className="text-6xl text-accent-magenta mb-6" />
-        <h2 className="text-2xl font-display text-text-dark-primary mb-3">Insumo no Encontrado</h2>
-        <p className="text-text-dark-secondary mb-6">No pudimos encontrar los detalles para el insumo solicitado.</p>
+        <FontAwesomeIcon icon={faExclamationTriangle} className="text-6xl text-accent-red mb-6" />
+        <h2 className="text-2xl font-display text-text-dark-primary mb-3">Error</h2>
+        <p className="text-text-dark-secondary mb-6">{error}</p>
         <Link to={`/employee/ABM/Ingredientes`}>
           <Button 
             content={<span><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver a Insumos</span>} 
@@ -63,6 +68,27 @@ export const IngredientesDetail = () => {
       </div>
     );
   }
+  
+  if (!insumo) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary p-8 text-center">
+        <FontAwesomeIcon icon={faBoxOpen} className="text-6xl text-accent-magenta mb-6" />
+        <h2 className="text-2xl font-display text-text-dark-primary mb-3">Insumo no Disponible</h2>
+        <p className="text-text-dark-secondary mb-6">Los detalles para el insumo solicitado no están disponibles.</p>
+        <Link to={`/employee/ABM/Ingredientes`}>
+          <Button 
+            content={<span><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver a Insumos</span>} 
+            type="button" 
+            className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md transition-colors"
+          />
+        </Link>
+      </div>
+    );
+  }
+  
+  const precioCompraNum = typeof insumo.precioCompra === 'string' 
+                          ? parseFloat(insumo.precioCompra) 
+                          : insumo.precioCompra;
 
   return (
     <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
@@ -97,17 +123,19 @@ export const IngredientesDetail = () => {
 
           {[ 
             { label: 'ID', value: insumo.id },
-            { label: 'Precio de Compra', value: `$${insumo.precioCompra?.toFixed(2)}` },
+            { label: 'Precio de Compra', value: typeof precioCompraNum === 'number' && !isNaN(precioCompraNum) ? `$${precioCompraNum.toFixed(2)}` : 'N/A' },
             { label: 'Stock Actual', value: `${insumo.stockActual ?? 'N/A'} ${insumo.unidadMedida?.abreviatura || ''}`,
               className: typeof insumo.stockActual === 'number' && typeof insumo.stockMinimo === 'number' && insumo.stockActual <= insumo.stockMinimo ? 'text-accent-magenta font-bold' : ''
             },
             { label: 'Stock Mínimo', value: `${insumo.stockMinimo ?? 'N/A'} ${insumo.unidadMedida?.abreviatura || ''}` },
+            { label: 'Stock Máximo', value: `${insumo.stockMaximo ?? 'N/A'} ${insumo.unidadMedida?.abreviatura || ''}` },
+            { label: 'Para Elaborar', value: insumo.esParaElaborar ? 'Sí' : 'No' },
             { label: 'Unidad de Medida', value: insumo.unidadMedida?.denominacion || 'N/A' },
             { label: 'Categoría (Rubro)', value: insumo.rubroArticulo?.denominacion || 'N/A' },
-            { label: 'Fecha de Alta', value: insumo.fechaAlta ? new Date(insumo.fechaAlta).toLocaleDateString() : 'N/A' },
-            { label: 'Fecha de Modificación', value: insumo.fechaModificacion ? new Date(insumo.fechaModificacion).toLocaleDateString() : 'N/A' },
-            { label: 'Fecha de Baja', value: insumo.fechaBaja ? new Date(insumo.fechaBaja).toLocaleDateString() : 'Activo',
-              className: insumo.fechaBaja ? 'text-accent-magenta' : 'text-green-400'
+            { label: 'Fecha de Alta', value: insumo.createdAt ? new Date(insumo.createdAt).toLocaleDateString() : 'N/A' },
+            { label: 'Última Modificación', value: insumo.updatedAt ? new Date(insumo.updatedAt).toLocaleDateString() : 'N/A' },
+            { label: 'Fecha de Baja', value: insumo.deletedAt ? new Date(insumo.deletedAt).toLocaleDateString() : 'Activo',
+              className: insumo.deletedAt ? 'text-accent-magenta' : 'text-green-400'
             }
           ].map(item => (
             <div key={item.label} className="py-3 border-b border-border-dark-subtle">

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useUser } from '../../context/UserProvider';
-import { getCliente, updateClienteThrottled } from '../../API/Requests/ClienteRequests/ClienteRequests';
+import { clienteService as ClienteService } from '../../API/Services/ClienteService';
 import { notify } from '../../components/Toast/ToastAlert';
 
 const ActualizarPerfilView: React.FC = () => {
@@ -45,7 +45,7 @@ const ActualizarPerfilView: React.FC = () => {
             console.error('Error al obtener token:', tokenErr);
           }
         }        // Obtener datos del cliente
-        const clienteData = await getCliente(clienteId, token);
+        const clienteData = await ClienteService.getClienteById(clienteId, token);
           // Formatear fecha de nacimiento si existe
         let fechaNacimientoFormateada = '';
         if (clienteData.fechaNacimiento) {
@@ -186,15 +186,14 @@ const ActualizarPerfilView: React.FC = () => {
           delete clienteData[key as keyof typeof clienteData];
         }
       });
-      
-      console.log('Enviando actualización de cliente:', clienteData);
+        console.log('Enviando actualización de cliente:', clienteData);
       
       // Actualizar cliente
-      await updateClienteThrottled({
+      await ClienteService.updateCliente(
         clienteId,
         clienteData,
         token
-      });
+      );
       
       setSuccessMessage('¡Perfil actualizado con éxito!');
       

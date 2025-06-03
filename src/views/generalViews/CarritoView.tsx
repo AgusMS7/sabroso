@@ -28,13 +28,16 @@ import { backend_url } from '../../Utils/ConstUtils';
 import { Wallet } from '@mercadopago/sdk-react';
 import CartConstants from '../../Utils/Constants/CartConstants';
 import { base_pedido } from '../../Interfaces/ABM/InterfaceDelivery';
-import { getProductosDelCarrito } from '../../API/Requests/PedidoRequests/CarritoRequest';
+// Importaciones directas para evitar problemas con el archivo index
+import { pedidoService as PedidoService } from '../../API/Services/PedidoService';
+import { articuloManufacturadoService as ArticuloManufacturadoService } from '../../API/Services/ArticuloManufacturadoService';
+import { domicilioService as DomicilioService } from '../../API/Services/DomicilioService';
+import { usuarioService as UsuarioService } from '../../API/Services/UsuarioService';
+import { AltaPedidoDto } from '../../API/Types/pedido.types';
 import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturado';
 import { Pedido } from '../../Interfaces/ClientSide/Pedido';
 import { useTheme } from '../../context/ThemeProvider';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { postPedido } from '../../API/Requests/PedidoRequests/PedidoRequests'; // Cambiado de altaPedido a postPedido
-import { AltaPedidoDto } from '../../Interfaces/ClientSide/AltaPedidoDto'; // Asegúrate que la ruta sea correcta
 
 // Extender la interfaz ArticuloManufacturado para incluir idArticuloManufacturado
 interface CartArticuloManufacturado extends ArticuloManufacturado {
@@ -61,13 +64,13 @@ export const CarritoView = () => {
   const getDomiciliosUsuario = async () => {
     try {
       if (!user?.sub) return;
-      const response = await axios.get(
-        `${backend_url}/domicilios/cliente/auth?auth0Id=${user.sub}`
-      );
-      if (response.data && Array.isArray(response.data)) {
-        setDomicilios(response.data);
-        if (response.data.length > 0 && !informacionPedido.idDomicilioEntrega) {
-          setInformacionPedido(prev => ({...prev, idDomicilioEntrega: response.data[0].id }));
+      
+      const domiciliosData = await DomicilioService.getDomiciliosByAuth0Id(user.sub);
+      
+      if (domiciliosData && Array.isArray(domiciliosData)) {
+        setDomicilios(domiciliosData);
+        if (domiciliosData.length > 0 && !informacionPedido.idDomicilioEntrega) {
+          setInformacionPedido(prev => ({...prev, idDomicilioEntrega: domiciliosData[0].id }));
         }
       } else {
         setDomicilios([]);
@@ -117,8 +120,22 @@ export const CarritoView = () => {
     try {
       console.log('Intentando obtener productos para user.sub:', user.sub);
       console.log('Carrito actual (localStorage):', JSON.stringify(cart));
-      const productosData = await getProductosDelCarrito(user.sub);
-      console.log('Productos recibidos del backend (productosData):', JSON.stringify(productosData));
+      
+      // Usar el nuevo servicio para obtener los productos del carrito
+      const idsArticulos = cart
+        .map(item => item.idArticuloManufacturado)
+        .filter(id => id !== null && id !== undefined);
+
+      if (idsArticulos.length === 0) {
+        setCartItems([]);
+        return;
+      }
+
+      console.log('Obteniendo productos por IDs:', idsArticulos);
+      const articulosManufacturadoService = ArticuloManufacturadoService.getInstance();
+      const productosData = await articulosManufacturadoService.getArticulosCarrito(idsArticulos);
+      
+      console.log('Productos obtenidos del servicio:', JSON.stringify(productosData));
 
       const itemsConCantidad = productosData.map(productoApi => {
         const itemEnCarrito = cart.find(c => String(c.idArticuloManufacturado) === String(productoApi.id));
@@ -165,11 +182,9 @@ export const CarritoView = () => {
         return true;
       }
 
-      const response = await axios.post(
-        `${backend_url}/articulos-manufacturados/stock`,
-        { ids }
-      );
-      const stockData = response.data as Record<string, boolean>;
+      const articulosManufacturadoService = ArticuloManufacturadoService.getInstance();
+      const stockData = await articulosManufacturadoService.verificarStock(ids);
+      
       const problematicos: string[] = [];
       let allInStock = true;
       for (const item of cart) {
@@ -200,15 +215,17 @@ export const CarritoView = () => {
   const sendUserData = async () => {
     if (isAuthenticated && user?.sub && user?.email) {
       try {
-        await axios.post(`${backend_url}/v1/usuarios`, {
+        await UsuarioService.createUsuario({
           auth0Id: user.sub,
           username: user.name || user.nickname || user.email,
-          role: 'CLIENTE',
+          email: user.email,
+          role: 'cliente',
         });
       } catch (error) {
         console.error('Error al enviar datos de usuario:', error);
-        if (axios.isAxiosError(error) && error.response?.status === 400) {
-            console.warn('Error 400 al intentar crear usuario, posiblemente ya existe:', error.response.data);
+        // UsuarioService ya maneja notificaciones de error, solo logear si es error 400 (usuario ya existe)
+        if (error instanceof Error && error.message.includes('400')) {
+          console.warn('Usuario posiblemente ya existe');
         }
       }
     }
@@ -318,30 +335,47 @@ export const CarritoView = () => {
     setIsSubmittingOrder(true);
 
     const pedidoDto: AltaPedidoDto = {
-      auth0Id: user.sub,
-      tipoEnvio: informacionPedido.tipoEnvio ?? '',
-      idDomicilioEntrega: informacionPedido.tipoEnvio === CartConstants.DELIVERY
-        ? (informacionPedido.idDomicilioEntrega != null ? String(informacionPedido.idDomicilioEntrega) : undefined)
-        : undefined,
-      tiempoEstimadoFinalizacion: calcularTiempoEspera(cartItems),
-      factura: {
-        formaPago: CartConstants.EFECTIVO,
+      clienteData: {
+        nombre: user.given_name || user.name || 'Cliente',
+        apellido: user.family_name || '',
+        telefono: '', // Podrías pedirlo en el formulario
+        email: user.email,
+        auth0Id: user.sub,
       },
-      productos: cart.map(item => ({
-        idArticuloManufacturado: String(item.idArticuloManufacturado),
-        cantidad: item.cantidad,
-      })),
+      domicilioData: informacionPedido.tipoEnvio === CartConstants.DELIVERY && informacionPedido.idDomicilioEntrega
+        ? {
+            // Necesitarías obtener los datos del domicilio seleccionado
+            calle: '',
+            numero: 0,
+            codigoPostal: '',
+            localidad: '',
+          }
+        : {
+            calle: 'Retiro en local',
+            numero: 0,
+            codigoPostal: '',
+            localidad: '',
+          },
+      pedidoData: {
+        tipoEnvio: informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'DELIVERY' : 'RETIRO_EN_LOCAL',
+        formaPago: 'EFECTIVO',
+        detalles: cart.map(item => ({
+          cantidad: item.cantidad,
+          articuloManufacturadoId: String(item.idArticuloManufacturado),
+          subTotal: (item.producto?.precioVenta || 0) * item.cantidad,
+        })),
+      },
     };
 
     console.log('Enviando Pedido DTO al backend:', pedidoDto); // <--- NUEVO CONSOLE.LOG
 
     try {
-      const nuevoPedidoResponse = await postPedido(pedidoDto); 
+      const nuevoPedidoResponse = await PedidoService.createPedidoCompleto(pedidoDto); 
       notify('Pedido creado exitosamente!', 'success');
       resetCart(); // Limpiar carrito
       // Guardar el ID del pedido o la información necesaria para la siguiente vista
-      if (nuevoPedidoResponse.data && nuevoPedidoResponse.data.id) { 
-            localStorage.setItem('ultimoPedidoId', nuevoPedidoResponse.data.id);
+      if (nuevoPedidoResponse && nuevoPedidoResponse.id) { 
+            localStorage.setItem('ultimoPedidoId', nuevoPedidoResponse.id);
         }
       navigate('/TuPedido'); // O a donde quieras redirigir después de un pedido exitoso
     } catch (error) {

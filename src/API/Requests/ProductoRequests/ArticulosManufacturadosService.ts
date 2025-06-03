@@ -7,12 +7,11 @@ export interface ListArticulosParams {
   page?: number;
   limit?: number;
   nombre?: string;
+  [key: string]: string | number | boolean | undefined;
 }
 
-export interface RankingParams {
-  desde: string; // YYYY-MM-DD
-  hasta: string; // YYYY-MM-DD
-}
+// Importamos RankingParams desde el archivo types correspondiente
+import { RankingParams } from '../../Types/ranking.types';
 
 export interface ArticuloManufacturadoCompleto extends ArticuloManufacturado {
   insumos?: Array<{
@@ -71,7 +70,12 @@ export class ArticulosManufacturadosService {
     return axios.get(`${this.baseUrl}/${id}/completo`);
   }
 
-  // 4. Crear artículo simple (multipart/form-data)
+  // 4. Detalle completo con insumos usando el nuevo endpoint /details
+  static async detailCompletoV2(id: string) {
+    return axios.get(`${this.baseUrl}/${id}/details`);
+  }
+
+  // 5. Crear artículo simple (multipart/form-data)
   static async create(data: CreateArticuloData, imageFile?: File) {
     const formData = new FormData();
     
@@ -94,7 +98,7 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 5. Crear artículo completo con insumos (multipart/form-data)
+  // 6. Crear artículo completo con insumos (multipart/form-data)
   static async createCompleto(data: CreateArticuloData, imageFile?: File) {
     const formData = new FormData();
     
@@ -122,7 +126,7 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 6. Crear artículo con URL de imagen (JSON)
+  // 7. Crear artículo con URL de imagen (JSON)
   static async createWithUrl(data: CreateArticuloData) {
     return axios.post(`${this.baseUrl}/with-url`, data, {
       headers: {
@@ -131,7 +135,7 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 7. Crear artículo completo con URL de imagen (JSON)
+  // 8. Crear artículo completo con URL de imagen (JSON)
   static async createCompletoWithUrl(data: CreateArticuloData) {
     return axios.post(`${this.baseUrl}/completo/with-url`, data, {
       headers: {
@@ -140,7 +144,7 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 8. Actualizar artículo (multipart/form-data)
+  // 9. Actualizar artículo (multipart/form-data)
   static async update(id: string, data: Partial<CreateArticuloData>, imageFile?: File) {
     const formData = new FormData();
     
@@ -163,7 +167,7 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 9. Actualizar artículo con URL de imagen (JSON)
+  // 10. Actualizar artículo con URL de imagen (JSON)
   static async updateWithUrl(id: string, data: Partial<CreateArticuloData>) {
     return axios.put(`${this.baseUrl}/${id}/with-url`, data, {
       headers: {
@@ -172,7 +176,7 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 10. Actualizar solo imagen (archivo)
+  // 11. Actualizar solo imagen (archivo)
   static async updateImage(id: string, imageFile: File) {
     const formData = new FormData();
     formData.append('imagen', imageFile);
@@ -184,7 +188,7 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 11. Actualizar solo imagen (URL)
+  // 12. Actualizar solo imagen (URL)
   static async updateImageUrl(id: string, urlImagen: string) {
     return axios.put(`${this.baseUrl}/upload-url/${id}`, { urlImagen }, {
       headers: {
@@ -193,31 +197,57 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 12. Eliminar artículo (soft delete)
+  // 13. Eliminar artículo (soft delete)
   static async softDelete(id: string) {
     return axios.delete(`${this.baseUrl}/${id}`);
   }
 
-  // 13. Eliminar artículo definitivamente (hard delete)
+  // 14. Eliminar artículo definitivamente (hard delete)
   static async hardDelete(id: string) {
     return axios.delete(`${this.baseUrl}/${id}/hard`);
   }
 
-  // 14. Restaurar artículo eliminado
+  // 15. Restaurar artículo eliminado
   static async restore(id: string) {
     return axios.patch(`${this.baseUrl}/${id}/restore`);
-  }
-
-  // 15. Ranking de productos más vendidos
+  }  // 16. Ranking de productos más vendidos
   static async ranking(params: RankingParams) {
     const queryParams = new URLSearchParams();
-    queryParams.append('desde', params.desde);
-    queryParams.append('hasta', params.hasta);
+    
+    // Usar fechaDesde/fechaHasta como valores principales, con fechaInicio/fechaFin y desde/hasta como fallback
+    if (params.fechaDesde || params.fechaInicio || params.desde) {
+      queryParams.append('desde', (params.fechaDesde || params.fechaInicio || params.desde || '').toString());
+    }
+    
+    if (params.fechaHasta || params.fechaFin || params.hasta) {
+      queryParams.append('hasta', (params.fechaHasta || params.fechaFin || params.hasta || '').toString());
+    }
+    
+    // Añadir el resto de parámetros disponibles
+    if (params.limit || params.top) {
+      queryParams.append('top', (params.limit || params.top || 10).toString());
+    }
+    
+    if (params.categoria) {
+      queryParams.append('categoria', params.categoria);
+    }
+    
+    if (params.incluirInactivos !== undefined) {
+      queryParams.append('incluirInactivos', params.incluirInactivos.toString());
+    }
+    
+    if (params.orderBy) {
+      queryParams.append('orderBy', params.orderBy);
+    }
+    
+    if (params.orderDirection) {
+      queryParams.append('orderDirection', params.orderDirection);
+    }
 
     return axios.get(`${this.baseUrl}/ranking?${queryParams.toString()}`);
   }
 
-  // 16. Obtener artículos eliminados
+  // 17. Obtener artículos eliminados
   static async getDeleted(params: ListArticulosParams = {}) {
     const queryParams = new URLSearchParams();
     if (params.page) queryParams.append('page', params.page.toString());

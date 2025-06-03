@@ -1,33 +1,67 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import {
-  base_category,
-  base_ingredient,
-  base_unidad,
-} from '../../../Interfaces/ABM/InterfaceDelivery';
-import { ArticuloInsumo } from '../../../Interfaces/ABM/ArticuloInsumo';
-import { RubroArticulo } from '../../../Interfaces/ABM/RubroArticulo';
+  // base_category, // Podría ser innecesario si InsumoDto maneja bien los nulos
+  // base_ingredient, // Reemplazado por InsumoDto o CreateInsumoDto
+  // base_unidad, // Podría ser innecesario
+} from '../../../Interfaces/ABM/InterfaceDelivery'; // Revisar si aún se usan
+// import { ArticuloInsumo } from '../../../Interfaces/ABM/ArticuloInsumo'; // Reemplazado por InsumoDto
+import { RubroArticulo } from '../../../Interfaces/ABM/RubroArticulo'; // Mantener para el estado local de categoría seleccionada
 import { UnidadDeMedidaModal } from './Modal/UnidadDeMedidaModal';
-import { UnidadDeMedida } from '../../../Interfaces/ABM/UnidadDeMedida';
+import { UnidadDeMedida } from '../../../Interfaces/ABM/UnidadDeMedida'; // Mantener para el estado local de unidad seleccionada
 import { CategoryModal } from './Modal/CategoriaModal';
-import {
-  createIngredienteThrottled,
-  updateIngredienteThrottled,
-} from '../../../API/Requests/IngredienteRequests/IngredienteRequests';
+// import {
+// createIngredienteThrottled,
+// updateIngredienteThrottled,
+// } from '../../../API/Requests/IngredienteRequests/IngredienteRequests'; // Eliminado
+import InsumoService from '../../../API/Requests/InsumoRequests/InsumoService'; // Importado
+import { CreateInsumoDto, InsumoDto } from '../../../Interfaces/ABM/Insumo'; // Importado
 import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
 import { Button } from '../../Botones/Button';
 import { ClipLoader, MoonLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { AxiosError } from 'axios';
 import { HardDeleteButton } from '../../Botones/HardDeleteButton';
-import { getOne } from '../../../API/Requests/BaseRequests';
+// import { getOne } from '../../../API/Requests/BaseRequests'; // Eliminado
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
+
+// Estado inicial para el formulario, basado en CreateInsumoDto pero con campos opcionales para el form.
+// Y también para RubroArticulo y UnidadDeMedida que son objetos completos en el form.
+interface IngredienteFormData {
+  denominacion: string;
+  precioCompra?: number | string; // Permitir string para input, convertir a number antes de enviar
+  stockActual?: number | string;
+  stockMinimo?: number | string;
+  stockMaximo?: number | string; // Asegúrate que este campo existe en tu CreateInsumoDto si lo necesitas
+  esParaElaborar: boolean;
+  urlImagen?: string;
+  rubroArticuloId?: string; // Se usará para enviar
+  unidadMedidaId?: string; // Se usará para enviar
+  // Campos para manejar los objetos completos en el formulario
+  rubroArticulo?: RubroArticulo | null; 
+  unidadMedida?: UnidadDeMedida | null;
+}
+
+const initialIngredienteFormData: IngredienteFormData = {
+  denominacion: '',
+  precioCompra: '',
+  stockActual: '',
+  stockMinimo: '',
+  stockMaximo: '',
+  esParaElaborar: false,
+  urlImagen: '',
+  rubroArticulo: null,
+  unidadMedida: null,
+};
+
 
 export const IngredienteAddOrUpdate = () => {
   const { id } = useParams();
-  const [ingrediente, setIngrediente] = useState<ArticuloInsumo>(base_ingredient);
-  const [categoria, setCategoria] = useState<RubroArticulo>(base_category);
-  const [unidadDeMedida, setUnidadDeMedida] = useState<UnidadDeMedida>(base_unidad);
+  // Usar IngredienteFormData para el estado del formulario
+  const [formData, setFormData] = useState<IngredienteFormData>(initialIngredienteFormData);
+  // Mantener estados separados para los objetos seleccionados en los modales si es más fácil
+  const [categoria, setCategoria] = useState<RubroArticulo | null>(null);
+  const [unidadDeMedida, setUnidadDeMedida] = useState<UnidadDeMedida | null>(null);
   const [imagen, setImagen] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingPage, setIsLoadingPage] = useState(false);
@@ -36,132 +70,129 @@ export const IngredienteAddOrUpdate = () => {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setIsSubmitting(true);
+
+    if (!categoria?.id) {
+      notify('Debes seleccionar una categoría para el ingrediente', 'error');
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (!unidadDeMedida?.id) {
+      notify('Debes seleccionar una unidad de medida para el ingrediente', 'error');
+      setIsSubmitting(false);
+      return;
+    }
     
+    // Convertir campos numéricos de string a number
+    const precioCompraNum = formData.precioCompra ? parseFloat(String(formData.precioCompra)) : 0;
+    const stockActualNum = formData.stockActual ? parseInt(String(formData.stockActual), 10) : 0;
+    const stockMinimoNum = formData.stockMinimo ? parseInt(String(formData.stockMinimo), 10) : 0;
+    const stockMaximoNum = formData.stockMaximo ? parseInt(String(formData.stockMaximo), 10) : 0;
+
+    if (isNaN(precioCompraNum) || isNaN(stockActualNum) || isNaN(stockMinimoNum) || isNaN(stockMaximoNum)) {
+        notify('Verifica que los campos numéricos (precio, stocks) sean válidos.', 'error');
+        setIsSubmitting(false);
+        return;
+    }
+
+
+    const insumoPayload: CreateInsumoDto = {
+      denominacion: formData.denominacion,
+      precioCompra: precioCompraNum,
+      stockActual: stockActualNum,
+      stockMinimo: stockMinimoNum,
+      stockMaximo: stockMaximoNum,
+      esParaElaborar: formData.esParaElaborar,
+      rubroArticuloId: categoria.id,
+      unidadMedidaId: unidadDeMedida.id,
+      urlImagen: formData.urlImagen || undefined, // Enviar solo si hay valor
+    };
+    
+    // Si es un nuevo registro y no hay imagen seleccionada (y urlImagen no fue provista)
+    if (!id && !imagen && !insumoPayload.urlImagen) {
+        notify('Debes seleccionar una imagen o proveer una URL para el nuevo ingrediente', 'error');
+        setIsSubmitting(false);
+        return;
+    }
+
+
     try {
-      if (!categoria.id) {
-        notify('Debes seleccionar una categoría para el ingrediente', 'error');
-        setIsSubmitting(false);
-        return;
-      }
-      
-      if (!unidadDeMedida.id) {
-        notify('Debes seleccionar una unidad de medida para el ingrediente', 'error');
-        setIsSubmitting(false);
-        return;
-      }
-      
-      // Preparar los datos del ingrediente con los IDs de categoría y unidad de medida
-      const ingredienteData: ArticuloInsumo = {
-        ...ingrediente,
-        denominacion: ingrediente.denominacion || '',
-        precioCompra: ingrediente.precioCompra || 0,
-        stockActual: ingrediente.stockActual || 0,
-        stockMinimo: ingrediente.stockMinimo || 0,
-        // Usar los IDs directamente de los objetos seleccionados
-        rubroArticuloId: categoria.id,
-        unidadMedidaId: unidadDeMedida.id
-      };
-      
-      console.log('Datos del ingrediente a enviar:', ingredienteData);
-      console.log('ID de Rubro:', categoria.id, 'Tipo:', typeof categoria.id);
-      console.log('ID de Unidad de Medida:', unidadDeMedida.id, 'Tipo:', typeof unidadDeMedida.id);
-      
       notify(`${id ? 'Actualizando' : 'Creando'} ingrediente... Por favor espera`, 'info');
-      
+      let response: InsumoDto;
+
       if (id) {
-        // Actualizar ingrediente existente
-        await updateIngredienteThrottled({
-          id: id,
-          imagen: imagen,
-          ingrediente: ingredienteData
-        });
+        // Para actualizar, solo enviamos los campos que cambiaron, o todos si es más simple
+        // InsumoService.updateInsumo espera Partial<CreateInsumoDto>
+        // Aquí enviamos el payload completo para simplificar, el backend debería manejarlo.
+        response = await InsumoService.updateInsumo(id, insumoPayload, imagen || undefined);
       } else {
         // Crear nuevo ingrediente
-        if (!imagen) {
-          notify('Debes seleccionar una imagen para el ingrediente', 'error');
-          setIsSubmitting(false);
-          return;
+        if (imagen) {
+          response = await InsumoService.createInsumoConImagen(insumoPayload, imagen);
+        } else {
+          // Si no hay archivo de imagen, se asume que urlImagen ya está en insumoPayload si se proveyó
+          response = await InsumoService.createInsumo(insumoPayload);
         }
-        
-        await createIngredienteThrottled({
-          imagen: imagen,
-          ingrediente: ingredienteData
-        });
       }
       
-      // Mostrar notificación adicional antes de redirigir
-      notify(`Operación exitosa. Redirigiendo a la lista de ingredientes...`, 'success');
+      notify(`Operación exitosa con ID: ${response.id}. Redirigiendo...`, 'success');
       
       setTimeout(() => {
         navigate('/employee/ABM/Ingredientes');
       }, DELAYED_REDIRECT_COMMON_TIME);
     } catch (err) {
-      const error = err as AxiosError;
+      const error = err as AxiosError<any>; // Especificar 'any' o una interfaz de error esperada
       console.error('Error en el envío del formulario:', error);
       
-      if (error.response) {
-        console.error('Respuesta del servidor:', error.response.data);
-        notify(`Error del servidor: ${JSON.stringify(error.response.data)}`, 'error');
-      } else {
-        notify(`Error: ${error.message}`, 'error');
+      let errorMessage = error.message;
+      if (error.response && error.response.data) {
+         if (typeof error.response.data === 'string') {
+            errorMessage = error.response.data;
+        } else if (error.response.data.message) {
+            if (Array.isArray(error.response.data.message)) {
+                 errorMessage = error.response.data.message.join(', ');
+            } else {
+                 errorMessage = error.response.data.message;
+            }
+        } else {
+            errorMessage = JSON.stringify(error.response.data);
+        }
       }
+      notify(`Error: ${errorMessage}`, 'error');
     } finally {
       setIsSubmitting(false);
     }
   }
 
   const setPropsOfExistentIngredient = async () => {
+    if (!id) return;
+    setIsLoadingPage(true);
     try {
-      setIsLoadingPage(true);
-      
-      if (!id) {
-        throw new Error('ID no proporcionado');
-      }
-      
       console.log('Cargando ingrediente con ID:', id);
-      
-      // Obtener datos del ingrediente
-      const ingredienteData = await getOne({
-        id: id,
-        endpoint: 'articulos-insumo'
+      const insumoData = await InsumoService.getInsumoById(id);
+      console.log('Datos del ingrediente recibidos:', insumoData);
+
+      setFormData({
+        denominacion: insumoData.denominacion,
+        // Los precios y stocks vienen como number o string, el input los manejará como string
+        precioCompra: insumoData.precioCompra, 
+        stockActual: insumoData.stockActual,
+        stockMinimo: insumoData.stockMinimo,
+        stockMaximo: insumoData.stockMaximo,
+        esParaElaborar: insumoData.esParaElaborar,
+        urlImagen: insumoData.urlImagen || '',
+        // Los IDs se asignan al payload final, aquí guardamos los objetos completos
+        rubroArticulo: insumoData.rubroArticulo || null,
+        unidadMedida: insumoData.unidadMedida || null,
       });
-      
-      console.log('Datos del ingrediente recibidos:', ingredienteData);
-      
-      // Si hay datos relacionados, configurarlos
-      if (ingredienteData.rubroArticulo) {
-        setCategoria(ingredienteData.rubroArticulo);
-      } else if (ingredienteData.rubroArticuloId || ingredienteData.idRubroArticulo) {
-        // Intentar cargar la categoría si solo tenemos el ID
-        try {
-          const rubroId = ingredienteData.rubroArticuloId || ingredienteData.idRubroArticulo;
-          const rubroData = await getOne({
-            id: rubroId,
-            endpoint: 'rubros-articulos'
-          });
-          setCategoria(rubroData);
-        } catch (err) {
-          console.error('Error al cargar datos de la categoría:', err);
-        }
+      // También actualizamos los estados de categoría y unidadDeMedida si vienen en el insumo
+      if (insumoData.rubroArticulo) {
+        setCategoria(insumoData.rubroArticulo);
       }
-      
-      if (ingredienteData.unidadMedida) {
-        setUnidadDeMedida(ingredienteData.unidadMedida);
-      } else if (ingredienteData.unidadMedidaId || ingredienteData.idUnidadMedida) {
-        // Intentar cargar la unidad de medida si solo tenemos el ID
-        try {
-          const unidadId = ingredienteData.unidadMedidaId || ingredienteData.idUnidadMedida;
-          const unidadData = await getOne({
-            id: unidadId,
-            endpoint: 'unidades-medida'
-          });
-          setUnidadDeMedida(unidadData);
-        } catch (err) {
-          console.error('Error al cargar datos de la unidad de medida:', err);
-        }
+      if (insumoData.unidadMedida) {
+        setUnidadDeMedida(insumoData.unidadMedida);
       }
-      
-      setIngrediente(ingredienteData);
+
     } catch (err) {
       console.error('Error al cargar datos del ingrediente:', err);
       const error = err as AxiosError;
@@ -172,12 +203,49 @@ export const IngredienteAddOrUpdate = () => {
   };
 
   useEffect(() => {
-    if (id !== undefined) {
+    if (id) { // Solo llamar si hay un ID (modo edición)
       setPropsOfExistentIngredient();
+    } else { // Modo creación, resetear el formulario
+      setFormData(initialIngredienteFormData);
+      setCategoria(null);
+      setUnidadDeMedida(null);
+      setImagen(null);
     }
-  }, [id]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]); // Depender solo de 'id' para recargar o resetear
 
-  if (isLoadingPage) {
+  // Handler genérico para los inputs del formulario principal
+  const handleFormInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    
+    let processedValue: string | number | boolean = value;
+
+    if (type === 'checkbox') {
+        processedValue = (e.target as HTMLInputElement).checked;
+    } else if (type === 'number') {
+        // Permitir que el string vacío o un número parcial se guarde en el estado como string
+        // La validación y conversión a número se hará en handleSubmit
+        processedValue = value;
+    }
+
+    setFormData(prev => ({
+      ...prev,
+      [name]: processedValue,
+    }));
+  };
+  
+  // Handler para cuando se selecciona una imagen
+   const handleImageFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setImagen(file);
+      // Opcional: mostrar preview si tienes un estado para ello
+      // setFormData(prev => ({ ...prev, urlImagen: '' })); // Limpiar URL si se selecciona archivo
+    }
+  };
+
+
+  if (isLoadingPage && id) { // Mostrar loader solo si estamos cargando para editar
     return (
       <div className="flex justify-center items-center min-h-screen bg-dark-primary">
         <MoonLoader size={60} color="#00E0FF" />
@@ -193,33 +261,34 @@ export const IngredienteAddOrUpdate = () => {
           <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <div className="mb-4 sm:mb-0">
               <h2 className="text-center sm:text-left text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-                {id === undefined ? 'Nuevo Ingrediente CyberChic' : 'Editar Ingrediente CyberChic'}
+                {id === undefined ? 'Nuevo Insumo' : 'Editar Insumo'} 
               </h2>
               <p className="text-center sm:text-left text-md text-accent-cyan font-medium">
-                Artículo Insumo para la Cocina del Futuro
+                Gestión de Artículos Insumo
               </p>
             </div>
             {id !== undefined && 
               <HardDeleteButton 
                 id={id} 
-                endpoint={'articulos-insumo'} 
+                endpoint={'articulos-insumo'} // Endpoint para hard delete si es diferente
+                onDeleteSuccess={() => navigate('/employee/ABM/Ingredientes')} // Navegar tras borrado
               />}
           </div>
 
           <form
             encType="multipart/form-data"
             className={`grid grid-cols-1 sm:grid-cols-6 gap-x-6 gap-y-5 items-center text-text-dark-secondary`}
-            onSubmit={(e) => handleSubmit(e)}
+            onSubmit={handleSubmit} // Usar el handleSubmit refactorizado
           >
             <label htmlFor="denominacion" className="sm:col-span-2 sm:text-right text-sm font-medium">Denominación</label>
             <input
               name={'denominacion'}
               id={'denominacion'}
               type="text"
-              placeholder="Ej: Tomate Triturado Cyber" 
+              placeholder="Ej: Harina 000"
               className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={(e) => handleChange(e, ingrediente, setIngrediente)}
-              value={ingrediente.denominacion || ''}
+              onChange={handleFormInputChange} // Usar el nuevo handler
+              value={formData.denominacion}
               required
             />
 
@@ -228,10 +297,10 @@ export const IngredienteAddOrUpdate = () => {
               name={'precioCompra'}
               id={'precioCompra'}
               type="number"
-              placeholder="Ej: 1500"
+              placeholder="Ej: 150.50"
               className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={(e) => handleChange(e, ingrediente, setIngrediente)}
-              value={ingrediente.precioCompra || ''}
+              onChange={handleFormInputChange}
+              value={formData.precioCompra || ''}
               required
               step="0.01"
             />
@@ -242,30 +311,75 @@ export const IngredienteAddOrUpdate = () => {
               id={'stockActual'}
               type="number"
               className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={(e) => handleChange(e, ingrediente, setIngrediente)}
+              onChange={handleFormInputChange}
               placeholder="Ej: 100"
-              value={ingrediente.stockActual || ''}
+              value={formData.stockActual || ''}
               required
+              step="1"
             />
-
+            
             <label htmlFor="stockMinimo" className="sm:col-span-2 sm:text-right text-sm font-medium">Stock Mínimo</label>
             <input
               name={'stockMinimo'}
               id={'stockMinimo'}
               type="number"
               className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={(e) => handleChange(e, ingrediente, setIngrediente)}
-              value={ingrediente.stockMinimo || ''}
-              placeholder="Ej: 20"
+              onChange={handleFormInputChange}
+              placeholder="Ej: 10"
+              value={formData.stockMinimo || ''}
               required
+              step="1"
             />
+            
+            <label htmlFor="stockMaximo" className="sm:col-span-2 sm:text-right text-sm font-medium">Stock Máximo</label>
+            <input
+              name={'stockMaximo'}
+              id={'stockMaximo'}
+              type="number"
+              className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+              onChange={handleFormInputChange}
+              placeholder="Ej: 200"
+              value={formData.stockMaximo || ''} // Asumiendo que stockMaximo puede ser opcional o requerido
+              step="1"
+            />
+            
+            <div className="sm:col-span-6 flex items-center">
+              <input 
+                type="checkbox" 
+                name="esParaElaborar" 
+                id="esParaElaborar"
+                className="h-4 w-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan mr-2"
+                checked={formData.esParaElaborar}
+                onChange={handleFormInputChange}
+              />
+              <label htmlFor="esParaElaborar" className="text-sm font-medium">¿Es para elaborar?</label>
+            </div>
 
-            <label htmlFor="urlImagen" className="sm:col-span-2 sm:text-right text-sm font-medium self-start pt-2">Imagen</label>
+            {/* Selector de Categoría (Rubro) */}
+            <label htmlFor="idRubroArticulo" className="sm:col-span-2 sm:text-right text-sm font-medium">Categoría (Rubro)</label>
+            <div className="sm:col-span-4 flex items-center gap-3">
+              <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center">
+                {categoria ? categoria.denominacion : 'No seleccionada'}
+              </span>
+              <CategoryModal setCategory={setCategoria} />
+            </div>
+
+            {/* Selector de Unidad de Medida */}
+            <label htmlFor="idUnidadMedida" className="sm:col-span-2 sm:text-right text-sm font-medium">Unidad de Medida</label>
+            <div className="sm:col-span-4 flex items-center gap-3">
+              <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center">
+                {unidadDeMedida ? `${unidadDeMedida.denominacion} (${unidadDeMedida.abreviatura})` : 'No seleccionada'}
+              </span>
+              <UnidadDeMedidaModal setUnidad={setUnidadDeMedida} />
+            </div>
+            
+            {/* Carga de Imagen */}
+            <label htmlFor="imagenFile" className="sm:col-span-2 sm:text-right text-sm font-medium">Imagen del Insumo</label>
             <div className="sm:col-span-4 flex flex-col gap-3">
-              {(id !== undefined && ingrediente.urlImagen && !imagen) && (
+              {(formData.urlImagen && !imagen) && (
                 <img
-                  src={ingrediente.urlImagen?.toString()}
-                  alt={'Vista previa del insumo'}
+                  src={formData.urlImagen}
+                  alt={'Vista previa actual'}
                   className="w-full max-w-xs h-auto rounded-lg border-2 border-border-dark-subtle object-cover shadow-md self-start"
                 />
               )}
@@ -274,97 +388,52 @@ export const IngredienteAddOrUpdate = () => {
                   <p className="mb-1 text-xs text-text-dark-secondary">Nueva imagen seleccionada:</p>
                   <img
                     src={URL.createObjectURL(imagen)}
-                    alt={'Vista previa seleccionada'}
+                    alt={'Vista previa nueva imagen'}
                     className="w-full max-w-xs h-auto rounded-lg border-2 border-accent-cyan object-cover shadow-md"
                   />
                 </div>
               )}
               <input
-                name="imagen"
-                id="imagen"
+                name="imagenFile" // Diferente de urlImagen para no sobreescribir estado del form innecesariamente
+                id="imagenFile"
                 type="file"
                 accept="image/*"
                 className="file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-accent-cyan file:text-dark-primary hover:file:bg-accent-cyan-hover w-full text-sm text-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan rounded-lg border border-border-dark-subtle bg-dark-primary cursor-pointer"
-                onChange={(e) => handleImageChange(e, imagen, setImagen)}
-                {...(id === undefined ? { required: true } : {})}
+                onChange={handleImageFileChange} // Usar el handler específico
+                // Quitar required si urlImagen puede ser suficiente
+              />
+              <input 
+                name="urlImagen" 
+                type="text" 
+                placeholder="O pega una URL de imagen aquí"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                value={formData.urlImagen || ''}
+                onChange={handleFormInputChange}
               />
               <small className="text-xs text-text-dark-secondary/80">
-                {id ? "Sube una nueva imagen solo si deseas cambiar la actual." : "Selecciona una imagen para el insumo."}
+                {id ? "Sube una nueva imagen o URL solo si deseas cambiar la actual." : "Selecciona un archivo o pega una URL para la imagen."}
               </small>
             </div>
 
-            <label htmlFor="idRubroPadre" className="sm:col-span-2 sm:text-right text-sm font-medium">Categoría</label>
-            <div className="sm:col-span-4 flex items-center gap-3 flex-wrap">
-              {categoria.id ? (
-                <>
-                  <span
-                    className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary truncate"
-                  >
-                    {categoria.denominacion || 'Categoría seleccionada'}
-                  </span>
-                  <Button
-                    callback={() => setCategoria(base_category)}
-                    type="button"
-                    content="Quitar"
-                    className="text-xs border border-accent-magenta text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary px-3 py-1.5 rounded-md transition-colors"
-                  />
-                </>
-              ) : (
-                <>
-                  <span className="text-sm text-text-dark-secondary/80">No seleccionada</span>
-                  <CategoryModal 
-                    setRubroArticulo={setCategoria} 
-                    id={ingrediente.id && ingrediente.id !== "undefined" ? ingrediente.id : undefined} 
-                  />
-                </>
-              )}
-            </div>
-
-            <label htmlFor="idUnidadMedida" className="sm:col-span-2 sm:text-right text-sm font-medium">Unidad de Medida</label>
-            <div className="sm:col-span-4 flex items-center gap-3 flex-wrap">
-              {unidadDeMedida.id ? (
-                <>
-                  <span
-                    className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary truncate"
-                  >
-                    {unidadDeMedida.denominacion}
-                  </span>
-                  <Button
-                    callback={() => setUnidadDeMedida(base_unidad)}
-                    type="button"
-                    content="Quitar"
-                    className="text-xs border border-accent-magenta text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary px-3 py-1.5 rounded-md transition-colors"
-                  />
-                </>
-              ) : (
-                <>
-                  <span className="text-sm text-text-dark-secondary/80">No seleccionada</span>
-                  <UnidadDeMedidaModal setUnidadDeMedida={setUnidadDeMedida} id={unidadDeMedida.id} />
-                </>
-              )}
-            </div>
-            
-            <input name="idUnidadMedida" type="hidden" value={unidadDeMedida.id || ''} />
-            <input name="idRubroArticulo" type="hidden" value={categoria.id || ''} />
-
-            <div className="sm:col-span-6 flex justify-end mt-6 pt-6 border-t border-border-dark-subtle">
+            {/* Botones de Acción */}
+            <div className="sm:col-span-6 flex flex-col sm:flex-row justify-end items-center gap-3 pt-4 border-t border-border-dark-subtle/50 mt-4">
+              <Button
+                type="button"
+                content="Cancelar"
+                callback={() => navigate('/employee/ABM/Ingredientes')}
+                className="w-full sm:w-auto bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 px-6 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all text-sm font-medium"
+              />
               <Button
                 type="submit"
-                content={isSubmitting ? 
-                  <span className="flex items-center gap-2">
-                    <ClipLoader size={20} color="#10141D" />
-                    <span>Guardando...</span>
-                  </span> : 
-                  (id ? 'Actualizar Ingrediente' : 'Crear Ingrediente')
-                }
+                content={isSubmitting ? <ClipLoader size={20} color="#121212" /> : (id ? 'Actualizar Insumo' : 'Crear Insumo')}
                 disabled={isSubmitting}
-                className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface font-semibold px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center"
+                className="w-full sm:w-auto bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all text-sm font-semibold flex items-center justify-center"
               />
             </div>
           </form>
-          <ToastAlert />
         </div>
       </div>
+      <ToastAlert />
     </div>
   );
 };

@@ -1,7 +1,9 @@
+import React from 'react';
 import { Loader } from '../Loader/Loader';
 
 type Props = {
-  component: React.ComponentType<object>;
+  component: React.ElementType;
+  roles?: string[];
 };
 
 /**

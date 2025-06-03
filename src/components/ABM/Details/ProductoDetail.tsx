@@ -5,6 +5,7 @@ import { base_product } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufacturado';
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
+import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
 import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
@@ -27,19 +28,75 @@ export const ProductoDetail = () => {
     
     setIsLoading(true);
     try {
-      const productoData = await getOne({
-        id: id,
-        endpoint: 'articulos-manufacturados',
-      });
-      setProducto(productoData);
-      
-      if (productoData && productoData.id) {
-        try {
-          const detallesData = await getDetalles({ id: String(productoData.id) });
-          setDetalles(detallesData);
-        } catch (err) {
-          console.error("Error al obtener detalles:", err);
-          setDetalles([]); 
+      // Intentar usar el nuevo endpoint que devuelve producto + detalles completos
+      try {
+        const response = await ArticulosManufacturadosService.detailCompletoV2(id);
+        const productoCompletoData = response.data;
+        
+        console.log('Datos completos del producto recibidos:', productoCompletoData);
+        
+        // Extraer los datos del producto
+        const productoData = {
+          id: productoCompletoData.id,
+          denominacion: productoCompletoData.denominacion,
+          descripcion: productoCompletoData.descripcion,
+          tiempoEstimadoCocina: productoCompletoData.tiempoEstimadoCocina,
+          precioVenta: productoCompletoData.precioVenta,
+          costo: productoCompletoData.costo,
+          urlImagen: productoCompletoData.urlImagen,
+          categoriaId: productoCompletoData.categoriaId,
+          categoria: productoCompletoData.categoria,
+          fechaAlta: productoCompletoData.createdAt,
+          fechaModificacion: productoCompletoData.updatedAt,
+          fechaBaja: productoCompletoData.deletedAt
+        };
+        
+        setProducto(productoData);
+        
+        // Procesar los detalles que vienen del nuevo endpoint
+        let detalleData: DetalleProducto[] = [];
+        if (productoCompletoData.detalles && productoCompletoData.detalles.length > 0) {
+          console.log('Procesando detalles del producto:', productoCompletoData.detalles);
+          
+          // Convertir la estructura del backend a la estructura que espera el frontend
+          detalleData = productoCompletoData.detalles.map((detalle: any) => ({
+            id: detalle.id,
+            cantidad: parseFloat(detalle.cantidad) || 0,
+            idArticuloInsumo: detalle.articuloInsumo?.id,
+            idArticuloManufacturado: productoCompletoData.id,
+            denominacion: detalle.articuloInsumo?.denominacion,
+            articuloInsumo: {
+              id: detalle.articuloInsumo?.id,
+              denominacion: detalle.articuloInsumo?.denominacion,
+              precioCompra: parseFloat(detalle.articuloInsumo?.precioCompra) || 0,
+              unidadMedida: detalle.articuloInsumo?.unidadMedida
+            },
+            unidadMedida: detalle.articuloInsumo?.unidadMedida
+          }));
+          
+          console.log('Detalles procesados para el frontend:', detalleData);
+        }
+        
+        setDetalles(detalleData);
+        
+      } catch (newEndpointError) {
+        console.log('Endpoint /details no disponible, usando método tradicional...');
+        
+        // Fallback al método anterior
+        const productoData = await getOne({
+          id: id,
+          endpoint: 'articulos-manufacturados',
+        });
+        setProducto(productoData);
+        
+        if (productoData && productoData.id) {
+          try {
+            const detallesData = await getDetalles({ id: String(productoData.id) });
+            setDetalles(detallesData);
+          } catch (err) {
+            console.error("Error al obtener detalles:", err);
+            setDetalles([]); 
+          }
         }
       }
     } catch (err) {
@@ -88,7 +145,7 @@ export const ProductoDetail = () => {
   const infoItems = [
     { label: 'ID', value: producto.id },
     { label: 'Descripción', value: producto.descripcion || 'Sin descripción' },
-    { label: 'Precio de Venta', value: `$${producto.precioVenta?.toFixed(2) || 'N/A'}`, className: 'text-accent-magenta font-bold' },
+    { label: 'Precio de Venta', value: `$${producto.precioVenta ? parseFloat(String(producto.precioVenta)).toFixed(2) : 'N/A'}`, className: 'text-accent-magenta font-bold' },
     { label: 'Tiempo Estimado Cocina', value: producto.tiempoEstimadoCocina ? `${producto.tiempoEstimadoCocina} min` : 'N/A',
       icon: faClock
     },

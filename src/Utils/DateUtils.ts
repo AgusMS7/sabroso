@@ -178,3 +178,51 @@ export const formatearSoloFecha = (fecha: string | null): string => {
     return '-';
   }
 };
+
+/**
+ * Formatea un objeto Date o un string de fecha al formato YYYY-MM-DD para inputs HTML de tipo date.
+ * @param fecha - La fecha a formatear (Date, string, o null/undefined).
+ * @returns String de fecha en formato YYYY-MM-DD o string vacío si la fecha es inválida o nula.
+ */
+export const formatDateToInputTypeDate = (fecha: Date | string | null | undefined): string => {
+  if (!fecha) return '';
+  
+  let dateObj: Date;
+  if (typeof fecha === 'string') {
+    // Intentar normalizar formatos comunes antes de crear el objeto Date
+    let normalizedDateStr = fecha;
+    // Ejemplo: convertir DD/MM/YYYY a YYYY-MM-DD para el constructor de Date
+    const ddmmyyyyMatch = fecha.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (ddmmyyyyMatch) {
+      normalizedDateStr = `${ddmmyyyyMatch[3]}-${ddmmyyyyMatch[2]}-${ddmmyyyyMatch[1]}`;
+    }
+    // Podrías añadir más lógica de normalización aquí para otros formatos
+
+    dateObj = new Date(normalizedDateStr);
+
+  } else {
+    dateObj = fecha; // Asumimos que es un objeto Date
+  }
+
+  // Verificar si la fecha es válida después de la conversión
+  if (isNaN(dateObj.getTime())) {
+    console.warn('Advertencia: Fecha inválida proporcionada a formatDateToInputTypeDate después de la normalización:', fecha);
+    // Si la fecha original era un string y falló la normalización/parsing, intentar un último parseo directo
+    if (typeof fecha === 'string') {
+        const directParseDate = new Date(fecha);
+        if (!isNaN(directParseDate.getTime())) {
+            dateObj = directParseDate;
+        } else {
+            return ''; // Retornar string vacío para input inválido
+        }
+    } else {
+        return ''; // Si no es string y es inválida, retornar vacío.
+    }
+  }
+
+  const year = dateObj.getFullYear();
+  const month = ('0' + (dateObj.getMonth() + 1)).slice(-2); // Meses son 0-indexados
+  const day = ('0' + dateObj.getDate()).slice(-2);
+  
+  return `${year}-${month}-${day}`;
+};

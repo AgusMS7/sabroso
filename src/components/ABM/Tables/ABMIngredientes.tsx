@@ -9,15 +9,16 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { getAll, softDelete } from '../../../API/Requests/BaseRequests';
 import { ArticuloInsumo } from '../../../Interfaces/ABM/ArticuloInsumo';
+import { InsumoDto } from '../../../Interfaces/ABM/Insumo';
+import InsumoService from '../../../API/Requests/InsumoRequests/InsumoService';
 import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 
 export const ABMIngredientes = () => {
-  const [insumos, setInsumos] = useState<ArticuloInsumo[]>([]);
+  const [insumos, setInsumos] = useState<InsumoDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
   const porcentajeStockMinimo = 1.2;
@@ -25,38 +26,28 @@ export const ABMIngredientes = () => {
   const getInsumos = async () => {
     setIsLoading(true);
     try {
-      const response = await getAll({ endpoint: 'articulos-insumo' });
-      if (Array.isArray(response)) {
-        setInsumos(response);
-      } else if (response && typeof response === 'object') {
-        const dataArray = Object.values(response).find(value => Array.isArray(value));
-        setInsumos(Array.isArray(dataArray) ? dataArray : []);
-      } else {
-        setInsumos([]);
-      }
+      const response = await InsumoService.getInsumos();
+      setInsumos(response);
     } catch (err) {
       const error = err as AxiosError;
-      notify(error.message, 'error');
+      notify(error.message || 'Error al cargar insumos', 'error');
       setInsumos([]);
     }
     setIsLoading(false);
   };
 
-  const handleDeleteRegister = async (id?: number | string) => {
+  const handleDeleteRegister = async (id?: string) => {
     if (id === undefined) {
       notify('ID de ingrediente no válido para eliminar', 'error');
       return;
     }
     try {
-      await softDelete({
-        endpoint: 'articulos-insumo',
-        id: id,
-      });
+      await InsumoService.deleteInsumo(id);
       notify('Ingrediente eliminado (soft delete) correctamente', 'success');
       getInsumos();
     } catch (err) {
       const error = err as AxiosError;
-      notify(error.message, 'error');
+      notify(error.message || 'Error al eliminar insumo', 'error');
     }
   };
 
@@ -116,51 +107,55 @@ export const ABMIngredientes = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-dark-subtle">
-                      {insumos.map((ingrediente) => {
-                        const stockActualNum = Number(ingrediente.stockActual);
-                        const stockMinimoNum = Number(ingrediente.stockMinimo);
-                        const isStockLow = typeof ingrediente.stockActual === 'number' && 
-                                         typeof ingrediente.stockMinimo === 'number' && 
-                                         stockActualNum <= stockMinimoNum * porcentajeStockMinimo;
+                      {insumos.map((insumo) => {
+                        const stockActualNum = Number(insumo.stockActual);
+                        const stockMinimoNum = Number(insumo.stockMinimo);
+                        const isStockLow =
+                          typeof insumo.stockActual === 'number' &&
+                          typeof insumo.stockMinimo === 'number' &&
+                          stockActualNum <= stockMinimoNum * porcentajeStockMinimo;
+                        
+                        const precioCompraNum = typeof insumo.precioCompra === 'string' 
+                                              ? parseFloat(insumo.precioCompra) 
+                                              : insumo.precioCompra;
+
                         return (
                           <tr
-                            key={ingrediente.id}
+                            key={insumo.id}
                             className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
-                              ingrediente.fechaBaja != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
+                              insumo.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
                             }`}
                           >
-                            <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{ingrediente.id}</td>
-                            <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{ingrediente.denominacion}</td>
+                            <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{insumo.id}</td>
+                            <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{insumo.denominacion}</td>
                             <td className="px-5 py-3">
                               <img
-                                src={ingrediente.urlImagen?.toString() || '/placeholder-image.svg'}
-                                alt={ingrediente.denominacion?.toString()}
+                                src={insumo.urlImagen?.toString() || '/placeholder-image.svg'}
+                                alt={insumo.denominacion?.toString()}
                                 className="w-16 h-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
                                 onError={(e) => (e.currentTarget.src = '/placeholder-image.svg')}
                               />
                             </td>
-                            <td className="px-5 py-3 whitespace-nowrap">{ingrediente.unidadMedida?.denominacion}</td>
+                            <td className="px-5 py-3 whitespace-nowrap">{insumo.unidadMedida?.denominacion || 'N/A'}</td>
                             <td className="px-5 py-3 text-right whitespace-nowrap">
-                              {typeof ingrediente.precioCompra === 'number'
-                                ? `$${ingrediente.precioCompra.toFixed(2)}`
-                                : ingrediente.precioCompra && !isNaN(parseFloat(String(ingrediente.precioCompra)))
-                                ? `$${parseFloat(String(ingrediente.precioCompra)).toFixed(2)}`
+                              {typeof precioCompraNum === 'number' && !isNaN(precioCompraNum)
+                                ? `$${precioCompraNum.toFixed(2)}`
                                 : 'N/A'}
                             </td>
                             <td className={`px-5 py-3 text-center whitespace-nowrap font-medium ${isStockLow ? 'text-accent-magenta' : 'text-text-dark-primary'}`}>
-                              {ingrediente.stockActual}
+                              {insumo.stockActual}
                               {isStockLow && (
                                 <FontAwesomeIcon icon={faTriangleExclamation} className="ml-2 text-accent-magenta" title="Stock bajo" />
                               )}
                             </td>
-                            <td className="px-5 py-3 text-center whitespace-nowrap">{ingrediente.stockMinimo}</td>
+                            <td className="px-5 py-3 text-center whitespace-nowrap">{insumo.stockMinimo}</td>
                             <td className="px-5 py-3 text-center whitespace-nowrap">
-                              {typeof ingrediente.stockActual === 'number' && typeof ingrediente.stockMinimo === 'number' ? (stockActualNum - stockMinimoNum) : 'N/A'}
+                              {typeof insumo.stockActual === 'number' && typeof insumo.stockMinimo === 'number' ? (stockActualNum - stockMinimoNum) : 'N/A'}
                             </td>
-                            <td className="px-5 py-3 whitespace-nowrap">{ingrediente.rubroArticulo?.denominacion || 'N/A'}</td>
+                            <td className="px-5 py-3 whitespace-nowrap">{insumo.rubroArticulo?.denominacion || 'N/A'}</td>
                             <td className="px-5 py-3">
                               <div className="flex items-center justify-center gap-2">
-                                <Link to={`/employee/ABM/Ingredientes/${ingrediente.id}/agregarStock`}>
+                                <Link to={`/employee/ABM/Ingredientes/${insumo.id}/agregarStock`}>
                                   <Button
                                     content={'Stock'}
                                     type="button"
@@ -168,7 +163,7 @@ export const ABMIngredientes = () => {
                                     title="Ajustar Stock"
                                   />
                                 </Link>
-                                <Link to={`/employee/ABM/Ingredientes/edit/${ingrediente.id}`}>
+                                <Link to={`/employee/ABM/Ingredientes/edit/${insumo.id}`}>
                                   <Button
                                     type="button"
                                     content={<FontAwesomeIcon icon={faPenToSquare} />}
@@ -176,7 +171,7 @@ export const ABMIngredientes = () => {
                                     title="Editar Insumo"
                                   />
                                 </Link>
-                                <Link to={`/employee/ABM/Ingredientes/${ingrediente.id}`}>
+                                <Link to={`/employee/ABM/Ingredientes/${insumo.id}`}>
                                   <Button
                                     type="button"
                                     content={<FontAwesomeIcon icon={faEye} />}
@@ -186,11 +181,11 @@ export const ABMIngredientes = () => {
                                 </Link>
                                 <Button
                                   type="button"
-                                  callback={() => handleDeleteRegister(ingrediente.id)}
+                                  callback={() => handleDeleteRegister(insumo.id)}
                                   content={<FontAwesomeIcon icon={faTrashCan} />}
-                                  className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${ingrediente.fechaBaja ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                  disabled={!!ingrediente.fechaBaja}
-                                  title={ingrediente.fechaBaja ? "Ingrediente ya eliminado" : "Eliminar Insumo"}
+                                  className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${insumo.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                  disabled={!!insumo.deletedAt}
+                                  title={insumo.deletedAt ? "Ingrediente ya eliminado" : "Eliminar Insumo"}
                                 />
                               </div>
                             </td>

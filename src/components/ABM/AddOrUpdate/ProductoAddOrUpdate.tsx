@@ -11,6 +11,7 @@ import {
   createProducto,
 } from '../../../API/Requests/ProductoRequests/ProductoRequests';
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
+import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
 import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
 import { Button } from '../../Botones/Button';
 import { ClipLoader } from 'react-spinners';
@@ -207,13 +208,27 @@ export const ProductoAddOrUpdate = () => {
       
       console.log('Cargando producto con ID:', id);
       
-      // Primero cargamos los datos del producto
-      const productoData = await getOne({
-        id: id,
-        endpoint: 'articulos-manufacturados',
-      });
+      // Usar el nuevo endpoint que devuelve el producto con sus detalles completos
+      const response = await ArticulosManufacturadosService.detailCompletoV2(id);
+      const productoCompletoData = response.data;
       
-      console.log('Datos del producto recibidos:', productoData);
+      console.log('Datos completos del producto recibidos:', productoCompletoData);
+      
+      // Extraer los datos del producto
+      const productoData = {
+        id: productoCompletoData.id,
+        denominacion: productoCompletoData.denominacion,
+        descripcion: productoCompletoData.descripcion,
+        tiempoEstimadoCocina: productoCompletoData.tiempoEstimadoCocina,
+        precioVenta: productoCompletoData.precioVenta,
+        costo: productoCompletoData.costo,
+        urlImagen: productoCompletoData.urlImagen,
+        categoriaId: productoCompletoData.categoriaId,
+        categoria: productoCompletoData.categoria,
+        fechaAlta: productoCompletoData.createdAt,
+        fechaModificacion: productoCompletoData.updatedAt,
+        fechaBaja: productoCompletoData.deletedAt
+      };
       
       // Verificar y limpiar la URL de imagen si es necesario
       if (productoData && productoData.urlImagen) {
@@ -228,62 +243,119 @@ export const ProductoAddOrUpdate = () => {
         }
       }
       
-      // Ahora obtenemos los detalles (ingredientes)
+      // Procesar los detalles que vienen del nuevo endpoint
       let detalleData: DetalleProducto[] = [];
-      try {
-        detalleData = await getDetalles({ id });
-        console.log('Detalles del producto recibidos:', detalleData);
-      } catch (detallesError) {
-        console.error('Error al obtener detalles del producto:', detallesError);
-        notify('No se pudieron cargar los ingredientes del producto', 'warning');
+      if (productoCompletoData.detalles && productoCompletoData.detalles.length > 0) {
+        console.log('Procesando detalles del producto:', productoCompletoData.detalles);
+        
+        // Convertir la estructura del backend a la estructura que espera el frontend
+        detalleData = productoCompletoData.detalles.map((detalle: any) => ({
+          id: detalle.id,
+          cantidad: parseFloat(detalle.cantidad) || 0,
+          idArticuloInsumo: detalle.articuloInsumo?.id,
+          idArticuloManufacturado: productoCompletoData.id,
+          denominacion: detalle.articuloInsumo?.denominacion,
+          articuloInsumo: {
+            id: detalle.articuloInsumo?.id,
+            denominacion: detalle.articuloInsumo?.denominacion,
+            precioCompra: parseFloat(detalle.articuloInsumo?.precioCompra) || 0,
+            unidadMedida: detalle.articuloInsumo?.unidadMedida
+          },
+          unidadMedida: detalle.articuloInsumo?.unidadMedida
+        }));
+        
+        console.log('Detalles procesados para el frontend:', detalleData);
+      } else {
+        console.log('No se encontraron detalles para este producto');
         detalleData = [];
       }
       
-      // Para cada detalle, asegurarse de que tenga toda la información necesaria
-      if (detalleData && detalleData.length > 0) {
-        // Cargar información completa de los artículos insumo
-        const detallesCompletos = await Promise.all(
-          detalleData.map(async (detalle: DetalleProducto) => {
-            if (!detalle.articuloInsumo || !detalle.articuloInsumo.precioCompra) {
-              try {
-                // Obtener ID del artículo insumo
-                const articuloId = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
-                if (articuloId) {
-                  console.log(`Obteniendo información completa del artículo ${articuloId}`);
-                  
-                  const articuloCompleto = await getOne({
-                    id: articuloId,
-                    endpoint: 'articulos-insumo',
-                  });
-                  
-                  console.log('Artículo completo obtenido:', articuloCompleto);
-                  return {
-                    ...detalle,
-                    articuloInsumo: articuloCompleto,
-                    denominacion: articuloCompleto.denominacion || detalle.denominacion
-                  };
-                }
-              } catch (error) {
-                console.error('Error al obtener información del artículo:', error);
-              }
-            }
-            return detalle;
-          })
-        );
-        
-        console.log('Detalles completos con información de artículos:', detallesCompletos);
-        setDetalle(detallesCompletos.filter(Boolean)); // Filtramos valores nulos o undefined
-      } else {
-        setDetalle([]);
-      }
-      
-      // Actualizamos el producto después de procesar todo
+      // Actualizar los estados
       setProducto(productoData);
+      setDetalle(detalleData);
+      
+      console.log('Producto y detalles cargados exitosamente');
       
     } catch (err) {
       console.error('Error al cargar el producto:', err);
       const error = err as AxiosError;
-      notify(`Error al cargar el producto: ${error.message}`, 'error');
+      
+      // Si el nuevo endpoint falla, intentar con el método anterior como fallback
+      if (error.response?.status === 404) {
+        console.log('Endpoint /details no encontrado, intentando con método anterior...');
+        try {
+          // Fallback al método anterior
+          const productoData = await getOne({
+            id: id,
+            endpoint: 'articulos-manufacturados',
+          });
+          
+          console.log('Datos del producto recibidos (fallback):', productoData);
+          
+          // Verificar y limpiar la URL de imagen si es necesario
+          if (productoData && productoData.urlImagen) {
+            productoData.urlImagen = String(productoData.urlImagen);
+            if (!productoData.urlImagen.startsWith('http') && !productoData.urlImagen.startsWith('data:image')) {
+              const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+              productoData.urlImagen = `${baseUrl}${productoData.urlImagen.startsWith('/') ? '' : '/'}${productoData.urlImagen}`;
+            }
+          }
+          
+          // Obtener detalles por separado
+          let detalleData: DetalleProducto[] = [];
+          try {
+            detalleData = await getDetalles({ id });
+            console.log('Detalles del producto recibidos (fallback):', detalleData);
+          } catch (detallesError) {
+            console.error('Error al obtener detalles del producto (fallback):', detallesError);
+            notify('No se pudieron cargar los ingredientes del producto', 'warning');
+            detalleData = [];
+          }
+          
+          // Para cada detalle, asegurarse de que tenga toda la información necesaria
+          if (detalleData && detalleData.length > 0) {
+            const detallesCompletos = await Promise.all(
+              detalleData.map(async (detalle: DetalleProducto) => {
+                if (!detalle.articuloInsumo || !detalle.articuloInsumo.precioCompra) {
+                  try {
+                    const articuloId = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
+                    if (articuloId) {
+                      console.log(`Obteniendo información completa del artículo ${articuloId}`);
+                      
+                      const articuloCompleto = await getOne({
+                        id: articuloId,
+                        endpoint: 'articulos-insumo',
+                      });
+                      
+                      console.log('Artículo completo obtenido:', articuloCompleto);
+                      return {
+                        ...detalle,
+                        articuloInsumo: articuloCompleto,
+                        denominacion: articuloCompleto.denominacion || detalle.denominacion
+                      };
+                    }
+                  } catch (error) {
+                    console.error('Error al obtener información del artículo:', error);
+                  }
+                }
+                return detalle;
+              })
+            );
+            
+            console.log('Detalles completos con información de artículos:', detallesCompletos);
+            setDetalle(detallesCompletos.filter(Boolean));
+          } else {
+            setDetalle([]);
+          }
+          
+          setProducto(productoData);
+        } catch (fallbackError) {
+          console.error('Error en fallback:', fallbackError);
+          notify(`Error al cargar el producto: ${error.message}`, 'error');
+        }
+      } else {
+        notify(`Error al cargar el producto: ${error.message}`, 'error');
+      }
     } finally {
       setLoading(false);
     }
