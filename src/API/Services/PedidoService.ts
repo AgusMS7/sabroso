@@ -1,0 +1,350 @@
+/**
+ * Servicio para la gestión de pedidos
+ * Basado en la documentación de endpoints del backend
+ */
+import { apiService } from './ApiService';
+import {
+  CreatePedidoDto,
+  PedidoDto,
+  AltaPedidoDto,
+  GetPedidosQueryDto,
+  EstadoPedido,
+  UpdatePedidoDto,
+  DetallePedidoDto
+} from '../Types/pedido.types';
+import { notify } from '../../components/Toast/ToastAlert';
+
+class PedidoService {
+  private endpoint = 'pedidos';
+
+  /**
+   * Crear un nuevo pedido
+   */
+  async createPedido(pedidoData: CreatePedidoDto, token?: string): Promise<PedidoDto> {
+    try {
+      const response = await apiService.post<PedidoDto>(
+        this.endpoint,
+        pedidoData,
+        { token }
+      );
+      notify('Pedido creado exitosamente', 'success');
+      return response;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al crear pedido';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Crear pedido completo (alta) - con cliente, domicilio y pedido
+   */
+  async createPedidoCompleto(pedidoData: AltaPedidoDto, token?: string): Promise<PedidoDto> {
+    try {
+      const response = await apiService.post<PedidoDto>(
+        `${this.endpoint}/alta`,
+        pedidoData,
+        { token }
+      );
+      notify('Pedido creado exitosamente', 'success');
+      return response;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al crear pedido completo';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener todos los pedidos
+   */
+  async getPedidos(filters?: GetPedidosQueryDto, token?: string): Promise<PedidoDto[]> {
+    try {
+      return await apiService.get<PedidoDto[]>(
+        this.endpoint,
+        filters,
+        { token }
+      );
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener pedidos';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener pedidos por estado
+   */
+  async getPedidosByEstado(estado: EstadoPedido, token?: string): Promise<PedidoDto[]> {
+    try {
+      return await this.getPedidos({ estado }, token);
+    } catch (error: any) {
+      const message = error.response?.data?.message || `Error al obtener pedidos con estado ${estado}`;
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener pedidos de usuario por Auth0 ID
+   */
+  async getPedidosByUsuario(auth0Id: string, token?: string): Promise<PedidoDto[]> {
+    try {
+      return await apiService.get<PedidoDto[]>(
+        `${this.endpoint}/usuario/${auth0Id}`,
+        undefined,
+        { token }
+      );
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener pedidos del usuario';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener pedidos de un cliente específico
+   */
+  async getPedidosByCliente(clienteId: string, token?: string): Promise<PedidoDto[]> {
+    try {
+      return await apiService.get<PedidoDto[]>(
+        `${this.endpoint}/cliente/${clienteId}`,
+        undefined,
+        { token }
+      );
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener pedidos del cliente';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener pedido por ID
+   */
+  async getPedidoById(id: string, token?: string): Promise<PedidoDto> {
+    try {
+      return await apiService.get<PedidoDto>(
+        `${this.endpoint}/${id}`,
+        undefined,
+        { token }
+      );
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Pedido no encontrado';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener pedido completo (con todos los datos relacionados)
+   */
+  async getPedidoCompleto(id: string, token?: string): Promise<PedidoDto> {
+    try {
+      return await apiService.get<PedidoDto>(
+        `${this.endpoint}/${id}/completo`,
+        undefined,
+        { token }
+      );
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener pedido completo';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener detalles del pedido
+   */
+  async getDetallesPedido(id: string, token?: string): Promise<DetallePedidoDto[]> {
+    try {
+      return await apiService.get<DetallePedidoDto[]>(
+        `${this.endpoint}/${id}/detalles`,
+        undefined,
+        { token }
+      );
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener detalles del pedido';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Cambiar estado del pedido
+   */
+  async cambiarEstadoPedido(
+    id: string,
+    nuevoEstado: EstadoPedido,
+    token?: string
+  ): Promise<PedidoDto> {
+    try {
+      const response = await apiService.put<PedidoDto>(
+        `${this.endpoint}/${id}/estado`,
+        { estado: nuevoEstado },
+        { token }
+      );
+      notify(`Estado del pedido cambiado a ${nuevoEstado}`, 'success');
+      return response;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al cambiar estado del pedido';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Alias para cambiarEstadoPedido - mantiene compatibilidad
+   */
+  async cambiarEstado(
+    id: string,
+    nuevoEstado: EstadoPedido,
+    token?: string
+  ): Promise<PedidoDto> {
+    return this.cambiarEstadoPedido(id, nuevoEstado, token);
+  }
+
+  /**
+   * Actualizar pedido
+   */
+  async updatePedido(
+    id: string,
+    pedidoData: UpdatePedidoDto,
+    token?: string
+  ): Promise<PedidoDto> {
+    try {
+      const response = await apiService.put<PedidoDto>(
+        `${this.endpoint}/${id}`,
+        pedidoData,
+        { token }
+      );
+      notify('Pedido actualizado exitosamente', 'success');
+      return response;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al actualizar pedido';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Eliminar pedido
+   */
+  async deletePedido(id: string, token?: string): Promise<void> {
+    try {
+      await apiService.delete<void>(
+        `${this.endpoint}/${id}`,
+        { token }
+      );
+      notify('Pedido eliminado exitosamente', 'success');
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al eliminar pedido';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Cancelar pedido
+   */
+  async cancelarPedido(id: string, token?: string): Promise<PedidoDto> {
+    try {
+      return await this.cambiarEstadoPedido(id, EstadoPedido.CANCELADO, token);
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al cancelar pedido';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Anular pedido (establecer como nota de crédito)
+   */
+  async anularPedido(id: string, token?: string): Promise<PedidoDto> {
+    try {
+      return await this.cambiarEstadoPedido(id, EstadoPedido.NOTA_CREDITO, token);
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al anular pedido';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  // ================ MÉTODOS ESPECÍFICOS POR ROL ================
+
+  /**
+   * Obtener pedidos para delivery
+   */
+  async getPedidosDelivery(token?: string): Promise<PedidoDto[]> {
+    try {
+      const pendientesEntrega = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_ENTREGA, token);
+      const enCamino = await this.getPedidosByEstado(EstadoPedido.EN_CAMINO, token);
+      return [...pendientesEntrega, ...enCamino];
+    } catch (error) {
+      notify('Error al obtener pedidos para delivery', 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener pedidos para cajero
+   */
+  async getPedidosCajero(token?: string): Promise<PedidoDto[]> {
+    try {
+      const pagados = await this.getPedidosByEstado(EstadoPedido.PAGADO, token);
+      const pendientesPago = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_PAGO, token);
+      const pendientesEntrega = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_ENTREGA, token);
+      return [...pendientesPago, ...pagados, ...pendientesEntrega];
+    } catch (error) {
+      notify('Error al obtener pedidos para cajero', 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener pedidos para cocinero
+   */
+  async getPedidosCocinero(token?: string): Promise<PedidoDto[]> {
+    try {
+      const pagados = await this.getPedidosByEstado(EstadoPedido.PAGADO, token);
+      const enCocina = await this.getPedidosByEstado(EstadoPedido.EN_COCINA, token);
+      const listos = await this.getPedidosByEstado(EstadoPedido.LISTO, token);
+      return [...pagados, ...enCocina, ...listos];
+    } catch (error) {
+      notify('Error al obtener pedidos para cocinero', 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Marcar pedido como listo
+   */
+  async marcarComoListo(id: string, token?: string): Promise<PedidoDto> {
+    return await this.cambiarEstadoPedido(id, EstadoPedido.LISTO, token);
+  }
+
+  /**
+   * Marcar pedido como en camino
+   */
+  async marcarEnCamino(id: string, token?: string): Promise<PedidoDto> {
+    return await this.cambiarEstadoPedido(id, EstadoPedido.EN_CAMINO, token);
+  }
+
+  /**
+   * Marcar pedido como entregado
+   */
+  async marcarEntregado(id: string, token?: string): Promise<PedidoDto> {
+    return await this.cambiarEstadoPedido(id, EstadoPedido.ENTREGADO, token);
+  }
+
+  /**
+   * Marcar pedido como pagado
+   */
+  async marcarPagado(id: string, token?: string): Promise<PedidoDto> {
+    return await this.cambiarEstadoPedido(id, EstadoPedido.PAGADO, token);
+  }
+}
+
+// Exportar instancia singleton
+export const pedidoService = new PedidoService();
+export default pedidoService;

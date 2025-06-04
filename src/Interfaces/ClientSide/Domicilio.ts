@@ -8,4 +8,6 @@ export interface Domicilio {
   pisoDpto?: string;
   numeroDpto?: string;
   auth0Id?: string;
+  clienteId?: string;
+  direccionCompleta?: string; // Campo opcional para cuando solo tenemos la dirección formateada
 }

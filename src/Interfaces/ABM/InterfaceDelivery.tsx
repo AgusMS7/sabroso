@@ -17,6 +17,7 @@ export const base_category: RubroArticulo = {
 export const base_unidad: UnidadDeMedida = {
   denominacion: null,
   abreviatura: null,
+  activa: true,
 };
 
 export const base_detalle_producto: DetalleProducto = {
@@ -31,6 +32,7 @@ export const base_product: ArticuloManufacturado = {
   urlImagen: null,
   precioVenta: null,
   tiempoEstimadoCocina: null,
+  categoriaId: null,
 };
 
 export const base_ingredient: ArticuloInsumo = {
@@ -61,4 +63,5 @@ export const base_pedido: Pedido = {
   tiempoEstimadoFinalizacion: 0,
   productos: null,
   medioDePago: CartConstants.EFECTIVO,
+  validated: false,
 };

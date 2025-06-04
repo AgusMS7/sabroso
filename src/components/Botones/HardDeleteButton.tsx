@@ -6,31 +6,26 @@ import { useNavigate } from 'react-router-dom';
 import { notify } from '../Toast/ToastAlert';
 import { AxiosError } from 'axios';
 import { Button } from './Button';
-import { useAuth0 } from '@auth0/auth0-react';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../Utils/NavigationUtils';
 
-export const HardDeleteButton = ({ id, endpoint: endpoint }: { id: number; endpoint: string }) => {
+export const HardDeleteButton = ({ id, endpoint: endpoint }: { id: string | number; endpoint: string }) => {
   const [visible, toggleVisible] = useState(false);
   const navigate = useNavigate();
-  const { getAccessTokenSilently } = useAuth0();
+  
   const handleDelete = async () => {
-    let status = false;
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await hardDelete({ id: id, endpoint: endpoint, token: accessToken }).then(
-          () => (status = true)
-        );
-      })
-      .catch((err) => {
-        const axiosError = err as AxiosError;
-        console.log(axiosError);
-
-        notify('No es posible eliminar el registro. ' + axiosError.response?.status, 'error');
-      });
-    status && notify('Se elimino el registro', 'success');
-    setTimeout(() => {
-      navigate(`/employee`);
-    }, DELAYED_REDIRECT_COMMON_TIME);
+    try {
+      console.log(`Eliminando registro con ID: ${id} del endpoint: ${endpoint}`);
+      // Eliminar sin token
+      await hardDelete({ id: id, endpoint: endpoint });
+      notify('Se eliminó el registro', 'success');
+      setTimeout(() => {
+        navigate(`/employee/ABM/${endpoint}`);
+      }, DELAYED_REDIRECT_COMMON_TIME);
+    } catch (err) {
+      const axiosError = err as AxiosError;
+      console.error("Error al eliminar:", axiosError);
+      notify('No es posible eliminar el registro. ' + axiosError.response?.status, 'error');
+    }
   };
 
   return (

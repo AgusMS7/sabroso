@@ -4,40 +4,62 @@ import { Header } from './components/Header/Header';
 import { AllClientRoutes } from './routes/ClientRoutesConfigs';
 import { Footer } from './components/Footer/Footer';
 import { NotFoundView } from './views/generalViews/NotFoundView';
-import { Breadcrumb } from './components/Breadcrumb/Breadcrumb';
 import { ThemeContextProvider } from './context/ThemeProvider';
 import CallbackPage from './components/Auth0/CallbackPage';
 import { CartProvider } from './context/CarritoProvider';
 import { useUser } from './context/UserProvider';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getEmployeeRoutes } from './routes/EmployeeRoutesConfigs';
-
-
+import { FloatingCart } from './components/Header/FloatingCart';
 
 function App() {
-  
   const location = useLocation();
   const { userRole } = useUser();
+  const [loading, setLoading] = useState(false);
+
+  // Efecto para manejar la transición entre rutas
+  useEffect(() => {
+    // Scroll suave al inicio de la página al cambiar de ruta
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    
+    // Transición de carga para mejorar la experiencia entre páginas
+    setLoading(true);
+    document.body.classList.add('loading');
+    
+    const timer = setTimeout(() => {
+      setLoading(false);
+      document.body.classList.remove('loading');
+    }, 400);
+    
+    return () => {
+      clearTimeout(timer);
+      document.body.classList.remove('loading');
+    };
+  }, [location.pathname]);
 
   useEffect(() => {}, [userRole]);
+
   return (
     <>
       <ThemeContextProvider>
         <CartProvider>
-          <div className={`flex h-full flex-col  bg-zinc-100 dark:bg-neutral-800`}>
+          <div className={`flex min-h-screen flex-col bg-zinc-50 dark:bg-neutral-900 transition-colors duration-300`}>
             <Header />
-            {location.pathname != '/' && <Breadcrumb />}
-            <Routes>
-              {getEmployeeRoutes(userRole).map((route, index) => (
-                <Route key={index} path={route.path} element={route.element} />
-              ))}
-              {AllClientRoutes.map((route, index) => (
-                <Route key={index} path={route.path} element={route.element} />
-              ))}
-              <Route path="/callback" element={<CallbackPage />} />
-              <Route path="*" element={<NotFoundView />} />
-            </Routes>
-            <article className="flex-auto"></article>
+            <div className="flex-grow pt-24 md:pt-28">
+              <main className={`page-container container mx-auto px-4 py-6 md:px-8 transition-opacity duration-300 ${loading ? 'opacity-0' : 'opacity-100'}`}>
+                <Routes>
+                  {getEmployeeRoutes(userRole).map((route, index) => (
+                    <Route key={index} path={route.path} element={route.element} />
+                  ))}
+                  {AllClientRoutes.map((route, index) => (
+                    <Route key={index} path={route.path} element={route.element} />
+                  ))}
+                  <Route path="/callback" element={<CallbackPage />} />
+                  <Route path="*" element={<NotFoundView />} />
+                </Routes>
+              </main>
+            </div>
+            <FloatingCart />
             <Footer />
           </div>
         </CartProvider>

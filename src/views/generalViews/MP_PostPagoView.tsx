@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Banner } from '../../components/Banner/Banner';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faClock, faFaceDizzy, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faClock, faFaceDizzy, faXmark, faCog, faCheckCircle, faExclamationTriangle, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
 import { useEffect, useState } from 'react';
 import axios, { AxiosError } from 'axios';
 import { backend_url } from '../../Utils/ConstUtils';
@@ -9,7 +9,7 @@ import { Factura, Pedido } from '../../Interfaces/ClientSide/Pedido';
 import CartConstants from '../../Utils/Constants/CartConstants';
 import { useCart } from '../../context/CarritoProvider';
 import { delayedRedirect } from '../../Utils/NavigationUtils';
-import { notify } from '../../components/Toast/ToastAlert';
+import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { useAuth0 } from '@auth0/auth0-react';
 export const MP_PostPagoView = () => {
   const navigate = useNavigate();
@@ -21,57 +21,53 @@ export const MP_PostPagoView = () => {
   const { resetCart } = useCart();
   const [timer, setTimer] = useState<number>(15);
   const { getAccessTokenSilently } = useAuth0();
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
   const getBanner = () => {
-    switch (mpstatus) {
-      case 'approved':
-        return (
+    return (
+      <div className="p-4">
+        <ToastAlert />
+        {loading ? (
           <Banner
-            color="green"
-            icon={<FontAwesomeIcon icon={faCheck} size="lg" />}
-            text={`El pago fue aprobado, generando el pedido, puedes volver al inicio. Seras redirigido en ${timer} segundos`}
-            callback={() => {
-              navigate('/');
-            }}
-            homeButton={false}
+            icon={<FontAwesomeIcon icon={faCog} spin size="lg" className="text-blue-400" />}
+            text="Procesando tu pago. Por favor espera..."
+            className="bg-blue-500/10 border border-blue-500/30 text-blue-300"
+            textClassName="text-xl font-display"
           />
-        );
-      case 'pending':
-        return (
+        ) : status ? (
           <Banner
-            color="amber"
-            icon={<FontAwesomeIcon icon={faClock} size="lg" />}
-            text={`El pago no ha sido aprobado aun, cuando se confirme se generará pedido, puedes volver al inicio. Seras redirigido en ${timer} segundos`}
-            callback={() => {
-              navigate('/');
-            }}
-            homeButton={false}
+            icon={<FontAwesomeIcon icon={faCheckCircle} size="lg" className="text-green-400" />}
+            text={`¡Pago realizado con éxito! Serás redirigido en ${timer} segundos`}
+            homeButton
+            onHomeClick={() => navigate('/')}
+            className="bg-green-500/10 border border-green-500/30 text-green-300"
+            textClassName="text-xl font-display"
+            buttonClassName="bg-green-500 hover:bg-green-600 text-dark-primary"
           />
-        );
-      case 'rejected':
-        return (
+        ) : error ? (
           <Banner
-            color="rose"
-            icon={<FontAwesomeIcon icon={faXmark} size="lg" />}
-            text={`El pago no fue aprobado, no se generó el pedido, puedes volver al inicio. Seras redirigido en ${timer} segundos`}
-            callback={() => {
-              navigate('/');
-            }}
-            homeButton={false}
+            icon={<FontAwesomeIcon icon={faExclamationTriangle} size="lg" className="text-red-400" />}
+            text={`Error: ${error}. Serás redirigido en ${timer} segundos`}
+            homeButton
+            onHomeClick={() => navigate('/')}
+            className="bg-red-500/10 border border-red-500/30 text-red-300"
+            textClassName="text-xl font-display"
+            buttonClassName="bg-red-500 hover:bg-red-600 text-dark-primary"
           />
-        );
-      default:
-        return (
+        ) : (
           <Banner
-            color={'red'}
-            icon={<FontAwesomeIcon icon={faFaceDizzy} size="lg" />}
-            text={`Ups. Ocurrio un error. De otra manera, no hay información de tu pedido aquí. Serás redirigido en ${timer} segundos`}
-            homeButton={true}
-            callback={() => {
-              navigate('/');
-            }}
+            icon={<FontAwesomeIcon icon={faTimesCircle} size="lg" className="text-yellow-400" />}
+            text={`El pago fue cancelado o rechazado. Serás redirigido en ${timer} segundos`}
+            homeButton
+            onHomeClick={() => navigate('/')}
+            className="bg-yellow-500/10 border border-yellow-500/30 text-yellow-300"
+            textClassName="text-xl font-display"
+            buttonClassName="bg-yellow-500 hover:bg-yellow-600 text-dark-primary"
           />
-        );
-    }
+        )}
+      </div>
+    );
   };
 
   const generarPedido = async () => {
@@ -93,23 +89,30 @@ export const MP_PostPagoView = () => {
 
         console.log(informacionPedidoString);
         if (mpstatus === 'approved') {
-          await getAccessTokenSilently()
-            .then(async (accessToken) => {
-              const response = await axios.post(`${backend_url}/pedidos`, pedido, {
-                headers: { Authorization: 'Bearer ' + accessToken },
-              });
-              resetCart();
-              if (response.status !== 200) {
-                notify('Se genero tu pedido, pero algo salio mal. Por favor, contactanos', 'error');
-              }else{
-                setStatus(true)
-              }
-             
-            })
-            .catch((err) => {
-              const error = err as AxiosError;
-              notify(error.response?.data as string , 'error');
+          try {
+            const accessToken = await getAccessTokenSilently({
+              authorizationParams: {
+                // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+              },
+              timeoutInSeconds: 10, // Agregar timeout
             });
+            const response = await axios.post(`${backend_url}/pedidos`, pedido, {
+              headers: { Authorization: 'Bearer ' + accessToken },
+            });
+            resetCart();
+            if (response.status !== 200) {
+              notify('Se genero tu pedido, pero algo salio mal. Por favor, contactanos', 'error');
+            }else{
+              setStatus(true)
+            }
+          } catch (error: any) { // Tipar el error
+            if (error.message === 'Timeout') {
+              notify('La solicitud de autenticación tardó demasiado. Inténtalo de nuevo.', 'error');
+            } else {
+              notify('Error al obtener el token de autenticación.', 'error');
+            }
+            console.error('Error en getAccessTokenSilently:', error);
+          }
         }
       }
     }

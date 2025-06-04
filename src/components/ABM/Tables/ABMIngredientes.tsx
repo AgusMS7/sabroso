@@ -1,55 +1,54 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faBowlFood,
+  faCubesStacked,
   faEye,
   faPenToSquare,
   faPlus,
   faTrashCan,
-  faWarning,
-  faXmark,
+  faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { getAll, softDelete } from '../../../API/Requests/BaseRequests';
-import { Loader } from '../../Loader/Loader';
 import { ArticuloInsumo } from '../../../Interfaces/ABM/ArticuloInsumo';
+import { InsumoDto } from '../../../Interfaces/ABM/Insumo';
+import InsumoService from '../../../API/Requests/InsumoRequests/InsumoService';
 import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
-import { useAuth0 } from '@auth0/auth0-react';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
+import { MoonLoader } from 'react-spinners';
 
 export const ABMIngredientes = () => {
-  const [insumos, setInsumos] = useState<ArticuloInsumo[]>([]);
+  const [insumos, setInsumos] = useState<InsumoDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { getAccessTokenSilently } = useAuth0();
+  const navigate = useNavigate();
   const porcentajeStockMinimo = 1.2;
+
   const getInsumos = async () => {
     setIsLoading(true);
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const response = await getAll({ endpoint: 'articulos-insumo', token: accessToken });
-        setInsumos(response);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
-      });
+    try {
+      const response = await InsumoService.getInsumos();
+      setInsumos(response);
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message || 'Error al cargar insumos', 'error');
+      setInsumos([]);
+    }
     setIsLoading(false);
   };
-  const handleDeleteRegister = async (id?: number) => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await softDelete({
-          endpoint: 'articulos-insumo',
-          token: accessToken,
-          id: id,
-        });
-        getInsumos();
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
-      });
+
+  const handleDeleteRegister = async (id?: string) => {
+    if (id === undefined) {
+      notify('ID de ingrediente no válido para eliminar', 'error');
+      return;
+    }
+    try {
+      await InsumoService.deleteInsumo(id);
+      notify('Ingrediente eliminado (soft delete) correctamente', 'success');
+      getInsumos();
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message || 'Error al eliminar insumo', 'error');
+    }
   };
 
   useEffect(() => {
@@ -57,168 +56,165 @@ export const ABMIngredientes = () => {
   }, []);
 
   return (
-    <div className=" relative flex w-full flex-col gap-5 bg-neutral-100 px-5 pt-5 dark:bg-neutral-800 sm:px-8 md:px-16 ">
-      {isLoading ? (
-        <Loader
-          texto="Cargando los ingredientes..."
-          closeLoading={setIsLoading}
-          showCloseLoading={true}
-        />
-      ) : (
-        <>
-          <div className="flex items-center justify-between">
-            <h1 className="flex items-center gap-3 text-3xl font-extrabold uppercase text-black dark:text-white">
-              <FontAwesomeIcon icon={faBowlFood} />
-              Artículo Insumo | Ingredientes
-            </h1>
-            <Link to={`/employee/ABM/Ingredientes/newRegister`}>
-              <Button
-                content={<FontAwesomeIcon icon={faPlus} size="sm" />}
-                type="button"
-                color="violeta"
-              />{' '}
-            </Link>
-          </div>
+    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+      <div className="max-w-screen-xl mx-auto">
+        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
+          <Button
+            content="Volver al Dashboard"
+            type="button"
+            callback={() => navigate('/employee')}
+            className="mb-4 sm:mb-0 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+          />
+          <Link to={`/employee/ABM/Ingredientes/newRegister`}>
+            <Button
+              content={<FontAwesomeIcon icon={faPlus} />}
+              type="button"
+              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center gap-2 text-sm"
+              title="Añadir Nuevo Insumo"
+            />
+          </Link>
+        </div>
+        <div className="flex items-center gap-3 mb-6 md:mb-8">
+          <FontAwesomeIcon icon={faCubesStacked} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
+          <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+            Gestión de Insumos CyberChic
+          </h1>
+        </div>
 
-          {insumos && insumos.length != 0 ? (
-            <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-md dark:shadow-neutral-700">
-            <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
-                <div className="inline-block min-w-full py-2 sm:px-6 lg:px-8">
-                  <div className="overflow-hidden">
-                    <table className="min-w-full table-fixed bg-neutral-900 text-left text-sm font-light">
-                      <thead className="font-medium uppercase">
-                        <tr className="border-b-4 border-b-neutral-500 bg-neutral-900  text-white dark:border-b-white">
-                          <th className="px-6 py-4">ID</th>
-                          <th className="px-6 py-4">Denominación</th>
-                          <th className="px-6 py-4">Imagen</th>
-                          <th className="px-6 py-4">Unidad de Medida</th>
-                          <th className="px-6 py-4">Precio de Compra</th>
-                          <th className="px-6 py-4">Stock Actual</th>
-                          <th className="px-6 py-4">Stock Mínimo</th>
-                          <th className="px-6 py-4">Diferencia Stock</th>
-                          <th className="px-6 py-4">Categoría</th>
-                          <th className="px-6 py-4 text-center text-white"> Acciones</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {insumos.map((ingrediente) => (
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
+            <MoonLoader size={50} color="#00E0FF" />
+            <p className="mt-4 text-text-dark-secondary">Cargando insumos...</p>
+          </div>
+        ) : (
+          <>
+            {insumos && insumos.length > 0 ? (
+              <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm text-left text-text-dark-secondary">
+                    <thead className="bg-dark-primary/50 uppercase font-semibold">
+                      <tr className="border-b border-border-dark-subtle">
+                        <th className="px-5 py-3">ID</th>
+                        <th className="px-5 py-3">Denominación</th>
+                        <th className="px-5 py-3">Imagen</th>
+                        <th className="px-5 py-3">Unidad</th>
+                        <th className="px-5 py-3 text-right">Precio Compra</th>
+                        <th className="px-5 py-3 text-center">Stock Actual</th>
+                        <th className="px-5 py-3 text-center">Stock Mínimo</th>
+                        <th className="px-5 py-3 text-center">Diferencia</th>
+                        <th className="px-5 py-3">Categoría</th>
+                        <th className="px-5 py-3 text-center">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-dark-subtle">
+                      {insumos.map((insumo) => {
+                        const stockActualNum = Number(insumo.stockActual);
+                        const stockMinimoNum = Number(insumo.stockMinimo);
+                        const isStockLow =
+                          typeof insumo.stockActual === 'number' &&
+                          typeof insumo.stockMinimo === 'number' &&
+                          stockActualNum <= stockMinimoNum * porcentajeStockMinimo;
+                        
+                        const precioCompraNum = typeof insumo.precioCompra === 'string' 
+                                              ? parseFloat(insumo.precioCompra) 
+                                              : insumo.precioCompra;
+
+                        return (
                           <tr
-                            className={`border-b border-b-neutral-200 odd:bg-neutral-100 even:bg-neutral-100 hover:bg-neutral-200
-                            dark:border-neutral-500 dark:border-b-neutral-700  dark:bg-neutral-800  dark:text-neutral-50
-                             dark:hover:bg-neutral-900  ${
-                              ingrediente.fechaBaja != null && 'bg-rose-200 hover:bg-rose-400'
+                            key={insumo.id}
+                            className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
+                              insumo.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
                             }`}
-                            key={ingrediente.id}
                           >
-                            <td className="px-6 py-4 font-bold">{ingrediente.id}</td>
-                            <td className="px-6 py-4">{ingrediente.denominacion}</td>
-                            <td className="px-6 py-4">
+                            <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{insumo.id}</td>
+                            <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{insumo.denominacion}</td>
+                            <td className="px-5 py-3">
                               <img
-                                src={ingrediente.urlImagen?.toString()}
-                                alt={ingrediente.denominacion?.toString()}
-                                className="w-32"
+                                src={insumo.urlImagen?.toString() || '/placeholder-image.svg'}
+                                alt={insumo.denominacion?.toString()}
+                                className="w-16 h-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
+                                onError={(e) => (e.currentTarget.src = '/placeholder-image.svg')}
                               />
                             </td>
-                            <td className="px-6 py-4">{ingrediente.unidadMedida?.denominacion}</td>
-                            <td className="px-6 py-4">${ingrediente.precioCompra}</td>
-                            <td className="px-6 py-4">
-                              {ingrediente.stockActual && ingrediente.stockMinimo && (
-                                <p
-                                  className={`flex flex-col text-center ${
-                                    ingrediente.stockActual <=
-                                    Number(ingrediente.stockMinimo * porcentajeStockMinimo)
-                                      ? 'font-bold text-rose-500'
-                                      : ''
-                                  }`}
-                                >
-                                  {ingrediente.stockActual <=
-                                    Number(ingrediente.stockMinimo * porcentajeStockMinimo) && (
-                                    <p className="flex gap-1">
-                                      <FontAwesomeIcon icon={faWarning} size="lg" /> STOCK BAJO
-                                    </p>
-                                  )}
-                                  {ingrediente.stockActual}
-                                </p>
+                            <td className="px-5 py-3 whitespace-nowrap">{insumo.unidadMedida?.denominacion || 'N/A'}</td>
+                            <td className="px-5 py-3 text-right whitespace-nowrap">
+                              {typeof precioCompraNum === 'number' && !isNaN(precioCompraNum)
+                                ? `$${precioCompraNum.toFixed(2)}`
+                                : 'N/A'}
+                            </td>
+                            <td className={`px-5 py-3 text-center whitespace-nowrap font-medium ${isStockLow ? 'text-accent-magenta' : 'text-text-dark-primary'}`}>
+                              {insumo.stockActual}
+                              {isStockLow && (
+                                <FontAwesomeIcon icon={faTriangleExclamation} className="ml-2 text-accent-magenta" title="Stock bajo" />
                               )}
                             </td>
-                            <td className="px-6 py-4">{ingrediente.stockMinimo}</td>
-                            <th className="px-6 py-4 font-normal">
-                              {Number(ingrediente.stockActual) - Number(ingrediente.stockMinimo)}
-                            </th>
-
-                            <td className="px-6 py-4">{ingrediente.rubroArticulo?.denominacion}</td>
-                            <td className="px-6 py-4">
-                              <div className="m-0 flex h-full items-center justify-center gap-16 p-0">
-                                <Link
-                                  to={`/employee/ABM/Ingredientes/${ingrediente.id}/agregarStock`}
-                                >
+                            <td className="px-5 py-3 text-center whitespace-nowrap">{insumo.stockMinimo}</td>
+                            <td className="px-5 py-3 text-center whitespace-nowrap">
+                              {typeof insumo.stockActual === 'number' && typeof insumo.stockMinimo === 'number' ? (stockActualNum - stockMinimoNum) : 'N/A'}
+                            </td>
+                            <td className="px-5 py-3 whitespace-nowrap">{insumo.rubroArticulo?.denominacion || 'N/A'}</td>
+                            <td className="px-5 py-3">
+                              <div className="flex items-center justify-center gap-2">
+                                <Link to={`/employee/ABM/Ingredientes/${insumo.id}/agregarStock`}>
                                   <Button
-                                    content={'Agregar stock'}
+                                    content={'Stock'}
                                     type="button"
-                                    color="amarillo"
-                                    textSize="text-base"
+                                    className="bg-accent-cyan/20 text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary px-2.5 py-1 rounded-md text-xs transition-colors"
+                                    title="Ajustar Stock"
                                   />
                                 </Link>
-                                <Link to={`/employee/ABM/Ingredientes/edit/${ingrediente.id}`}>
+                                <Link to={`/employee/ABM/Ingredientes/edit/${insumo.id}`}>
                                   <Button
-                                    color="azul"
                                     type="button"
-                                    content={
-                                      <FontAwesomeIcon
-                                        icon={faPenToSquare}
-                                        size="sm"
-                                        style={{ color: '#ffffff' }}
-                                      />
-                                    }
+                                    content={<FontAwesomeIcon icon={faPenToSquare} />}
+                                    className="text-accent-cyan hover:text-accent-cyan-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                    title="Editar Insumo"
                                   />
                                 </Link>
-                                <Link to={`/employee/ABM/Ingredientes/${ingrediente.id}`}>
+                                <Link to={`/employee/ABM/Ingredientes/${insumo.id}`}>
                                   <Button
-                                    color="verde"
                                     type="button"
-                                    content={
-                                      <FontAwesomeIcon
-                                        icon={faEye}
-                                        size="sm"
-                                        style={{ color: '#ffffff' }}
-                                      />
-                                    }
+                                    content={<FontAwesomeIcon icon={faEye} />}
+                                    className="text-text-dark-secondary hover:text-accent-cyan p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                    title="Ver Detalles del Insumo"
                                   />
                                 </Link>
                                 <Button
                                   type="button"
-                                  color="rojo"
-                                  callback={() => {
-                                    handleDeleteRegister(ingrediente.id);
-                                  }}
-                                  content={
-                                    <FontAwesomeIcon
-                                      icon={faTrashCan}
-                                      size="sm"
-                                      style={{ color: '#ffffff' }}
-                                    />
-                                  }
+                                  callback={() => handleDeleteRegister(insumo.id)}
+                                  content={<FontAwesomeIcon icon={faTrashCan} />}
+                                  className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${insumo.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                  disabled={!!insumo.deletedAt}
+                                  title={insumo.deletedAt ? "Ingrediente ya eliminado" : "Eliminar Insumo"}
                                 />
                               </div>
                             </td>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        )}
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            </div>
-          ) : (
-            <h2
-              className="my-6 rounded-md bg-rose-700 p-2 text-center font-semibold text-zinc-100
-    shadow-lg"
-            >
-              Ups! Aun no has agregado ningún registro.
-            </h2>
-          )}
-        </>
-      )}
+            ) : (
+              <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
+                <img src="/no-results.svg" alt="No hay insumos" className="mx-auto mb-6 h-32 w-32 opacity-60" />
+                <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Insumos CyberChic</h3>
+                <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                  Parece que la despensa digital está vacía. ¡Añade tu primer insumo para empezar!
+                </p>
+                <Link to={`/employee/ABM/Ingredientes/newRegister`}>
+                  <Button
+                    content="Añadir Primer Insumo"
+                    type="button"
+                    className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                  />
+                </Link>
+              </div>
+            )}
+          </>
+        )}
+      </div>
       <ToastAlert />
     </div>
   );

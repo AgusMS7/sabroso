@@ -1,0 +1,44 @@
+export interface ArticuloManufacturadoEnDetalle {
+  id: string;
+  denominacion: string;
+  precioVenta: number;
+  urlImagen?: string;
+}
+
+export interface DetallePedidoEnCompleto {
+  id: string;
+  cantidad: number;
+  subtotal: number;
+  articuloManufacturado?: ArticuloManufacturadoEnDetalle;
+}
+
+export interface ClienteEnCompleto {
+  id: string;
+  nombre?: string;
+  apellido?: string;
+  email?: string;
+  telefono?: string;
+}
+
+export interface DomicilioEnCompleto {
+  id: string;
+  calle?: string;
+  numero?: number;
+  localidad?: string;
+  codigoPostal?: string;
+  numeroDpto?: number;
+  pisoDpto?: number;
+}
+
+export interface PedidoCompletoDto {
+  id: string;
+  estado: string; 
+  total: number; 
+  fechaPedido: string; 
+  horaEstimadaFinalizacion?: string; 
+  tipoEnvio: string; 
+  formaPago: string; 
+  cliente?: ClienteEnCompleto;
+  domicilioEntrega?: DomicilioEnCompleto;
+  detalles: DetallePedidoEnCompleto[];
+} 

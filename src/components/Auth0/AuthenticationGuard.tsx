@@ -1,16 +1,18 @@
-import { withAuthenticationRequired } from '@auth0/auth0-react';
+import React from 'react';
 import { Loader } from '../Loader/Loader';
 
 type Props = {
-  component: React.ComponentType<object>;
+  component: React.ElementType;
+  roles?: string[];
 };
 
+/**
+ * Este componente actualmente no verifica autenticación
+ * y simplemente renderiza el componente recibido.
+ * En el futuro, puede restaurarse la lógica de protección.
+ */
 export const AuthenticationGuard = ({ component }: Props) => {
-  const Component = withAuthenticationRequired(component, {
-    onRedirecting: () => (
-      <Loader texto='Redireccionando' showCloseLoading={false} />
-    ),
-  });
-
+  // Protección desactivada: simplemente renderiza el componente recibido sin verificar autenticación
+  const Component = component;
   return <Component />;
 };

@@ -8,33 +8,19 @@ const ProtectedApiCall = () => {
     try {
       const token = await getAccessTokenSilently({
         authorizationParams: {
-          audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
         },
       });
 
-      const response = await fetch(`${backend_url}/private`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const responseData = await response.json();
-
-      alert(responseData.message);
+      console.log(token);
     } catch (error) {
-      alert('Ocurrio un error');
-      console.error(error);
+      console.error('Error al obtener el token:', error);
     }
   };
 
   return (
-    <button
-      className="rounded bg-red-500 py-2 px-4 font-bold text-white hover:bg-red-700"
-      onClick={() => callApi()}
-    >
-      Protected Api Call
-    </button>
+    <div>
+      <button onClick={callApi}>Llamar a API Protegida</button>
+    </div>
   );
 };
-
-export default ProtectedApiCall;

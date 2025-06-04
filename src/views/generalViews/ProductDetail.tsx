@@ -15,13 +15,22 @@ import { backend_url } from '../../Utils/ConstUtils';
 export const ProductDetailView = () => {
   const { id } = useParams();
   const [producto, setProducto] = useState<ArticuloManufacturado>(base_product);
-  const carritoContext = useCart();
-  const { user, getAccessTokenSilently } = useAuth0();
+  const { addToCart } = useCart();
+  const { user } = useAuth0();
   const [loading, isLoading] = useState<boolean>(false);
+  
   const getProducto = async () => {
     isLoading(true);
     try {
       const response = await axios.get(`${backend_url}/articulos-manufacturados/${id}`, {});
+      
+      // Corregir la URL de la imagen si es problemática
+      if (response.data.urlImagen && 
+          typeof response.data.urlImagen === 'string' && 
+          response.data.urlImagen.includes('placeholder.com')) {
+        response.data.urlImagen = '/placeholder-food.jpg';
+      }
+      
       setProducto(response.data);
     } catch (err) {
       const error = err as AxiosError;
@@ -31,12 +40,32 @@ export const ProductDetailView = () => {
     isLoading(false);
   };
 
+  const handleAddToCart = () => {
+    if (!producto.id || producto.id === undefined) {
+      console.error('Error: Producto sin ID válido', producto);
+      notify('No se pudo agregar el producto al carrito', 'error');
+      return;
+    }
+    
+    // Asegurarnos de que el ID sea un string para preservar el UUID completo
+    const idProducto = String(producto.id);
+    console.log('Agregando al carrito producto con UUID:', idProducto);
+    
+    addToCart({
+      idArticuloManufacturado: idProducto,
+      cantidad: 1,
+      producto: producto
+    });
+    notify(`Se agregó ${producto.denominacion} al carrito`, 'success');
+  };
+
   useEffect(() => {
     getProducto();
     return () => {};
   }, [user]);
+  
   return (
-    <div className="bg-neutral-100 px-5 pb-6 dark:bg-neutral-800 ">
+    <div className="page-container bg-neutral-100 px-5 pb-6 dark:bg-neutral-800 ">
       {loading ? (
         <Loader texto="Cargando detalle" closeLoading={isLoading} />
       ) : (
@@ -76,14 +105,7 @@ export const ProductDetailView = () => {
                     content="Agregar al carrito"
                     color="amarillo"
                     type="button"
-                    callback={() => {
-                      carritoContext.addToCart({
-                        idArticuloManufacturado: producto.id,
-                        cantidad: 1,
-                      }),
-                        user?.sub !== undefined &&
-                          notify('Se agrego ' + producto.denominacion + ' al carrito', 'success');
-                    }}
+                    callback={handleAddToCart}
                     textSize="text-lg lg:text-xl"
                   />
                 </div>
@@ -91,7 +113,10 @@ export const ProductDetailView = () => {
               <img
                 alt="ecommerce"
                 className="h-64 max-w-xl rounded-lg object-cover object-center  md:h-auto lg:w-1/2"
-                src={producto.urlImagen?.toString()}
+                src={producto.urlImagen || "/burga.jpg"}
+                onError={(e) => {
+                  e.currentTarget.src = '/burga.jpg';
+                }}
               />
             </div>
           </div>
