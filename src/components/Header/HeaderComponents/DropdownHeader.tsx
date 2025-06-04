@@ -12,34 +12,38 @@ export const DropdownHeader = ({ routes }: DropdownProps) => {
   return (
     <Menu as="div" className="relative inline-block pl-3 text-left">
       <div>
-        <Menu.Button className="flex w-full items-center justify-center gap-x-1.5 rounded-md  p-1 text-amber-400  hover:border-b-4 hover:border-b-neutral-700   hover:bg-neutral-800 hover:text-amber-500 hover:duration-300 hover:ease-in-out active:text-amber-500 xl:py-2 xl:px-3 ">
-          <h2 className="text-base lg:text-lg ">ABM</h2>
-          <ChevronDownIcon className="-mr-1 h-5 w-5 text-neutral-400" aria-hidden="true" />
+        <Menu.Button className="flex w-full items-center justify-center gap-x-1.5 rounded-md p-2 transition-all duration-300 hover:bg-sabroso-500/10 dark:hover:bg-sabroso-500/20 group">
+          <span className="text-base lg:text-lg font-medium text-sabroso-500 dark:text-sabroso-400">
+            Dashboard
+          </span>
+          <ChevronDownIcon 
+            className="h-5 w-5 text-sabroso-500 dark:text-sabroso-400 transition-transform duration-300 group-hover:rotate-180" 
+            aria-hidden="true" 
+          />
         </Menu.Button>
       </div>
 
       <Transition
         as={Fragment}
-        enter="transition ease-out duration-100"
-        enterFrom="transform opacity-0 scale-95"
-        enterTo="transform opacity-100 scale-100"
-        leave="transition ease-in duration-75"
-        leaveFrom="transform opacity-100 scale-100"
-        leaveTo="transform opacity-0 scale-95"
+        enter="transition ease-out duration-200"
+        enterFrom="transform opacity-0 scale-95 -translate-y-2"
+        enterTo="transform opacity-100 scale-100 translate-y-0"
+        leave="transition ease-in duration-150"
+        leaveFrom="transform opacity-100 scale-100 translate-y-0"
+        leaveTo="transform opacity-0 scale-95 -translate-y-2"
       >
         <Menu.Items
-          className="absolute left-16 z-10 mt-2 w-44 min-w-max origin-top-right rounded-md  bg-neutral-100 shadow-lg
-         ring-1 ring-black ring-opacity-5 focus:outline-none md:right-0 md:left-0"
+          className="absolute right-0 z-10 mt-2 w-52 min-w-max origin-top-right rounded-lg bg-white dark:bg-neutral-800 shadow-lg ring-1 ring-black/5 dark:ring-white/5 focus:outline-none overflow-hidden"
         >
-          <div className="">
+          <div className="py-1">
             {routes.map((route, index) => (
               <Menu.Item key={'Ruta' + index}>
                 {({ active }) => (
                   <Link
                     to={`/employee/${route.type}/${route.route}`}
                     className={classNames(
-                      active ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-700',
-                      'border-box block whitespace-nowrap px-4 py-2 text-sm hover:rounded-r-md hover:border-r-8 hover:border-r-amber-500 hover:bg-amber-300 hover:duration-500 hover:ease-out active:border-r-amber-700 active:bg-amber-500 active:text-neutral-100  '
+                      active ? 'bg-neutral-100 dark:bg-neutral-700 text-sabroso-600 dark:text-sabroso-400' : 'text-neutral-700 dark:text-neutral-200',
+                      'block whitespace-nowrap px-4 py-2.5 text-sm transition-all duration-200 border-l-0 hover:border-l-4 hover:border-l-sabroso-500 hover:pl-[calc(1rem-1px)]'
                     )}
                   >
                     {route.dropdown}
@@ -53,3 +57,15 @@ export const DropdownHeader = ({ routes }: DropdownProps) => {
     </Menu>
   );
 };
+
+// Botón Dashboard que redirige directamente a /employee
+export const DashboardHeaderButton = () => (
+  <div className="relative inline-block pl-3 text-left">
+    <Link
+      to="/employee"
+      className="flex w-full items-center justify-center gap-x-1.5 rounded-md p-2 transition-all duration-300 hover:bg-sabroso-500/10 dark:hover:bg-sabroso-500/20 group text-base lg:text-lg font-medium text-sabroso-500 dark:text-sabroso-400"
+    >
+      Dashboard
+    </Link>
+  </div>
+);

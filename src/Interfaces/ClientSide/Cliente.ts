@@ -3,7 +3,7 @@ import { Base } from '../../API/BaseAPIInterface';
 export interface Cliente extends Base {
   nombre: string | null;
   apellido: string | null;
-  telefone: string | null;
+  telefono: string | null;
   email: string | null;
   usuario: {
     id?: number;
@@ -11,7 +11,4 @@ export interface Cliente extends Base {
     username: string | null;
     email: string | null;
   };
-  fechaAlta: string | null;
-  fechaModificacion: string | null;
-  fechaBaja: string | null;
 }

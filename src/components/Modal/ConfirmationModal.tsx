@@ -2,73 +2,90 @@ import { Base } from '../../API/BaseAPIInterface';
 import { Button } from '../Botones/Button';
 import { useState } from 'react';
 import { notify } from '../Toast/ToastAlert';
-interface ConfirmationModal {
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faTimes } from '@fortawesome/free-solid-svg-icons';
+
+interface ConfirmationModalProps {
+  triggerButtonContent: string | JSX.Element;
+  triggerButtonClassName?: string;
   callback: () => void | Promise<void>;
   contentText: string;
   confirmationText: string;
   aditionalInfo?: string | JSX.Element;
   alertText?: string;
+  confirmButtonClassName?: string;
+  cancelButtonClassName?: string;
 }
 
 export const ConfirmationModal = ({
+  triggerButtonContent,
+  triggerButtonClassName,
   callback,
   contentText,
   confirmationText,
   aditionalInfo,
   alertText,
-}: ConfirmationModal) => {
+  confirmButtonClassName,
+  cancelButtonClassName,
+}: ConfirmationModalProps) => {
   const [visible, toggleVisible] = useState<boolean>(false);
 
   return (
-    <div className=" flex w-full">
+    <>
       <Button
         callback={() => toggleVisible(true)}
-        content="Generar nota de credito"
+        content={triggerButtonContent}
         type="button"
-        color="rojo"
-        fullsize={true}
+        className={triggerButtonClassName || 'bg-accent-magenta hover:bg-accent-magenta-hover text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out'}
       />
-      <div
-        className={`${
-          visible ? 'visible' : 'hidden'
-        } fixed inset-0 z-10 overflow-y-auto bg-neutral-400 bg-opacity-75 transition-opacity dark:bg-neutral-700 dark:bg-opacity-75`}
-        aria-labelledby="modal-title"
-        role="dialog"
-        aria-modal={true}
-      >
-        <div className="flex h-full w-full items-center justify-center px-4 pt-4 pb-20 text-center  ">
-          {/*Modal panel : This is where you put the pop-up's content, the div on top this coment is the wrapper */}
+      {visible && (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto bg-dark-primary/80 backdrop-blur-md flex items-center justify-center transition-opacity p-4"
+          aria-labelledby="modal-title"
+          role="dialog"
+          aria-modal={true}
+          onClick={() => toggleVisible(false)} // Close on overlay click
+        >
           <div
-            className="mx-52 flex h-min transform  
-          flex-col gap-5 overflow-hidden rounded-lg bg-neutral-100 p-10 text-left align-bottom shadow-2xl transition-all sm:my-8 dark:bg-neutral-900"
+            className="relative w-full max-w-lg transform flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark transition-all"
+            onClick={(e) => e.stopPropagation()} // Prevent close on modal content click
           >
-            <div className="flex justify-between gap-5">
-              <h2 className="w-full flex-grow text-2xl text-neutral-900 dark:text-neutral-100">{contentText}</h2>
-              <Button callback={() => toggleVisible(false)} content="x" type="button" />
+            <div className="flex justify-between items-start gap-4">
+              <h2 id="modal-title" className="flex-grow text-2xl font-display text-text-dark-primary">
+                {contentText}
+              </h2>
+              <Button
+                callback={() => toggleVisible(false)}
+                content={<FontAwesomeIcon icon={faTimes} />} // Usa el icono X
+                type="button"
+                className="text-text-dark-secondary hover:text-accent-cyan p-1 -m-1 rounded-md transition-colors"
+                title="Cerrar"
+              />
             </div>
-            <div>{aditionalInfo}</div>
-            <div className="flex gap-5 overflow-hidden overflow-x-auto rounded-lg px-8 sm:-mx-6 lg:-mx-8 ">
+            {aditionalInfo && <div className="text-text-dark-secondary text-sm">
+              {typeof aditionalInfo === 'string' ? <p>{aditionalInfo}</p> : aditionalInfo}
+            </div>}
+            <div className="flex flex-col sm:flex-row gap-4 justify-end pt-4 border-t border-border-dark-subtle">
+              <Button
+                callback={() => toggleVisible(false)}
+                content="Cancelar"
+                type="button"
+                className={cancelButtonClassName || 'bg-dark-primary hover:bg-dark-primary/70 text-text-dark-secondary font-medium py-2.5 px-5 rounded-lg transition-colors w-full sm:w-auto'}
+              />
               <Button
                 callback={() => {
                   callback();
                   toggleVisible(false);
-                  alertText && notify(alertText, 'info');
+                  if (alertText) notify(alertText, 'info');
                 }}
                 content={confirmationText}
                 type="button"
-                fullsize={true}
-                color="verde"
-              />
-              <Button
-                callback={() => toggleVisible(false)}
-                content="No"
-                type="button"
-                fullsize={true}
+                className={confirmButtonClassName || 'bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out w-full sm:w-auto'}
               />
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      )}
+    </>
   );
 };

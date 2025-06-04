@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faC, faFaceSadCry, faMoneyBills, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faMoneyBills, faFileInvoiceDollar, faArrowLeft, faSpinner, faCheckCircle, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
 import { Loader } from '../../components/Loader/Loader';
 import { Factura } from '../../Interfaces/ABM/Factura';
 import { AxiosError } from 'axios';
@@ -8,178 +8,156 @@ import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { getAll } from '../../API/Requests/BaseRequests';
 import { ConfirmationModal } from '../../components/Modal/ConfirmationModal';
 import { anularFactura } from '../../API/Requests/PlanillaRequests/FacturaRequests';
-import { useAuth0 } from '@auth0/auth0-react';
 import CartConstants from '../../Utils/Constants/CartConstants';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button } from '../../components/Botones/Button';
+import { formatearSoloFecha } from '../../Utils/DateUtils';
+
 export const FacturasView = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [facturas, setFacturas] = useState<Factura[]>([]);
-  const { getAccessTokenSilently } = useAuth0();
+  const navigate = useNavigate();
 
   const getFacturas = async () => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        const data = await getAll({ endpoint: 'facturas', token: accessToken });
-        setFacturas(data);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        console.log(error.message, error.request, error.response);
-        notify('Ocurrio un error', 'error');
-      });
-
+    setIsLoading(true);
+    try {
+      const data = await getAll({ endpoint: 'facturas' });
+      setFacturas(data.sort((a: Factura, b: Factura) => new Date(b.fechaFacturacion).getTime() - new Date(a.fechaFacturacion).getTime()));
+    } catch (err) {
+      const error = err as AxiosError;
+      console.error('Error al obtener facturas:', error.response?.data || error.message);
+      notify( (error.response?.data as any)?.message || 'Ocurrió un error al cargar las facturas', 'error');
+    }
     setIsLoading(false);
   };
 
-  const cancelaFacturas = async (factura: Factura) => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await anularFactura(accessToken, factura.pedido.id);
-      })
-      .then(() => {
-        getFacturas();
-      })
-
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.message, 'error');
-      });
+  const handleAnularFactura = async (factura: Factura) => {
+    try {
+      await anularFactura('', factura.pedido.id);
+      notify('Nota de crédito emitida correctamente.', 'success');
+      getFacturas();
+    } catch (err) {
+      const error = err as AxiosError;
+      console.error('Error al anular factura:', error.response?.data || error.message);
+      notify( (error.response?.data as any)?.message || 'Error al emitir nota de crédito', 'error');
+    }
   };
+
   useEffect(() => {
     getFacturas();
-    return () => {};
   }, []);
 
-  return (
-    <div className="relative flex w-full flex-col gap-5 bg-neutral-100 px-5 pt-5 dark:bg-neutral-800 sm:px-8 md:px-16">
-      {isLoading ? (
-        <Loader
-          texto="Cargando las facturas..."
-          closeLoading={setIsLoading}
-          showCloseLoading={true}
-        />
-      ) : (
-        <>
-          <h1 className="flex items-center gap-3 text-3xl font-extrabold uppercase text-black dark:text-neutral-50">
-            <FontAwesomeIcon icon={faMoneyBills} />
-            Facturas
-          </h1>
-          <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-md dark:shadow-neutral-700">
-            <ToastAlert />
+  if (isLoading) {
+    return <Loader texto="Cargando facturas CyberChic..." />;
+  }
 
-            <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
-              <div className="inline-block min-w-full py-2 sm:px-6 lg:px-8">
-                <div className="overflow-hidden">
-                  <table className="min-w-full table-fixed bg-neutral-900 text-left text-sm font-light">
-                    <thead className="font-medium uppercase">
-                      <tr className="border-b-4 border-b-neutral-500 bg-neutral-900  dark:border-b-white">
-                        <th className="px-6 py-4 text-neutral-50">ID</th>
-                        <th className="px-6 py-4 text-neutral-50">Fecha de Facturación</th>
-                        <th className="px-6 py-4 text-neutral-50">Forma de Pago</th>
-                        <th className="px-6 py-4 text-neutral-50">Monto total de la venta</th>
-                        <th className="px-6 py-4 text-neutral-50">Datos Mercado Pago</th>
-                        <th className="px-6 py-4 text-neutral-50">Fecha de Baja</th>
-                        <th className="px-6 py-4 text-neutral-50">Emitir nota de credito</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {facturas.map((factura) => (
-                        <tr
-                          className="fontBebas border-b border-b-neutral-200 text-lg odd:bg-neutral-100
-                        even:bg-neutral-100 hover:bg-neutral-200  dark:border-neutral-500  dark:border-b-neutral-700
-                         dark:bg-neutral-800 dark:text-neutral-50 dark:hover:bg-neutral-900"
-                          key={factura.id}
-                        >
-                          <td className="px-6 py-4 font-bold">{factura.id}</td>
-                          <td className="px-6 py-4">{factura.fechaFacturacion}</td>
-                          <td className="px-6 py-4">
-                            <span
-                              className={`${
-                                factura.formaPago === 'EFECTIVO'
-                                  ? 'text-green-500'
-                                  : 'text-blue-500'
-                              } font-semibold `}
-                            >
-                              {factura.formaPago}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4">${factura.totalVenta}</td>
-                          <td className="px-6 py-4">
-                            <div className="flex flex-col">
-                              {factura.mpMerchantOrderId &&
-                              factura.mpPaymentId &&
-                              factura.mpPreferenceId &&
-                              factura.mpPaymentType ? (
-                                <div className="flex gap-2">
-                                  <div className="col-span-1 flex flex-col gap-2 ">
-                                    <p className="border-r-2 whitespace-nowrap border-r-neutral-900 pr-2 font-bold text-neutral-900 dark:border-r-neutral-100 dark:text-neutral-100">
-                                      MP_Merchant Order Id
-                                    </p>
-                                    <p className="border-r-2 whitespace-nowrap border-r-neutral-900 pr-2 font-bold text-neutral-900 dark:border-r-neutral-100 dark:text-neutral-100">
-                                      MP_Payment ID
-                                    </p>
-                                    <p className="border-r-2 whitespace-nowrap border-r-neutral-900 pr-2 font-bold text-neutral-900 dark:border-r-neutral-100 dark:text-neutral-100">
-                                      MP_Preference ID
-                                    </p>
-                                    <p className="border-r-2 whitespace-nowrap border-r-neutral-900 pr-2 font-bold text-neutral-900 dark:border-r-neutral-100 dark:text-neutral-100">
-                                      MP_Payment Type
-                                    </p>
-                                  </div>
-                                  <div className=" col-span-1 flex flex-col gap-2 text-start whitespace-nowrap">
-                                    <p className="text-blue-700">{factura.mpMerchantOrderId}</p>
-                                    <p className="text-blue-700">{factura.mpPaymentId}</p>
-                                    <p className="text-blue-700">{factura.mpPreferenceId}</p>
-                                    <p className="text-blue-700">{factura.mpPaymentType}</p>
-                                  </div>
-                                </div>
-                              ) : (
-                                <span className="font-semibold text-neutral-400">
-                                  No se efectuo el pago por Mercado Pago
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">{factura.fechaBaja}</td>
-                          <td className="px-6 py-4">
-                            {factura.fechaBaja === null && (
-                              <ConfirmationModal
-                                callback={() => cancelaFacturas(factura)}
-                                alertText={'Se emitio la nota de crédito'}
-                                contentText="¿Estás seguro de querer emitir una nota de crédito?"
-                                confirmationText="Si, emitir nota de crédito"
-                                aditionalInfo={
-                                  <div>
-                                    <p className="fontBebas">Factura ID: {factura.id}</p>
-                                    <p className="fontBebas">
-                                      Medio de Pago:{' '}
-                                      {factura.formaPago === CartConstants.EFECTIVO
-                                        ? CartConstants.EFECTIVO
-                                        : factura.mpPaymentType}
-                                    </p>
-                                    <p className="fontBebas">Monto: {factura.totalVenta}</p>
-                                    <p className="fontBebas">
-                                      Fecha facturacion: {factura.fechaFacturacion}
-                                    </p>
-                                  </div>
-                                }
-                              />
+  return (
+    <div className="bg-dark-primary min-h-screen py-8 px-4 md:px-6 lg:px-8 font-body">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-6 flex justify-start">
+          <Button 
+            type="button"
+            callback={() => navigate('/employee')} 
+            content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" /> Volver al Dashboard</>}
+            className="bg-dark-surface hover:bg-dark-hover text-text-dark-secondary font-medium py-2 px-4 rounded-lg shadow-sm hover:shadow-card-dark transition-all"
+          />
+        </div>
+
+        <header className="mb-8 flex items-center justify-between">
+          <h1 className="text-3xl md:text-4xl font-display text-accent-cyan flex items-center">
+            <FontAwesomeIcon icon={faMoneyBills} className="mr-3" />
+            Gestión de Facturas CyberChic
+          </h1>
+        </header>
+
+        {facturas.length === 0 && !isLoading && (
+          <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center">
+            <FontAwesomeIcon icon={faFileInvoiceDollar} className="text-5xl text-text-dark-secondary mb-4" />
+            <h2 className="text-2xl font-display text-text-dark-primary mb-2">No hay facturas para mostrar</h2>
+            <p className="text-text-dark-secondary">Parece que aún no se ha generado ninguna factura en el sistema.</p>
+          </div>
+        )}
+
+        {facturas.length > 0 && (
+          <div className="bg-dark-surface rounded-xl shadow-card-dark overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm text-left">
+                <thead className="bg-dark-hover">
+                  <tr>
+                    <th scope="col" className="px-6 py-3 text-xs font-medium text-text-dark-secondary uppercase tracking-wider">ID</th>
+                    <th scope="col" className="px-6 py-3 text-xs font-medium text-text-dark-secondary uppercase tracking-wider">Fecha</th>
+                    <th scope="col" className="px-6 py-3 text-xs font-medium text-text-dark-secondary uppercase tracking-wider">Forma Pago</th>
+                    <th scope="col" className="px-6 py-3 text-xs font-medium text-text-dark-secondary uppercase tracking-wider">Total</th>
+                    <th scope="col" className="px-6 py-3 text-xs font-medium text-text-dark-secondary uppercase tracking-wider">Datos MP</th>
+                    <th scope="col" className="px-6 py-3 text-xs font-medium text-text-dark-secondary uppercase tracking-wider">Estado</th>
+                    <th scope="col" className="px-6 py-3 text-xs font-medium text-text-dark-secondary uppercase tracking-wider text-center">Acción</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-dark-subtle">
+                  {facturas.map((factura) => (
+                    <tr key={factura.id} className="hover:bg-dark-hover transition-colors duration-150">
+                      <td className="px-6 py-4 whitespace-nowrap font-semibold text-accent-cyan">#{factura.id}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-text-dark-primary">{formatearSoloFecha(factura.fechaFacturacion)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
+                          ${factura.formaPago === CartConstants.EFECTIVO ? 'bg-emerald-500/20 text-emerald-400' : 'bg-sky-500/20 text-sky-400'}
+                        `}>
+                          {factura.formaPago === CartConstants.EFECTIVO ? 'Efectivo' : (factura.mpPaymentType || 'Mercado Pago')}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-text-dark-primary font-medium">${factura.totalVenta.toFixed(2)}</td>
+                      <td className="px-6 py-4 text-text-dark-secondary text-xs">
+                        {factura.mpPaymentId ? (
+                          <div className="space-y-0.5">
+                            <p><strong>ID Pago:</strong> {factura.mpPaymentId}</p>
+                            {factura.mpMerchantOrderId && <p><strong>Orden:</strong> {factura.mpMerchantOrderId}</p>}
+                          </div>
+                        ) : (
+                          <span className="text-text-dark-tertiary italic">N/A</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {factura.fechaBaja ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-magenta/20 text-accent-magenta">
+                            <FontAwesomeIcon icon={faTimesCircle} className="mr-1.5" /> Anulada ({formatearSoloFecha(factura.fechaBaja)})
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-500/20 text-green-400">
+                            <FontAwesomeIcon icon={faCheckCircle} className="mr-1.5" /> Activa
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        {factura.fechaBaja === null && (
+                          <ConfirmationModal
+                            triggerButtonContent={<FontAwesomeIcon icon={faFileInvoiceDollar} />}
+                            triggerButtonClassName="text-accent-magenta hover:text-accent-magenta-hover p-2 rounded-md transition-colors duration-200"
+                            callback={() => handleAnularFactura(factura)}
+                            alertText={'Nota de crédito emitida con éxito'}
+                            contentText="Confirmar Anulación de Factura"
+                            confirmationText="Sí, Emitir Nota de Crédito"
+                            confirmButtonClassName="bg-accent-magenta hover:bg-accent-magenta-hover text-white"
+                            cancelButtonClassName="bg-dark-input hover:bg-dark-hover text-text-dark-secondary"
+                            aditionalInfo={(
+                              <div className="text-sm space-y-1 text-text-dark-secondary">
+                                <p><strong>Factura ID:</strong> <span className="text-text-dark-primary">{factura.id}</span></p>
+                                <p><strong>Monto:</strong> <span className="text-text-dark-primary">${factura.totalVenta.toFixed(2)}</span></p>
+                                <p><strong>Fecha:</strong> <span className="text-text-dark-primary">{formatearSoloFecha(factura.fechaFacturacion)}</span></p>
+                                <p className="mt-3 text-xs text-text-dark-tertiary">Esta acción generará una nota de crédito y anulará la factura seleccionada. Esta operación no se puede deshacer.</p>
+                              </div>
                             )}
-                            {factura.fechaBaja !== null && (
-                              <h2 className="flex gap-3 py-2 pr-8 text-xl font-bold">
-                                <FontAwesomeIcon icon={faXmark} size="lg" /> Se emitio nota de
-                                crédito
-                              </h2>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
-        </>
-      )}
+        )}
+      </div>
+      <ToastAlert />
     </div>
   );
 };

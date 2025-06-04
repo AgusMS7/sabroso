@@ -26,7 +26,7 @@ export const Auth0ProviderWithNavigate = ({ children }: Props) => {
       domain={domain}
       clientId={clientId}
       authorizationParams={{
-        audience: audience,
+        // audience: audience, // Comentado temporalmente para evitar errores de autorización
         redirect_uri: redirectUri,
       }}
       onRedirectCallback={onRedirectCallback}

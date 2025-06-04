@@ -1,20 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturado';
 import { ProductCard } from '../../components/ProductCard/ProductCard';
 import axios, { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faFaceSadTear,
-  faHand,
-  faHandHoldingHand,
-  faSearch,
-} from '@fortawesome/free-solid-svg-icons';
+import { faSearch } from '@fortawesome/free-solid-svg-icons';
 import { simpleHandleChange } from '../../Utils/FormUtils';
 import { MoonLoader } from 'react-spinners';
 import { useLocation } from 'react-router-dom';
 import { backend_url } from '../../Utils/ConstUtils';
-import { Button } from '../../components/Botones/Button';
+import { Disclosure } from '@headlessui/react';
+import { ChevronUpIcon, XMarkIcon } from '@heroicons/react/24/outline';
+
+const filtrosGenericos = [
+  {
+    nombre: 'Categoría',
+    key: 'categoria',
+    opciones: ['Hamburguesas', 'Pizzas', 'Bebidas', 'Postres', 'Veggie'],
+  },
+  {
+    nombre: 'Precio',
+    key: 'precio',
+    opciones: [], // Usado para inputs
+  },
+];
 
 export const ProductsView = () => {
   const [productos, setProductos] = useState<ArticuloManufacturado[]>([]);
@@ -24,114 +33,243 @@ export const ProductsView = () => {
   const queryParams = new URLSearchParams(location.search);
   const filtro = queryParams.get('filtro');
 
-  const getProductos = async (filtro: string | null) => {
+  const [filtros, setFiltros] = useState<{ [key: string]: string[] }>({});
+  const [precioMin, setPrecioMin] = useState('');
+  const [precioMax, setPrecioMax] = useState('');
+  const [orden, setOrden] = useState('mas-vendidos');
+
+  const getProductos = async (filtroParams: string | null) => {
     setLoading(true);
     const cancelToken = axios.CancelToken.source();
-    await axios
-      .get(backend_url + '/articulos-manufacturados/listar', {
-        params: { filtro: filtro },
+    try {
+      const res = await axios.get(backend_url + '/articulos-manufacturados', {
+        params: { filtro: filtroParams },
         cancelToken: cancelToken.token,
-      })
-      .then((res) => {
-        setProductos(res.data);
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.message, 'error');
       });
+      if (Array.isArray(res.data)) {
+        setProductos(res.data);
+      } else if (res.data && typeof res.data === 'object') {
+        const possibleArrayProperties = ['content', 'data', 'items', 'results'];
+        for (const prop of possibleArrayProperties) {
+          if (Array.isArray(res.data[prop])) {
+            setProductos(res.data[prop]);
+            break;
+          }
+        }
+      } else {
+        console.error('La respuesta de la API no es un array:', res.data);
+        setProductos([]);
+      }
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message, 'error');
+      setProductos([]);
+    }
     setLoading(false);
     return () => cancelToken.cancel();
   };
 
+  const toggleFiltro = (key: string, value: string) => {
+    setFiltros((prev) => {
+      const arr = prev[key] || [];
+      if (arr.includes(value)) {
+        return { ...prev, [key]: arr.filter((v) => v !== value) };
+      } else {
+        return { ...prev, [key]: [...arr, value] };
+      }
+    });
+  };
+  const limpiarFiltros = () => {
+    setFiltros({});
+    setPrecioMin('');
+    setPrecioMax('');
+  };
+
+  const productosFiltrados = useMemo(() => {
+    let filtrados = productos.filter((product) =>
+      (product?.denominacion || '').toLowerCase().includes((inputValue || '').toLowerCase())
+    );
+    Object.entries(filtros).forEach(([key, values]) => {
+      if (values.length > 0 && key === 'categoria') {
+        filtrados = filtrados.filter(p => 
+          p.categoria && 
+          p.categoria.denominacion && 
+          values.includes(p.categoria.denominacion)
+        );
+      }
+    });
+    if (precioMin) {
+      filtrados = filtrados.filter((p) => Number(p.precioVenta) >= Number(precioMin));
+    }
+    if (precioMax) {
+      filtrados = filtrados.filter((p) => Number(p.precioVenta) <= Number(precioMax));
+    }
+    switch (orden) {
+      case 'precio-asc':
+        filtrados = filtrados.sort((a, b) => Number(a.precioVenta) - Number(b.precioVenta));
+        break;
+      case 'precio-desc':
+        filtrados = filtrados.sort((a, b) => Number(b.precioVenta) - Number(a.precioVenta));
+        break;
+      case 'nombre-az':
+        filtrados = filtrados.sort((a, b) => (a.denominacion || '').localeCompare(b.denominacion || ''));
+        break;
+      case 'nombre-za':
+        filtrados = filtrados.sort((b, a) => (b.denominacion || '').localeCompare(a.denominacion || ''));
+        break;
+      default:
+        break;
+    }
+    return filtrados;
+  }, [productos, inputValue, filtros, precioMin, precioMax, orden]);
+
   useEffect(() => {
     getProductos(filtro);
+    if (filtro && filtrosGenericos.find(f => f.key === 'categoria')?.opciones.includes(filtro)) {
+      setFiltros(prev => ({ ...prev, categoria: [filtro] }));
+    }
     return () => {};
-  }, []);
+  }, [filtro]);
 
   return loading ? (
-    <div className="flex justify-center p-20">
-      <MoonLoader size={120} color="#FBBF24" />
+    <div className="flex justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary">
+      <MoonLoader size={100} color="#00E0FF" />
     </div>
   ) : (
-    <div className="bg-neutral-100 pb-6 dark:bg-neutral-800">
-      <div className="mx-auto max-w-screen-2xl overflow-hidden md:px-8">
-        <div className="mb-6 flex w-full items-end justify-center gap-4">
-          {productos.length === 0 ? (
-            <div className="bg-normal-50 w-full pt-6 sm:pt-8 lg:pt-12">
-              <div className="mx-auto max-w-screen-2xl p-4 md:px-8">
-                <div
-                  className={`relative flex flex-col flex-wrap rounded-lg bg-rose-500 p-8 shadow-lg sm:flex-nowrap sm:items-center sm:justify-center sm:gap-3 sm:pr-8 md:gap-6 md:px-8`}
-                >
-                  <h2 className="text-xl text-neutral-100 md:text-2xl">
-                    Lo sentimos! No tenemos el producto que buscas!{' '}
-                    <FontAwesomeIcon icon={faFaceSadTear} size="lg" />
-                  </h2>
-                  <Button
-                    content={
-                      <p>
-                        Mostrar todos los productos <FontAwesomeIcon icon={faHand} size="xl" />
-                      </p>
-                    }
-                    type="button"
-                    color="negro"
-                    textSize="text-lg"
-                    callback={() => {
-                      getProductos(null);
-                    }}
-                  />
-                </div>
+    <div className="page-container bg-dark-primary pb-6 font-body">
+      <div className="mx-auto max-w-screen-2xl overflow-hidden md:px-8 flex flex-col lg:flex-row gap-6">
+        <aside className="w-full lg:w-72 lg:min-w-[250px] lg:max-w-xs bg-dark-surface rounded-xl shadow-card-dark p-6 mt-8 h-fit self-start">
+          <h3 className="text-2xl font-display font-bold mb-5 text-text-dark-primary border-b border-border-dark-subtle pb-3">Filtros</h3>
+          
+          {(Object.values(filtros).some(arr => arr.length > 0) || precioMin || precioMax) && (
+            <div className="mb-4 border-b border-border-dark-subtle pb-4">
+              <h4 className="text-sm font-semibold text-text-dark-secondary mb-2">Activos:</h4>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(filtros).flatMap(([key, values]) =>
+                  values.map((val) => (
+                    <span key={key+val} className="inline-flex items-center gap-1.5 bg-accent-cyan/20 text-accent-cyan px-2.5 py-1 rounded-full text-xs font-semibold">
+                      {val}
+                      <button onClick={() => toggleFiltro(key, val)} className="hover:text-accent-cyan-hover"><XMarkIcon className="w-4 h-4" /></button>
+                    </span>
+                  ))
+                )}
+                {(precioMin || precioMax) && (
+                  <span className="inline-flex items-center gap-1.5 bg-accent-magenta/20 text-accent-magenta px-2.5 py-1 rounded-full text-xs font-semibold">
+                    Precio: {precioMin && `$${precioMin}`} {precioMax && `- $${precioMax}`}
+                    <button onClick={() => { setPrecioMin(''); setPrecioMax(''); }} className="hover:text-accent-magenta-hover"><XMarkIcon className="w-4 h-4" /></button>
+                  </span>
+                )}
+                <button className="ml-auto text-xs text-accent-magenta hover:text-accent-magenta-hover underline font-semibold" onClick={limpiarFiltros}>Limpiar Filtros</button>
               </div>
             </div>
-          ) : (
-            <div className="flex w-full flex-col p-3">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row">
-                <h2 className="pt-4 text-4xl font-bold text-neutral-800 dark:text-neutral-100">
-                  Nuestra selección
-                </h2>
-                <Button
-                  content={
-                    <p>
-                      Mostrar todos los productos{' '}
-                      <FontAwesomeIcon icon={faHandHoldingHand} size="xl" />
-                    </p>
-                  }
-                  type="button"
-                  color="negro"
-                  textSize="text-lg"
-                  callback={() => {
-                    getProductos(null);
-                  }}
+          )}
+          
+          <div className="space-y-4">
+            {filtrosGenericos.map((filtroItem) => (
+              <Disclosure key={filtroItem.key} defaultOpen>
+                {({ open }) => (
+                  <div className="border-b border-border-dark-subtle pb-3 last:border-b-0">
+                    <Disclosure.Button className="flex w-full justify-between items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-text-dark-primary hover:bg-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 transition-colors">
+                      <span>{filtroItem.nombre}</span>
+                      <ChevronUpIcon className={`h-5 w-5 text-text-dark-secondary transition-transform duration-200 ${open ? '' : 'rotate-180'}`} />
+                    </Disclosure.Button>
+                    <Disclosure.Panel className="px-3 pt-3 pb-1 text-sm text-text-dark-secondary">
+                      {filtroItem.key === 'precio' ? (
+                        <div className="flex gap-2 items-center">
+                          <input
+                            type="number"
+                            placeholder="Mín"
+                            className="w-full rounded-md border border-border-dark-subtle bg-dark-primary px-2.5 py-1.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/70 focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors"
+                            value={precioMin}
+                            onChange={e => setPrecioMin(e.target.value)}
+                          />
+                          <span className="text-text-dark-secondary">-</span>
+                          <input
+                            type="number"
+                            placeholder="Máx"
+                            className="w-full rounded-md border border-border-dark-subtle bg-dark-primary px-2.5 py-1.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/70 focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors"
+                            value={precioMax}
+                            onChange={e => setPrecioMax(e.target.value)}
+                          />
+                        </div>
+                      ) : (
+                        <ul className="flex flex-col gap-2.5">
+                          {filtroItem.opciones.map((op) => (
+                            <li key={op}>
+                              <label className="flex items-center gap-2.5 cursor-pointer group">
+                                <input
+                                  type="checkbox"
+                                  checked={filtros[filtroItem.key]?.includes(op) || false}
+                                  onChange={() => toggleFiltro(filtroItem.key, op)}
+                                  className="h-4 w-4 rounded border-border-dark-subtle text-accent-cyan bg-dark-primary focus:ring-accent-cyan focus:ring-offset-dark-surface transition-colors"
+                                />
+                                <span className="group-hover:text-accent-cyan transition-colors">{op}</span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </Disclosure.Panel>
+                  </div>
+                )}
+              </Disclosure>
+            ))}
+          </div>
+        </aside>
+        <div className="flex-1 flex flex-col p-3 mt-0 lg:mt-8">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center mb-6 pb-4 border-b border-border-dark-subtle">
+            <h2 className="text-3xl lg:text-4xl font-display font-bold text-text-dark-primary">
+              Nuestra Selección CyberChic
+            </h2>
+            <div className="flex gap-3 items-center flex-wrap">
+              <div className="relative flex-grow sm:flex-grow-0">
+                <input
+                  type="text"
+                  className="w-full rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 pl-10 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/70 focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors sm:w-auto"
+                  placeholder="Buscar delicias..."
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
                 />
-                <div className="relative ">
-                  <input
-                    type="text"
-                    className="w-full rounded border bg-neutral-100 px-3 py-2 pl-8 text-neutral-800 outline-none
-              ring-amber-400 transition duration-100 focus:ring focus:ring-amber-400 dark:border-neutral-400 dark:bg-neutral-700 dark:text-white sm:w-auto"
-                    placeholder="Filtrar..."
-                    onChange={(e) => simpleHandleChange(e, inputValue, setInputValue)}
-                  />
-                  <FontAwesomeIcon
-                    icon={faSearch}
-                    className="absolute top-3 left-2 text-neutral-400"
-                  />
-                </div>
+                <FontAwesomeIcon
+                  icon={faSearch}
+                  className="absolute top-1/2 left-3 transform -translate-y-1/2 text-text-dark-secondary/70 h-4 w-4"
+                />
               </div>
-
-              <div className="grid grid-cols-1 gap-4 pt-5 sm:grid-cols-2 md:gap-x-6 lg:grid-cols-3">
-                {productos
-                  .filter((product) =>
-                    product.denominacion?.toLowerCase().includes(inputValue.toLowerCase() || '')
-                  )
-                  .map((product) => (
-                    <ProductCard producto={product} key={product.id} />
-                  ))}
+              <div className="relative flex-grow sm:flex-grow-0">
+                <label htmlFor="sortOrder" className="sr-only">Ordenar por:</label>
+                <select
+                  id="sortOrder"
+                  className="w-full appearance-none rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 text-sm text-text-dark-primary focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors pr-8"
+                  value={orden}
+                  onChange={e => setOrden(e.target.value)}
+                >
+                  <option value="mas-vendidos">Más vendidos</option>
+                  <option value="precio-asc">Precio: Menor a Mayor</option>
+                  <option value="precio-desc">Precio: Mayor a Menor</option>
+                  <option value="nombre-az">Nombre: A-Z</option>
+                  <option value="nombre-za">Nombre: Z-A</option>
+                </select>
+                <ChevronUpIcon className="h-5 w-5 text-text-dark-secondary absolute right-2 top-1/2 transform -translate-y-1/2 pointer-events-none rotate-180" />
               </div>
+            </div>
+          </div>
 
-              <ToastAlert />
+          {productosFiltrados.length > 0 ? (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {productosFiltrados.map((producto) => (
+                <ProductCard key={producto.id} producto={producto} />
+              ))}
+            </div>
+           ) : (
+            <div className="text-center py-12">
+              <img src="/no-results.svg" alt="No hay productos" className="mx-auto mb-6 h-40 w-40 opacity-70" />
+              <h3 className="text-2xl font-display text-text-dark-primary mb-2">Sin Delicias CyberChic por Aquí</h3>
+              <p className="text-text-dark-secondary max-w-md mx-auto">Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!</p>
             </div>
           )}
         </div>
       </div>
+      <ToastAlert />
     </div>
   );
 };

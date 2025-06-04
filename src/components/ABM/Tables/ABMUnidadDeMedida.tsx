@@ -1,59 +1,66 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faBarcode,
   faEye,
   faPenToSquare,
   faPlus,
-  faRuler,
+  faRulerCombined,
   faTrashCan,
 } from '@fortawesome/free-solid-svg-icons';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { getAll, softDelete } from '../../../API/Requests/BaseRequests';
-import { Loader } from '../../Loader/Loader';
 import { AxiosError } from 'axios';
 import { UnidadDeMedida } from '../../../Interfaces/ABM/UnidadDeMedida';
-import { useAuth0 } from '@auth0/auth0-react';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
+import { MoonLoader } from 'react-spinners';
 
 export const ABMUnidadDeMedida = () => {
-  const [uMedida, setUmedida] = useState<UnidadDeMedida[]>([]);
+  const [unidadesMedida, setUnidadesMedida] = useState<UnidadDeMedida[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { getAccessTokenSilently } = useAuth0();
+  const navigate = useNavigate();
+
   const getUnidadesDeMedida = async () => {
     setIsLoading(true);
     try {
-      getAccessTokenSilently()
-        .then(async (accessToken) => {
-          const data = await getAll({ endpoint: 'unidades-medida', token: accessToken });
-          setUmedida(data);
-        })
-        .catch((err) => {
-          const error = err as AxiosError;
-          notify(error.response?.data as string, 'error');
-        });
-    } catch (err) {
-      const axiosError = err as AxiosError;
-      console.log(axiosError.message);
-    }
-
-    setIsLoading(false);
-  };
-  const handleDeleteRegister = async (id?: number) => {
-    await getAccessTokenSilently()
-      .then(async (accessToken) => {
-        await softDelete({
-          endpoint: 'unidades-medida',
-          token: accessToken,
-          id: id,
-        });
-        getUnidadesDeMedida();
-      })
-      .catch((err) => {
-        const error = err as AxiosError;
-        notify(error.response?.data as string, 'error');
+      const data = await getAll({ 
+        endpoint: 'unidades-medida',
       });
+      if (Array.isArray(data)) {
+        setUnidadesMedida(data);
+      } else if (data && typeof data === 'object') {
+        const dataSources = [data.data, data.content, data.items, data.results];
+        const foundArray = dataSources.find(Array.isArray);
+        setUnidadesMedida(foundArray || []);
+      } else {
+        setUnidadesMedida([]);
+      }
+    } catch (err) {
+      const error = err as AxiosError;
+      if (error.response?.status === 500) {
+        notify('Error en el servidor (500). Verifica que el backend esté funcionando.', 'error');
+      } else {
+        notify(`Error al cargar unidades: ${error.message}`, 'error');
+      }
+      setUnidadesMedida([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteRegister = async (id?: number | string) => {
+    if (id === undefined) return;
+    try {
+      await softDelete({
+        endpoint: 'unidades-medida',
+        id: id,
+      });
+      notify('Unidad de medida eliminada (soft delete) correctamente', 'success');
+      getUnidadesDeMedida();
+    } catch (err) {
+      const error = err as AxiosError;
+      notify(error.message, 'error');
+    }
   };
 
   useEffect(() => {
@@ -61,119 +68,114 @@ export const ABMUnidadDeMedida = () => {
   }, []);
 
   return (
-    <div className=" relative flex w-full flex-col gap-5 bg-neutral-100 px-5 pt-5 dark:bg-neutral-800 sm:px-8 md:px-16 ">
-      {isLoading ? (
-        <Loader
-          texto="Cargando los ingredientes..."
-          closeLoading={setIsLoading}
-          showCloseLoading={true}
-        />
-      ) : (
-        <>
-          <div className="flex items-center justify-between">
-            <h1 className="flex items-center gap-3 text-3xl font-extrabold uppercase text-black dark:text-neutral-100">
-              <FontAwesomeIcon icon={faRuler} />
-              Unidades de Medida
-            </h1>
-            <Link to={`/employee/ABM/UnidadDeMedida/newRegister`}>
-              <Button
-                content={<FontAwesomeIcon icon={faPlus} size="sm" />}
-                type="button"
-                color="violeta"
-              />{' '}
-            </Link>
+    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+      <div className="max-w-screen-xl mx-auto">
+        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
+          <Button
+            content="Volver al Dashboard"
+            type="button"
+            callback={() => navigate('/employee')}
+            className="mb-4 sm:mb-0 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+          />
+          <Link to={`/employee/ABM/UnidadDeMedida/newRegister`}>
+            <Button
+              content={<FontAwesomeIcon icon={faPlus} />}
+              type="button"
+              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center gap-2 text-sm"
+              title="Añadir Nueva Unidad de Medida"
+            />
+          </Link>
+        </div>
+        <div className="flex items-center gap-3 mb-6 md:mb-8">
+          <FontAwesomeIcon icon={faRulerCombined} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
+          <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+            Gestión de Unidades de Medida CyberChic
+          </h1>
+        </div>
+
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
+            <MoonLoader size={50} color="#00E0FF" />
+            <p className="mt-4 text-text-dark-secondary">Cargando unidades de medida...</p>
           </div>
-
-          {uMedida && uMedida.length != 0 ? (
-            <div className=" mb-6 flex flex-col gap-y-1 overflow-hidden rounded-lg bg-neutral-900 shadow-2xl dark:shadow-md dark:shadow-neutral-700">
-              <div className="overflow-x-auto sm:-mx-6 lg:-mx-8">
-                <div className="inline-block min-w-full py-2 sm:px-6 lg:px-8">
-                  <div className="overflow-hidden">
-                    <table className="min-w-full table-fixed bg-neutral-900 text-left text-sm font-light">
-                      <thead className="upperFcase font-medium">
-                        <tr className="border-b-4 border-b-neutral-500 bg-neutral-900  text-neutral-100 dark:border-b-neutral-100">
-                          <th className="px-6 py-4">ID</th>
-                          <th className="px-6 py-4">Denominación</th>
-                          <th className="px-6 py-4">Abreviatura</th>
-
-                          <th className="px-6 py-4 text-center text-neutral-100"> Acciones</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {uMedida.map((unidad) => (
-                          <tr
-                            className={`border-b border-b-neutral-200 odd:bg-neutral-100 even:bg-neutral-100 hover:bg-neutral-200
-                            dark:border-neutral-500 dark:border-b-neutral-700  dark:bg-neutral-800  dark:text-neutral-50
-                             dark:hover:bg-neutral-900 ${
-                               unidad.fechaBaja != null && 'bg-rose-200 hover:bg-rose-400'
-                             }`}
-                            key={unidad.id}
-                          >
-                            <td className="px-6 py-4 font-bold">{unidad.id}</td>
-                            <td className="px-6 py-4">{unidad.denominacion}</td>
-                            <td className="px-6 py-4">{unidad.abreviatura}</td>
-                            <td className="px-6 py-4">
-                              <div className="m-0 flex h-full items-center justify-center gap-16 p-0">
-                                <Link to={`/employee/ABM/UnidadDeMedida/edit/${unidad.id}`}>
-                                  <Button
-                                    color="azul"
-                                    type="button"
-                                    content={
-                                      <FontAwesomeIcon
-                                        icon={faPenToSquare}
-                                        size="sm"
-                                        style={{ color: '#ffffff' }}
-                                      />
-                                    }
-                                  />
-                                </Link>
-                                <Link to={`/employee/ABM/UnidadDeMedida/${unidad.id}`}>
-                                  <Button
-                                    color="verde"
-                                    type="button"
-                                    content={
-                                      <FontAwesomeIcon
-                                        icon={faEye}
-                                        size="sm"
-                                        style={{ color: '#ffffff' }}
-                                      />
-                                    }
-                                  />
-                                </Link>
+        ) : (
+          <>
+            {unidadesMedida && unidadesMedida.length > 0 ? (
+              <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm text-left text-text-dark-secondary">
+                    <thead className="bg-dark-primary/50 uppercase font-semibold">
+                      <tr className="border-b border-border-dark-subtle">
+                        <th className="px-5 py-3">ID</th>
+                        <th className="px-5 py-3">Denominación</th>
+                        <th className="px-5 py-3">Abreviatura</th>
+                        <th className="px-5 py-3 text-center">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-dark-subtle">
+                      {unidadesMedida.map((unidad) => (
+                        <tr
+                          key={unidad.id != null ? unidad.id : `unidad-${Math.random()}`}
+                          className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
+                            unidad.fechaBaja != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
+                          }`}
+                        >
+                          <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{unidad.id}</td>
+                          <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{unidad.denominacion}</td>
+                          <td className="px-5 py-3 whitespace-nowrap">{unidad.abreviatura}</td>
+                          <td className="px-5 py-3">
+                            <div className="flex items-center justify-center gap-2">
+                              <Link to={`/employee/ABM/UnidadDeMedida/edit/${unidad.id}`}>
                                 <Button
                                   type="button"
-                                  color="rojo"
-                                  callback={() => {
-                                    handleDeleteRegister(unidad.id);
-                                  }}
-                                  content={
-                                    <FontAwesomeIcon
-                                      icon={faTrashCan}
-                                      size="sm"
-                                      style={{ color: '#ffffff' }}
-                                    />
-                                  }
+                                  content={<FontAwesomeIcon icon={faPenToSquare} />}
+                                  className="text-accent-cyan hover:text-accent-cyan-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                  title="Editar Unidad de Medida"
                                 />
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                              </Link>
+                              <Link to={`/employee/ABM/UnidadDeMedida/${unidad.id}`}>
+                                <Button
+                                  type="button"
+                                  content={<FontAwesomeIcon icon={faEye} />}
+                                  className="text-text-dark-secondary hover:text-accent-cyan p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                  title="Ver Detalles de Unidad de Medida"
+                                />
+                              </Link>
+                              <Button
+                                type="button"
+                                callback={() => handleDeleteRegister(unidad.id)}
+                                content={<FontAwesomeIcon icon={faTrashCan} />}
+                                className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${unidad.fechaBaja ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                disabled={!!unidad.fechaBaja}
+                                title={unidad.fechaBaja ? "Unidad ya eliminada" : "Eliminar Unidad de Medida"}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            </div>
-          ) : (
-            <h2
-              className="my-6 rounded-md bg-rose-700 p-2 text-center font-semibold text-zinc-100
-    shadow-lg"
-            >
-              Ups! Aun no has agregado ningún registro.
-            </h2>
-          )}
-        </>
-      )}
+            ) : (
+              <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
+                <img src="/no-results.svg" alt="No hay unidades" className="mx-auto mb-6 h-32 w-32 opacity-60" />
+                <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Unidades de Medida CyberChic</h3>
+                <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                  Define cómo se miden tus insumos y productos. ¡Añade tu primera unidad!
+                </p>
+                <Link to={`/employee/ABM/UnidadDeMedida/newRegister`}>
+                  <Button
+                    content="Añadir Primera Unidad"
+                    type="button"
+                    className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                  />
+                </Link>
+              </div>
+            )}
+          </>
+        )}
+      </div>
       <ToastAlert />
     </div>
   );

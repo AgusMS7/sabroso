@@ -9,6 +9,9 @@ type Props = {
   fullsize?: boolean;
   fullheight?: boolean;
   textSize?: string;
+  disabled?: boolean; // Soporte para deshabilitar el botón
+  className?: string;
+  title?: string;
 };
 const violeta =
   'rounded bg-violet-800 px-6 pb-2 pt-2.5 text-xs font-medium uppercase leading-normal text-white shadow-[0_4px_9px_-4px_#4c51bf] transition duration-150 ease-in-out hover:bg-violet-700 hover:shadow-[0_8px_9px_-4px_rgba(76, 81, 191, 0.5),0_4px_18px_0_rgba(76, 81, 191, 0.4)] focus:bg-violet-700 focus:shadow-[0_8px_9px_-4px_rgba(76, 81, 191, 0.5),0_4px_18px_0_rgba(76, 81, 191, 0.4)] focus:outline-none focus:ring-0 active:bg-violet-900 active:shadow-[0_8px_9px_-4px_rgba(76, 81, 191, 0.5),0_4px_18px_0_rgba(76, 81, 191, 0.4)] dark:bg-violet-600 dark:shadow-[0_4px_9px_-4px_rgba(76, 81, 191, 0.5)] dark:hover:bg-violet-700 dark:hover:shadow-[0_8px_9px_-4px_rgba(76, 81, 191, 0.3),0_4px_18px_0_rgba(76, 81, 191, 0.3)] dark:focus:shadow-[0_8px_9px_-4px_rgba(76, 81, 191, 0.3),0_4px_18px_0_rgba(76, 81, 191, 0.3)] dark:active:shadow-[0_8px_9px_-4px_rgba(76, 81, 191, 0.3),0_4px_18px_0_rgba(76, 81, 191, 0.3)]';
@@ -31,6 +34,9 @@ export const Button = ({
   fullsize,
   textSize,
   fullheight,
+  disabled,
+  className,
+  title,
 }: Props) => {
   const getContent = () => {
     switch (content) {
@@ -67,10 +73,14 @@ export const Button = ({
       onClick={() => callback !== undefined && callback()}
       type={type === 'submit' ? 'submit' : 'button'}
       className={
-        getColor() +
-        `${fullsize === (false || undefined) ? '  ' : ' w-full '}` +
-        `${fullheight === (false || undefined) ? '  ' : ' h-full '}`
+        `${getColor()} ${
+          fullsize === (false || undefined) ? '  ' : ' w-full '
+        }${
+          fullheight === (false || undefined) ? '  ' : ' h-full '
+        } ${className || ''}`
       }
+      disabled={disabled}
+      title={title}
     >
       {getContent()}
     </button>
