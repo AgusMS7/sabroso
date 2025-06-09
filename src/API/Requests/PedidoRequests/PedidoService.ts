@@ -12,10 +12,12 @@ import {
 // Interfaz para la respuesta paginada
 export interface PaginatedPedidosResponse {
   data: PedidoDto[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
+  meta: {
+    totalItems: number;
+    itemsPerPage: number;
+    currentPage: number;
+    totalPages: number;
+  };
 }
 
 export class PedidoService {
@@ -60,6 +62,19 @@ export class PedidoService {
       const error = err as AxiosError;
       console.error(`Error al obtener pedido ${id}:`, error.response?.data || error.message);
       notify(`Error al obtener pedido: ${error.message}`, 'error');
+      throw error;
+    }
+  }
+
+  // Obtener un pedido completo con todos los detalles por su ID
+  static async getPedidoCompleto(id: string): Promise<PedidoDto> {
+    try {
+      const response = await axios.get<PedidoDto>(`${this.baseUrl}/${id}/completo`);
+      return response.data;
+    } catch (err) {
+      const error = err as AxiosError;
+      console.error(`Error al obtener pedido completo ${id}:`, error.response?.data || error.message);
+      notify(`Error al obtener pedido completo: ${error.message}`, 'error');
       throw error;
     }
   }

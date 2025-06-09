@@ -27,6 +27,7 @@ export interface CreateArticuloData {
   tiempoEstimadoCocina: number;
   precioVenta: number;
   categoriaId: string;
+  costo?: number;
   urlImagen?: string;
   insumos?: Array<{
     insumoId: string;
@@ -98,45 +99,44 @@ export class ArticulosManufacturadosService {
     });
   }
 
-  // 6. Crear artículo completo con insumos (multipart/form-data)
+  // 6. Crear artículo completo con insumos (multipart/form-data) - CORREGIDO
   static async createCompleto(data: CreateArticuloData, imageFile?: File) {
     const formData = new FormData();
-    
-    // Agregar campos básicos
-    formData.append('denominacion', data.denominacion);
+    // Convertir y agregar campos básicos
+    if (data.denominacion) formData.append('denominacion', data.denominacion);
     if (data.descripcion) formData.append('descripcion', data.descripcion);
-    formData.append('tiempoEstimadoCocina', data.tiempoEstimadoCocina.toString());
-    formData.append('precioVenta', data.precioVenta.toString());
-    formData.append('categoriaId', data.categoriaId);
-    
-    // Agregar insumos como JSON
+    if (data.tiempoEstimadoCocina !== undefined && data.tiempoEstimadoCocina !== null)
+      formData.append('tiempoEstimadoCocina', String(data.tiempoEstimadoCocina));
+    if (data.precioVenta !== undefined && data.precioVenta !== null)
+      formData.append('precioVenta', String(data.precioVenta));
+    if (data.costo !== undefined && data.costo !== null)
+      formData.append('costo', String(data.costo));
+    if (data.categoriaId) formData.append('categoriaId', data.categoriaId);
+    // Agregar insumos como JSON si existen
     if (data.insumos && data.insumos.length > 0) {
       formData.append('insumos', JSON.stringify(data.insumos));
     }
-    
     // Agregar imagen si existe
     if (imageFile) {
       formData.append('imagen', imageFile);
     }
-
-    return axios.post(`${this.baseUrl}/completo`, formData, {
+    // Usar solo el endpoint base (POST único)
+    return axios.post(this.baseUrl, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
     });
   }
-
   // 7. Crear artículo con URL de imagen (JSON)
-  static async createWithUrl(data: CreateArticuloData) {
+  static async createWithUrl(data: CreateArticuloData & { imageUrl: string }) {
     return axios.post(`${this.baseUrl}/with-url`, data, {
       headers: {
         'Content-Type': 'application/json',
       },
     });
   }
-
   // 8. Crear artículo completo con URL de imagen (JSON)
-  static async createCompletoWithUrl(data: CreateArticuloData) {
+  static async createCompletoWithUrl(data: CreateArticuloData & { imageUrl: string }) {
     return axios.post(`${this.baseUrl}/completo/with-url`, data, {
       headers: {
         'Content-Type': 'application/json',
@@ -246,7 +246,6 @@ export class ArticulosManufacturadosService {
 
     return axios.get(`${this.baseUrl}/ranking?${queryParams.toString()}`);
   }
-
   // 17. Obtener artículos eliminados
   static async getDeleted(params: ListArticulosParams = {}) {
     const queryParams = new URLSearchParams();
@@ -255,6 +254,47 @@ export class ArticulosManufacturadosService {
     if (params.nombre) queryParams.append('nombre', params.nombre);
 
     return axios.get(`${this.baseUrl}/deleted?${queryParams.toString()}`);
+  }
+
+  // 18. Crear artículo simple con archivo (alias para create)
+  static async createWithFile(
+    denominacion: string,
+    descripcion: string,
+    tiempoEstimadoCocina: number,
+    precioVenta: number,
+    categoriaId: string,
+    imageFile: File
+  ) {
+    return this.create({
+      denominacion,
+      descripcion,
+      tiempoEstimadoCocina,
+      precioVenta,
+      categoriaId
+    }, imageFile);
+  }
+
+  // 19. Crear artículo completo con archivo (alias para createCompleto)
+  static async createCompleteWithFile(
+    denominacion: string,
+    descripcion: string,
+    tiempoEstimadoCocina: number,
+    precioVenta: number,
+    categoriaId: string,
+    imageFile: File,
+    insumos: Array<{ insumoId: string; cantidad: number }>
+  ) {
+    return this.createCompleto({
+      denominacion,
+      descripcion,
+      tiempoEstimadoCocina,
+      precioVenta,
+      categoriaId,
+      insumos
+    }, imageFile);
+  }  // 20. Obtener detalle completo (alias para compatibilidad)
+  static async getCompleteDetail(id: string) {
+    return this.detailCompleto(id);
   }
 }
 

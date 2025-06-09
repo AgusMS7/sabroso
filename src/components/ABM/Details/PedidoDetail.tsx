@@ -44,7 +44,7 @@ export const PedidoDetail = () => {
         setIsLoading(true);
         setError(null);
         try {
-          const data = await PedidoService.getPedidoById(id);
+          const data = await PedidoService.getPedidoCompleto(id);
           setPedido(data);
         } catch (err) {
           const axiosError = err as AxiosError<any>; // Especificar any para data
@@ -122,7 +122,7 @@ export const PedidoDetail = () => {
     );
   }
   
-  const getItemName = (detalle: DetallePedidoDto): string => {
+  const getItemName = (detalle: any): string => {
     if (detalle.articuloManufacturado) return detalle.articuloManufacturado.denominacion;
     if (detalle.menu) return detalle.menu.nombre;
     if (detalle.insumo) return detalle.insumo.denominacion;
@@ -210,7 +210,7 @@ export const PedidoDetail = () => {
         {/* Detalles de los Artículos del Pedido */}
         <div className="mt-8 pt-6 border-t border-border-dark-subtle">
           <h2 className="text-xl font-semibold text-text-dark-primary mb-4">Artículos del Pedido</h2>
-          {pedido.detallesPedido && pedido.detallesPedido.length > 0 ? (
+          {(pedido.detallesPedido || pedido.detalles) && (pedido.detallesPedido || pedido.detalles).length > 0 ? (
             <div className="overflow-x-auto rounded-lg border border-border-dark-subtle">
               <table className="min-w-full text-sm text-left text-text-dark-secondary">
                 <thead className="bg-dark-primary/50 uppercase font-semibold">
@@ -221,20 +221,20 @@ export const PedidoDetail = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-dark-subtle">
-                  {pedido.detallesPedido.map(detalle => (
+                  {(pedido.detallesPedido || pedido.detalles).map(detalle => (
                     <tr key={detalle.id} className="hover:bg-dark-primary/30 transition-colors">
                       <td className="px-4 py-3 whitespace-nowrap text-text-dark-primary">
                         {getItemName(detalle)}
                       </td>
                       <td className="px-4 py-3 text-center whitespace-nowrap">{detalle.cantidad}</td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">${detalle.subtotal.toFixed(2)}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">${Number(detalle.subtotal).toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot className="border-t-2 border-accent-cyan">
                     <tr>
                         <td colSpan={2} className="px-4 py-3 text-right font-bold text-text-dark-primary text-base">TOTAL:</td>
-                        <td className="px-4 py-3 text-right font-bold text-text-dark-primary text-base">${pedido.total.toFixed(2)}</td>
+                        <td className="px-4 py-3 text-right font-bold text-text-dark-primary text-base">${Number(pedido.total).toFixed(2)}</td>
                     </tr>
                 </tfoot>
               </table>

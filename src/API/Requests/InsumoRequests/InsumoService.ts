@@ -20,13 +20,27 @@ const appendFormData = (formData: FormData, data: Record<string, any>) => {
   }
 };
 
+// Helper para limpiar datos antes de enviar como JSON
+const cleanDataForJSON = (data: Record<string, any>): Record<string, any> => {
+  const cleanedData: Record<string, any> = {};
+  for (const key in data) {
+    if (data[key] !== undefined && data[key] !== null && data[key] !== '') {
+      cleanedData[key] = data[key];
+    }
+  }
+  return cleanedData;
+};
+
 export class InsumoService {
   private static baseUrl = `${backend_url}/articulos-insumo`;
 
   // ✅ FUNCIONA - Crear insumo (JSON)
   static async createInsumo(insumoData: CreateInsumoDto): Promise<InsumoDto> {
     try {
-      const response = await axios.post<InsumoDto>(this.baseUrl, insumoData, {
+      // Limpiar datos antes de enviar como JSON
+      const cleanedData = cleanDataForJSON(insumoData as Record<string, any>);
+      console.log('Datos enviados para creación:', cleanedData);
+      const response = await axios.post<InsumoDto>(this.baseUrl, cleanedData, {
         headers: { 'Content-Type': 'application/json' },
       });
       notify('Insumo creado correctamente', 'success');
@@ -34,6 +48,7 @@ export class InsumoService {
     } catch (err) {
       const error = err as AxiosError;
       console.error('Error al crear insumo:', error.response?.data || error.message);
+      console.error('Datos del error:', error.response?.data);
       notify(`Error al crear insumo: ${error.message}`, 'error');
       throw error;
     }
@@ -99,7 +114,10 @@ export class InsumoService {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
       } else {
-        response = await axios.put<InsumoDto>(`${this.baseUrl}/${id}`, insumoData, {
+        // Limpiar datos antes de enviar como JSON
+        const cleanedData = cleanDataForJSON(insumoData as Record<string, any>);
+        console.log('Datos enviados para actualización:', cleanedData);
+        response = await axios.put<InsumoDto>(`${this.baseUrl}/${id}`, cleanedData, {
           headers: { 'Content-Type': 'application/json' },
         });
       }
@@ -108,6 +126,7 @@ export class InsumoService {
     } catch (err) {
       const error = err as AxiosError;
       console.error(`Error al actualizar insumo ${id}:`, error.response?.data || error.message);
+      console.error('Datos del error:', error.response?.data);
       notify(`Error al actualizar insumo: ${error.message}`, 'error');
       throw error;
     }

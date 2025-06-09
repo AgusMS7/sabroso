@@ -26,43 +26,43 @@ export interface PromocionDetalleDto {
 export interface PromocionDto {
   id: string;
   denominacion: string;
+  fechaDesde: string;
+  fechaHasta: string;
+  horaDesde: string;
+  horaHasta: string;
   descripcion?: string;
-  fechaDesde: string; // ISO Date string
-  fechaHasta: string; // ISO Date string
-  horaDesde?: string; // Formato HH:mm, opcional
-  horaHasta?: string; // Formato HH:mm, opcional
-  // tipoDescuento: TipoDescuentoPromocion; // Si se usa el enum
-  // valorDescuento?: number; // Si es porcentaje (ej 20 por 20%) o monto fijo de descuento
-  precioPromocional: number; // Precio final de la promoción completa
+  precioPromocional?: number;
+  tipoPromocion: 'DESCUENTO' | 'PRECIO_FIJO';
   activa: boolean;
-  promocionDetalles: PromocionDetalleDto[];
-  sucursalesAplica?: SucursalDto[]; // Sucursales donde aplica la promoción
-  sucursalesIds?: string[]; // Solo IDs para envío al backend en create/update
-  imagenUrl?: string;
-  createdAt: string;
-  updatedAt: string;
-  deletedAt?: string | null;
+  urlImagen?: string;
+  sucursal: {
+    id: string;
+    nombre: string;
+  };
+  articulos: Array<{
+    id: string;
+    denominacion: string;
+    precioVenta: number;
+  }>;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface CreatePromocionDto {
   denominacion: string;
-  descripcion?: string;
   fechaDesde: string;
   fechaHasta: string;
-  horaDesde?: string;
-  horaHasta?: string;
-  precioPromocional: number;
-  activa?: boolean;
-  promocionDetalles: Array<Omit<PromocionDetalleDto, 'id' | 'articuloManufacturado' | 'insumo'> & { articuloManufacturadoId?: string | null; insumoId?: string | null; }>; // Solo IDs para detalles
-  sucursalesIds?: string[];
-  imagen?: File | null; // Para carga de imagen
+  horaDesde: string;
+  horaHasta: string;
+  descripcion?: string;
+  precioPromocional?: number;
+  tipoPromocion: 'DESCUENTO' | 'PRECIO_FIJO';
+  sucursalId: string;
+  articulosIds?: string[];
+  urlImagen?: string;
 }
 
-export interface UpdatePromocionDto extends Partial<Omit<CreatePromocionDto, 'imagen' | 'promocionDetalles'>> {
-  promocionDetalles?: Array<Partial<Omit<PromocionDetalleDto, 'articuloManufacturado' | 'insumo'>> & { id?: string; articuloManufacturadoId?: string | null; insumoId?: string | null; }>; // Detalles pueden tener ID para update, o no tenerlo si son nuevos
-  imagen?: File | null; // Para carga de nueva imagen o mantener la existente
-  keepExistingImage?: boolean; // Flag para indicar si se debe mantener la imagen actual en el backend
-}
+export interface UpdatePromocionDto extends Partial<CreatePromocionDto> {}
 
 export interface GetPromocionesQueryDto {
   denominacion?: string;
@@ -72,14 +72,11 @@ export interface GetPromocionesQueryDto {
   sucursalId?: string;
   page?: number;
   limit?: number;
-  sortBy?: string; 
-  order?: 'ASC' | 'DESC';
 }
 
 export interface PaginatedPromocionesResponse {
   data: PromocionDto[];
   total: number;
   page: number;
-  limit: number;
   totalPages: number;
 } 

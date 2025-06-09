@@ -2,15 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth0 } from '@auth0/auth0-react';
 import { ArticulosManufacturadosService } from '../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
-import CategoriaRequests from '../../API/Requests/CategoriaRequests/CategoriaRequests';
+import * as CategoriaRequests from '../../API/Requests/CategoriaRequests/CategoriaRequests';
 import { ArticuloFormData, LoadingState, ImageData } from '../../Interfaces/ABM/ArticuloManufacturadoInterfaces';
-import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturado';
-import { Categoria } from '../../Interfaces/ABM/Categoria';
+
+import { RubroArticulo as Categoria } from '../../Interfaces/ABM/RubroArticulo';
 
 const ArticuloFormView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth0();
+  const { isAuthenticated } = useAuth0();
   const isEditing = Boolean(id);
 
   // Estados principales
@@ -55,10 +55,9 @@ const ArticuloFormView: React.FC = () => {
       loadArticulo(id);
     }
   }, [isAuthenticated, isEditing, id]);
-
   const loadCategorias = async () => {
     try {
-      const response = await CategoriaRequests.getAllCategorias();
+      const response = await CategoriaRequests.getAllFathers();
       setCategorias(response);
     } catch (error) {
       console.error('Error al cargar categorías:', error);
@@ -78,11 +77,11 @@ const ArticuloFormView: React.FC = () => {
       console.error('Error al cargar insumos:', error);
     }
   };
-
   const loadArticulo = async (articuloId: string) => {
     setLoadingState(prev => ({ ...prev, loading: true }));
     try {
-      const articulo = await ArticulosManufacturadosService.getCompleteDetail(articuloId);
+      const response = await ArticulosManufacturadosService.getCompleteDetail(articuloId);
+      const articulo = response.data;
       
       setFormData({
         denominacion: articulo.denominacion,
@@ -92,7 +91,7 @@ const ArticuloFormView: React.FC = () => {
         categoriaId: articulo.categoria?.id || '',
         urlImagen: articulo.urlImagen || '',
         incluirInsumos: Boolean(articulo.insumos && articulo.insumos.length > 0),
-        insumos: articulo.insumos?.map(ins => ({
+        insumos: articulo.insumos?.map((ins: any) => ({
           insumoId: ins.id,
           cantidad: ins.cantidad
         })) || []
@@ -191,9 +190,7 @@ const ArticuloFormView: React.FC = () => {
       return false;
     }
     return true;
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
+  };  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     
     if (!validateForm()) return;
@@ -201,46 +198,48 @@ const ArticuloFormView: React.FC = () => {
     setLoadingState(prev => ({ ...prev, loading: true, error: null }));
 
     try {
+      // Datos base sin imagen
       const submitData = {
         denominacion: formData.denominacion,
         descripcion: formData.descripcion,
         tiempoEstimadoCocina: formData.tiempoEstimadoCocina,
         precioVenta: formData.precioVenta,
         categoriaId: formData.categoriaId,
-        urlImagen: formData.urlImagen,
         insumos: formData.incluirInsumos ? formData.insumos : []
       };
 
       if (isEditing && id) {
+        // Actualización
         if (imageData.file) {
+          // Actualizar imagen con archivo
           await ArticulosManufacturadosService.updateImage(id, imageData.file);
+        } else if (formData.urlImagen && formData.urlImagen.trim() !== '') {
+          // Actualizar imagen con URL
+          await ArticulosManufacturadosService.updateImageUrl(id, formData.urlImagen);
         }
-        await ArticulosManufacturadosService.update({ ...submitData, id });
-      } else {
+        
+        // Actualizar datos básicos
+        await ArticulosManufacturadosService.update(id, submitData);
+      } else {        // Creación
         if (imageData.file) {
+          // Crear con archivo - NO incluir urlImagen en submitData
           if (formData.incluirInsumos) {
-            await ArticulosManufacturadosService.createCompleteWithFile(
-              submitData.denominacion,
-              submitData.descripcion || '',
-              submitData.tiempoEstimadoCocina,
-              submitData.precioVenta,
-              submitData.categoriaId,
-              imageData.file,
-              submitData.insumos
-            );
+            await ArticulosManufacturadosService.createCompleto(submitData, imageData.file);
           } else {
-            await ArticulosManufacturadosService.createWithFile(
-              submitData.denominacion,
-              submitData.descripcion || '',
-              submitData.tiempoEstimadoCocina,
-              submitData.precioVenta,
-              submitData.categoriaId,
-              imageData.file
-            );
+            await ArticulosManufacturadosService.create(submitData, imageData.file);
+          }
+        } else if (formData.urlImagen && formData.urlImagen.trim() !== '') {
+          // Crear con URL de imagen
+          const submitDataWithUrl = { ...submitData, imageUrl: formData.urlImagen };
+          if (formData.incluirInsumos) {
+            await ArticulosManufacturadosService.createCompletoWithUrl(submitDataWithUrl);
+          } else {
+            await ArticulosManufacturadosService.createWithUrl(submitDataWithUrl);
           }
         } else {
+          // Crear sin imagen - NO incluir urlImagen en submitData
           if (formData.incluirInsumos) {
-            await ArticulosManufacturadosService.createComplete(submitData);
+            await ArticulosManufacturadosService.createCompleto(submitData);
           } else {
             await ArticulosManufacturadosService.create(submitData);
           }

@@ -10,7 +10,7 @@ import {
 } from '../../../Interfaces/ABM/Usuario';
 
 export class UsuarioService {
-  private static baseUrl = `${backend_url}/usuarios`; // Endpoint base para usuarios
+  private static baseUrl = `${backend_url}/v1/usuarios`; // Endpoint base para usuarios
 
   // Crear un nuevo usuario
   static async createUsuario(usuarioData: CreateUsuarioDto): Promise<UsuarioDto> {
@@ -75,12 +75,10 @@ export class UsuarioService {
   }
 
   // Desactivar (soft delete) un usuario
-  static async deactivateUsuario(id: string): Promise<UsuarioDto> {
+  static async deactivateUsuario(id: string): Promise<void> {
     try {
-      // Esto podría ser un PATCH a /usuarios/{id}/deactivate o un PUT/PATCH con activo: false
-      const response = await axios.patch<UsuarioDto>(`${this.baseUrl}/${id}/deactivate`, {}); 
+      await axios.delete(`${this.baseUrl}/${id}`); 
       notify('Usuario desactivado correctamente', 'success');
-      return response.data;
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg = error.response?.data?.message || error.message || 'Error al desactivar usuario';
@@ -91,11 +89,10 @@ export class UsuarioService {
   }
 
   // Reactivar un usuario
-  static async activateUsuario(id: string): Promise<UsuarioDto> {
+  static async activateUsuario(id: string): Promise<void> {
     try {
-      const response = await axios.patch<UsuarioDto>(`${this.baseUrl}/${id}/activate`, {});
+      await axios.post(`${this.baseUrl}/recover/${id}`, {});
       notify('Usuario activado correctamente', 'success');
-      return response.data;
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg = error.response?.data?.message || error.message || 'Error al activar usuario';

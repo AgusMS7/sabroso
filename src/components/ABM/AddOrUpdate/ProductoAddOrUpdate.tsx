@@ -8,7 +8,6 @@ import TablaIngredientes from './Tables/TablaIngredientes';
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
 import {
   updateProducto,
-  createProducto,
 } from '../../../API/Requests/ProductoRequests/ProductoRequests';
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
 import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
@@ -56,7 +55,6 @@ export const ProductoAddOrUpdate = () => {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
-    
     try {
       console.log('=== INICIANDO ENVÍO DE FORMULARIO ===');
       console.log('Datos del producto:', producto);
@@ -64,31 +62,39 @@ export const ProductoAddOrUpdate = () => {
       console.log('Cantidad de ingredientes:', detalle.length);
       console.log('Hay imagen nueva:', !!imagen);
       console.log('ID del producto (modo edición):', id);
-      
+
       // Validar que tengamos datos básicos
       if (!producto.denominacion || !producto.precioVenta) {
         notify('Debe completar los campos básicos del producto', 'error');
         setLoading(false);
         return;
       }
-
-      // Validar que tengamos al menos una categoría
       if (!producto.categoriaId) {
         notify('Debe seleccionar una categoría para el producto', 'error');
         setLoading(false);
         return;
       }
 
+      // Construir array de insumos para el backend
+      const insumos = detalle
+        .filter((d) => (d.idArticuloInsumo || d.articuloInsumo?.id) && d.cantidad && d.cantidad > 0)
+        .map((d) => ({
+          insumoId: d.idArticuloInsumo ? String(d.idArticuloInsumo) : String(d.articuloInsumo?.id),
+          cantidad: Number(d.cantidad)
+        }));
+
+      // Calcular costo estimado
+      const costo = calcularCostoEstimado(detalle);
+
       let result;
       if (id) {
-        console.log('=== MODO ACTUALIZACIÓN ===');
+        // Actualización (mantener lógica existente)
         result = await updateProducto({
-          producto: producto,
+          producto: { ...producto, costo },
           detalles: detalle,
           imagen: imagen,
           id: id,
         });
-        
         if (!result || !result.id) {
           notify('No se pudo actualizar el producto. Intente nuevamente.', 'error');
           setLoading(false);
@@ -96,38 +102,36 @@ export const ProductoAddOrUpdate = () => {
         }
         console.log('Producto actualizado exitosamente:', result);
       } else {
-        console.log('=== MODO CREACIÓN ===');
-        result = await createProducto({
-          producto: producto,
-          detalles: detalle,
-          imagen: imagen,
-        });
-        
-        if (!result || !result.id) {
+        // CREACIÓN: Usar endpoint moderno y enviar insumos correctamente
+        const data = {
+          denominacion: producto.denominacion,
+          descripcion: producto.descripcion,
+          tiempoEstimadoCocina: Number(producto.tiempoEstimadoCocina),
+          precioVenta: Number(producto.precioVenta),
+          categoriaId: producto.categoriaId,
+          costo,
+          insumos
+        };
+        result = await ArticulosManufacturadosService.createCompleto(data, imagen || undefined);
+        if (!result || !result.data || !result.data.id) {
           notify('No se pudo crear el producto. Intente nuevamente.', 'error');
           setLoading(false);
           return;
         }
-        console.log('Producto creado exitosamente:', result);
+        console.log('Producto creado exitosamente:', result.data);
       }
-      
       notify('Operación completada con éxito', 'success');
-      
-      // Esperar al menos 2 segundos antes de redirigir para que el Toast sea visible
       setTimeout(() => {
         navigate('/employee/ABM/Productos');
       }, Math.max(DELAYED_REDIRECT_COMMON_TIME, 2000));
-      
     } catch (err) {
       console.error('=== ERROR EN ENVÍO DE FORMULARIO ===');
       console.error('Error completo:', err);
       const error = err as AxiosError;
-      
       if (error.response) {
         console.error('Respuesta del servidor:', error.response.data);
         console.error('Status del error:', error.response.status);
       }
-      
       notify(`Error: ${error.message}`, 'error');
     } finally {
       setLoading(false);
@@ -481,9 +485,9 @@ export const ProductoAddOrUpdate = () => {
                 Imagen del producto
               </label>
               <div className="sm:col-span-4 flex flex-col gap-3">
-                {id && producto.urlImagen && (
+                {id && producto.imagen && (
                   <img
-                    src={producto.urlImagen}
+                    src={producto.imagen || '/burga.jpg'}
                     alt={producto.denominacion || 'Imagen del producto'}
                     className="w-full max-w-xs h-auto rounded-lg border-2 border-border-dark-subtle object-cover shadow-md"
                     onError={(e) => {

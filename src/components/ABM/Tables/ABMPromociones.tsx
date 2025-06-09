@@ -20,7 +20,8 @@ import {
   faCheckCircle,
   faCalendarAlt,
   faDollarSign,
-  faImage
+  faImage,
+  faTrash
 } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
@@ -147,6 +148,19 @@ export const ABMPromociones = () => {
   const handleEditPromocion = (id: string) => navigate(`/employee/ABM/Promociones/edit/${id}`);
   const handleAddPromocion = () => navigate('/employee/ABM/Promociones/newRegister');
 
+  const handleDeletePromocion = async (promo: PromocionDto) => {
+    if (window.confirm(`¿Estás seguro de que deseas eliminar la promoción "${promo.denominacion}"?`)) {
+      try {
+        await PromocionService.deletePromocion(promo.id);
+        notify(`Promoción ${promo.denominacion} eliminada`, 'success');
+        fetchPromociones(activeFilters, currentPage);
+      } catch (error) {
+        const axiosError = error as AxiosError;
+        notify((axiosError.response?.data as { message?: string })?.message || axiosError.message || 'Error al eliminar promoción', 'error');
+      }
+    }
+  };
+
   const renderFilters = () => (
     <div className="mb-6 p-4 bg-dark-surface rounded-lg shadow-card-dark">
         <h3 className="text-lg font-semibold text-text-dark-primary mb-4 flex items-center">
@@ -247,8 +261,9 @@ export const ABMPromociones = () => {
                     <th className="px-4 py-3">Imagen</th>
                     <th className="px-4 py-3">Denominación</th>
                     <th className="px-4 py-3 text-center">Vigencia</th>
+                    <th className="px-4 py-3 text-center">Horarios</th>
                     <th className="px-4 py-3 text-right">Precio</th>
-                    <th className="px-4 py-3 ">Sucursales</th>
+                    <th className="px-4 py-3">Sucursal</th>
                     <th className="px-4 py-3 text-center">Estado</th>
                     <th className="px-4 py-3 text-center">Acciones</th>
                   </tr>
@@ -257,8 +272,8 @@ export const ABMPromociones = () => {
                   {promociones.map((promo) => (
                     <tr key={promo.id} className={`hover:bg-dark-primary/30 transition-colors ${!promo.activa ? 'opacity-60' : ''}`}>
                        <td className="px-4 py-3">
-                        {promo.imagen ? (
-                          <img src={promo.imagen} alt={promo.denominacion} className="h-10 w-10 rounded-md object-cover shadow-sm" />
+                        {promo.urlImagen ? (
+                          <img src={promo.urlImagen} alt={promo.denominacion} className="h-10 w-10 rounded-md object-cover shadow-sm" />
                         ) : (
                           <div className="h-10 w-10 rounded-md bg-dark-hover flex items-center justify-center">
                             <FontAwesomeIcon icon={faImage} className="text-text-dark-secondary/50"/>
@@ -266,18 +281,40 @@ export const ABMPromociones = () => {
                         )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-text-dark-primary font-medium">
-                        {promo.denominacion}
+                        <div>{promo.denominacion}</div>
+                        {promo.descripcion && (
+                          <div className="text-xs text-text-dark-secondary mt-1 truncate max-w-xs">
+                            {promo.descripcion}
+                          </div>
+                        )}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-center">
-                        {formatearSoloFecha(promo.fechaDesde)} -
-                        {formatearSoloFecha(promo.fechaHasta)}
+                      <td className="px-4 py-3 whitespace-nowrap text-center text-xs">
+                        <div>{formatearSoloFecha(promo.fechaDesde)}</div>
+                        <div className="text-text-dark-secondary">hasta</div>
+                        <div>{formatearSoloFecha(promo.fechaHasta)}</div>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-center text-xs">
+                        <div>{promo.horaDesde}</div>
+                        <div className="text-text-dark-secondary">a</div>
+                        <div>{promo.horaHasta}</div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-right font-mono">
-                        <FontAwesomeIcon icon={faDollarSign} className="text-xs text-green-400 mr-1" />
-                        {promo.precioPromocional.toFixed(2)}
+                        {promo.precioPromocional ? (
+                          <>
+                            <FontAwesomeIcon icon={faDollarSign} className="text-xs text-green-400 mr-1" />
+                            {promo.precioPromocional.toFixed(2)}
+                          </>
+                        ) : (
+                          <span className="text-text-dark-secondary">-</span>
+                        )}
                       </td>
                        <td className="px-4 py-3 whitespace-normal max-w-xs">
-                        {promo.sucursales?.map(suc => suc.nombre).join(', ') || 'Todas'}
+                        <div className="text-sm">{promo.sucursal?.nombre || 'N/A'}</div>
+                        {promo.articulos && promo.articulos.length > 0 && (
+                          <div className="text-xs text-text-dark-secondary mt-1">
+                            {promo.articulos.length} artículo(s)
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={`px-2 py-1 text-xs font-semibold rounded-full ${promo.activa ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300'}`}>
@@ -285,7 +322,7 @@ export const ABMPromociones = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <div className="flex items-center justify-center gap-2">
+                        <div className="flex items-center justify-center gap-1">
                           <Button 
                             type="button"
                             callback={() => handleEditPromocion(promo.id)} 
@@ -299,6 +336,13 @@ export const ABMPromociones = () => {
                             content={<FontAwesomeIcon icon={promo.activa ? faToggleOff : faToggleOn}/>} 
                             className={`${promo.activa ? 'text-red-400 hover:text-red-300' : 'text-green-400 hover:text-green-300'} p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors`}
                             title={promo.activa ? 'Desactivar' : 'Activar'}
+                          />
+                          <Button 
+                            type="button"
+                            callback={() => handleDeletePromocion(promo)} 
+                            content={<FontAwesomeIcon icon={faTrash}/>} 
+                            className="text-red-400 hover:text-red-300 p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                            title="Eliminar"
                           />
                         </div>
                       </td>

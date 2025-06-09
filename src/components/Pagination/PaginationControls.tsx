@@ -64,44 +64,79 @@ export const PaginationControls: React.FC<PaginationControlsProps> = ({
         <span className="font-semibold text-text-dark-primary"> {totalItems}</span> resultados
       </div>
       <div className="flex items-center gap-2 mt-3 sm:mt-0">
-        <Button
-          callback={handlePrevious}
+        {/* Botón Anterior con botón HTML nativo */}
+        <button
+          onClick={handlePrevious}
           disabled={currentPage === 1}
-          content={<FontAwesomeIcon icon={faChevronLeft} />}
-          className={`px-3 py-1.5 rounded-md ${currentPage === 1 ? 'bg-dark-hover text-text-dark-secondary/50 cursor-not-allowed' : 'bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary'}`}
+          className={`px-3 py-1.5 rounded-md transition-colors flex items-center justify-center ${
+            currentPage === 1 
+              ? 'bg-dark-hover text-text-dark-secondary/50 cursor-not-allowed' 
+              : 'bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary hover:text-accent-cyan'
+          }`}
           title="Página Anterior"
-        />
+        >
+          <FontAwesomeIcon icon={faChevronLeft} />
+        </button>
 
         {startPage > 1 && (
           <>
-            <Button callback={() => onPageChange(1)} content="1" className={`px-3 py-1.5 rounded-md ${1 === currentPage ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-hover hover:bg-dark-hover-strong'}`} />
-            {startPage > 2 && <span className="px-2">...</span>}
+            <Button 
+              type="button"
+              callback={() => onPageChange(1)} 
+              content="1" 
+              className={`px-3 py-1.5 rounded-md text-sm ${
+                1 === currentPage 
+                  ? 'bg-accent-cyan text-dark-primary' 
+                  : 'bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary'
+              }`} 
+            />
+            {startPage > 2 && <span className="px-2 text-text-dark-secondary">...</span>}
           </>
         )}
 
         {pageNumbers.map((number) => (
           <Button
             key={number}
+            type="button"
             callback={() => onPageChange(number)}
             content={number.toString()}
-            className={`px-3 py-1.5 rounded-md ${number === currentPage ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary'}`}
+            className={`px-3 py-1.5 rounded-md text-sm ${
+              number === currentPage 
+                ? 'bg-accent-cyan text-dark-primary font-semibold' 
+                : 'bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary hover:text-accent-cyan'
+            }`}
           />
         ))}
 
         {endPage < totalPages && (
           <>
-            {endPage < totalPages - 1 && <span className="px-2">...</span>}
-            <Button callback={() => onPageChange(totalPages)} content={totalPages.toString()} className={`px-3 py-1.5 rounded-md ${totalPages === currentPage ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-hover hover:bg-dark-hover-strong'}`} />
+            {endPage < totalPages - 1 && <span className="px-2 text-text-dark-secondary">...</span>}
+            <Button 
+              type="button"
+              callback={() => onPageChange(totalPages)} 
+              content={totalPages.toString()} 
+              className={`px-3 py-1.5 rounded-md text-sm ${
+                totalPages === currentPage 
+                  ? 'bg-accent-cyan text-dark-primary' 
+                  : 'bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary'
+              }`} 
+            />
           </>
         )}
 
-        <Button
-          callback={handleNext}
+        {/* Botón Siguiente con botón HTML nativo */}
+        <button
+          onClick={handleNext}
           disabled={currentPage === totalPages}
-          content={<FontAwesomeIcon icon={faChevronRight} />}
-          className={`px-3 py-1.5 rounded-md ${currentPage === totalPages ? 'bg-dark-hover text-text-dark-secondary/50 cursor-not-allowed' : 'bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary'}`}
+          className={`px-3 py-1.5 rounded-md transition-colors flex items-center justify-center ${
+            currentPage === totalPages 
+              ? 'bg-dark-hover text-text-dark-secondary/50 cursor-not-allowed' 
+              : 'bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary hover:text-accent-cyan'
+          }`}
           title="Página Siguiente"
-        />
+        >
+          <FontAwesomeIcon icon={faChevronRight} />
+        </button>
       </div>
     </div>
   );

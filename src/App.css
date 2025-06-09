@@ -246,6 +246,8 @@ h1, h2, h3, h4, h5, h6 {
   box-shadow: 0 6px 15px -3px theme('colors.accent-cyan.DEFAULT / 7%'), 0 4px 8px -4px theme('colors.accent-cyan.DEFAULT / 5%');
 }
 
+/* Truncado de texto - Las utilidades line-clamp están incluidas nativamente en Tailwind CSS v3+ */
+
 /* Efecto para sección activa del header */
 .nav-active {
   color: theme('colors.accent-cyan.DEFAULT');

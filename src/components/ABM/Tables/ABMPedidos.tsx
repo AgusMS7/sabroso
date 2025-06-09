@@ -66,9 +66,9 @@ export const ABMPedidos = () => {
       };
       const response = await PedidoService.getPedidos(params);
       setPedidos(response.data);
-      setTotalItems(response.total);
-      setTotalPages(response.totalPages); 
-      if (response.page) setCurrentPage(response.page);
+      setTotalItems(response.meta.totalItems);
+      setTotalPages(response.meta.totalPages); 
+      setCurrentPage(response.meta.currentPage);
 
     } catch (err) {
       const axiosError = err as AxiosError;
@@ -281,7 +281,7 @@ export const ABMPedidos = () => {
                       <td className="px-5 py-3 whitespace-nowrap">{formatearSoloFecha(pedido.fechaPedido)} {pedido.horaEstimadaFinalizacion ? `(${formatearHora(pedido.horaEstimadaFinalizacion)})` : ''}</td>
                       <td className="px-5 py-3 whitespace-nowrap">{pedido.tipoEnvio.replace('_',' ')}</td>
                       <td className="px-5 py-3 whitespace-nowrap">{pedido.formaPago.replace('_',' ')}</td>
-                      <td className="px-5 py-3 whitespace-nowrap text-right">${pedido.total.toFixed(2)}</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-right">${Number(pedido.total).toFixed(2)}</td>
                       <td className="px-5 py-3 text-center whitespace-nowrap">
                         <span className={`px-2.5 py-1 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 ${getEstadoClass(pedido.estado)}`}>
                           <FontAwesomeIcon icon={getEstadoIcon(pedido.estado)} size="sm"/> 
@@ -290,7 +290,7 @@ export const ABMPedidos = () => {
                       </td>
                       <td className="px-5 py-3">
                         <div className="flex items-center justify-center gap-2">
-                          <Link to={`/employee/ABM/Pedidos/${pedido.id}`}>
+                          <Link to={`/employee/ABM/Pedidos/detail/${pedido.id}`}>
                             <Button type="button" content={<FontAwesomeIcon icon={faEye} />} className="text-accent-cyan hover:text-accent-cyan-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors" title="Ver Detalles" />
                           </Link>
                           {pedido.estado !== EstadoPedido.ENTREGADO && pedido.estado !== EstadoPedido.CANCELADO && pedido.estado !== EstadoPedido.RECHAZADO && (

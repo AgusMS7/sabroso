@@ -18,6 +18,13 @@ export const PedidoABMRoutes = [
       <AuthenticationGuard component={PedidoDetail} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO, employeeRoles.DELIVERY]} />
     ),
   },
+  {
+    path: '/employee/ABM/Pedidos/:id',
+    element: (
+      // Ruta alternativa para compatibilidad - redirige al detalle del pedido
+      <AuthenticationGuard component={PedidoDetail} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO, employeeRoles.DELIVERY]} />
+    ),
+  },
   // Podríamos añadir una ruta para /employee/ABM/Pedidos/newRegister si los empleados crean pedidos manualmente.
   // Por ahora, asumimos que los pedidos se crean principalmente desde el lado del cliente o por un admin/cajero específico.
 ]; 

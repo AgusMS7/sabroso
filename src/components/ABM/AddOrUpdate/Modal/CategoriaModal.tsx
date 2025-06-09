@@ -21,7 +21,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
   const [visible, toggleVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(false);
-  const itemsPerPage = 8;
+  const itemsPerPage = 12;
 
   const handleNextPage = () => {
     const totalItems = categorias.length;
@@ -107,7 +107,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
     if (categorias.length === 0) {
       return (
         <tr>
-          <td colSpan={4} className="py-4 text-center text-text-dark-secondary">
+          <td colSpan={4} className="py-8 text-center text-text-dark-secondary">
             No hay categorías disponibles
           </td>
         </tr>
@@ -121,23 +121,26 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
     return currentItems.map((categoria) => (
       <tr
         key={categoria.id || `cat-${Math.random()}`}
-        className="border-b border-border-dark-subtle even:bg-dark-primary hover:bg-dark-surface/70 text-text-dark-secondary"
+        className="border-b border-border-dark-subtle even:bg-dark-primary hover:bg-dark-surface/70 text-text-dark-secondary transition-colors"
       >
-         <td className="whitespace-nowrap px-3 py-4 md:px-6 hidden md:block">{categoria.id}</td>
-        <td className="whitespace-nowrap px-3 py-4 md:px-6 text-text-dark-primary">{categoria.denominacion}</td>
-        <td className="hidden whitespace-nowrap px-3 py-4 md:block md:px-6">
-          {categoria.idRubroPadre ? categoria.idRubroPadre : 'No posee'}
+        <td className="px-4 py-4 text-text-dark-secondary text-xs font-mono">
+          {categoria.id ? categoria.id.substring(0, 8) + '...' : 'N/A'}
         </td>
-        <td className="px-3 py-4 md:px-6">
-          <div className="flex justify-end px-1">
+        <td className="px-4 py-4 text-text-dark-primary font-medium">
+          {categoria.denominacion}
+        </td>
+        <td className="px-4 py-4 text-text-dark-secondary text-sm">
+          {categoria.idRubroPadre ? categoria.idRubroPadre.substring(0, 8) + '...' : 'Sin padre'}
+        </td>
+        <td className="px-4 py-4">
+          <div className="flex justify-center">
             <Button
               callback={() => {
                 setCategory(categoria);
               }}
               content="Seleccionar"
               type="button"
-              fullsize={true}
-              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-md"
+              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-md text-sm font-medium transition-all shadow-sm hover:shadow-md"
             />
           </div>
         </td>
@@ -184,35 +187,29 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
         <div className="flex min-h-full w-full items-center justify-center p-4 text-center">
           <div
             className="transform overflow-hidden rounded-xl bg-dark-surface p-6 shadow-card-dark
-            text-left align-middle transition-all sm:my-8 w-full max-w-2xl lg:max-w-3xl"
+            text-left align-middle transition-all sm:my-8 w-full max-w-4xl lg:max-w-5xl"
           >
             <div className="flex items-center justify-between pb-4 border-b border-border-dark-subtle mb-4">
               <h2 id="modal-title" className="text-xl font-display font-semibold text-text-dark-primary">
-                Elige la categoría padre
+                Seleccionar Categoría (Rubro Artículo)
               </h2>
               {closeButton}
             </div>
-            <div className="overflow-hidden overflow-x-auto rounded-lg ">
+            <div className="overflow-hidden overflow-x-auto rounded-lg">
               <div className="overflow-hidden rounded-lg text-left">
                 <table className="min-w-full text-left text-sm">
                   <thead className="font-semibold uppercase">
                     <tr className="border-b-2 border-border-dark-subtle bg-dark-primary text-text-dark-primary">
-                      <th scope="col" className="px-6 py-3 hidden md:table-cell">
+                      <th scope="col" className="px-4 py-4 w-1/6">
                         ID
                       </th>
-                      <th scope="col" className="px-6 py-3">
+                      <th scope="col" className="px-4 py-4 w-2/3">
                         Denominación
                       </th>
-                      <th
-                        scope="col"
-                        className="hidden px-6 py-3 md:table-cell"
-                      >
+                      <th scope="col" className="px-4 py-4 w-1/6">
                         ID Rubro Padre
                       </th>
-                      <th
-                        scope="col"
-                        className="px-6 py-3 text-center"
-                      >
+                      <th scope="col" className="px-4 py-4 w-1/6 text-center">
                         Seleccionar
                       </th>
                     </tr>
@@ -223,6 +220,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
                         <td colSpan={4} className="py-8 text-center text-text-dark-secondary">
                           <div className="flex justify-center items-center">
                             <MoonLoader size={40} color="#00E0FF" />
+                            <span className="ml-3">Cargando categorías...</span>
                           </div>
                         </td>
                       </tr>
@@ -233,23 +231,30 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
                 </table>
               </div>
             </div>
-            <div className="flex w-full justify-end gap-3 mt-6 pt-4 border-t border-border-dark-subtle">
-              {currentPage !== 1 && categorias.length > 0 && (
+            <div className="flex w-full justify-between items-center gap-3 mt-6 pt-4 border-t border-border-dark-subtle">
+              <div className="flex items-center gap-3">
                 <Button
-                  callback={() => handlePrevPage()}
+                  callback={currentPage === 1 ? () => {} : handlePrevPage}
                   content={<FontAwesomeIcon icon={faArrowLeft} />}
                   type="button"
-                  className="bg-dark-primary text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary p-2 rounded-md"
+                  className={`p-3 rounded-md transition-colors ${currentPage === 1 ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-dark-primary text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary'}`}
+                  disabled={currentPage === 1}
                 />
-              )}
-              {categorias.length > itemsPerPage && (
+                <span className="text-sm text-text-dark-secondary">
+                  Página {currentPage} de{' '}
+                  {Math.ceil(categorias.length / itemsPerPage) || 1}
+                </span>
                 <Button
-                  callback={() => handleNextPage()}
+                  callback={currentPage === Math.ceil(categorias.length / itemsPerPage) ? () => {} : handleNextPage}
                   content={<FontAwesomeIcon icon={faArrowRight} />}
                   type="button"
-                  className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover p-2 rounded-md"
+                  className={`p-3 rounded-md transition-colors ${currentPage === Math.ceil(categorias.length / itemsPerPage) ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover'}`}
+                  disabled={currentPage === Math.ceil(categorias.length / itemsPerPage)}
                 />
-              )}
+              </div>
+              <div className="text-sm text-text-dark-secondary">
+                Total: {categorias.length} categorías
+              </div>
             </div>
           </div>
         </div>

@@ -30,6 +30,7 @@ export interface DetallePedidoDto {
   id: string;
   cantidad: number;
   subtotal: number;
+  subtotalCosto?: number; // Campo adicional para el endpoint completo
   articuloManufacturadoId?: string; 
   articuloManufacturado?: ArticuloManufacturadoDto; // O solo nombre/precio
   insumoId?: string;
@@ -37,7 +38,7 @@ export interface DetallePedidoDto {
   menuId?: string;
   menu?: MenuDto; // Si un menú completo se añade como un item
   // Podría tener campos adicionales como precioUnitarioOriginal, descuentosAplicados, etc.
-  pedidoId: string;
+  pedidoId?: string; // Opcional para compatibilidad
 }
 
 export interface PedidoDto {
@@ -57,7 +58,8 @@ export interface PedidoDto {
   // empleado?: EmpleadoDto;
   facturaId?: string;
   // factura?: FacturaDto; 
-  detallesPedido: DetallePedidoDto[];
+  detallesPedido?: DetallePedidoDto[];
+  detalles?: DetallePedidoDto[]; // Propiedad alternativa para el endpoint completo
   createdAt: string; // ISO Date string
   updatedAt: string; // ISO Date string
   deletedAt?: string; // ISO Date string (para soft delete)

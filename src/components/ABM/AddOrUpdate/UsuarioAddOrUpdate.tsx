@@ -12,25 +12,19 @@ import { Button } from '../../Botones/Button';
 import { ClipLoader, MoonLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faUser, faUserTag, faKey, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
 
 interface UsuarioFormData {
-  auth0Id: string; // Requerido para creación, no editable después
+  auth0Id: string;
   username: string;
-  email: string;
-  nombre?: string;
-  apellido?: string;
   role: SystemRole;
-  activo: boolean;
 }
 
 const initialUsuarioFormData: UsuarioFormData = {
   auth0Id: '',
   username: '',
-  email: '',
-  nombre: '',
-  apellido: '',
-  role: SystemRole.EMPLEADO, // Default role
-  activo: true,
+  role: SystemRole.CLIENTE,
 };
 
 export const UsuarioAddOrUpdate = () => {
@@ -38,9 +32,12 @@ export const UsuarioAddOrUpdate = () => {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState<UsuarioFormData>(initialUsuarioFormData);
+  const [originalData, setOriginalData] = useState<UsuarioFormData>(initialUsuarioFormData);
   const [isLoadingPage, setIsLoadingPage] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isEditing = !!id;
 
   useEffect(() => {
     if (id) {
@@ -48,15 +45,13 @@ export const UsuarioAddOrUpdate = () => {
       const fetchUsuario = async () => {
         try {
           const data = await UsuarioService.getUsuarioById(id);
-          setFormData({
+          const userData = {
             auth0Id: data.auth0Id,
             username: data.username,
-            email: data.email,
-            nombre: data.nombre || '',
-            apellido: data.apellido || '',
             role: data.role,
-            activo: data.activo,
-          });
+          };
+          setFormData(userData);
+          setOriginalData(userData);
         } catch (err) {
           const axiosError = err as AxiosError;
           const errorMsg = axiosError.response?.data?.message || axiosError.message || 'Error al cargar datos del usuario.';
@@ -69,17 +64,14 @@ export const UsuarioAddOrUpdate = () => {
       };
       fetchUsuario();
     } else {
-      setFormData(initialUsuarioFormData); // Reset for new user
+      setFormData(initialUsuarioFormData);
+      setOriginalData(initialUsuarioFormData);
     }
   }, [id, navigate]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value, type } = e.target;
-    if (type === 'checkbox') {
-      setFormData(prev => ({ ...prev, [name]: (e.target as HTMLInputElement).checked }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -88,26 +80,19 @@ export const UsuarioAddOrUpdate = () => {
     setError(null);
 
     try {
-      if (id) {
+      if (isEditing) {
+        // En modo edición, solo enviamos el rol si cambió
         const updatePayload: UpdateUsuarioDto = {
-          username: formData.username,
-          email: formData.email,
-          nombre: formData.nombre,
-          apellido: formData.apellido,
           role: formData.role,
-          activo: formData.activo,
         };
         await UsuarioService.updateUsuario(id, updatePayload);
-        notify('Usuario actualizado correctamente', 'success');
+        notify('Rol del usuario actualizado correctamente', 'success');
       } else {
+        // En modo creación, enviamos todos los campos
         const createPayload: CreateUsuarioDto = {
           auth0Id: formData.auth0Id,
           username: formData.username,
-          email: formData.email,
-          nombre: formData.nombre,
-          apellido: formData.apellido,
           role: formData.role,
-          // 'activo' generalmente se maneja en backend por defecto o se puede añadir aquí si es necesario
         };
         await UsuarioService.createUsuario(createPayload);
         notify('Usuario creado correctamente', 'success');
@@ -126,11 +111,14 @@ export const UsuarioAddOrUpdate = () => {
     }
   };
 
+  const hasChanges = isEditing && formData.role !== originalData.role;
+  const canSubmit = isEditing ? hasChanges : (formData.auth0Id && formData.username && formData.role);
+
   if (isLoadingPage) {
     return (
-      <div className="flex justify-center items-center min-h-screen bg-dark-primary">
+      <div className="flex flex-col justify-center items-center min-h-screen bg-dark-primary">
         <MoonLoader size={60} color="#00E0FF" />
-        <p className="ml-4 text-text-dark-primary text-lg">Cargando datos del usuario...</p>
+        <p className="ml-4 text-text-dark-primary text-lg mt-4">Cargando datos del usuario...</p>
       </div>
     );
   }
@@ -140,137 +128,144 @@ export const UsuarioAddOrUpdate = () => {
       <div className="mx-auto max-w-screen-md px-4 md:px-8">
         <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
           <div className="mb-6 md:mb-8">
-            <h2 className="text-center sm:text-left text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-              {id ? 'Editar Usuario' : 'Nuevo Usuario'}
+            <h2 className="text-center sm:text-left text-2xl lg:text-3xl font-display font-bold text-text-dark-primary flex items-center">
+              <FontAwesomeIcon icon={faUser} className="mr-3 text-accent-cyan" />
+              {isEditing ? 'Editar Usuario' : 'Nuevo Usuario'}
             </h2>
+            {isEditing && (
+              <p className="text-text-dark-secondary mt-2 flex items-center">
+                <FontAwesomeIcon icon={faInfoCircle} className="mr-2 text-accent-yellow" />
+                Como administrador, solo puedes modificar el rol del usuario
+              </p>
+            )}
           </div>
 
           {error && (
-            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 text-red-300 rounded-md">
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 text-red-300 rounded-lg">
               <p>{error}</p>
             </div>
           )}
 
-          <form
-            className={`grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 items-start text-text-dark-secondary`}
-            onSubmit={handleSubmit}
-          >
-            {/* Auth0 ID (solo para creación, no editable) */}
-            {!id && (
-              <>
-                <label htmlFor="auth0Id" className="sm:col-span-2 sm:text-right text-sm font-medium self-center">Auth0 ID</label>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Auth0 ID */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+              <label htmlFor="auth0Id" className="text-sm font-medium text-text-dark-secondary flex items-center">
+                <FontAwesomeIcon icon={faKey} className="mr-2 text-accent-cyan" />
+                Auth0 ID
+              </label>
+              <div className="md:col-span-2">
                 <input
                   name="auth0Id"
                   id="auth0Id"
                   type="text"
-                  placeholder="ID de Auth0 del usuario"
-                  className="sm:col-span-2 w-full input-form-style"
+                  placeholder={isEditing ? "" : "ID de Auth0 del usuario"}
+                  className="w-full input-form-style"
                   onChange={handleInputChange}
                   value={formData.auth0Id}
-                  required={!id} // Requerido solo en creación
-                  readOnly={!!id} // No editable
+                  required={!isEditing}
+                  readOnly={isEditing}
                 />
-              </>
-            )}
-             <label htmlFor="username" className="sm:col-span-1 sm:text-right text-sm font-medium self-center">Username</label>
-            <input
-              name="username"
-              id="username"
-              type="text"
-              placeholder="Nombre de usuario (login)"
-              className="sm:col-span-1 w-full input-form-style"
-              onChange={handleInputChange}
-              value={formData.username}
-              required
-            />
+                {isEditing && (
+                  <p className="text-xs text-text-dark-secondary mt-1">Campo de solo lectura</p>
+                )}
+              </div>
+            </div>
 
-            <label htmlFor="email" className="sm:col-span-1 sm:text-right text-sm font-medium self-center">Email</label>
-            <input
-              name="email"
-              id="email"
-              type="email"
-              placeholder="correo@ejemplo.com"
-              className="sm:col-span-1 w-full input-form-style"
-              onChange={handleInputChange}
-              value={formData.email}
-              required
-            />
+            {/* Username */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+              <label htmlFor="username" className="text-sm font-medium text-text-dark-secondary flex items-center">
+                <FontAwesomeIcon icon={faUser} className="mr-2 text-accent-cyan" />
+                Username
+              </label>
+              <div className="md:col-span-2">
+                <input
+                  name="username"
+                  id="username"
+                  type="text"
+                  placeholder={isEditing ? "" : "Nombre de usuario único"}
+                  className="w-full input-form-style"
+                  onChange={handleInputChange}
+                  value={formData.username}
+                  required={!isEditing}
+                  readOnly={isEditing}
+                />
+                {isEditing && (
+                  <p className="text-xs text-text-dark-secondary mt-1">Campo de solo lectura</p>
+                )}
+              </div>
+            </div>
 
-            <label htmlFor="nombre" className="sm:col-span-1 sm:text-right text-sm font-medium self-center">Nombre</label>
-            <input
-              name="nombre"
-              id="nombre"
-              type="text"
-              placeholder="Nombre de pila"
-              className="sm:col-span-1 w-full input-form-style"
-              onChange={handleInputChange}
-              value={formData.nombre || ''}
-            />
-
-            <label htmlFor="apellido" className="sm:col-span-1 sm:text-right text-sm font-medium self-center">Apellido</label>
-            <input
-              name="apellido"
-              id="apellido"
-              type="text"
-              placeholder="Apellido del usuario"
-              className="sm:col-span-1 w-full input-form-style"
-              onChange={handleInputChange}
-              value={formData.apellido || ''}
-            />
-
-            <label htmlFor="role" className="sm:col-span-1 sm:text-right text-sm font-medium self-center">Rol</label>
-            <select
-              name="role"
-              id="role"
-              className="sm:col-span-1 w-full input-form-style"
-              value={formData.role}
-              onChange={handleInputChange}
-              required
-            >
-              {Object.values(SystemRole).map(role => (
-                <option key={role} value={role}>{role.replace('_', ' ')}</option>
-              ))}
-            </select>
-            
-            {id && (
-                <>
-                    <label htmlFor="activo" className="sm:col-span-1 sm:text-right text-sm font-medium self-center">Estado</label>
-                    <div className="sm:col-span-1 flex items-center">
-                        <input 
-                            type="checkbox" 
-                            name="activo" 
-                            id="activo"
-                            className="h-4 w-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan mr-2"
-                            checked={formData.activo}
-                            onChange={handleInputChange}
-                        />
-                        <label htmlFor="activo" className="text-sm font-medium">Usuario Activo</label>
-                    </div>
-                </>
-            )}
+            {/* Rol */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+              <label htmlFor="role" className="text-sm font-medium text-text-dark-secondary flex items-center">
+                <FontAwesomeIcon icon={faUserTag} className="mr-2 text-accent-cyan" />
+                Rol *
+              </label>
+              <div className="md:col-span-2">
+                <select
+                  name="role"
+                  id="role"
+                  className="w-full input-form-style"
+                  value={formData.role}
+                  onChange={handleInputChange}
+                  required
+                >
+                  {Object.values(SystemRole).map(role => (
+                    <option key={role} value={role}>
+                      {role.replace('_', ' ').toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+                {isEditing && (
+                  <p className="text-xs text-accent-cyan mt-1">Este es el único campo que puedes modificar</p>
+                )}
+              </div>
+            </div>
 
             {/* Botones de Acción */}
-            <div className="sm:col-span-2 flex flex-col sm:flex-row justify-end items-center gap-3 pt-4 border-t border-border-dark-subtle/50 mt-6">
+            <div className="flex flex-col sm:flex-row justify-end items-center gap-3 pt-6 border-t border-border-dark-subtle/50 mt-8">
               <Button
                 type="button"
                 content="Cancelar"
                 callback={() => navigate('/employee/ABM/Usuarios')}
-                className="w-full sm:w-auto bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 px-6 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all text-sm font-medium"
+                className="w-full sm:w-auto bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 px-6 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all text-sm font-medium border border-border-dark-subtle"
               />
               <Button
                 type="submit"
-                content={isSubmitting ? <ClipLoader size={20} color="#121212" /> : (id ? 'Actualizar Usuario' : 'Crear Usuario')}
-                disabled={isSubmitting || isLoadingPage}
-                className="w-full sm:w-auto bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all text-sm font-semibold flex items-center justify-center"
+                content={
+                  isSubmitting ? (
+                    <ClipLoader size={20} color="#121212" />
+                  ) : isEditing ? (
+                    'Actualizar Rol'
+                  ) : (
+                    'Crear Usuario'
+                  )
+                }
+                disabled={isSubmitting || isLoadingPage || (isEditing && !hasChanges) || (!isEditing && !canSubmit)}
+                className={`w-full sm:w-auto px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all text-sm font-semibold flex items-center justify-center ${
+                  (isEditing && !hasChanges) || (!isEditing && !canSubmit)
+                    ? 'bg-dark-hover text-text-dark-secondary cursor-not-allowed'
+                    : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover'
+                }`}
               />
             </div>
+            
+            {isEditing && !hasChanges && (
+              <div className="text-center">
+                <p className="text-xs text-text-dark-secondary">No hay cambios para guardar</p>
+              </div>
+            )}
           </form>
         </div>
       </div>
       <ToastAlert />
+      
       <style jsx>{`
         .input-form-style {
-            @apply w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all;
+          @apply w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all;
+        }
+        .input-form-style:read-only {
+          @apply bg-dark-hover cursor-not-allowed opacity-75;
         }
       `}</style>
     </div>

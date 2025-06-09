@@ -33,6 +33,7 @@ export interface ArticuloManufacturadoDto {
   eliminado?: boolean;
   detalles?: DetalleArticuloDto[];
   costoEstimado?: number;
+  costo?: number;
 }
 
 export interface DetalleArticuloDto {

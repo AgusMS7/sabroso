@@ -11,11 +11,29 @@ import {
 import { objectToFormData } from '../../../Utils/ToFormData';
 
 export class PromocionService {
-  private static baseUrl = `${backend_url}/promociones`;
+  private static baseUrl = `${backend_url}/promocion`;
 
-  static async createPromocionWithImage(data: CreatePromocionDto): Promise<PromocionDto> {
+  static async createPromocionWithImage(data: CreatePromocionDto, imagen?: File): Promise<PromocionDto> {
     try {
-      const formData = objectToFormData(data);
+      const formData = new FormData();
+      
+      // Agregar datos del formulario
+      Object.keys(data).forEach(key => {
+        const value = (data as any)[key];
+        if (value !== undefined && value !== null) {
+          if (key === 'articulosIds' && Array.isArray(value)) {
+            value.forEach((id: string) => formData.append('articulosIds[]', id));
+          } else {
+            formData.append(key, value.toString());
+          }
+        }
+      });
+      
+      // Agregar imagen si existe
+      if (imagen) {
+        formData.append('imagen', imagen);
+      }
+      
       const response = await axios.post<PromocionDto>(this.baseUrl, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
@@ -32,8 +50,24 @@ export class PromocionService {
 
   static async getPromociones(filters?: GetPromocionesQueryDto): Promise<PaginatedPromocionesResponse> {
     try {
-      const response = await axios.get<PaginatedPromocionesResponse>(this.baseUrl, { params: filters });
-      return response.data;
+      // Si no hay filtros, usar endpoint básico que devuelve todas las promociones
+      if (!filters || Object.keys(filters).length === 0) {
+        const response = await axios.get<PromocionDto[]>(this.baseUrl);
+        return {
+          data: response.data,
+          total: response.data.length,
+          page: 1,
+          totalPages: 1
+        };
+      }
+      
+      const response = await axios.get<PromocionDto[]>(this.baseUrl, { params: filters });
+      return {
+        data: response.data,
+        total: response.data.length,
+        page: 1,
+        totalPages: 1
+      };
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg = (error.response?.data as { message?: string })?.message || error.message || 'Error al obtener promociones';
@@ -56,10 +90,28 @@ export class PromocionService {
     }
   }
 
-  static async updatePromocionWithImage(id: string, data: UpdatePromocionDto): Promise<PromocionDto> {
+  static async updatePromocionWithImage(id: string, data: UpdatePromocionDto, imagen?: File): Promise<PromocionDto> {
     try {
-      const formData = objectToFormData(data);
-      const response = await axios.patch<PromocionDto>(`${this.baseUrl}/${id}`, formData, {
+      const formData = new FormData();
+      
+      // Agregar datos del formulario
+      Object.keys(data).forEach(key => {
+        const value = (data as any)[key];
+        if (value !== undefined && value !== null) {
+          if (key === 'articulosIds' && Array.isArray(value)) {
+            value.forEach((id: string) => formData.append('articulosIds[]', id));
+          } else {
+            formData.append(key, value.toString());
+          }
+        }
+      });
+      
+      // Agregar imagen si existe
+      if (imagen) {
+        formData.append('imagen', imagen);
+      }
+      
+      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       notify('Promoción actualizada correctamente', 'success');
@@ -73,9 +125,9 @@ export class PromocionService {
     }
   }
 
-  static async updatePromocion(id: string, data: Omit<UpdatePromocionDto, 'imagen'>): Promise<PromocionDto> {
+  static async updatePromocion(id: string, data: UpdatePromocionDto): Promise<PromocionDto> {
     try {
-      const response = await axios.patch<PromocionDto>(`${this.baseUrl}/${id}/no-image`, data, {
+      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}`, data, {
         headers: { 'Content-Type': 'application/json' },
       });
       notify('Promoción actualizada correctamente', 'success');
@@ -91,7 +143,7 @@ export class PromocionService {
 
   static async deactivatePromocion(id: string): Promise<PromocionDto> {
     try {
-      const response = await axios.patch<PromocionDto>(`${this.baseUrl}/${id}/deactivate`, {}); 
+      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}/desactivar`, {}); 
       notify('Promoción desactivada correctamente', 'success');
       return response.data;
     } catch (err) {
@@ -105,13 +157,26 @@ export class PromocionService {
 
   static async activatePromocion(id: string): Promise<PromocionDto> {
     try {
-      const response = await axios.patch<PromocionDto>(`${this.baseUrl}/${id}/activate`, {});
+      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}/activar`, {});
       notify('Promoción activada correctamente', 'success');
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg = (error.response?.data as { message?: string })?.message || error.message || 'Error al activar promoción';
       console.error(`Error al activar promoción ${id}:`, error.response?.data || error.message);
+      notify(errorMsg, 'error');
+      throw error;
+    }
+  }
+
+  static async deletePromocion(id: string): Promise<void> {
+    try {
+      await axios.delete(`${this.baseUrl}/${id}`);
+      notify('Promoción eliminada correctamente', 'success');
+    } catch (err) {
+      const error = err as AxiosError;
+      const errorMsg = (error.response?.data as { message?: string })?.message || error.message || 'Error al eliminar promoción';
+      console.error(`Error al eliminar promoción ${id}:`, error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
     }

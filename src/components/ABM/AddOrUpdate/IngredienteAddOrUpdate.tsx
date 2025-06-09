@@ -108,12 +108,13 @@ export const IngredienteAddOrUpdate = () => {
       urlImagen: formData.urlImagen || undefined, // Enviar solo si hay valor
     };
     
+    // Comentamos esta validación para hacer la imagen opcional
     // Si es un nuevo registro y no hay imagen seleccionada (y urlImagen no fue provista)
-    if (!id && !imagen && !insumoPayload.urlImagen) {
-        notify('Debes seleccionar una imagen o proveer una URL para el nuevo ingrediente', 'error');
-        setIsSubmitting(false);
-        return;
-    }
+    // if (!id && !imagen && !insumoPayload.urlImagen) {
+    //     notify('Debes seleccionar una imagen o proveer una URL para el nuevo ingrediente', 'error');
+    //     setIsSubmitting(false);
+    //     return;
+    // }
 
 
     try {
@@ -173,14 +174,16 @@ export const IngredienteAddOrUpdate = () => {
       console.log('Datos del ingrediente recibidos:', insumoData);
 
       setFormData({
-        denominacion: insumoData.denominacion,
+        denominacion: insumoData.denominacion || '',
         // Los precios y stocks vienen como number o string, el input los manejará como string
-        precioCompra: insumoData.precioCompra, 
-        stockActual: insumoData.stockActual,
-        stockMinimo: insumoData.stockMinimo,
-        stockMaximo: insumoData.stockMaximo,
-        esParaElaborar: insumoData.esParaElaborar,
+        precioCompra: insumoData.precioCompra || '', 
+        stockActual: insumoData.stockActual || '',
+        stockMinimo: insumoData.stockMinimo || '',
+        stockMaximo: insumoData.stockMaximo || '',
+        esParaElaborar: insumoData.esParaElaborar || false,
         urlImagen: insumoData.urlImagen || '',
+        rubroArticuloId: insumoData.rubroArticuloId || '',
+        unidadMedidaId: insumoData.unidadMedidaId || '',
         // Los IDs se asignan al payload final, aquí guardamos los objetos completos
         rubroArticulo: insumoData.rubroArticulo || null,
         unidadMedida: insumoData.unidadMedida || null,
@@ -361,7 +364,7 @@ export const IngredienteAddOrUpdate = () => {
               <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center">
                 {categoria ? categoria.denominacion : 'No seleccionada'}
               </span>
-              <CategoryModal setCategory={setCategoria} />
+              <CategoryModal setRubroArticulo={setCategoria} id={id} />
             </div>
 
             {/* Selector de Unidad de Medida */}
@@ -370,7 +373,7 @@ export const IngredienteAddOrUpdate = () => {
               <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center">
                 {unidadDeMedida ? `${unidadDeMedida.denominacion} (${unidadDeMedida.abreviatura})` : 'No seleccionada'}
               </span>
-              <UnidadDeMedidaModal setUnidad={setUnidadDeMedida} />
+              <UnidadDeMedidaModal setUnidadDeMedida={setUnidadDeMedida} id={id} />
             </div>
             
             {/* Carga de Imagen */}

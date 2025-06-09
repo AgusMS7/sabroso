@@ -29,16 +29,13 @@ import { PaginationControls } from '../../Pagination/PaginationControls';
 
 const ITEMS_PER_PAGE_USUARIOS = 10;
 
-// Interfaz para los filtros del ABM Usuarios (simplificada por ahora)
-interface UsuarioFiltersState extends Omit<GetUsuariosQueryDto, 'page' | 'limit' | 'sortBy' | 'order' | 'activo'> {
-  activo?: string; // 'true', 'false', o '' para todos
-}
+// Interfaz para los filtros del ABM Usuarios
+interface UsuarioFiltersState extends Omit<GetUsuariosQueryDto, 'page' | 'limit' | 'sortBy' | 'order'> {}
 
 const initialUsuarioFilters: UsuarioFiltersState = {
+  auth0Id: undefined,
   role: undefined,
-  activo: '', // Por defecto todos (ni true ni false)
   username: undefined,
-  email: undefined
 };
 
 export const ABMUsuarios = () => {
@@ -63,20 +60,13 @@ export const ABMUsuarios = () => {
         page: page,
         limit: ITEMS_PER_PAGE_USUARIOS,
       };
-      // Convertir el filtro 'activo' de string a boolean si es necesario para el backend
-      if (currentAppliedFilters.activo === 'true') {
-        params.activo = true;
-      } else if (currentAppliedFilters.activo === 'false') {
-        params.activo = false;
-      } else {
-        delete params.activo; // Si es '' o undefined, no enviar el filtro
-      }
+      // Los filtros se envían directamente tal como están
 
       const response = await UsuarioService.getUsuarios(params);
-      setUsuarios(response.data);
+      setUsuarios(response.users);
       setTotalItems(response.total);
-      setTotalPages(response.totalPages);
-      if (response.page) setCurrentPage(response.page);
+      setTotalPages(Math.ceil(response.total / response.limit));
+      setCurrentPage(response.page);
     } catch (err) {
       const axiosError = err as AxiosError;
       const errorMsg = axiosError.response?.data?.message || axiosError.message || 'Error al cargar los usuarios.';
@@ -101,15 +91,7 @@ export const ABMUsuarios = () => {
 
   const handleApplyFilters = () => {
     setCurrentPage(1); // Reset page a 1 al aplicar filtros
-    const processedFilters: GetUsuariosQueryDto = { ...filters };
-    if (filters.activo === 'true') {
-      processedFilters.activo = true;
-    } else if (filters.activo === 'false') {
-      processedFilters.activo = false;
-    } else {
-      delete processedFilters.activo; // No enviar si es '' (todos)
-    }
-    setActiveFilters(processedFilters);
+    setActiveFilters(filters);
   };
 
   const handleClearFilters = () => {
@@ -124,12 +106,12 @@ export const ABMUsuarios = () => {
 
   const handleToggleActivo = async (usuario: UsuarioDto) => {
     try {
-      if (usuario.activo) {
-        await UsuarioService.deactivateUsuario(usuario.id);
-        notify(`Usuario ${usuario.username} desactivado`, 'success');
-      } else {
+      if (usuario.deletedAt) {
         await UsuarioService.activateUsuario(usuario.id);
         notify(`Usuario ${usuario.username} activado`, 'success');
+      } else {
+        await UsuarioService.deactivateUsuario(usuario.id);
+        notify(`Usuario ${usuario.username} desactivado`, 'success');
       }
       fetchUsuarios(activeFilters, currentPage); // Recargar
     } catch (error) {
@@ -155,14 +137,14 @@ export const ABMUsuarios = () => {
         <h3 className="text-lg font-semibold text-text-dark-primary mb-4 flex items-center">
           <FontAwesomeIcon icon={faFilter} className="mr-2 text-accent-cyan" /> Filtros de Usuarios
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-end">
             <div>
                 <label htmlFor="username" className="block text-sm font-medium text-text-dark-secondary mb-1">Username</label>
                 <input type="text" name="username" id="username" value={filters.username || ''} onChange={handleFilterChange} placeholder="Buscar por username..." className="input-style" />
             </div>
             <div>
-                <label htmlFor="email" className="block text-sm font-medium text-text-dark-secondary mb-1">Email</label>
-                <input type="text" name="email" id="email" value={filters.email || ''} onChange={handleFilterChange} placeholder="Buscar por email..." className="input-style" />
+                <label htmlFor="auth0Id" className="block text-sm font-medium text-text-dark-secondary mb-1">Auth0 ID</label>
+                <input type="text" name="auth0Id" id="auth0Id" value={filters.auth0Id || ''} onChange={handleFilterChange} placeholder="Buscar por Auth0 ID..." className="input-style" />
             </div>
             <div>
                 <label htmlFor="role" className="block text-sm font-medium text-text-dark-secondary mb-1">Rol</label>
@@ -171,15 +153,8 @@ export const ABMUsuarios = () => {
                     {Object.values(SystemRole).map(s => <option key={s} value={s}>{s.replace('_',' ')}</option>)} 
                 </select>
             </div>
-            <div>
-                <label htmlFor="activo" className="block text-sm font-medium text-text-dark-secondary mb-1">Estado</label>
-                <select name="activo" id="activo" value={filters.activo || ''} onChange={handleFilterChange} className="input-style">
-                    <option value="">Todos</option>
-                    <option value="true">Activo</option>
-                    <option value="false">Inactivo</option>
-                </select>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 sm:col-span-full md:col-auto justify-end md:col-start-3 lg:col-start-4">
+
+            <div className="flex flex-col sm:flex-row gap-3 sm:col-span-full md:col-auto justify-end md:col-start-3">
                 <Button content={<><FontAwesomeIcon icon={faFilter} className="mr-2"/>Aplicar</>} callback={handleApplyFilters} className="btn-primary w-full sm:w-auto justify-center"/>
                 <Button content={<><FontAwesomeIcon icon={faRedo} className="mr-2"/>Limpiar</>} callback={handleClearFilters} className="btn-secondary w-full sm:w-auto justify-center"/>
             </div>
@@ -253,8 +228,7 @@ export const ABMUsuarios = () => {
                 <thead className="bg-dark-primary/50 uppercase font-semibold">
                   <tr className="border-b border-border-dark-subtle">
                     <th className="px-4 py-3">Username</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Nombre Completo</th>
+                    <th className="px-4 py-3">Auth0 ID</th>
                     <th className="px-4 py-3 text-center">Rol</th>
                     <th className="px-4 py-3 text-center">Estado</th>
                     <th className="px-4 py-3 text-center">Acciones</th>
@@ -262,18 +236,17 @@ export const ABMUsuarios = () => {
                 </thead>
                 <tbody className="divide-y divide-border-dark-subtle">
                   {usuarios.map((usuario) => (
-                    <tr key={usuario.id} className={`hover:bg-dark-primary/30 transition-colors ${!usuario.activo ? 'opacity-60 bg-gray-800/30' : 'even:bg-dark-primary/10'}`}>
+                    <tr key={usuario.id} className={`hover:bg-dark-primary/30 transition-colors ${usuario.deletedAt ? 'opacity-60 bg-gray-800/30' : 'even:bg-dark-primary/10'}`}>
                       <td className="px-4 py-3 font-medium text-text-dark-primary whitespace-nowrap">{usuario.username}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">{usuario.email}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">{usuario.nombre || ''} {usuario.apellido || ''}</td>
+                      <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{usuario.auth0Id}</td>
                       <td className="px-4 py-3 text-center whitespace-nowrap">
                         <span className={`px-2.5 py-1 text-xs font-bold rounded-full ${getRoleClassName(usuario.role)}`}>
                             {usuario.role.toUpperCase()}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center whitespace-nowrap">
-                        <span className={`px-2.5 py-1 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 ${usuario.activo ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-                           <FontAwesomeIcon icon={usuario.activo ? faUserCheck : faUserSlash} size="sm"/> {usuario.activo ? 'Activo' : 'Inactivo'}
+                        <span className={`px-2.5 py-1 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 ${!usuario.deletedAt ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                           <FontAwesomeIcon icon={!usuario.deletedAt ? faUserCheck : faUserSlash} size="sm"/> {!usuario.deletedAt ? 'Activo' : 'Inactivo'}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -282,9 +255,9 @@ export const ABMUsuarios = () => {
                           <Button 
                             type="button" 
                             callback={() => handleToggleActivo(usuario)} 
-                            content={<FontAwesomeIcon icon={usuario.activo ? faToggleOff : faToggleOn} />} 
-                            className={`${usuario.activo ? 'btn-icon-danger' : 'btn-icon-success'}`} 
-                            title={usuario.activo ? 'Desactivar Usuario' : 'Activar Usuario'}
+                            content={<FontAwesomeIcon icon={!usuario.deletedAt ? faToggleOff : faToggleOn} />} 
+                            className={`${!usuario.deletedAt ? 'btn-icon-danger' : 'btn-icon-success'}`} 
+                            title={!usuario.deletedAt ? 'Desactivar Usuario' : 'Activar Usuario'}
                           />
                         </div>
                       </td>

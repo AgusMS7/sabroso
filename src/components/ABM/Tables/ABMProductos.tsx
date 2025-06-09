@@ -7,47 +7,53 @@ import {
   faTrashCan,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getAll, softDelete } from '../../../API/Requests/BaseRequests';
 import { AxiosError } from 'axios';
 import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufacturado';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
+import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
+import { PaginationControls } from '../../Pagination/PaginationControls';
+
+const ITEMS_PER_PAGE = 10;
 
 export const ABMProductos = () => {
   const [productos, setProductos] = useState<ArticuloManufacturado[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalItems, setTotalItems] = useState(0);
   const navigate = useNavigate();
 
-  const getProductos = async () => {
+  const getProductos = useCallback(async (page: number = 1) => {
     setIsLoading(true);
     try {
-      const response = await getAll({
-        endpoint: 'articulos-manufacturados',
+      const response = await ArticulosManufacturadosService.list({
+        page: page,
+        limit: ITEMS_PER_PAGE
       });
-      let productosArray = [];
-      if (Array.isArray(response)) {
-        productosArray = response;
-      } else if (response && typeof response === 'object') {
-        const dataSources = [response.data, response.content, response.items, response.results];
-        const foundArray = dataSources.find(Array.isArray);
-        productosArray = foundArray || [];
-      } else {
-        productosArray = [];
-      }
-      setProductos(productosArray);
+      
+      // La respuesta del API incluye: data, total, page, limit
+      const { data, total, page: currentPageFromAPI, limit } = response.data;
+      
+      setProductos(data || []);
+      setTotalItems(total || 0);
+      setTotalPages(Math.ceil((total || 0) / limit));
+      setCurrentPage(currentPageFromAPI || page);
+      
     } catch (err) {
       const error = err as AxiosError;
-      notify(error.message, 'error');
+      notify(error.message || 'Error al cargar productos', 'error');
       setProductos([]);
+      setTotalItems(0);
+      setTotalPages(0);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   const handleDeleteRegister = async (id?: number | string) => {
     if (id === undefined) {
@@ -60,16 +66,22 @@ export const ABMProductos = () => {
         id: id,
       });
       notify('Producto eliminado (soft delete) correctamente', 'success');
-      getProductos();
+      // Recargar la página actual después de eliminar
+      await getProductos(currentPage);
     } catch (err) {
       const error = err as AxiosError;
-      notify(error.message, 'error');
+      notify(error.message || 'Error al eliminar producto', 'error');
     }
   };
 
+  const handlePageChange = (newPage: number) => {
+    setCurrentPage(newPage);
+    getProductos(newPage);
+  };
+
   useEffect(() => {
-    getProductos();
-  }, []);
+    getProductos(currentPage);
+  }, [getProductos, currentPage]);
 
   useEffect(() => {
     getAll({ endpoint: 'rubros-articulos' }).then((data) => {
@@ -87,11 +99,6 @@ export const ABMProductos = () => {
       setCategorias([]);
     });
   }, []);
-
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentProductos = productos.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(productos.length / itemsPerPage);
 
   return (
     <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
@@ -126,7 +133,7 @@ export const ABMProductos = () => {
           </div>
         ) : (
           <>
-            {currentProductos && currentProductos.length > 0 ? (
+            {productos && productos.length > 0 ? (
               <>
                 <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
                   <div className="overflow-x-auto">
@@ -144,7 +151,7 @@ export const ABMProductos = () => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-dark-subtle">
-                        {currentProductos.map((producto) => {
+                        {productos.map((producto) => {
                           const categoriaId = producto.categoriaId || producto.categoria?.id;
                           const categoriaNombre = categorias.find(cat => cat.id === categoriaId)?.denominacion || 'N/A';
                           return (
@@ -154,7 +161,9 @@ export const ABMProductos = () => {
                                 producto.fechaBaja != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
                               }`}
                             >
-                              <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{producto.id}</td>
+                              <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">
+                                {typeof producto.id === 'string' ? producto.id.substring(0, 8).toUpperCase() : producto.id}
+                              </td>
                               <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{producto.denominacion}</td>
                               <td className="px-5 py-3">
                                 <img
@@ -208,29 +217,18 @@ export const ABMProductos = () => {
                       </tbody>
                     </table>
                   </div>
+                  
+                  {/* Controles de paginación mejorados */}
+                  {totalPages > 0 && (
+                    <PaginationControls
+                      currentPage={currentPage}
+                      totalPages={totalPages}
+                      onPageChange={handlePageChange}
+                      itemsPerPage={ITEMS_PER_PAGE}
+                      totalItems={totalItems}
+                    />
+                  )}
                 </div>
-                {/* Controles de paginación */}
-                {totalPages > 1 && (
-                  <div className="flex justify-center items-center gap-3 mt-6 pt-4 border-t border-border-dark-subtle">
-                    <Button
-                      type="button"
-                      content="Anterior"
-                      callback={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                      disabled={currentPage === 1}
-                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${currentPage === 1 ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-dark-primary text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary'}`}
-                    />
-                    <span className="text-sm text-text-dark-secondary">
-                      Página {currentPage} de {totalPages}
-                    </span>
-                    <Button
-                      type="button"
-                      content="Siguiente"
-                      callback={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                      disabled={currentPage === totalPages}
-                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${currentPage === totalPages ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover'}`}
-                    />
-                  </div>
-                )}
               </>
             ) : (
               <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
