@@ -20,7 +20,6 @@ import { employeeRoles } from '../../Utils/Constants/UserRoles';
 
 // Componente ThemeToggler interno
 const ThemeToggler = () => {
-  const { isDarkMode, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   
   useEffect(() => {
@@ -30,23 +29,7 @@ const ThemeToggler = () => {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
-  
-  return (
-    <button
-      onClick={toggleTheme}
-      type="button"
-      className={`rounded-full p-1.5 transition-colors duration-200 focus:outline-none 
-        text-text-dark-secondary hover:text-accent-cyan 
-        ${scrolled ? 'hover:bg-dark-primary' : 'hover:bg-dark-primary/50'}`}
-      aria-label={isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-    >
-      {isDarkMode ? (
-        <SunIcon className="h-5 w-5" aria-hidden="true" /> 
-      ) : (
-        <MoonIcon className="h-5 w-5" aria-hidden="true" />
-      )}
-    </button>
-  );
+
 };
 
 // Componente Login interno

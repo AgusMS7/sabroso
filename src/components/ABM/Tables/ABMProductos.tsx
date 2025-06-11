@@ -232,7 +232,6 @@ export const ABMProductos = () => {
               </>
             ) : (
               <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
-                <img src="/no-results.svg" alt="No hay productos" className="mx-auto mb-6 h-32 w-32 opacity-60" />
                 <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Productos CyberChic</h3>
                 <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
                   La cocina futurista espera tus creaciones. ¡Añade tu primer producto!

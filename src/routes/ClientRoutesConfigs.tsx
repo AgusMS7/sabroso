@@ -33,7 +33,6 @@ const ClientDinamicRoutes = [
 export const ClientStaticRoutes = [
   { name: 'Inicio', path: '/', element: <ClientMain /> },
   { name: 'Productos', path: '/Productos', element: <ProductsView /> },
-  { name: 'Preguntas', path: '/Preguntas', element: <PreguntasView /> },
   {
     name: 'Tu pedido',
     path: '/TuPedido',

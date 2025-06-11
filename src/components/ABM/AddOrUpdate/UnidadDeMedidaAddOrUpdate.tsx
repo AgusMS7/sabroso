@@ -182,22 +182,6 @@ export const UnidadDeMedidaAddOrUpdate = () => {
               required
             />
             
-            <label htmlFor="activa" className="lg:text-2xl">
-              Estado
-            </label>
-            <div className="col-span-2 flex items-center">
-              <input
-                name={'activa'}
-                id={'activa'}
-                type="checkbox"
-                className="h-5 w-5 rounded border-gray-300 text-amber-500 focus:ring-amber-400"
-                onChange={(e) => handleCheckboxChange(e, unidadDeMedida, setUnidadDeMedida)}
-                checked={unidadDeMedida.activa !== false}
-              />
-              <label htmlFor="activa" className="ml-2 text-sm text-gray-700 dark:text-neutral-100">
-                Unidad de medida activa
-              </label>
-            </div>
             
             <div className="sm:col-span-3 flex justify-end mt-6 pt-6 border-t border-border-dark-subtle">
               <Button 

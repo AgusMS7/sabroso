@@ -42,27 +42,6 @@ export const ClientMain = () => {
     return () => clearInterval(interval);
   }, [heroSlides.length]);
 
-  // Testimonios de clientes
-  const testimonios = [
-    {
-      nombre: "Ana García",
-      comentario: "¡Las hamburguesas son increíbles! El pan casero y la carne a punto hacen la diferencia.",
-      estrellas: 5,
-      imagen: "/usFranco.png"
-    },
-    {
-      nombre: "Carlos Rodríguez",
-      comentario: "El delivery siempre llega a tiempo y la comida caliente. Mis favoritos son los panchos especiales.",
-      estrellas: 5,
-      imagen: "/usOcti.jpg"
-    },
-    {
-      nombre: "Laura Mendoza",
-      comentario: "Las pizzas son geniales, masa perfecta y los ingredientes siempre frescos. Recomendado.",
-      estrellas: 4,
-      imagen: "/perfilmg3.jpg"
-    }
-  ];
 
   return (
     <div className="page-container flex w-full flex-col">
@@ -133,7 +112,7 @@ export const ClientMain = () => {
               {heroSlides.map((slide, index) => (
                 <h1 
                   key={index}
-                  className="font-display absolute inset-0 text-6xl md:text-7xl lg:text-8xl font-bold text-text-dark-primary leading-none tracking-tight mb-6 transition-all duration-700"
+                  className="font-display absolute inset-0 text-6xl md:text-7xl lg:text-7xl font-bold text-text-dark-primary leading-none tracking-tight mb-6 transition-all duration-700"
                   style={{
                     opacity: activeIndex === index ? 1 : 0,
                     transform: `translateY(${activeIndex === index ? 0 : 20}px)`,
@@ -166,12 +145,6 @@ export const ClientMain = () => {
                 />
               </Link>
 
-              <Link
-                to="/Nosotros"
-                className="group relative overflow-hidden flex items-center justify-center gap-2 rounded-md border-2 border-accent-magenta bg-transparent px-8 py-4 text-base font-medium text-accent-magenta transition-all hover:text-text-dark-primary hover:bg-accent-magenta shadow-md hover:shadow-lg transform hover:-translate-y-px"
-              >
-                <span className="relative z-10">Nuestra historia</span>
-              </Link>
             </div>
           </div>
         </div>
@@ -311,60 +284,6 @@ export const ClientMain = () => {
         </div>
       </section>
       
-      {/* Testimonios */}
-      <section className="py-24 bg-dark-primary">
-        <div className="mx-auto max-w-screen-xl px-4 md:px-8">
-          <div className="mb-16 text-center">
-            <span className="mb-2 inline-block rounded-full bg-accent-magenta/20 px-4 py-1.5 text-sm font-medium text-accent-magenta">Testimonios</span>
-            <h2 className="mb-6 font-display text-4xl font-bold text-text-dark-primary md:text-5xl">
-              LA VOZ DE NUESTROS CLIENTES
-            </h2>
-            <div className="mx-auto mb-8 h-1.5 w-24 rounded bg-accent-cyan"></div>
-            <p className="mx-auto max-w-2xl text-lg text-text-dark-secondary font-body">
-              Opiniones de quienes ya han disfrutado de nuestros platos. Nos enorgullecemos de la satisfacción de nuestros clientes.
-            </p>
-          </div>
-          
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {testimonios.map((testimonio, index) => (
-              <div 
-                key={index} 
-                className="relative rounded-lg bg-dark-surface p-8 shadow-card-dark transition-all duration-300 hover:-translate-y-2 hover:shadow-xl hover:ring-1 hover:ring-accent-cyan/50"
-              >
-                <div className="absolute -top-5 left-8 text-5xl text-accent-cyan/30">"</div>
-                <p className="mb-8 text-text-dark-secondary font-body italic">"{testimonio.comentario}"</p>
-                <div className="flex items-center border-t border-border-dark-subtle pt-4">
-                  <img 
-                    src={testimonio.imagen} 
-                    alt={testimonio.nombre} 
-                    className="h-14 w-14 rounded-full object-cover ring-2 ring-accent-magenta ring-offset-2 ring-offset-dark-surface"
-                  />
-                  <div className="ml-4">
-                    <h3 className="font-bold text-text-dark-primary font-display">{testimonio.nombre}</h3>
-                    <div className="flex text-accent-cyan">
-                      {[...Array(testimonio.estrellas)].map((_, i) => (
-                        <FontAwesomeIcon key={i} icon={faStar} className="h-4 w-4" />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          
-          <div className="mt-16 flex justify-center">
-            <Link
-              to="/Productos"
-              className="group relative overflow-hidden rounded-md bg-accent-magenta px-8 py-4 text-lg font-semibold text-dark-primary transition-all hover:bg-accent-magenta-hover hover:shadow-lg transform hover:-translate-y-px focus:outline-none focus:ring-2 focus:ring-accent-magenta focus:ring-offset-2 focus:ring-offset-dark-primary"
-            >
-              <span className="relative z-10 flex items-center gap-2">
-                ¡Prueba nuestros sabores ahora!
-                <FontAwesomeIcon icon={faArrowRight} className="transition-transform group-hover:translate-x-2" />
-              </span>
-            </Link>
-          </div>
-        </div>
-      </section>
       
       {/* Call to Action */}
       <section className="relative py-28 flex items-center justify-center min-h-[420px]">
@@ -395,12 +314,6 @@ export const ClientMain = () => {
               className="group relative overflow-hidden rounded-md bg-accent-cyan px-8 py-4 text-lg font-medium text-dark-primary transition-all hover:bg-accent-cyan-hover hover:shadow-lg transform hover:-translate-y-px focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface"
             >
               <span className="relative z-10">Ver menú</span>
-            </Link>
-            <Link
-              to="/Contacto"
-              className="group relative overflow-hidden rounded-md border-2 border-accent-magenta bg-transparent px-8 py-4 text-lg font-medium text-accent-magenta transition-all hover:text-dark-primary hover:bg-accent-magenta hover:border-accent-magenta-hover hover:shadow-lg transform hover:-translate-y-px focus:outline-none focus:ring-2 focus:ring-accent-magenta focus:ring-offset-2 focus:ring-offset-dark-surface"
-            >
-              <span className="relative z-10">Contacto</span>
             </Link>
           </div>
         </div>
