@@ -210,7 +210,7 @@ export const PedidoDetail = () => {
         {/* Detalles de los Artículos del Pedido */}
         <div className="mt-8 pt-6 border-t border-border-dark-subtle">
           <h2 className="text-xl font-semibold text-text-dark-primary mb-4">Artículos del Pedido</h2>
-          {(pedido.detallesPedido || pedido.detalles) && (pedido.detallesPedido || pedido.detalles).length > 0 ? (
+                          {pedido.detalles && pedido.detalles.length > 0 ? (
             <div className="overflow-x-auto rounded-lg border border-border-dark-subtle">
               <table className="min-w-full text-sm text-left text-text-dark-secondary">
                 <thead className="bg-dark-primary/50 uppercase font-semibold">
@@ -221,7 +221,7 @@ export const PedidoDetail = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-dark-subtle">
-                  {(pedido.detallesPedido || pedido.detalles).map(detalle => (
+                  {pedido.detalles.map(detalle => (
                     <tr key={detalle.id} className="hover:bg-dark-primary/30 transition-colors">
                       <td className="px-4 py-3 whitespace-nowrap text-text-dark-primary">
                         {getItemName(detalle)}

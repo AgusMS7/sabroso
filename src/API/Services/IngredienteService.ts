@@ -274,6 +274,6 @@ export class IngredienteService {
     }  }
 }
 
-// Exportar instancia singleton
+// Exportar instancia singleton para mantener compatibilidad
 export const ingredienteService = IngredienteService.getInstance();
 export default ingredienteService;

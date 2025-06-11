@@ -30,7 +30,7 @@ import CartConstants from '../../Utils/Constants/CartConstants';
 import { base_pedido } from '../../Interfaces/ABM/InterfaceDelivery';
 // Importaciones directas para evitar problemas con el archivo index
 import { pedidoService as PedidoService } from '../../API/Services/PedidoService';
-import { articuloManufacturadoService as ArticuloManufacturadoService } from '../../API/Services/ArticuloManufacturadoService';
+import { ArticuloManufacturadoService } from '../../API/Services/ArticuloManufacturadoService';
 import { domicilioService as DomicilioService } from '../../API/Services/DomicilioService';
 import { usuarioService as UsuarioService } from '../../API/Services/UsuarioService';
 import { AltaPedidoDto } from '../../API/Types/pedido.types';
@@ -38,6 +38,13 @@ import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturad
 import { Pedido } from '../../Interfaces/ClientSide/Pedido';
 import { useTheme } from '../../context/ThemeProvider';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
+
+// Nuevos servicios implementados
+import { BusinessHoursValidator } from '../../Utils/BusinessHours/BusinessHoursValidator';
+import { StockValidationService } from '../../Services/StockValidationService';
+import { StockNotificationService } from '../../Services/StockNotificationService';
+import { DeliveryTimeCalculator } from '../../Services/DeliveryTimeCalculator';
+import { QueueService } from '../../Services/QueueService';
 
 // Extender la interfaz ArticuloManufacturado para incluir idArticuloManufacturado
 interface CartArticuloManufacturado extends ArticuloManufacturado {
@@ -58,6 +65,8 @@ export const CarritoView = () => {
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [stockOk, setStockOk] = useState(true);
   const [productosSinStock, setProductosSinStock] = useState<string[]>([]);
+  const [queueInfo, setQueueInfo] = useState<any>(null);
+  const [showQueueInfo, setShowQueueInfo] = useState(false);
   const initialRender = useRef(true);
   const initialLoadRef = useRef(true);
 
@@ -160,53 +169,82 @@ export const CarritoView = () => {
     }
   };
   
+  // Nueva validación de stock mejorada
   const validateStock = async () => {
     if (cart.length === 0) {
       setStockOk(true);
       setProductosSinStock([]);
       return true;
     }
+
     try {
-      const ids = cart
-        .filter(item => item.idArticuloManufacturado != null)
-        .map((item) => String(item.idArticuloManufacturado));
+      console.log('🔍 Iniciando validación de stock avanzada...');
       
-      if (ids.length === 0 && cart.length > 0) {
+      // Convertir carrito a formato para validación
+      const products = cart
+        .filter(item => item.idArticuloManufacturado != null)
+        .map(item => ({
+          idArticuloManufacturado: String(item.idArticuloManufacturado),
+          cantidad: item.cantidad
+        }));
+
+      if (products.length === 0) {
         console.error("validateStock: Items en carrito sin idArticuloManufacturado.");
         notify("Error interno: Productos en carrito con información inválida.", "error");
         setStockOk(false);
         return false;
       }
-      if (ids.length === 0 && cart.length === 0) {
-        setStockOk(true);
-        return true;
-      }
 
-      const articulosManufacturadoService = ArticuloManufacturadoService.getInstance();
-      const stockData = await articulosManufacturadoService.verificarStock(ids);
-      
+      // Usar el nuevo servicio de validación de stock
+      const stockValidationService = StockValidationService.getInstance();
+      const validation = await stockValidationService.validateStock(products);
+
+      // Procesar resultados
       const problematicos: string[] = [];
-      let allInStock = true;
-      for (const item of cart) {
-        if (item.idArticuloManufacturado == null) continue;
-        const idStr = String(item.idArticuloManufacturado);
+      
+      if (!validation.isValid) {
+        // Productos sin stock suficiente
+        validation.errors.forEach(error => {
+          problematicos.push(error.productName);
+          
+          // Mostrar detalles de ingredientes faltantes
+          if (error.missingIngredients.length > 0) {
+            const missingDetails = error.missingIngredients
+              .map(ing => `${ing.ingredientName}: falta ${ing.deficit} ${ing.unit}`)
+              .join(', ');
+            console.warn(`❌ ${error.productName}: ${missingDetails}`);
+          }
+        });
+      }
 
-        if (stockData[idStr] === false) {
-          allInStock = false;
-          const producto = cartItems.find(p => String(p.idArticuloManufacturado) === idStr);
-          if (producto) problematicos.push(producto.denominacion || 'Producto sin nombre especificado');
-          else problematicos.push(`ID ${idStr}`); // Fallback si no se encuentra en cartItems
-        }
+      // Mostrar advertencias de stock bajo
+      if (validation.warnings.length > 0) {
+        validation.warnings.forEach(warning => {
+          const lowStockDetails = warning.lowStockIngredients
+            .map(ing => `${ing.ingredientName}`)
+            .join(', ');
+          notify(`⚠️ Stock bajo para ${warning.productName}: ${lowStockDetails}`, 'info', 6000);
+        });
       }
-      setStockOk(allInStock);
+
+      setStockOk(validation.isValid);
       setProductosSinStock(problematicos);
-      if (!allInStock) {
-        notify(`Productos sin stock: ${problematicos.join(', ')}`, 'warning');
+
+      if (!validation.isValid) {
+        notify(`Productos sin stock suficiente: ${problematicos.join(', ')}`, 'error', 8000);
       }
-      return allInStock;
+
+      console.log('✅ Validación completada:', {
+        válido: validation.isValid,
+        productos_disponibles: validation.summary.availableProducts,
+        productos_sin_stock: validation.summary.unavailableProducts,
+        advertencias: validation.warnings.length
+      });
+
+      return validation.isValid;
     } catch (error) {
-      console.error("Error al validar stock:", error);
-      notify("Error al verificar el stock.", "error");
+      console.error("❌ Error al validar stock:", error);
+      notify("Error al verificar disponibilidad de productos.", "error");
       setStockOk(false);
       return false;
     }
@@ -314,77 +352,165 @@ export const CarritoView = () => {
       return;
     }
 
-    // const stockValido = await validateStock(); // Comentamos la validación de stock
-    // if (!stockValido) {
-    //   notify(
-    //     `Los siguientes productos no tienen stock suficiente: ${productosSinStock.join(
-    //       ', '
-    //     )}. Por favor, ajusta tu pedido.`,
-    //     'error',
-    //     8000
-    //   );
-    //   return;
-    // }
+    console.log('🛒 Iniciando proceso de creación de pedido...');
+
+    // 1. Validar horarios de negocio
+    console.log('🕐 Validando horarios de negocio...');
+    const businessHoursValidation = BusinessHoursValidator.canPlaceOrder();
+    if (!businessHoursValidation.isOpen) {
+      notify(businessHoursValidation.message, 'warning', 8000);
+      const schedule = BusinessHoursValidator.getBusinessSchedule();
+      notify(`Horarios de atención: ${schedule.join(' | ')}`, 'info', 10000);
+      return;
+    }
+    console.log('✅ Horarios validados:', businessHoursValidation.message);
+
+    // 2. Validar stock de productos
+    console.log('📦 Validando stock de productos...');
+    const stockValido = await validateStock();
+    if (!stockValido) {
+      notify(
+        `Los siguientes productos no tienen stock suficiente: ${productosSinStock.join(
+          ', '
+        )}. Por favor, ajusta tu pedido.`,
+        'error',
+        10000
+      );
+      return;
+    }
+    console.log('✅ Stock validado correctamente');
+
+    // 3. Validar que todos los productos tengan ingredientes
+    console.log('🧄 Validando ingredientes de productos...');
+    const stockValidationService = StockValidationService.getInstance();
+    for (const item of cart) {
+      const productValidation = await stockValidationService.validateProductHasIngredients(
+        String(item.idArticuloManufacturado)
+      );
+      
+      if (!productValidation.isValid) {
+        const product = cartItems.find(p => String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado));
+        notify(`${product?.denominacion || 'Producto'}: ${productValidation.message}`, 'error', 8000);
+        return;
+      }
+    }
+    console.log('✅ Ingredientes de productos validados');
+
+    // 4. Calcular tiempo estimado de entrega usando datos reales del backend
+    console.log('⏱️ Calculando tiempo estimado de entrega con datos reales...');
+    const deliveryCalculator = DeliveryTimeCalculator.getInstance();
+    const orderItems = cartItems.map(item => ({
+      product: item,
+      quantity: cart.find(c => String(c.idArticuloManufacturado) === String(item.idArticuloManufacturado))?.cantidad || 1
+    }));
+    
+    // Intentar usar pronóstico del backend primero
+    let deliveryEstimate;
+    try {
+      deliveryEstimate = await deliveryCalculator.getBackendForecast(
+        orderItems,
+        informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'delivery' : 'pickup'
+      );
+      console.log('✅ Usando pronóstico del backend');
+    } catch (error) {
+      console.warn('⚠️ Error con pronóstico del backend, usando cálculo local:', error);
+      deliveryEstimate = await deliveryCalculator.calculateDeliveryTime(
+        orderItems,
+        informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'delivery' : 'pickup'
+      );
+    }
+    
+    console.log('✅ Tiempo estimado calculado:', {
+      minutos: deliveryEstimate.estimatedMinutes,
+      hora_estimada: deliveryEstimate.estimatedTime,
+      complejidad: deliveryEstimate.complexity,
+      factores: deliveryEstimate.factors.length
+    });
 
     if (informacionPedido.tipoEnvio === CartConstants.DELIVERY && !informacionPedido.idDomicilioEntrega) {
       notify('Por favor, selecciona un domicilio de entrega.', 'warning');
-      setMostrarFormulario(true); // O la lógica que tengas para mostrar el selector de domicilio
+      setMostrarFormulario(true);
       return;
     }
 
     setIsSubmittingOrder(true);
 
-    const pedidoDto: AltaPedidoDto = {
-      clienteData: {
-        nombre: user.given_name || user.name || 'Cliente',
-        apellido: user.family_name || '',
-        telefono: '', // Podrías pedirlo en el formulario
-        email: user.email,
-        auth0Id: user.sub,
+    // Estructura correcta según el backend AltaPedidoDto
+    const pedidoDto = {
+      auth0Id: user?.sub || '',
+      tipoEnvio: informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'DELIVERY' : 'TAKE_AWAY',
+      idDomicilioEntrega: informacionPedido.tipoEnvio === CartConstants.DELIVERY ? informacionPedido.idDomicilioEntrega : null,
+      tiempoEstimadoFinalizacion: deliveryEstimate.estimatedMinutes,
+      factura: {
+        formaPago: 'EFECTIVO'
       },
-      domicilioData: informacionPedido.tipoEnvio === CartConstants.DELIVERY && informacionPedido.idDomicilioEntrega
-        ? {
-            // Necesitarías obtener los datos del domicilio seleccionado
-            calle: '',
-            numero: 0,
-            codigoPostal: '',
-            localidad: '',
-          }
-        : {
-            calle: 'Retiro en local',
-            numero: 0,
-            codigoPostal: '',
-            localidad: '',
-          },
-      pedidoData: {
-        tipoEnvio: informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'DELIVERY' : 'RETIRO_EN_LOCAL',
-        formaPago: 'EFECTIVO',
-        detalles: cart.map(item => ({
-          cantidad: item.cantidad,
-          articuloManufacturadoId: String(item.idArticuloManufacturado),
-          subTotal: (item.producto?.precioVenta || 0) * item.cantidad,
-        })),
-      },
+      productos: cart.map(item => ({
+        idArticuloManufacturado: String(item.idArticuloManufacturado),
+        cantidad: item.cantidad
+      }))
     };
 
-    console.log('Enviando Pedido DTO al backend:', pedidoDto); // <--- NUEVO CONSOLE.LOG
+    console.log('Enviando Pedido DTO al backend:', JSON.stringify(pedidoDto, null, 2));
+    console.log('Cart antes de enviar:', JSON.stringify(cart, null, 2));
+    console.log('CartItems antes de enviar:', JSON.stringify(cartItems, null, 2));
 
     try {
       const nuevoPedidoResponse = await PedidoService.createPedidoCompleto(pedidoDto); 
-      notify('Pedido creado exitosamente!', 'success');
+      
+      // Notificación de éxito con información detallada
+      notify('¡Pedido creado exitosamente!', 'success', 6000);
+      notify(`Tiempo estimado: ${deliveryEstimate.estimatedTime} (${deliveryEstimate.estimatedMinutes} min)`, 'info', 8000);
+      
+      // Mostrar factores de tiempo si están disponibles
+      if (deliveryEstimate.factors.length > 0) {
+        const timeFactors = deliveryEstimate.factors
+          .map(f => `${f.name}: ${f.impact > 0 ? '+' : ''}${Math.round(f.impact)} min`)
+          .join(' | ');
+        console.log('📊 Factores de tiempo aplicados:', timeFactors);
+      }
+      
       resetCart(); // Limpiar carrito
-      // Guardar el ID del pedido o la información necesaria para la siguiente vista
+      
+      // Guardar información del pedido para la siguiente vista
       if (nuevoPedidoResponse && nuevoPedidoResponse.id) { 
-            localStorage.setItem('ultimoPedidoId', nuevoPedidoResponse.id);
-        }
-      navigate('/TuPedido'); // O a donde quieras redirigir después de un pedido exitoso
+        localStorage.setItem('ultimoPedidoId', nuevoPedidoResponse.id);
+        localStorage.setItem('ultimoPedidoTiempo', JSON.stringify({
+          minutos: deliveryEstimate.estimatedMinutes,
+          hora: deliveryEstimate.estimatedTime,
+          fecha: deliveryEstimate.estimatedDateTime.toISOString(),
+          complejidad: deliveryEstimate.complexity
+        }));
+      }
+      
+      navigate('/TuPedido');
     } catch (error) {
-      console.error('Error al crear el pedido:', error);
+      console.error('❌ Error al crear el pedido:', error);
       notify('Hubo un error al procesar tu pedido. Por favor, inténtalo de nuevo.', 'error');
     }
 
     setIsSubmittingOrder(false);
   };
+
+  // Obtener información de la cola de pedidos
+  const loadQueueInfo = async () => {
+    try {
+      const queueService = QueueService.getInstance();
+      const dashboardStats = await queueService.getDashboardStats();
+      setQueueInfo(dashboardStats);
+    } catch (error) {
+      console.error('Error cargando información de cola:', error);
+    }
+  };
+
+  // Cargar información de cola cuando el usuario está en el carrito
+  useEffect(() => {
+    if (cart.length > 0) {
+      loadQueueInfo();
+      // Actualizar cada 30 segundos
+      const interval = setInterval(loadQueueInfo, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [cart.length]);
 
   const handleMercadoPago = async () => {
     if (!isAuthenticated) {
@@ -463,6 +589,76 @@ export const CarritoView = () => {
             Revisa tus productos y prepárate para una experiencia de otro nivel.
           </p>
         </header>
+
+        {/* Información de Cola en Tiempo Real */}
+        {queueInfo && cart.length > 0 && (
+          <div className="mb-8 bg-dark-surface rounded-xl shadow-card-dark p-6 border border-accent-cyan/20">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-display text-accent-cyan flex items-center">
+                <FontAwesomeIcon icon={faSpinner} className="mr-2 animate-spin" />
+                Estado de la Cocina
+              </h3>
+              <button
+                onClick={() => setShowQueueInfo(!showQueueInfo)}
+                className="text-accent-magenta hover:text-accent-magenta-hover transition-colors"
+              >
+                {showQueueInfo ? 'Ocultar' : 'Ver detalles'}
+              </button>
+            </div>
+            
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+              <div className="text-center">
+                <div className="text-2xl font-bold text-accent-cyan">{queueInfo.activeOrders}</div>
+                <div className="text-sm text-text-dark-secondary">Pedidos Activos</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-accent-magenta">{queueInfo.averageTime} min</div>
+                <div className="text-sm text-text-dark-secondary">Tiempo Promedio</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-accent-yellow">{queueInfo.kitchenUtilization}%</div>
+                <div className="text-sm text-text-dark-secondary">Capacidad Cocina</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-accent-green">{queueInfo.estimatedWait} min</div>
+                <div className="text-sm text-text-dark-secondary">Espera Estimada</div>
+              </div>
+            </div>
+
+            {queueInfo.isPeakTime && (
+              <div className="bg-accent-yellow/10 border border-accent-yellow/30 rounded-lg p-3 mb-4">
+                <div className="flex items-center text-accent-yellow">
+                  <FontAwesomeIcon icon={faSpinner} className="mr-2" />
+                  <span className="font-semibold">⚡ Horario Pico Detectado</span>
+                </div>
+                <p className="text-sm text-text-dark-secondary mt-1">
+                  Tiempos de preparación pueden ser mayores debido a la alta demanda.
+                </p>
+              </div>
+            )}
+
+            {showQueueInfo && (
+              <div className="border-t border-gray-600 pt-4">
+                <h4 className="text-lg font-semibold text-text-dark-primary mb-3">Información Detallada</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-text-dark-secondary">Eficiencia actual:</span>
+                    <span className="ml-2 text-accent-cyan">{Math.round((1 - (queueInfo.kitchenUtilization / 100)) * 100)}%</span>
+                  </div>
+                  <div>
+                    <span className="text-text-dark-secondary">Estado:</span>
+                    <span className={`ml-2 ${queueInfo.kitchenUtilization > 80 ? 'text-accent-yellow' : 'text-accent-green'}`}>
+                      {queueInfo.kitchenUtilization > 80 ? 'Muy ocupado' : 'Normal'}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-3 text-xs text-text-dark-secondary">
+                  ✨ Los tiempos son calculados en tiempo real considerando la cola actual, capacidad de cocina y horarios pico.
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {cart.length === 0 ? (
           <div className="bg-dark-surface rounded-xl shadow-card-dark p-12 text-center flex flex-col items-center">

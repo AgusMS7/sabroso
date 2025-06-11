@@ -58,8 +58,7 @@ export interface PedidoDto {
   // empleado?: EmpleadoDto;
   facturaId?: string;
   // factura?: FacturaDto; 
-  detallesPedido?: DetallePedidoDto[];
-  detalles?: DetallePedidoDto[]; // Propiedad alternativa para el endpoint completo
+  detalles?: DetallePedidoDto[]; // Detalles del pedido
   createdAt: string; // ISO Date string
   updatedAt: string; // ISO Date string
   deletedAt?: string; // ISO Date string (para soft delete)

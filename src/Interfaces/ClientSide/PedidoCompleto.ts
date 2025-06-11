@@ -19,7 +19,6 @@ export interface PedidoCompleto extends Base {
   formaPago: string | null;
   domicilioEntrega?: Domicilio;
   cliente: Cliente;
-  // Detalles del pedido incluidos en la misma respuesta - pueden venir como 'detalles' o 'detallesPedido'
-  detallesPedido?: DetallePedidoComplete[];
+  // Detalles del pedido incluidos en la misma respuesta
   detalles?: DetallePedidoComplete[];
 }

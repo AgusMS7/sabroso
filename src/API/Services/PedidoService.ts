@@ -14,8 +14,20 @@ import {
 } from '../Types/pedido.types';
 import { notify } from '../../components/Toast/ToastAlert';
 
-class PedidoService {
+export class PedidoService {
+  private static instance: PedidoService;
   private endpoint = 'pedidos';
+
+  private constructor() {
+    // Constructor privado para patrón singleton
+  }
+
+  public static getInstance(): PedidoService {
+    if (!PedidoService.instance) {
+      PedidoService.instance = new PedidoService();
+    }
+    return PedidoService.instance;
+  }
 
   /**
    * Crear un nuevo pedido
@@ -60,11 +72,24 @@ class PedidoService {
    */
   async getPedidos(filters?: GetPedidosQueryDto, token?: string): Promise<PedidoDto[]> {
     try {
-      return await apiService.get<PedidoDto[]>(
+      const response = await apiService.get<any>(
         this.endpoint,
         filters,
         { token }
       );
+      
+      // El API devuelve { data: [...], meta: {...} }, extraer el array de datos
+      if (response && response.data && Array.isArray(response.data)) {
+        return response.data;
+      }
+      
+      // Fallback: si la respuesta es directamente un array
+      if (Array.isArray(response)) {
+        return response;
+      }
+      
+      // Si no hay datos válidos, devolver array vacío
+      return [];
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener pedidos';
       notify(message, 'error');
@@ -179,9 +204,10 @@ class PedidoService {
     token?: string
   ): Promise<PedidoDto> {
     try {
+      // El endpoint correcto es PUT /pedidos/{id}/estado/{estado}
       const response = await apiService.put<PedidoDto>(
-        `${this.endpoint}/${id}/estado`,
-        { estado: nuevoEstado },
+        `${this.endpoint}/${id}/estado/${nuevoEstado}`,
+        undefined, // No se envía body
         { token }
       );
       notify(`Estado del pedido cambiado a ${nuevoEstado}`, 'success');
@@ -279,7 +305,12 @@ class PedidoService {
     try {
       const pendientesEntrega = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_ENTREGA, token);
       const enCamino = await this.getPedidosByEstado(EstadoPedido.EN_CAMINO, token);
-      return [...pendientesEntrega, ...enCamino];
+      
+      // Validar que todas las respuestas son arrays
+      const pendientesEntregaArray = Array.isArray(pendientesEntrega) ? pendientesEntrega : [];
+      const enCaminoArray = Array.isArray(enCamino) ? enCamino : [];
+      
+      return [...pendientesEntregaArray, ...enCaminoArray];
     } catch (error) {
       notify('Error al obtener pedidos para delivery', 'error');
       throw error;
@@ -294,7 +325,13 @@ class PedidoService {
       const pagados = await this.getPedidosByEstado(EstadoPedido.PAGADO, token);
       const pendientesPago = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_PAGO, token);
       const pendientesEntrega = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_ENTREGA, token);
-      return [...pendientesPago, ...pagados, ...pendientesEntrega];
+      
+      // Validar que todas las respuestas son arrays
+      const pagadosArray = Array.isArray(pagados) ? pagados : [];
+      const pendientesPagoArray = Array.isArray(pendientesPago) ? pendientesPago : [];
+      const pendientesEntregaArray = Array.isArray(pendientesEntrega) ? pendientesEntrega : [];
+      
+      return [...pendientesPagoArray, ...pagadosArray, ...pendientesEntregaArray];
     } catch (error) {
       notify('Error al obtener pedidos para cajero', 'error');
       throw error;
@@ -302,14 +339,17 @@ class PedidoService {
   }
 
   /**
-   * Obtener pedidos para cocinero
+   * Obtener pedidos para cocinero (solo los que están en PREPARACION)
    */
   async getPedidosCocinero(token?: string): Promise<PedidoDto[]> {
     try {
-      const pagados = await this.getPedidosByEstado(EstadoPedido.PAGADO, token);
-      const enCocina = await this.getPedidosByEstado(EstadoPedido.EN_COCINA, token);
-      const listos = await this.getPedidosByEstado(EstadoPedido.LISTO, token);
-      return [...pagados, ...enCocina, ...listos];
+      // Solo traer pedidos que están en PREPARACION
+      const enPreparacion = await this.getPedidosByEstado(EstadoPedido.PREPARACION, token);
+      
+      // Validar que la respuesta es un array
+      const enPreparacionArray = Array.isArray(enPreparacion) ? enPreparacion : [];
+      
+      return enPreparacionArray;
     } catch (error) {
       notify('Error al obtener pedidos para cocinero', 'error');
       throw error;
@@ -317,10 +357,10 @@ class PedidoService {
   }
 
   /**
-   * Marcar pedido como listo
+   * Marcar pedido como completado
    */
   async marcarComoListo(id: string, token?: string): Promise<PedidoDto> {
-    return await this.cambiarEstadoPedido(id, EstadoPedido.LISTO, token);
+    return await this.cambiarEstadoPedido(id, EstadoPedido.COMPLETADO, token);
   }
 
   /**
@@ -331,10 +371,10 @@ class PedidoService {
   }
 
   /**
-   * Marcar pedido como entregado
+   * Marcar pedido como completado (alias)
    */
   async marcarEntregado(id: string, token?: string): Promise<PedidoDto> {
-    return await this.cambiarEstadoPedido(id, EstadoPedido.ENTREGADO, token);
+    return await this.cambiarEstadoPedido(id, EstadoPedido.COMPLETADO, token);
   }
 
   /**
@@ -345,6 +385,6 @@ class PedidoService {
   }
 }
 
-// Exportar instancia singleton
-export const pedidoService = new PedidoService();
+// Mantener compatibilidad con código existente
+export const pedidoService = PedidoService.getInstance();
 export default pedidoService;

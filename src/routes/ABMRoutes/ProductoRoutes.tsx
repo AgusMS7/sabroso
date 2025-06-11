@@ -2,6 +2,7 @@ import { ABMProductos } from '../../components/ABM/Tables/ABMProductos';
 import { ProductoAddOrUpdate } from '../../components/ABM/AddOrUpdate/ProductoAddOrUpdate';
 import { ProductoDetail } from '../../components/ABM/Details/ProductoDetail';
 import { RankingView } from '../../views/EmployeeViews/RankingView';
+import { ProductionCalculatorView } from '../../views/adminViews/ProductionCalculatorView';
 
 export const ProductoRoutes = [
   {
@@ -26,5 +27,20 @@ export const RankingRoutes = [
   {
     path: 'employee/Ranking/Productos',
     element: <RankingView />,
+  },
+];
+
+export const ProductionRoutes = [
+  {
+    path: 'employee/Production/Calculator',
+    element: <ProductionCalculatorView />,
+  },
+  {
+    path: 'admin/Production/Calculator',
+    element: <ProductionCalculatorView />,
+  },
+  {
+    path: 'ProductionCalculator',
+    element: <ProductionCalculatorView />,
   },
 ];

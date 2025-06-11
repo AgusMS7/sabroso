@@ -12,7 +12,7 @@ export enum FormaPago {
 
 export enum TipoEnvio {
   DELIVERY = 'DELIVERY',
-  RETIRO_EN_LOCAL = 'RETIRO_EN_LOCAL'
+  TAKE_AWAY = 'TAKE_AWAY'
 }
 
 export interface CreatePedidoDto {
@@ -34,7 +34,7 @@ export interface PedidoDto {
   id: string;
   fechaPedido: Date;
   estado: EstadoPedido;
-  tipoEnvio: 'DELIVERY' | 'RETIRO_EN_LOCAL';
+  tipoEnvio: 'DELIVERY' | 'TAKE_AWAY';
   formaPago: 'EFECTIVO' | 'TARJETA' | 'MERCADO_PAGO';
   total: number;
   tiempoEstimado: number;
@@ -74,23 +74,21 @@ export interface AltaPedidoDto {
     pisoDpto?: number;
   };
   pedidoData: {
-    tipoEnvio: 'DELIVERY' | 'RETIRO_EN_LOCAL';
+    tipoEnvio: 'DELIVERY' | 'TAKE_AWAY';
     formaPago: 'EFECTIVO' | 'TARJETA' | 'MERCADO_PAGO';
     detalles: CreateDetallePedidoDto[];
   };
 }
 
 export enum EstadoPedido {
-  PENDIENTE = 'PENDIENTE',
   PENDIENTE_PAGO = 'PENDIENTE_PAGO', 
   PAGADO = 'PAGADO',
-  EN_COCINA = 'EN_COCINA',
-  LISTO = 'LISTO',
+  PREPARACION = 'PREPARACION',
   PENDIENTE_ENTREGA = 'PENDIENTE_ENTREGA',
   EN_CAMINO = 'EN_CAMINO',
-  ENTREGADO = 'ENTREGADO',
   CANCELADO = 'CANCELADO',
-  NOTA_CREDITO = 'NOTA_CREDITO'
+  NOTA_CREDITO = 'NOTA_CREDITO',
+  COMPLETADO = 'COMPLETADO'
 }
 
 export interface GetPedidosQueryDto {
@@ -100,7 +98,7 @@ export interface GetPedidosQueryDto {
   fechaDesde?: string;
   fechaHasta?: string;
   [key: string]: string | number | boolean | undefined; // Índice de firma para compatibilidad con QueryParams
-  tipoEnvio?: 'DELIVERY' | 'RETIRO_EN_LOCAL';
+  tipoEnvio?: 'DELIVERY' | 'TAKE_AWAY';
   formaPago?: 'EFECTIVO' | 'TARJETA' | 'MERCADO_PAGO';
 }
 
@@ -109,7 +107,54 @@ export interface UpdateEstadoPedidoDto {
 }
 
 export interface UpdatePedidoDto {
-  tipoEnvio?: 'DELIVERY' | 'RETIRO_EN_LOCAL';
+  tipoEnvio?: 'DELIVERY' | 'TAKE_AWAY';
   formaPago?: 'EFECTIVO' | 'TARJETA' | 'MERCADO_PAGO';
   tiempoEstimado?: number;
+}
+
+// Interfaces para el sistema de cajero
+export interface PedidoCompleto {
+  id: string;
+  fechaPedido: string;
+  estado: string;
+  tipoEnvio: 'DELIVERY' | 'TAKE_AWAY';
+  formaPago: string;
+  total: number | string;
+  tiempoEstimadoFinalizacion?: number;
+  horaEstimadaFinalizacion: string;
+  cliente: {
+    id: string;
+    nombre: string;
+    apellido: string;
+    email: string;
+    telefono: string;
+  };
+  domicilioEntrega?: {
+    id: string;
+    calle: string;
+    numero: number;
+    localidad: string;
+    codigoPostal: string;
+    pisoDpto?: number;
+    numeroDpto?: number;
+  };
+  factura?: {
+    id: string;
+    formaPago: string;
+    total: number;
+    fechaFacturacion: string;
+  };
+  detalles: {
+    id: string;
+    cantidad: number;
+    subtotal: number | string;
+    subtotalCosto: number | string;
+    articuloManufacturado?: {
+      id: string;
+      denominacion: string;
+      descripcion?: string;
+      precioVenta: number | string;
+      urlImagen?: string;
+    };
+  }[];
 }

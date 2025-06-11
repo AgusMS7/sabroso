@@ -46,7 +46,7 @@ export const DetallePedidoView = () => {
       const pedidoAdaptado: PedidoCompleto = {
         ...pedidoData,
         fechaAlta: pedidoData.fechaPedido || pedidoData.fechaAlta,
-        detallesPedido: pedidoData.detalles || pedidoData.detallesPedido || [],
+        detalles: pedidoData.detalles || [],
         // Asegurar consistencia en tipos de datos para evitar problemas de renderizado
         total: typeof pedidoData.total === 'string' ? parseFloat(pedidoData.total) : (typeof pedidoData.total === 'number' ? pedidoData.total : undefined),
         totalCosto: typeof pedidoData.totalCosto === 'string' ? parseFloat(pedidoData.totalCosto) : (typeof pedidoData.totalCosto === 'number' ? pedidoData.totalCosto : undefined),
@@ -129,8 +129,8 @@ export const DetallePedidoView = () => {
       setPedidoCompleto(pedidoAdaptado);
       
       // Solo si hay detalles, cargamos la información de ingredientes
-      if (pedidoAdaptado.detallesPedido && pedidoAdaptado.detallesPedido.length > 0) {
-        await getArticulosInsumos(pedidoAdaptado.detallesPedido);
+      if (pedidoAdaptado.detalles && pedidoAdaptado.detalles.length > 0) {
+        await getArticulosInsumos(pedidoAdaptado.detalles);
         notify('Pedido cargado correctamente', 'success');
       } else {
         console.warn('No se encontraron detalles para este pedido');
@@ -148,7 +148,7 @@ export const DetallePedidoView = () => {
     }
   };
 
-  const getArticulosInsumos = async (detalles: NonNullable<PedidoCompleto['detallesPedido']>) => {
+  const getArticulosInsumos = async (detalles: NonNullable<PedidoCompleto['detalles']>) => {
     try {
       if (!detalles || detalles.length === 0) {
         console.warn('No hay detalles de pedido para cargar ingredientes');
@@ -258,10 +258,10 @@ export const DetallePedidoView = () => {
         Object.keys(pedidoCompleto).map(key => `${key}: ${typeof pedidoCompleto[key as keyof PedidoCompleto]}`));
       
       // Si tenemos detalles pero no ingredientes, intentar cargarlos
-      if (pedidoCompleto.detallesPedido?.length && 
+      if (pedidoCompleto.detalles?.length && 
           (!detallesProducto || detallesProducto.length === 0)) {
         console.log('Se detectaron detalles sin ingredientes cargados, intentando cargar...');
-        getArticulosInsumos(pedidoCompleto.detallesPedido);
+        getArticulosInsumos(pedidoCompleto.detalles);
       }
     }
   }, [pedidoCompleto]);
@@ -303,7 +303,7 @@ export const DetallePedidoView = () => {
     total, 
     cliente, 
     domicilioEntrega, 
-    detallesPedido 
+    detalles: detallesPedido 
   } = pedidoCompleto;
 
   const statusInfo = getStatusStyle(estado);

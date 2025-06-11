@@ -14,7 +14,11 @@ import {
   faUtensils,
   faBuilding,
   faChevronRight,
-  faTags
+  faTags,
+  faIndustry,
+  faCalculator,
+  faCashRegister,
+  faFireAlt
 } from '@fortawesome/free-solid-svg-icons';
 
 // Mapeo de nombres de ruta a iconos y rutas específicas
@@ -148,6 +152,87 @@ export const DashboardABMSection: React.FC = () => {
                 </Link>
               );
             })}
+          </div>
+        </div>
+
+        {/* Sección Herramientas de Producción */}
+        <div className="mb-8">
+          <h3 className="text-xl font-semibold text-text-dark-primary mb-6 px-3 border-l-4 border-accent-magenta flex items-center">
+            <FontAwesomeIcon icon={faIndustry} className="mr-3 text-accent-magenta" />
+            Herramientas de Producción
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <Link
+              to="/ProductionCalculator"
+              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+            >
+              <div className="flex items-center space-x-4">
+                <FontAwesomeIcon 
+                  icon={faCalculator}
+                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                />
+                <div>
+                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                    Calculadora de Producción
+                  </span>
+                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                    Analiza capacidad basada en stock de insumos
+                  </span>
+                </div>
+              </div>
+              <FontAwesomeIcon 
+                icon={faChevronRight}
+                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+              />
+            </Link>
+            
+            <Link
+              to="/cajero"
+              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+            >
+              <div className="flex items-center space-x-4">
+                <FontAwesomeIcon 
+                  icon={faCashRegister}
+                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                />
+                <div>
+                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                    Vista Cajero
+                  </span>
+                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                    Confirma pedidos y descuenta stock automáticamente
+                  </span>
+                </div>
+              </div>
+              <FontAwesomeIcon 
+                icon={faChevronRight}
+                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+              />
+            </Link>
+
+            <Link
+              to="/cocinero"
+              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+            >
+              <div className="flex items-center space-x-4">
+                <FontAwesomeIcon 
+                  icon={faFireAlt}
+                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                />
+                <div>
+                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                    Vista Cocinero
+                  </span>
+                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                    Gestiona preparación de pedidos en cocina
+                  </span>
+                </div>
+              </div>
+              <FontAwesomeIcon 
+                icon={faChevronRight}
+                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+              />
+            </Link>
           </div>
         </div>
       </div>

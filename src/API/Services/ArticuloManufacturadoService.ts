@@ -6,8 +6,20 @@ import { apiService } from './ApiService';
 import { notify } from '../../components/Toast/ToastAlert';
 import { ArticuloManufacturadoDto, CreateArticuloManufacturadoDto } from '../Types/articulo.types';
 
-class ArticuloManufacturadoService {
+export class ArticuloManufacturadoService {
+  private static instance: ArticuloManufacturadoService;
   private endpoint = 'articulos-manufacturados';
+
+  private constructor() {
+    // Constructor privado para patrón singleton
+  }
+
+  public static getInstance(): ArticuloManufacturadoService {
+    if (!ArticuloManufacturadoService.instance) {
+      ArticuloManufacturadoService.instance = new ArticuloManufacturadoService();
+    }
+    return ArticuloManufacturadoService.instance;
+  }
 
   /**
    * Obtener todos los artículos manufacturados con parámetros opcionales
@@ -101,8 +113,35 @@ class ArticuloManufacturadoService {
       throw error;
     }
   }
+
+  /**
+   * Obtener múltiples artículos por sus IDs (para carrito)
+   */
+  async getArticulosCarrito(ids: (string | number)[], token?: string): Promise<ArticuloManufacturadoDto[]> {
+    try {
+      const idsString = ids.map(id => String(id));
+      const productos: ArticuloManufacturadoDto[] = [];
+      
+      // Obtener cada producto por ID individualmente
+      for (const id of idsString) {
+        try {
+          const producto = await this.getArticuloById(id, token);
+          productos.push(producto);
+        } catch (error) {
+          console.warn(`No se pudo obtener el producto con ID ${id}:`, error);
+          // Continuar con los demás productos
+        }
+      }
+      
+      return productos;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener productos del carrito';
+      console.error('Error en getArticulosCarrito:', message);
+      throw error;
+    }
+  }
 }
 
-// Exportar instancia singleton
-export const articuloManufacturadoService = new ArticuloManufacturadoService();
+// Mantener compatibilidad con código existente
+export const articuloManufacturadoService = ArticuloManufacturadoService.getInstance();
 export default articuloManufacturadoService;
