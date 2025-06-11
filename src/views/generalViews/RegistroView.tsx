@@ -329,10 +329,10 @@ const RegistroView: React.FC = () => {
               name="nombre"
               value={formData.nombre || ''}
               onChange={handleChange}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all ${
+              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800 ${
                 formErrors.nombre 
                   ? 'border-red-500 bg-red-50' 
-                  : 'border-gray-300 focus:border-amber-500'
+                  : 'border-gray-500 bg-gray-50 focus:border-amber-500'
               }`}
               placeholder="Tu nombre"
             />
@@ -346,10 +346,10 @@ const RegistroView: React.FC = () => {
               name="apellido"
               value={formData.apellido || ''}
               onChange={handleChange}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all ${
+              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800 ${
                 formErrors.apellido 
                   ? 'border-red-500 bg-red-50' 
-                  : 'border-gray-300 focus:border-amber-500'
+                  : 'border-gray-500 bg-gray-50 focus:border-amber-500'
               }`}
               placeholder="Tu apellido"
             />
@@ -363,10 +363,10 @@ const RegistroView: React.FC = () => {
               name="telefono"
               value={formData.telefono || ''}
               onChange={handleChange}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all ${
+              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800 ${
                 formErrors.telefono 
                   ? 'border-red-500 bg-red-50' 
-                  : 'border-gray-300 focus:border-amber-500'
+                  : 'border-gray-500 bg-gray-50 focus:border-amber-500'
               }`}
               placeholder="Tu teléfono"
             />
@@ -380,10 +380,10 @@ const RegistroView: React.FC = () => {
               name="email"
               value={formData.email || ''}
               onChange={handleChange}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all ${
+              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800 ${
                 formErrors.email 
                   ? 'border-red-500 bg-red-50' 
-                  : 'border-gray-300 focus:border-amber-500'
+                  : 'border-gray-500 bg-gray-50 focus:border-amber-500'
               }`}
               placeholder="tu@email.com"
               disabled={!!user?.email}
@@ -420,10 +420,10 @@ const RegistroView: React.FC = () => {
               name="calle"
               value={formData.calle || ''}
               onChange={handleChange}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all ${
+              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800 ${
                 formErrors.calle 
                   ? 'border-red-500 bg-red-50' 
-                  : 'border-gray-300 focus:border-amber-500'
+                  : 'border-gray-500 bg-gray-50 focus:border-amber-500'
               }`}
               placeholder="Nombre de la calle"
             />
@@ -437,10 +437,10 @@ const RegistroView: React.FC = () => {
               name="numero"
               value={formData.numero || ''}
               onChange={handleChange}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all ${
+              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800 ${
                 formErrors.numero 
                   ? 'border-red-500 bg-red-50' 
-                  : 'border-gray-300 focus:border-amber-500'
+                  : 'border-gray-500 bg-gray-50 focus:border-amber-500'
               }`}
               placeholder="123"
             />
@@ -455,10 +455,10 @@ const RegistroView: React.FC = () => {
               value={formData.codigoPostal || ''}
               onChange={handleChange}
               maxLength={4}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all ${
+              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800 ${
                 formErrors.codigoPostal 
                   ? 'border-red-500 bg-red-50' 
-                  : 'border-gray-300 focus:border-amber-500'
+                  : 'border-gray-500 bg-gray-50 focus:border-amber-500'
               }`}
               placeholder="1234"
             />
@@ -472,10 +472,10 @@ const RegistroView: React.FC = () => {
               name="localidad"
               value={formData.localidad || ''}
               onChange={handleChange}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all ${
+              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800 ${
                 formErrors.localidad 
                   ? 'border-red-500 bg-red-50' 
-                  : 'border-gray-300 focus:border-amber-500'
+                  : 'border-gray-500 bg-gray-50 focus:border-amber-500'
               }`}
               placeholder="Tu localidad"
             />
@@ -491,7 +491,7 @@ const RegistroView: React.FC = () => {
               name="numeroDpto"
               value={formData.numeroDpto === undefined ? '' : formData.numeroDpto}
               onChange={handleChange}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all"
+              className="w-full p-3 border border-gray-500 bg-gray-50 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800"
               placeholder="42"
             />
           </div>
@@ -505,7 +505,7 @@ const RegistroView: React.FC = () => {
               name="pisoDpto"
               value={formData.pisoDpto === undefined ? '' : formData.pisoDpto}
               onChange={handleChange}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all"
+              className="w-full p-3 border border-gray-500 bg-gray-50 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all text-gray-800"
               placeholder="4"
             />
           </div>

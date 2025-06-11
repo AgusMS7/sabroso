@@ -25,7 +25,7 @@ export const Footer = () => {
       <div className="container mx-auto px-6 pb-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
           {/* Información de la marca */}
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-5 mr-10">
             <Link to="/" className="inline-block transition-transform duration-300 hover:scale-105 group" aria-label="Ir al inicio">
               <div className="flex items-center space-x-3">
                 <div className="w-12 h-12 flex items-center justify-center border-2 border-accent-cyan rounded-full group-hover:border-accent-magenta transition-colors duration-300 flex-shrink-0">
@@ -70,10 +70,6 @@ export const Footer = () => {
               <li><Link to="/TuPedido" className="group text-text-dark-secondary hover:text-accent-cyan transition-colors flex items-center gap-2.5">
                 <span className="w-1.5 h-1.5 bg-text-dark-secondary/70 rounded-full group-hover:bg-accent-cyan group-hover:w-2.5 transition-all duration-200"></span>
                 Tu Pedido
-              </Link></li>
-              <li><Link to="/Preguntas" className="group text-text-dark-secondary hover:text-accent-cyan transition-colors flex items-center gap-2.5">
-                <span className="w-1.5 h-1.5 bg-text-dark-secondary/70 rounded-full group-hover:bg-accent-cyan group-hover:w-2.5 transition-all duration-200"></span>
-                Preguntas Frecuentes
               </Link></li>
             </ul>
           </div>
@@ -141,9 +137,6 @@ export const Footer = () => {
                 </span>
                 <span>Alimentos Frescos</span>
               </li>
-              <li className="mt-4">
-                <img src="/mediosPago.png" alt="Medios de Pago" className="h-10 transition-opacity filter brightness-0 invert hover:opacity-80" />
-              </li>
             </ul>
           </div>
         </div>
@@ -153,16 +146,8 @@ export const Footer = () => {
       <div className="border-t border-border-dark-subtle bg-dark-primary">
         <div className="container mx-auto flex flex-col md:flex-row items-center justify-between py-5 px-6">
           <p className="text-sm text-text-dark-secondary flex items-center gap-1.5 font-body">
-            &copy; {currentYear} Sabroso. Hecho con <FontAwesomeIcon icon={faHeart} className="text-accent-magenta text-xs" /> por Leo.
+            &copy; {currentYear} Sabroso. Hecho por Juliano, Leandro y Agustin.
           </p>
-          <div className="flex items-center gap-6 mt-4 md:mt-0 font-body">
-            <a href="#" className="text-sm text-text-dark-secondary hover:text-accent-cyan transition-colors">
-              Términos y Condiciones
-            </a>
-            <a href="#" className="text-sm text-text-dark-secondary hover:text-accent-cyan transition-colors">
-              Política de Privacidad
-            </a>
-          </div>
         </div>
       </div>
     </footer>

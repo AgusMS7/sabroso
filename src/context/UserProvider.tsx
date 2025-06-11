@@ -168,7 +168,6 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
             return resultado;
           } catch (err) {
             console.error('Error al procesar token o verificar usuario:', err);
-            setError('Error al procesar tu información de usuario.');
             // Aún con error, intentemos seguir con rol por defecto
             setUserRole('cliente');
             return null;
