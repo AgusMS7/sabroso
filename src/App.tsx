@@ -59,7 +59,6 @@ function App() {
                 </Routes>
               </main>
             </div>
-            <FloatingCart />
             <Footer />
           </div>
         </CartProvider>

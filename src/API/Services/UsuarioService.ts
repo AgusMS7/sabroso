@@ -24,7 +24,6 @@ class UsuarioService {
         userData,
         { token }
       );
-      notify('Usuario creado exitosamente', 'success');
       return response;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al crear usuario';
