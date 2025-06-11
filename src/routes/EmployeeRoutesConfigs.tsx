@@ -14,6 +14,7 @@ import { SucursalABMRoutes } from './ABMRoutes/SucursalRoutes'; // Importar las 
 import { PromocionABMRoutes } from './ABMRoutes/PromocionRoutes'; // Importar las nuevas rutas de Promocion
 import { CajeroRoutes } from './ABMRoutes/CajeroRoutes'; // Importar las rutas de Cajero
 import { CocineroRoutes } from './ABMRoutes/CocineroRoutes'; // Importar las rutas de Cocinero
+import { DeliveryRoutes } from './ABMRoutes/DeliveryRoutes'; // Importar las rutas de Delivery
 import { employeeRoles } from '../Utils/Constants/UserRoles';
 
 // Combinamos todas las rutas disponibles para cualquier tipo de empleado
@@ -32,6 +33,7 @@ const AllEmployeeDinamicRoutes = [
   ...PromocionABMRoutes, // Añadir las rutas de Promocion aquí
   ...CajeroRoutes, // Añadir las rutas de Cajero aquí
   ...CocineroRoutes, // Añadir las rutas de Cocinero aquí
+  ...DeliveryRoutes, // Añadir las rutas de Delivery aquí
   ...RankingRoutes,
   ...ProductionRoutes, // Nuevas rutas de calculadora de producción
 ];

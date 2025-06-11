@@ -18,7 +18,9 @@ import {
   faIndustry,
   faCalculator,
   faCashRegister,
-  faFireAlt
+  faFireAlt,
+  faMotorcycle,
+  faStore
 } from '@fortawesome/free-solid-svg-icons';
 
 // Mapeo de nombres de ruta a iconos y rutas específicas
@@ -225,6 +227,54 @@ export const DashboardABMSection: React.FC = () => {
                   </span>
                   <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
                     Gestiona preparación de pedidos en cocina
+                  </span>
+                </div>
+              </div>
+              <FontAwesomeIcon 
+                icon={faChevronRight}
+                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+              />
+            </Link>
+
+            <Link
+              to="/employee/cajero-extendido"
+              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+            >
+              <div className="flex items-center space-x-4">
+                <FontAwesomeIcon 
+                  icon={faStore}
+                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                />
+                <div>
+                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                    Cajero Extendido
+                  </span>
+                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                    Gestiona entregas y asigna deliveries
+                  </span>
+                </div>
+              </div>
+              <FontAwesomeIcon 
+                icon={faChevronRight}
+                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+              />
+            </Link>
+
+            <Link
+              to="/employee/delivery"
+              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+            >
+              <div className="flex items-center space-x-4">
+                <FontAwesomeIcon 
+                  icon={faMotorcycle}
+                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                />
+                <div>
+                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                    Panel Delivery
+                  </span>
+                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                    Vista para repartidores y entregas
                   </span>
                 </div>
               </div>

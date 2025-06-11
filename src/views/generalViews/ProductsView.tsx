@@ -1,16 +1,40 @@
 import { useEffect, useState, useMemo } from 'react';
 import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturado';
 import { ProductCard } from '../../components/ProductCard/ProductCard';
-import axios, { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSearch } from '@fortawesome/free-solid-svg-icons';
-import { simpleHandleChange } from '../../Utils/FormUtils';
 import { MoonLoader } from 'react-spinners';
 import { useLocation } from 'react-router-dom';
-import { backend_url } from '../../Utils/ConstUtils';
 import { Disclosure } from '@headlessui/react';
 import { ChevronUpIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { PaginationControls } from '../../components/Pagination/PaginationControls';
+import { ProductionCalculatorService } from '../../API/Services/ProductionCalculatorService';
+
+// Interfaces para capacidad de producción (solo para uso interno)
+interface InsumoProduccion {
+  articuloInsumoId: string;
+  nombre: string;
+  cantidadRequerida: number;
+  cantidadDisponible: number;
+  unidadMedida: string;
+  maxProduccionPorInsumo: number;
+  esLimitante: boolean;
+}
+
+interface CapacidadProduccion {
+  articuloManufacturadoId: string;
+  nombre: string;
+  maxProduccion: number;
+  puedeSerFabricado: boolean;
+  insumos: InsumoProduccion[];
+  insumosLimitantes: InsumoProduccion[];
+  mensaje?: string;
+}
+
+interface ProductoConCapacidad extends ArticuloManufacturado {
+  capacidadProduccion: CapacidadProduccion;
+}
 
 const filtrosGenericos = [
   {
@@ -25,86 +49,88 @@ const filtrosGenericos = [
   },
 ];
 
+const ITEMS_PER_PAGE = 12; // Productos por página
+
 export const ProductsView = () => {
-  const [productos, setProductos] = useState<ArticuloManufacturado[]>([]);
+  // Estados principales
+  const [todosLosProductos, setTodosLosProductos] = useState<ProductoConCapacidad[]>([]);
+  const [productosVisibles, setProductosVisibles] = useState<ProductoConCapacidad[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [loading, setLoading] = useState(false);
-  const location = useLocation();
-  const queryParams = new URLSearchParams(location.search);
-  const filtro = queryParams.get('filtro');
-
+  
+  // Estados de paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  
+  // Estados de filtros
   const [filtros, setFiltros] = useState<{ [key: string]: string[] }>({});
   const [precioMin, setPrecioMin] = useState('');
   const [precioMax, setPrecioMax] = useState('');
   const [orden, setOrden] = useState('mas-vendidos');
+  
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  const filtro = queryParams.get('filtro');
 
-  const getProductos = async (filtroParams: string | null) => {
+  // Instancia del servicio
+  const productionService = ProductionCalculatorService.getInstance();
+
+  // Función para obtener productos con capacidad de producción
+  const cargarProductosConCapacidad = async () => {
     setLoading(true);
-    const cancelToken = axios.CancelToken.source();
+    
     try {
-      const res = await axios.get(backend_url + '/articulos-manufacturados', {
-        params: { filtro: filtroParams },
-        cancelToken: cancelToken.token,
-      });
-      if (Array.isArray(res.data)) {
-        setProductos(res.data);
-      } else if (res.data && typeof res.data === 'object') {
-        const possibleArrayProperties = ['content', 'data', 'items', 'results'];
-        for (const prop of possibleArrayProperties) {
-          if (Array.isArray(res.data[prop])) {
-            setProductos(res.data[prop]);
-            break;
-          }
-        }
-      } else {
-        console.error('La respuesta de la API no es un array:', res.data);
-        setProductos([]);
-      }
-    } catch (err) {
-      const error = err as AxiosError;
-      notify(error.message, 'error');
-      setProductos([]);
+      // Obtener productos con capacidad de producción del servicio
+      const productosConCapacidad = await productionService.getAllWithProductionCapacity();
+      setTodosLosProductos(productosConCapacidad);
+      
+    } catch (error) {
+      console.error('Error al cargar productos:', error);
+      notify('Error al cargar productos', 'error');
+      setTodosLosProductos([]);
     }
+    
     setLoading(false);
-    return () => cancelToken.cancel();
   };
 
-  const toggleFiltro = (key: string, value: string) => {
-    setFiltros((prev) => {
-      const arr = prev[key] || [];
-      if (arr.includes(value)) {
-        return { ...prev, [key]: arr.filter((v) => v !== value) };
-      } else {
-        return { ...prev, [key]: [...arr, value] };
-      }
-    });
-  };
-  const limpiarFiltros = () => {
-    setFiltros({});
-    setPrecioMin('');
-    setPrecioMax('');
-  };
+  // Función para aplicar todos los filtros y paginación
+  const aplicarFiltrosYPaginacion = () => {
+    let filtrados = [...todosLosProductos];
 
-  const productosFiltrados = useMemo(() => {
-    let filtrados = productos.filter((product) =>
-      (product?.denominacion || '').toLowerCase().includes((inputValue || '').toLowerCase())
-    );
-    Object.entries(filtros).forEach(([key, values]) => {
-      if (values.length > 0 && key === 'categoria') {
-        filtrados = filtrados.filter(p => 
-          p.categoria && 
-          p.categoria.denominacion && 
-          values.includes(p.categoria.denominacion)
-        );
-      }
-    });
+    // FILTRO PRINCIPAL: Solo productos que se pueden fabricar (invisible al cliente)
+    filtrados = filtrados.filter(p => p.capacidadProduccion.puedeSerFabricado);
+
+    // Filtro por búsqueda de texto
+    if (inputValue) {
+      filtrados = filtrados.filter((product) =>
+        (product?.denominacion || '').toLowerCase().includes(inputValue.toLowerCase())
+      );
+    }
+
+    // Filtro por categoría
+    if (filtros.categoria && filtros.categoria.length > 0) {
+      filtrados = filtrados.filter(p => 
+        p.categoria && 
+        p.categoria.denominacion && 
+        filtros.categoria.includes(p.categoria.denominacion)
+      );
+    }
+
+    // Filtro por precio
     if (precioMin) {
       filtrados = filtrados.filter((p) => Number(p.precioVenta) >= Number(precioMin));
     }
     if (precioMax) {
       filtrados = filtrados.filter((p) => Number(p.precioVenta) <= Number(precioMax));
     }
+
+    // Aplicar ordenamiento
     switch (orden) {
+      case 'mas-vendidos':
+        // Ordenar por capacidad de producción (mayor stock primero) pero sin mostrarlo
+        filtrados = filtrados.sort((a, b) => b.capacidadProduccion.maxProduccion - a.capacidadProduccion.maxProduccion);
+        break;
       case 'precio-asc':
         filtrados = filtrados.sort((a, b) => Number(a.precioVenta) - Number(b.precioVenta));
         break;
@@ -120,16 +146,67 @@ export const ProductsView = () => {
       default:
         break;
     }
-    return filtrados;
-  }, [productos, inputValue, filtros, precioMin, precioMax, orden]);
+
+    // Calcular paginación
+    const totalFiltrados = filtrados.length;
+    const totalPaginasCalculadas = Math.ceil(totalFiltrados / ITEMS_PER_PAGE);
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    const productosPaginados = filtrados.slice(startIndex, endIndex);
+
+    setProductosVisibles(productosPaginados);
+    setTotalItems(totalFiltrados);
+    setTotalPages(totalPaginasCalculadas);
+  };
+
+  const toggleFiltro = (key: string, value: string) => {
+    setFiltros((prev) => {
+      const arr = prev[key] || [];
+      if (arr.includes(value)) {
+        return { ...prev, [key]: arr.filter((v) => v !== value) };
+      } else {
+        return { ...prev, [key]: [...arr, value] };
+      }
+    });
+    setCurrentPage(1); // Resetear a primera página al cambiar filtros
+  };
+
+  const limpiarFiltros = () => {
+    setFiltros({});
+    setPrecioMin('');
+    setPrecioMax('');
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (newPage: number) => {
+    setCurrentPage(newPage);
+  };
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setInputValue(e.target.value);
+    setCurrentPage(1); // Resetear a primera página al buscar
+  };
+
+  const handleOrderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setOrden(e.target.value);
+    setCurrentPage(1); // Resetear a primera página al cambiar orden
+  };
+
+  // Efectos
+  useEffect(() => {
+    cargarProductosConCapacidad();
+  }, []);
 
   useEffect(() => {
-    getProductos(filtro);
     if (filtro && filtrosGenericos.find(f => f.key === 'categoria')?.opciones.includes(filtro)) {
       setFiltros(prev => ({ ...prev, categoria: [filtro] }));
     }
-    return () => {};
   }, [filtro]);
+
+  // Aplicar filtros y paginación cuando cambien las dependencias
+  useEffect(() => {
+    aplicarFiltrosYPaginacion();
+  }, [todosLosProductos, currentPage, inputValue, filtros, precioMin, precioMax, orden]);
 
   return loading ? (
     <div className="flex justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary">
@@ -141,6 +218,7 @@ export const ProductsView = () => {
         <aside className="w-full lg:w-72 lg:min-w-[250px] lg:max-w-xs bg-dark-surface rounded-xl shadow-card-dark p-6 mt-8 h-fit self-start">
           <h3 className="text-2xl font-display font-bold mb-5 text-text-dark-primary border-b border-border-dark-subtle pb-3">Filtros</h3>
           
+          {/* Filtros activos */}
           {(Object.values(filtros).some(arr => arr.length > 0) || precioMin || precioMax) && (
             <div className="mb-4 border-b border-border-dark-subtle pb-4">
               <h4 className="text-sm font-semibold text-text-dark-secondary mb-2">Activos:</h4>
@@ -216,11 +294,17 @@ export const ProductsView = () => {
             ))}
           </div>
         </aside>
+        
         <div className="flex-1 flex flex-col p-3 mt-0 lg:mt-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center mb-6 pb-4 border-b border-border-dark-subtle">
-            <h2 className="text-3xl lg:text-4xl font-display font-bold text-text-dark-primary">
-              Nuestra Selección CyberChic
-            </h2>
+            <div>
+              <h2 className="text-3xl lg:text-4xl font-display font-bold text-text-dark-primary">
+                Nuestra Selección CyberChic
+              </h2>
+              <p className="text-text-dark-secondary mt-1">
+                {totalItems} productos disponibles
+              </p>
+            </div>
             <div className="flex gap-3 items-center flex-wrap">
               <div className="relative flex-grow sm:flex-grow-0">
                 <input
@@ -228,7 +312,7 @@ export const ProductsView = () => {
                   className="w-full rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 pl-10 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/70 focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors sm:w-auto"
                   placeholder="Buscar delicias..."
                   value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
+                  onChange={handleSearchChange}
                 />
                 <FontAwesomeIcon
                   icon={faSearch}
@@ -241,7 +325,7 @@ export const ProductsView = () => {
                   id="sortOrder"
                   className="w-full appearance-none rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 text-sm text-text-dark-primary focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors pr-8"
                   value={orden}
-                  onChange={e => setOrden(e.target.value)}
+                  onChange={handleOrderChange}
                 >
                   <option value="mas-vendidos">Más vendidos</option>
                   <option value="precio-asc">Precio: Menor a Mayor</option>
@@ -254,17 +338,34 @@ export const ProductsView = () => {
             </div>
           </div>
 
-          {productosFiltrados.length > 0 ? (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {productosFiltrados.map((producto) => (
-                <ProductCard key={producto.id} producto={producto} />
-              ))}
-            </div>
+          {productosVisibles.length > 0 ? (
+            <>
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {productosVisibles.map((producto) => (
+                  <ProductCard key={producto.id} producto={producto} />
+                ))}
+              </div>
+              
+              {/* Controles de paginación */}
+              {totalPages > 1 && (
+                <PaginationControls
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                  totalItems={totalItems}
+                />
+              )}
+            </>
            ) : (
             <div className="text-center py-12">
               <img src="/no-results.svg" alt="No hay productos" className="mx-auto mb-6 h-40 w-40 opacity-70" />
-              <h3 className="text-2xl font-display text-text-dark-primary mb-2">Sin Delicias CyberChic por Aquí</h3>
-              <p className="text-text-dark-secondary max-w-md mx-auto">Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!</p>
+              <h3 className="text-2xl font-display text-text-dark-primary mb-2">
+                Sin Delicias CyberChic por Aquí
+              </h3>
+              <p className="text-text-dark-secondary max-w-md mx-auto">
+                Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!
+              </p>
             </div>
           )}
         </div>
