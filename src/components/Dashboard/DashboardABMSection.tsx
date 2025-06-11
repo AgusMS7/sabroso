@@ -29,6 +29,10 @@ const routeMap: { [key: string]: { icon: any, path: string } } = {
     icon: faCogs, 
     path: 'employee/ABM/RubroArticulos' 
   },
+  'Gestión de Categorías | Categorías': { 
+    icon: faTags, 
+    path: 'employee/ABM/Categorias' 
+  },
   'Artículos Insumos | Ingredientes': { 
     icon: faBoxOpen, 
     path: 'employee/ABM/Ingredientes' 

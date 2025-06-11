@@ -4,6 +4,7 @@ import { AuthenticationGuard } from '../components/Auth0/AuthenticationGuard';
 import { IngredienteABMRoutes } from './ABMRoutes/IngredienteRoutes';
 import { ProductoRoutes, RankingRoutes, ProductionRoutes } from './ABMRoutes/ProductoRoutes';
 import { RubroArticuloRoutes } from './ABMRoutes/RubroArticuloRoutes';
+import { CategoriaRoutes } from './ABMRoutes/CategoriaRoutes';
 import { UnidadDeMedidaRoutes } from './ABMRoutes/UnidadDeMedidaRoutes';
 // import { PedidoFacturaRoutes } from './ABMRoutes/PedidoAndFacturaRoutes'; // Comentado porque PedidoRoutes se manejará por separado
 import { MenuABMRoutes } from './ABMRoutes/MenuRoutes';
@@ -23,6 +24,7 @@ const AllEmployeeDinamicRoutes = [
   ...IngredienteABMRoutes,
   ...ProductoRoutes,
   ...RubroArticuloRoutes,
+  ...CategoriaRoutes,
   ...UnidadDeMedidaRoutes,
   // ...PedidoFacturaRoutes, // Mantener comentado o eliminar si FacturaRoutes será separado también
   ...MenuABMRoutes,

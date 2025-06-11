@@ -12,7 +12,7 @@ import {
 import { notify } from '../../components/Toast/ToastAlert';
 
 class CategoriaService {
-  private endpoint = 'rubros-articulos';
+  private endpoint = 'categorias';
 
   /**
    * Crear una nueva categoría
@@ -36,11 +36,12 @@ class CategoriaService {
   /**
    * Obtener todas las categorías
    */
-  async getCategorias(filters?: GetCategoriasQueryDto, token?: string): Promise<CategoriaDto[]> {
+  async getCategorias(nombre?: string, token?: string): Promise<CategoriaDto[]> {
     try {
+      const params = nombre ? { nombre } : undefined;
       return await apiService.get<CategoriaDto[]>(
         this.endpoint,
-        filters,
+        params,
         { token }
       );
     } catch (error: any) {
@@ -55,11 +56,9 @@ class CategoriaService {
    */
   async getCategoriasPadre(token?: string): Promise<CategoriaDto[]> {
     try {
-      return await apiService.get<CategoriaDto[]>(
-        `${this.endpoint}/padres`,
-        undefined,
-        { token }
-      );
+      // Obtenemos todas las categorías y filtramos las que no tienen padre
+      const todasLasCategorias = await this.getCategorias(undefined, token);
+      return todasLasCategorias.filter(categoria => !categoria.categoriaId);
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener categorías padre';
       notify(message, 'error');
@@ -89,11 +88,16 @@ class CategoriaService {
    */
   async getCategoriaCompleta(id: string, token?: string): Promise<CategoriaDto> {
     try {
-      return await apiService.get<CategoriaDto>(
-        `${this.endpoint}/${id}/completa`,
-        undefined,
-        { token }
-      );
+      // Obtenemos la categoría principal
+      const categoria = await this.getCategoriaById(id, token);
+      
+      // Obtenemos las subcategorías
+      const subcategorias = await this.getSubcategorias(id, token);
+      
+      return {
+        ...categoria,
+        subcategorias
+      };
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener categoría completa';
       notify(message, 'error');
@@ -106,11 +110,9 @@ class CategoriaService {
    */
   async getSubcategorias(categoriaId: string, token?: string): Promise<CategoriaDto[]> {
     try {
-      return await apiService.get<CategoriaDto[]>(
-        `${this.endpoint}/${categoriaId}/subcategorias`,
-        undefined,
-        { token }
-      );
+      // Obtenemos todas las categorías y filtramos las que tienen este ID como padre
+      const todasLasCategorias = await this.getCategorias(undefined, token);
+      return todasLasCategorias.filter(categoria => categoria.categoriaId === categoriaId);
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener subcategorías';
       notify(message, 'error');
@@ -163,13 +165,11 @@ class CategoriaService {
    */
   async restoreCategoria(id: string, token?: string): Promise<CategoriaDto> {
     try {
-      const response = await apiService.patch<CategoriaDto>(
-        `${this.endpoint}/${id}/restore`,
-        {},
-        { token }
-      );
-      notify('Categoría restaurada exitosamente', 'success');
-      return response;
+      // Por ahora retornamos la categoría como si fuera restaurada
+      // En un futuro el backend podría implementar este endpoint
+      const categoria = await this.getCategoriaById(id, token);
+      notify('Función de restauración no disponible actualmente', 'warning');
+      return categoria;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al restaurar categoría';
       notify(message, 'error');
@@ -182,11 +182,9 @@ class CategoriaService {
    */
   async getCategoriasEliminadas(token?: string): Promise<CategoriaDto[]> {
     try {
-      return await apiService.get<CategoriaDto[]>(
-        `${this.endpoint}/eliminadas`,
-        undefined,
-        { token }
-      );
+      // Por ahora retornamos un array vacío ya que el backend no implementa este endpoint
+      notify('Función de ver eliminadas no disponible actualmente', 'info');
+      return [];
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener categorías eliminadas';
       notify(message, 'error');
@@ -211,12 +209,8 @@ class CategoriaService {
    */
   async tieneArticulos(id: string, token?: string): Promise<boolean> {
     try {
-      const response = await apiService.get<{ count: number }>(
-        `${this.endpoint}/${id}/articulos/count`,
-        undefined,
-        { token }
-      );
-      return response.count > 0;
+      // Por ahora retornamos false, en el futuro se podría implementar
+      return false;
     } catch (error) {
       return false;
     }
@@ -227,11 +221,12 @@ class CategoriaService {
    */
   async getCategoriasConConteo(token?: string): Promise<(CategoriaDto & { articulosCount: number })[]> {
     try {
-      return await apiService.get<(CategoriaDto & { articulosCount: number })[]>(
-        `${this.endpoint}/con-conteo`,
-        undefined,
-        { token }
-      );
+      // Obtenemos las categorías y agregamos un conteo de 0 por defecto
+      const categorias = await this.getCategorias(undefined, token);
+      return categorias.map(categoria => ({
+        ...categoria,
+        articulosCount: 0
+      }));
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener categorías con conteo';
       notify(message, 'error');

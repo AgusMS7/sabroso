@@ -9,6 +9,13 @@ export const ABMRoutes: Route[] = [
     type: 'ABM',
   },
   {
+    name: 'Gestión de Categorías | Categorías',
+    imagen: '/category.png',
+    route: 'Categorias',
+    dropdown: 'Gestión de Categorías',
+    type: 'ABM',
+  },
+  {
     name: 'Artículos Insumos | Ingredientes',
     imagen: '/ingredient.png',
     route: 'Ingredientes',
