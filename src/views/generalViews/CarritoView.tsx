@@ -616,10 +616,6 @@ export const CarritoView = () => {
                 <div className="text-sm text-text-dark-secondary">Tiempo Promedio</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-accent-yellow">{queueInfo.kitchenUtilization}%</div>
-                <div className="text-sm text-text-dark-secondary">Capacidad Cocina</div>
-              </div>
-              <div className="text-center">
                 <div className="text-2xl font-bold text-accent-green">{queueInfo.estimatedWait} min</div>
                 <div className="text-sm text-text-dark-secondary">Espera Estimada</div>
               </div>
@@ -778,20 +774,52 @@ export const CarritoView = () => {
                 )}
 
                 <div className="mb-6">
-                  <h3 className="text-lg font-semibold text-text-dark-primary mb-2.5">Modo de Entrega NeoWave</h3>
+                  <h3 className="text-lg font-semibold text-text-dark-primary mb-2.5">Modo de Entrega</h3>
                   <div className="flex space-x-3">
                     <Button
                       type="button"
-                      content={<div className="flex items-center"><FontAwesomeIcon icon={faMotorcycle} className="mr-2" /> Delivery</div>}
-                      callback={() => setInformacionPedido(prev => ({ ...prev, tipoEnvio: CartConstants.DELIVERY }))}
-                      className={`w-full py-2.5 px-4 rounded-lg font-semibold transition-all duration-300 shadow-md ${informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'bg-accent-cyan text-black shadow-lg ring-2 ring-accent-cyan-hover' : 'bg-gray-700 hover:bg-gray-600 text-white border border-gray-600 hover:border-accent-cyan/50'}`}
+                      content={
+                        <div className="flex items-center justify-center">
+                          <FontAwesomeIcon 
+                            icon={faMotorcycle} 
+                            className={`mr-2 transition-all duration-300 ${
+                              informacionPedido.tipoEnvio === 'DELIVERY' ? 'text-blue-600' : 'text-gray-500'
+                            }`} 
+                          />
+                          <span className={`font-medium ${informacionPedido.tipoEnvio === 'DELIVERY' ? 'text-blue-600' : 'text-gray-500'}`}>
+                            Delivery
+                          </span>
+                        </div>
+                      }
+                      callback={() => setInformacionPedido(prev => ({ ...prev, tipoEnvio: 'DELIVERY' }))}
+                      className={`w-full py-3 px-4 rounded-lg font-medium transition-all duration-300 ${
+                        informacionPedido.tipoEnvio === 'DELIVERY' 
+                          ? 'bg-gray-900 text-white border border-gray-700' 
+                          : 'bg-white text-blue-600 border border-gray-300 hover:bg-gray-50'
+                      }`}
                       title="Envío a domicilio"
                     />
                     <Button
                       type="button"
-                      content={<div className="flex items-center"><FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2" /> Retiro</div>}
-                      callback={() => setInformacionPedido(prev => ({ ...prev, tipoEnvio: CartConstants.RETIRO_EN_LOCAL, idDomicilioEntrega: null }))}
-                      className={`w-full py-2.5 px-4 rounded-lg font-semibold transition-all duration-300 shadow-md ${informacionPedido.tipoEnvio === CartConstants.RETIRO_EN_LOCAL ? 'bg-accent-cyan text-black shadow-lg ring-2 ring-accent-cyan-hover' : 'bg-gray-700 hover:bg-gray-600 text-white border border-gray-600 hover:border-accent-cyan/50'}`}
+                      content={
+                        <div className="flex items-center justify-center">
+                          <FontAwesomeIcon 
+                            icon={faMapMarkerAlt} 
+                            className={`mr-2 transition-all duration-300 ${
+                              informacionPedido.tipoEnvio === 'TAKE_AWAY' ?  'text-blue-600' :'text-gray-500'
+                            }`} 
+                          />
+                          <span className={`font-medium ${informacionPedido.tipoEnvio === 'TAKE_AWAY' ? 'text-blue-600' : 'text-gray-500'}`}>
+                            Retiro
+                          </span>
+                        </div>
+                      }
+                      callback={() => setInformacionPedido(prev => ({ ...prev, tipoEnvio: 'TAKE_AWAY', idDomicilioEntrega: null }))}
+                      className={`w-full py-3 px-4 rounded-lg font-medium transition-all duration-300 ${
+                        informacionPedido.tipoEnvio === 'TAKE_AWAY' 
+                          ? 'bg-gray-900 text-white border border-gray-700' 
+                          : 'bg-white text-blue-600 border border-gray-300 hover:bg-gray-50'
+                      }`}
                       title="Retiro en local"
                     />
                   </div>

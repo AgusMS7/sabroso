@@ -9,7 +9,7 @@ export interface CreateArticuloManufacturadoDto {
   tiempoEstimadoCocina: number;
   precioVenta: number;
   categoriaId: string;
-  imagen?: string;
+  urlImagen?: string;
   insumos?: CreateDetalleArticuloDto[];
 }
 
@@ -25,7 +25,7 @@ export interface ArticuloManufacturadoDto {
   descripcion?: string;
   tiempoEstimadoCocina: number;
   precioVenta: number;
-  imagen?: string;
+  urlImagen?: string;
   categoriaId: string;
   categoria?: any;
   fechaAlta?: Date;
@@ -52,7 +52,7 @@ export interface UpdateArticuloManufacturadoDto {
   tiempoEstimadoCocina?: number;
   precioVenta?: number;
   categoriaId?: string;
-  imagen?: string;
+  urlImagen?: string;
 }
 
 export interface GetArticulosQueryDto {

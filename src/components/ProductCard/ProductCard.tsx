@@ -3,7 +3,8 @@ import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturad
 import { useCart } from '../../context/CarritoProvider';
 import { notify } from '../Toast/ToastAlert';
 import { useAuth0 } from '@auth0/auth0-react';
-import { ShoppingCartIcon } from '@heroicons/react/24/solid';
+import { ShoppingCartIcon, HeartIcon } from '@heroicons/react/24/outline';
+import { StarIcon } from '@heroicons/react/24/solid';
 
 interface ProductCardProps {
   producto: ArticuloManufacturado;
@@ -32,54 +33,64 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
     notify(`${producto.denominacion} añadido al carrito!`, 'success');
   };
 
-  const placeholderImage = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjMWEyMDJjIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSInSW50ZXInLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4cHgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGFsaWdubWVudC1iYXNlbGluZT0ibWlkZGxlIiBmaWxsPSIjYTBlYzAiP0ltYWdlbiBubyBkaXNwb25pYmxlPC90ZXh0Pjwvc3ZnPg==';
-
   return (
-    <div className="group bg-dark-surface rounded-xl shadow-card-dark overflow-hidden transition-all duration-300 hover:shadow-xl hover:ring-2 hover:ring-accent-cyan/70 flex flex-col h-full">
+    <div className="group relative bg-white/95 backdrop-blur-sm rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden transition-all duration-500 hover:shadow-xl hover:shadow-amber-100/20 hover:border-amber-200/30 hover:-translate-y-1 flex flex-col h-full">
+      
       <Link
         to={`/Productos/Detalle/${producto.id}`}
-        className="relative block aspect-[4/3] overflow-hidden bg-dark-primary"
+        className="relative block aspect-[5/4] overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100"
         aria-label={`Ver detalles de ${producto.denominacion || 'producto'}`}
       >
         <img
           src={producto.urlImagen || "/burga.jpg"}
           loading="lazy"
           alt={producto.denominacion || 'Imagen de producto'}
-          className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-110"
+          className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
           onError={(e) => {
             e.currentTarget.src = '/burga.jpg';
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
       </Link>
 
-      <div className="p-5 flex flex-col flex-grow">
-        <h3 className="font-display text-xl lg:text-2xl text-text-dark-primary mb-2 truncate group-hover:text-accent-cyan transition-colors duration-200" title={producto.denominacion || 'Producto CyberChic'}>
-          {producto.denominacion || 'Producto CyberChic'}
+      <div className="p-4 flex flex-col flex-grow">
+
+        <h3 className="font-semibold text-base text-gray-900 mb-1 truncate group-hover:text-amber-700 transition-colors duration-300" title={producto.denominacion || 'Producto Gourmet'}>
+          {producto.denominacion || 'Producto Gourmet'}
         </h3>
-        <p className="font-body text-sm text-text-dark-secondary mb-4 overflow-hidden">
-          {producto.descripcion || 'Delicia futurista directamente a tu paladar. Ingredientes de primera calidad combinados con un toque de neón.'}
+        
+        <p className="text-xs text-gray-600 mb-3 line-clamp-2 leading-relaxed">
+          {producto.descripcion || 'Exquisita creación culinaria preparada con ingredientes frescos.'}
         </p>
         
-        <div className="mt-auto flex items-center justify-between gap-3 pt-3 border-t border-border-dark-subtle">
-          <p className="font-display text-2xl lg:text-3xl font-bold text-accent-magenta">
+        {/* Tiempo de preparación y precio en una línea */}
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-1 text-xs text-gray-500">
+            <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{producto.tiempoEstimadoCocina || 15} min</span>
+          </div>
+          
+          <span className="text-lg font-bold text-gray-900">
             ${producto.precioVenta?.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) || '--'}
-          </p>
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            disabled={!isAuthenticated} 
-            className={`flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-all duration-200 
-                        ${isAuthenticated 
-                          ? 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface shadow-md hover:shadow-lg transform hover:-translate-y-px' 
-                          : 'bg-border-dark-subtle text-text-dark-secondary/70 cursor-not-allowed'}
-                        focus:outline-none`}
-            aria-label="Agregar al carrito"
-          >
-            <ShoppingCartIcon className="h-5 w-5" />
-            <span>Agregar</span>
-          </button>
+          </span>
         </div>
+        
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          disabled={!isAuthenticated} 
+          className={`w-full flex items-center justify-center gap-2 rounded-lg py-2 px-3 text-xs font-medium transition-all duration-300 
+                      ${isAuthenticated 
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 shadow-md hover:shadow-lg hover:shadow-amber-200/50 transform hover:-translate-y-0.5 active:scale-95' 
+                        : 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'}
+                      focus:outline-none focus:ring-2 focus:ring-amber-300 focus:ring-offset-2`}
+          aria-label="Agregar al carrito"
+        >
+          <ShoppingCartIcon className="h-3.5 w-3.5" />
+          <span>{isAuthenticated ? 'Añadir' : 'Inicia sesión'}</span>
+        </button>
       </div>
     </div>
   );

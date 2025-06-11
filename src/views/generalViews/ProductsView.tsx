@@ -64,20 +64,23 @@ export const ProductsView = () => {
   const [totalPages, setTotalPages] = useState(0);
   
   // Estados de filtros
+
+
   const [filtros, setFiltros] = useState<{ [key: string]: string[] }>({});
   const [precioMin, setPrecioMin] = useState('');
   const [precioMax, setPrecioMax] = useState('');
   const [orden, setOrden] = useState('mas-vendidos');
   
-  const location = useLocation();
-  const queryParams = new URLSearchParams(location.search);
-  const filtro = queryParams.get('filtro');
+
 
   // Instancia del servicio
   const productionService = ProductionCalculatorService.getInstance();
 
   // Función para obtener productos con capacidad de producción
   const cargarProductosConCapacidad = async () => {
+    
+
+  const getProductos = async (filtroParams: string | null) => {
     setLoading(true);
     
     try {
@@ -141,7 +144,7 @@ export const ProductsView = () => {
         filtrados = filtrados.sort((a, b) => (a.denominacion || '').localeCompare(b.denominacion || ''));
         break;
       case 'nombre-za':
-        filtrados = filtrados.sort((b, a) => (b.denominacion || '').localeCompare(a.denominacion || ''));
+        filtrados = filtrados.sort((a, b) => (b.denominacion || '').localeCompare(a.denominacion || ''));
         break;
       default:
         break;
@@ -197,11 +200,45 @@ export const ProductsView = () => {
     cargarProductosConCapacidad();
   }, []);
 
-  useEffect(() => {
-    if (filtro && filtrosGenericos.find(f => f.key === 'categoria')?.opciones.includes(filtro)) {
-      setFiltros(prev => ({ ...prev, categoria: [filtro] }));
+  // Función para cargar categorías desde el backend
+  const getCategorias = async () => {
+    setLoadingCategorias(true);
+    try {
+      const res = await axios.get(`${backend_url}/categorias`);
+      
+      let categoriasArray = [];
+      if (Array.isArray(res.data)) {
+        categoriasArray = res.data;
+      } else if (res.data && typeof res.data === 'object') {
+        const dataSources = [res.data.data, res.data.content, res.data.items, res.data.results];
+        const foundArray = dataSources.find(Array.isArray);
+        categoriasArray = foundArray || [];
+      }
+      
+      setCategorias(categoriasArray);
+    } catch (err) {
+      const error = err as AxiosError;
+      console.error('Error al cargar categorías:', error);
+      notify('Error al cargar categorías', 'error');
+      setCategorias([]);
+    } finally {
+      setLoadingCategorias(false);
     }
-  }, [filtro]);
+  };
+
+  useEffect(() => {
+    getProductos(filtro);
+    getCategorias(); // Cargar categorías al montar el componente
+  }, []);
+
+  useEffect(() => {
+    if (filtro && categorias.length > 0) {
+      const categoriaEncontrada = categorias.find(cat => cat.denominacion === filtro);
+      if (categoriaEncontrada) {
+        setFiltros(prev => ({ ...prev, categoria: [filtro] }));
+      }
+    }
+  }, [filtro, categorias]);
 
   // Aplicar filtros y paginación cuando cambien las dependencias
   useEffect(() => {
@@ -359,13 +396,8 @@ export const ProductsView = () => {
             </>
            ) : (
             <div className="text-center py-12">
-              <img src="/no-results.svg" alt="No hay productos" className="mx-auto mb-6 h-40 w-40 opacity-70" />
-              <h3 className="text-2xl font-display text-text-dark-primary mb-2">
-                Sin Delicias CyberChic por Aquí
-              </h3>
-              <p className="text-text-dark-secondary max-w-md mx-auto">
-                Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!
-              </p>
+              <h3 className="text-2xl font-display text-text-dark-primary mb-2">Sin Delicias CyberChic por Aquí</h3>
+              <p className="text-text-dark-secondary max-w-md mx-auto">Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!</p>
             </div>
           )}
         </div>
