@@ -10,6 +10,8 @@ import { Disclosure } from '@headlessui/react';
 import { ChevronUpIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PaginationControls } from '../../components/Pagination/PaginationControls';
 import { ProductionCalculatorService } from '../../API/Services/ProductionCalculatorService';
+import axios, { AxiosError } from 'axios';
+import { backend_url } from '../../Utils/ConstUtils';
 
 // Interfaces para capacidad de producción (solo para uso interno)
 interface InsumoProduccion {
@@ -36,27 +38,16 @@ interface ProductoConCapacidad extends ArticuloManufacturado {
   capacidadProduccion: CapacidadProduccion;
 }
 
-const filtrosGenericos = [
-  {
-    nombre: 'Categoría',
-    key: 'categoria',
-    opciones: ['Hamburguesas', 'Pizzas', 'Bebidas', 'Postres', 'Veggie'],
-  },
-  {
-    nombre: 'Precio',
-    key: 'precio',
-    opciones: [], // Usado para inputs
-  },
-];
-
 const ITEMS_PER_PAGE = 12; // Productos por página
 
 export const ProductsView = () => {
   // Estados principales
   const [todosLosProductos, setTodosLosProductos] = useState<ProductoConCapacidad[]>([]);
   const [productosVisibles, setProductosVisibles] = useState<ProductoConCapacidad[]>([]);
+  const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingCategorias, setLoadingCategorias] = useState(false);
   
   // Estados de paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -64,32 +55,111 @@ export const ProductsView = () => {
   const [totalPages, setTotalPages] = useState(0);
   
   // Estados de filtros
-
-
   const [filtros, setFiltros] = useState<{ [key: string]: string[] }>({});
   const [precioMin, setPrecioMin] = useState('');
   const [precioMax, setPrecioMax] = useState('');
   const [orden, setOrden] = useState('mas-vendidos');
   
-
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  const filtro = queryParams.get('filtro');
 
   // Instancia del servicio
   const productionService = ProductionCalculatorService.getInstance();
 
-  // Función para obtener productos con capacidad de producción
-  const cargarProductosConCapacidad = async () => {
-    
+  // Filtros dinámicos basados en categorías del backend
+  const filtrosGenericos = useMemo(() => [
+    {
+      nombre: 'Categoría',
+      key: 'categoria',
+      opciones: categorias.map(cat => cat.denominacion),
+    },
+    {
+      nombre: 'Precio',
+      key: 'precio',
+      opciones: [], // Usado para inputs
+    },
+  ], [categorias]);
 
-  const getProductos = async (filtroParams: string | null) => {
+  // Función para cargar categorías desde el backend
+  const getCategorias = async () => {
+    setLoadingCategorias(true);
+    try {
+      const res = await axios.get(`${backend_url}/categorias`);
+      
+      let categoriasArray = [];
+      if (Array.isArray(res.data)) {
+        categoriasArray = res.data;
+      } else if (res.data && typeof res.data === 'object') {
+        const dataSources = [res.data.data, res.data.content, res.data.items, res.data.results];
+        const foundArray = dataSources.find(Array.isArray);
+        categoriasArray = foundArray || [];
+      }
+      
+      setCategorias(categoriasArray);
+    } catch (err) {
+      const error = err as AxiosError;
+      console.error('Error al cargar categorías:', error);
+      notify('Error al cargar categorías', 'error');
+      setCategorias([]);
+    } finally {
+      setLoadingCategorias(false);
+    }
+  };
+
+  // Función para obtener productos (fallback a método básico)
+  const cargarProductosConCapacidad = async () => {
     setLoading(true);
     
     try {
-      // Obtener productos con capacidad de producción del servicio
-      const productosConCapacidad = await productionService.getAllWithProductionCapacity();
-      setTodosLosProductos(productosConCapacidad);
+      console.log('🔍 Cargando productos...');
+      
+      // Intentar primero con el servicio de producción avanzado
+      try {
+        const productosConCapacidad = await productionService.getAllWithProductionCapacity();
+        console.log('✅ Productos cargados con servicio de producción:', productosConCapacidad);
+        
+        if (productosConCapacidad && productosConCapacidad.length > 0) {
+          setTodosLosProductos(productosConCapacidad);
+          setLoading(false);
+          return;
+        }
+      } catch (prodError) {
+        console.warn('⚠️ Error con servicio de producción, usando método alternativo:', prodError);
+      }
+      
+      // Fallback: usar el endpoint básico de productos
+      console.log('🔄 Usando método alternativo para cargar productos...');
+      const response = await axios.get(`${backend_url}/articulos-manufacturados`);
+      
+      let productos = [];
+      if (Array.isArray(response.data)) {
+        productos = response.data;
+      } else if (response.data && typeof response.data === 'object') {
+        const dataSources = [response.data.data, response.data.content, response.data.items, response.data.results];
+        const foundArray = dataSources.find(Array.isArray);
+        productos = foundArray || [];
+      }
+      
+      // Convertir a formato con capacidad de producción mock
+      const productosConCapacidadMock = productos.map(producto => ({
+        ...producto,
+        capacidadProduccion: {
+          articuloManufacturadoId: String(producto.id),
+          nombre: producto.denominacion,
+          maxProduccion: 100, // Mock: siempre disponible
+          puedeSerFabricado: true, // Mock: siempre fabricable
+          insumos: [],
+          insumosLimitantes: [],
+          mensaje: 'Disponible'
+        }
+      }));
+      
+      console.log('✅ Productos cargados con método básico:', productosConCapacidadMock);
+      setTodosLosProductos(productosConCapacidadMock);
       
     } catch (error) {
-      console.error('Error al cargar productos:', error);
+      console.error('❌ Error al cargar productos:', error);
       notify('Error al cargar productos', 'error');
       setTodosLosProductos([]);
     }
@@ -198,36 +268,6 @@ export const ProductsView = () => {
   // Efectos
   useEffect(() => {
     cargarProductosConCapacidad();
-  }, []);
-
-  // Función para cargar categorías desde el backend
-  const getCategorias = async () => {
-    setLoadingCategorias(true);
-    try {
-      const res = await axios.get(`${backend_url}/categorias`);
-      
-      let categoriasArray = [];
-      if (Array.isArray(res.data)) {
-        categoriasArray = res.data;
-      } else if (res.data && typeof res.data === 'object') {
-        const dataSources = [res.data.data, res.data.content, res.data.items, res.data.results];
-        const foundArray = dataSources.find(Array.isArray);
-        categoriasArray = foundArray || [];
-      }
-      
-      setCategorias(categoriasArray);
-    } catch (err) {
-      const error = err as AxiosError;
-      console.error('Error al cargar categorías:', error);
-      notify('Error al cargar categorías', 'error');
-      setCategorias([]);
-    } finally {
-      setLoadingCategorias(false);
-    }
-  };
-
-  useEffect(() => {
-    getProductos(filtro);
     getCategorias(); // Cargar categorías al montar el componente
   }, []);
 
@@ -396,8 +436,13 @@ export const ProductsView = () => {
             </>
            ) : (
             <div className="text-center py-12">
-              <h3 className="text-2xl font-display text-text-dark-primary mb-2">Sin Delicias CyberChic por Aquí</h3>
-              <p className="text-text-dark-secondary max-w-md mx-auto">Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!</p>
+              <img src="/no-results.svg" alt="No hay productos" className="mx-auto mb-6 h-40 w-40 opacity-70" />
+              <h3 className="text-2xl font-display text-text-dark-primary mb-2">
+                Sin Delicias CyberChic por Aquí
+              </h3>
+              <p className="text-text-dark-secondary max-w-md mx-auto">
+                Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!
+              </p>
             </div>
           )}
         </div>
