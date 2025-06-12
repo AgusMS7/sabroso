@@ -5,7 +5,7 @@ import { Domicilio } from '../ClientSide/Domicilio';
 export interface PedidoPlanilla extends Base {
   total: number | null;
   estado: string | null;
-  fechaAlta: string | null;
+  fechaPedido: string | null;
   fechaModificacion: string | null;
   horaEstimadaFinalizacion: string | null;
   totalCosto: number | null;

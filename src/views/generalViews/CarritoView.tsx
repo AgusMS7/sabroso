@@ -590,71 +590,6 @@ export const CarritoView = () => {
           </p>
         </header>
 
-        {/* Información de Cola en Tiempo Real */}
-        {queueInfo && cart.length > 0 && (
-          <div className="mb-8 bg-dark-surface rounded-xl shadow-card-dark p-6 border border-accent-cyan/20">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-display text-accent-cyan flex items-center">
-                <FontAwesomeIcon icon={faSpinner} className="mr-2 animate-spin" />
-                Estado de la Cocina
-              </h3>
-              <button
-                onClick={() => setShowQueueInfo(!showQueueInfo)}
-                className="text-accent-magenta hover:text-accent-magenta-hover transition-colors"
-              >
-                {showQueueInfo ? 'Ocultar' : 'Ver detalles'}
-              </button>
-            </div>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-              <div className="text-center">
-                <div className="text-2xl font-bold text-accent-cyan">{queueInfo.activeOrders}</div>
-                <div className="text-sm text-text-dark-secondary">Pedidos Activos</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-accent-magenta">{queueInfo.averageTime} min</div>
-                <div className="text-sm text-text-dark-secondary">Tiempo Promedio</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-accent-green">{queueInfo.estimatedWait} min</div>
-                <div className="text-sm text-text-dark-secondary">Espera Estimada</div>
-              </div>
-            </div>
-
-            {queueInfo.isPeakTime && (
-              <div className="bg-accent-yellow/10 border border-accent-yellow/30 rounded-lg p-3 mb-4">
-                <div className="flex items-center text-accent-yellow">
-                  <FontAwesomeIcon icon={faSpinner} className="mr-2" />
-                  <span className="font-semibold">⚡ Horario Pico Detectado</span>
-                </div>
-                <p className="text-sm text-text-dark-secondary mt-1">
-                  Tiempos de preparación pueden ser mayores debido a la alta demanda.
-                </p>
-              </div>
-            )}
-
-            {showQueueInfo && (
-              <div className="border-t border-gray-600 pt-4">
-                <h4 className="text-lg font-semibold text-text-dark-primary mb-3">Información Detallada</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-text-dark-secondary">Eficiencia actual:</span>
-                    <span className="ml-2 text-accent-cyan">{Math.round((1 - (queueInfo.kitchenUtilization / 100)) * 100)}%</span>
-                  </div>
-                  <div>
-                    <span className="text-text-dark-secondary">Estado:</span>
-                    <span className={`ml-2 ${queueInfo.kitchenUtilization > 80 ? 'text-accent-yellow' : 'text-accent-green'}`}>
-                      {queueInfo.kitchenUtilization > 80 ? 'Muy ocupado' : 'Normal'}
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-3 text-xs text-text-dark-secondary">
-                  ✨ Los tiempos son calculados en tiempo real considerando la cola actual, capacidad de cocina y horarios pico.
-                </div>
-              </div>
-            )}
-          </div>
-        )}
 
         {cart.length === 0 ? (
           <div className="bg-dark-surface rounded-xl shadow-card-dark p-12 text-center flex flex-col items-center">
@@ -668,7 +603,7 @@ export const CarritoView = () => {
               type="button"
               content="Explorar Menú Intergaláctico"
               callback={() => navigate('/productos')}
-              className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-3 px-6 rounded-lg shadow-md hover:shadow-lg transition-all text-lg"
+              className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-3 px-6 rounded-lg transition-all text-lg"
               title="Ver productos"
             />
           </div>
@@ -685,7 +620,7 @@ export const CarritoView = () => {
                     setProductosSinStock([]);
                     setStockOk(true);
                   }}
-                  className="text-sm text-white bg-red-600 hover:bg-red-700 hover:text-white font-semibold py-2 px-4 rounded-md border border-red-500 hover:border-red-600 transition-colors shadow-md"
+                  className="text-sm text-white bg-red-600 hover:bg-red-700 hover:text-white font-semibold py-2 px-4 rounded-md hover:border-red-600 transition-colors"
                   title="Vaciar todo el carrito"
                 />
               </div>
@@ -710,7 +645,7 @@ export const CarritoView = () => {
                         type="button"
                         callback={() => handleReduceAmountFromCart(item.idArticuloManufacturado!)}
                         content={<FontAwesomeIcon icon={faMinus} />}
-                        className="bg-red-600 hover:bg-red-700 text-white p-2 rounded-md aspect-square disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+                        className="bg-red-600 hover:bg-red-700 text-white p-2 rounded-md aspect-square disabled:opacity-50 disabled:cursor-not-allowed"
                         title={`Quitar uno de ${item.denominacion}`}
                         disabled={(cart.find(p => String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado))?.cantidad || 0) <= 1}
                       />
@@ -721,7 +656,7 @@ export const CarritoView = () => {
                         type="button"
                         callback={() => handleAddToCart(item)}
                         content={<FontAwesomeIcon icon={faPlus} />}
-                        className="bg-green-600 hover:bg-green-700 text-white p-2 rounded-md aspect-square shadow-md"
+                        className="bg-green-600 hover:bg-green-700 text-white p-2 rounded-md aspect-square"
                         title={`Agregar uno de ${item.denominacion}`}
                       />
                     </div>
@@ -734,7 +669,7 @@ export const CarritoView = () => {
                       type="button"
                       callback={() => handleRemoveFromCart(item.idArticuloManufacturado!)}
                       content={<FontAwesomeIcon icon={faTrashCan} className="text-sm" />}
-                      className="text-white hover:text-red-400 bg-gray-700 hover:bg-red-600 p-1.5 rounded-md transition-colors shadow-md"
+                      className="text-white hover:text-red-400 bg-gray-700 hover:bg-red-600 p-1.5 rounded-md transition-colors"
                       title={`Eliminar ${item.denominacion} del carrito`}
                     />
                   </div>
@@ -754,12 +689,8 @@ export const CarritoView = () => {
                     <span className="font-semibold text-text-dark-primary">${calcularSubtotal(cartItems, cart).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-lg border-t border-border-dark-subtle pt-3">
-                    <span className="text-text-dark-secondary font-semibold">Total Estimado:</span>
+                    <span className="text-text-dark-secondary font-semibold">Total:</span>
                     <span className="font-bold text-accent-magenta text-xl">${totalCalculado.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-text-dark-secondary">Tiempo Espera Estimado:</span>
-                    <span className="font-semibold text-text-dark-primary">{tiempoEstimado > 0 ? `${tiempoEstimado} min.` : 'N/A'}</span>
                   </div>
                 </div>
                 
@@ -876,7 +807,7 @@ export const CarritoView = () => {
                           type="button"
                           content="Iniciar Sesión / Registrarse"
                           callback={() => loginWithRedirect({ appState: { returnTo: '/Carrito' } })}
-                          className="bg-accent-magenta hover:bg-accent-magenta-hover text-white font-semibold py-2 px-4 rounded-lg text-sm shadow-md"
+                          className="bg-accent-magenta hover:bg-accent-magenta-hover text-white font-semibold py-2 px-4 rounded-lg text-sm"
                         />
                       </div>
                     )}
@@ -903,7 +834,7 @@ export const CarritoView = () => {
                         type="button"
                         content={isLoadingMP ? <span className="flex items-center justify-center"><FontAwesomeIcon icon={faSpinner} className="animate-spin mr-2" /> Conectando...</span> : 'Pagar con Mercado Pago'}
                         callback={handleMercadoPago}
-                        className="w-full bg-sky-500 hover:bg-sky-600 disabled:bg-sky-500/50 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:shadow-xl transition-all text-lg flex items-center justify-center disabled:cursor-not-allowed"
+                        className="w-full bg-sky-500 hover:bg-sky-600 disabled:bg-sky-500/50 text-white font-bold py-3 px-6 rounded-lg transition-all text-lg flex items-center justify-center disabled:cursor-not-allowed"
                         title="Pagar usando Mercado Pago"
                         disabled={isLoadingMP || isSubmittingOrder || !stockOk || cartItems.length === 0}
                       />
@@ -911,7 +842,7 @@ export const CarritoView = () => {
                         type="button"
                         content={isSubmittingOrder ? <span className="flex items-center justify-center"><FontAwesomeIcon icon={faSpinner} className="animate-spin mr-2" /> Procesando...</span> : 'Confirmar Pedido (Efectivo)'}
                         callback={handleCrearPedido}
-                        className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-500/50 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:shadow-xl transition-all text-lg flex items-center justify-center disabled:cursor-not-allowed"
+                        className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-500/50 text-white font-bold py-3 px-6 rounded-lg transition-all text-lg flex items-center justify-center disabled:cursor-not-allowed"
                         title="Confirmar el pedido y pagar en efectivo"
                         disabled={isLoadingMP || isSubmittingOrder || !stockOk || cartItems.length === 0}
                       />

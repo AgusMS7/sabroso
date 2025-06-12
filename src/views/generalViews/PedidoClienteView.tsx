@@ -37,9 +37,7 @@ export const PedidoClienteView = () => {
       setLoading(true);
       try {
         const auth0IdParaPeticion = user.sub;
-        console.log('[PedidoClienteView] Obteniendo pedidos para auth0Id:', auth0IdParaPeticion);
         const url = `${backend_url}/pedidos/usuario/${auth0IdParaPeticion}`;
-        console.log('[PedidoClienteView] URL de petición:', url);
 
         const response = await fetch(url);
         if (!response.ok) {
@@ -122,9 +120,7 @@ export const PedidoClienteView = () => {
                 <thead className="font-semibold uppercase text-xs text-text-dark-tertiary bg-dark-input">
                   <tr>
                     <th scope="col" className="px-5 py-3.5">Estado</th>
-                    <th scope="col" className="px-5 py-3.5">ID Pedido</th>
                     <th scope="col" className="px-5 py-3.5">Fecha</th>
-                    <th scope="col" className="px-5 py-3.5">Hora Estimada</th>
                     <th scope="col" className="px-5 py-3.5">Tipo Envío</th>
                     <th scope="col" className="px-5 py-3.5">Forma Pago</th>
                     <th scope="col" className="px-5 py-3.5">Total</th>
@@ -147,9 +143,7 @@ export const PedidoClienteView = () => {
                                 {statusInfo.label}
                             </span>
                           </td>
-                          <td className="px-5 py-4 whitespace-nowrap font-mono text-text-dark-primary">{String(pedido.id).substring(0, 8)}...</td>
-                          <td className="px-5 py-4 whitespace-nowrap">{formatearFecha(pedido.fechaAlta)}</td>
-                          <td className="px-5 py-4 whitespace-nowrap">{formatearHora(pedido.horaEstimadaFinalizacion) || '-'}</td>
+                          <td className="px-5 py-4 whitespace-nowrap">{formatearFecha(pedido.fechaPedido)}</td>
                           <td className={`px-5 py-4 whitespace-nowrap font-semibold ${pedido.tipoEnvio === CartConstants.DELIVERY ? 'text-accent-magenta' : 'text-accent-cyan'}`}>
                             {pedido.tipoEnvio}
                           </td>

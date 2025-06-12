@@ -109,7 +109,6 @@ export const ABMRubroArticulos = () => {
                       <tr className="border-b border-border-dark-subtle">
                         <th className="px-5 py-3">ID</th>
                         <th className="px-5 py-3">Denominación</th>
-                        <th className="px-5 py-3">ID Padre</th>
                         <th className="px-5 py-3">Denominación Padre</th>
                         <th className="px-5 py-3 text-center">Acciones</th>
                       </tr>
@@ -125,10 +124,7 @@ export const ABMRubroArticulos = () => {
                           <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{rubro.id}</td>
                           <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{rubro.denominacion}</td>
                           <td className="px-5 py-3 whitespace-nowrap">
-                            {rubro.rubroPadre?.id ? rubro.rubroPadre.id : <span className="text-accent-magenta/70">N/A</span>}
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap">
-                            {rubro.rubroPadre?.denominacion ? rubro.rubroPadre.denominacion : <span className="text-accent-magenta/70">N/A</span>}
+                            {rubro.rubroPadre?.denominacion ? rubro.rubroPadre.denominacion : <span>No posee categoria padre</span>}
                           </td>
                           <td className="px-5 py-3">
                             <div className="flex items-center justify-center gap-2">

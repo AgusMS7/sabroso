@@ -63,6 +63,7 @@ export const DetallePedidoClienteView = () => {
           throw new Error(errorData.message || `Error ${pedidoResponse.status}: No se pudo obtener el pedido.`);
         }
         const pedidoData: PedidoCompletoDto = await pedidoResponse.json();
+        console.log(pedidoData);
         setPedido(pedidoData);
 
         // 2. Obtener detalles (artículos) del pedido
@@ -101,7 +102,6 @@ export const DetallePedidoClienteView = () => {
 
       } catch (error: any) {
         notify('Error al obtener los detalles del pedido.', 'error');
-        console.error('Error al obtener detalles del pedido:', error);
         const e = error as Error;
         setError(e.message || 'Ocurrió un error desconocido al cargar los datos del pedido.');
       } finally {
@@ -172,7 +172,6 @@ export const DetallePedidoClienteView = () => {
               </h1>
               <p className="text-md text-text-dark-secondary">
                 Realizado el: {formatearFecha(pedido.fechaPedido)}
-                {pedido.horaEstimadaFinalizacion && ` - Entrega estimada: ${formatearHora(pedido.horaEstimadaFinalizacion)}`}
               </p>
             </div>
             {statusInfo && (
