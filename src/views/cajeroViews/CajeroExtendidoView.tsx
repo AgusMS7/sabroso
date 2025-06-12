@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import EbCard from '../../components/EbCard/EbCard';
 import EbButton from '../../components/EbButton/EbButton';
-import { ConfirmationModal } from '../../components/Modal/ConfirmationModal';
 import { notify } from '../../components/Toast/ToastAlert';
-import { cajeroService } from '../../Services/cajeroService';
+import { cajeroService } from '../../services/cajeroService';
 import { CajeroExtendidoService } from '../../API/Services/CajeroExtendidoService';
 import { DeliveryService } from '../../API/Services/DeliveryService';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
@@ -14,17 +13,15 @@ import {
   faClock, 
   faUser, 
   faMapMarkerAlt, 
-  faCreditCard, 
   faCheckCircle, 
   faSync, 
   faExclamationTriangle,
   faStore,
-  faDollarSign,
-  faClipboardCheck,
   faTruck,
   faBoxOpen,
   faMotorcycle,
-  faHandHoldingUsd
+  faHandHoldingUsd,
+  faTimes
 } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
 
@@ -75,10 +72,8 @@ const CajeroExtendidoView: React.FC = () => {
       setLoading(false);
     }
   };
-
   const cargarPedidosPendientes = async () => {
     try {
-      const token = await getAccessTokenSilently();
       const pedidos = await cajeroService.getPedidosPendientes();
       setPedidosPendientes(pedidos);
     } catch (error) {
@@ -181,7 +176,6 @@ const CajeroExtendidoView: React.FC = () => {
       deliverySeleccionado: ''
     });
   };
-
   const asignarYEntregarDelivery = async () => {
     if (!modalAsignarDelivery.deliverySeleccionado) {
       notify('Debe seleccionar un delivery', 'error');
@@ -198,10 +192,12 @@ const CajeroExtendidoView: React.FC = () => {
         pedidoId: modalAsignarDelivery.pedidoId
       }, token);
       
+      notify('Delivery asignado exitosamente', 'success');
       cerrarModalAsignarDelivery();
       await cargarDatos();
     } catch (error) {
       console.error('Error al asignar delivery:', error);
+      notify('Error al asignar el delivery al pedido', 'error');
     } finally {
       setAsignandoDelivery(null);
     }
@@ -507,46 +503,69 @@ const CajeroExtendidoView: React.FC = () => {
             ))
           )}
         </div>
-      )}
-
-      {/* Modal para asignar delivery */}
-      <ConfirmationModal
-        show={modalAsignarDelivery.show}
-        title="Asignar Delivery"
-        message="Selecciona un delivery disponible para este pedido:"
-        confirmText="Asignar"
-        cancelText="Cancelar"
-        onConfirm={asignarYEntregarDelivery}
-        onCancel={cerrarModalAsignarDelivery}
-        confirmButtonType="primary"
-      >
-        <div className="mt-4">
-          <label className="block text-sm font-medium text-text-dark-primary mb-2">
-            Delivery Disponible:
-          </label>
-          <select
-            className="w-full p-3 border border-border-dark-subtle rounded-lg bg-dark-input text-text-dark-primary focus:ring-2 focus:ring-accent-cyan focus:border-transparent"
-            value={modalAsignarDelivery.deliverySeleccionado}
-            onChange={(e) => setModalAsignarDelivery(prev => ({
-              ...prev,
-              deliverySeleccionado: e.target.value
-            }))}
-          >
-            <option value="">Seleccionar delivery...</option>
-            {deliveriesDisponibles.map((delivery) => (
-              <option key={delivery.id} value={delivery.id}>
-                {delivery.nombre} {delivery.apellido} - {delivery.vehiculo || 'Sin vehículo'} ({delivery.telefono})
-              </option>
-            ))}
-          </select>
-          
-          {deliveriesDisponibles.length === 0 && (
-            <p className="mt-2 text-sm text-accent-magenta">
-              No hay deliveries disponibles en este momento.
+      )}      {/* Modal para asignar delivery */}
+      {modalAsignarDelivery.show && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-dark-primary/80 backdrop-blur-md flex items-center justify-center transition-opacity p-4">
+          <div className="relative w-full max-w-lg transform flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark transition-all">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xl font-semibold text-text-dark-primary">Asignar Delivery</h3>
+              <button
+                onClick={cerrarModalAsignarDelivery}
+                className="text-text-dark-secondary hover:text-text-dark-primary"
+              >
+                <FontAwesomeIcon icon={faTimes} />
+              </button>
+            </div>
+            
+            <p className="text-text-dark-secondary">
+              Selecciona un delivery disponible para este pedido:
             </p>
-          )}
+            
+            <div className="mt-4">
+              <label className="block text-sm font-medium text-text-dark-primary mb-2">
+                Delivery Disponible:
+              </label>
+              <select
+                className="w-full p-3 border border-border-dark-subtle rounded-lg bg-dark-input text-text-dark-primary focus:ring-2 focus:ring-accent-cyan focus:border-transparent"
+                value={modalAsignarDelivery.deliverySeleccionado}
+                onChange={(e) => setModalAsignarDelivery(prev => ({
+                  ...prev,
+                  deliverySeleccionado: e.target.value
+                }))}
+              >
+                <option value="">Seleccionar delivery...</option>
+                {deliveriesDisponibles.map((delivery) => (
+                  <option key={delivery.id} value={delivery.id}>
+                    {delivery.nombre} {delivery.apellido} - {delivery.vehiculo || 'Sin vehículo'} ({delivery.telefono})
+                  </option>
+                ))}
+              </select>
+              
+              {deliveriesDisponibles.length === 0 && (
+                <p className="mt-2 text-sm text-accent-magenta">
+                  No hay deliveries disponibles en este momento.
+                </p>
+              )}
+            </div>
+            
+            <div className="flex gap-3 pt-4">
+              <EbButton
+                onClick={cerrarModalAsignarDelivery}
+                btnType="ghost"
+              >
+                Cancelar
+              </EbButton>
+              <EbButton
+                onClick={asignarYEntregarDelivery}
+                btnType="primary"
+                disabled={!modalAsignarDelivery.deliverySeleccionado || asignandoDelivery === modalAsignarDelivery.pedidoId}
+              >
+                {asignandoDelivery === modalAsignarDelivery.pedidoId ? 'Asignando...' : 'Asignar'}
+              </EbButton>
+            </div>
+          </div>
         </div>
-      </ConfirmationModal>
+      )}
     </div>
   );
 };
