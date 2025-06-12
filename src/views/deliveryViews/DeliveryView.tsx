@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import EbCard from '../../components/EbCard/EbCard';
 import EbButton from '../../components/EbButton/EbButton';
-import { ConfirmationModal } from '../../components/Modal/ConfirmationModal';
 import { notify } from '../../components/Toast/ToastAlert';
 import { DeliveryService } from '../../API/Services/DeliveryService';
 import { PedidoDeliveryDto, DeliveryDto } from '../../Interfaces/Delivery';
@@ -14,13 +13,9 @@ import {
   faCreditCard, 
   faCheckCircle, 
   faSync, 
-  faExclamationTriangle,
   faDollarSign,
-  faClipboardCheck,
-  faTruck,
   faBoxOpen,
   faPhone,
-  faEnvelope,
   faRoute,
   faFlag
 } from '@fortawesome/free-solid-svg-icons';
@@ -347,39 +342,74 @@ const DeliveryView: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              )}
-
-              {/* Detalles del pedido */}
+              )}              {/* Detalles del pedido */}
               <div className="mb-6 p-4 bg-dark-input rounded-lg">
                 <h4 className="font-semibold text-text-dark-primary mb-3">
                   <FontAwesomeIcon icon={faBoxOpen} className="mr-2 text-accent-cyan" />
-                  Detalles del Pedido
+                  Productos a Entregar
                 </h4>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {pedido.detalles.map((detalle) => (
-                    <div key={detalle.id} className="flex justify-between items-center">
-                      <span className="text-text-dark-primary">
-                        {detalle.cantidad}x {detalle.articuloManufacturado?.denominacion || 'Producto'}
-                      </span>
-                      <span className="text-text-dark-secondary font-medium">
-                        {formatearPrecio(Number(detalle.subtotal))}
-                      </span>
+                    <div key={detalle.id} className="flex justify-between items-start p-3 bg-dark-surface rounded-lg">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3">
+                          {detalle.articuloManufacturado?.urlImagen && (
+                            <img 
+                              src={detalle.articuloManufacturado.urlImagen} 
+                              alt={detalle.articuloManufacturado.denominacion}
+                              className="w-12 h-12 object-cover rounded-lg"
+                            />
+                          )}
+                          <div>
+                            <h5 className="font-semibold text-text-dark-primary">
+                              {detalle.articuloManufacturado?.denominacion || 'Producto'}
+                            </h5>
+                            {detalle.articuloManufacturado?.descripcion && (
+                              <p className="text-sm text-text-dark-secondary">
+                                {detalle.articuloManufacturado.descripcion}
+                              </p>
+                            )}
+                            <div className="flex items-center gap-4 mt-1">
+                              <span className="text-sm text-accent-cyan font-medium">
+                                Cantidad: {detalle.cantidad}
+                              </span>
+                              <span className="text-sm text-text-dark-secondary">
+                                Precio unit: {formatearPrecio(Number(detalle.articuloManufacturado?.precioVenta || 0))}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-lg font-semibold text-accent-cyan">
+                          {formatearPrecio(Number(detalle.subtotal))}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
-                <div className="mt-3 pt-3 border-t border-border-dark-subtle">
+                <div className="mt-4 pt-4 border-t border-border-dark-subtle">
                   <div className="flex justify-between items-center">
-                    <span className="font-semibold text-text-dark-primary">Total:</span>
-                    <span className="font-bold text-accent-cyan text-lg">
+                    <span className="font-semibold text-text-dark-primary text-lg">Total del Pedido:</span>
+                    <span className="font-bold text-accent-cyan text-xl">
                       {formatearPrecio(Number(pedido.total))}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center mt-1">
+                  <div className="flex justify-between items-center mt-2">
                     <span className="text-sm text-text-dark-secondary">Forma de Pago:</span>
-                    <span className="text-sm text-text-dark-primary font-medium">
+                    <span className="text-sm text-text-dark-primary font-medium px-3 py-1 bg-dark-surface rounded-full">
+                      <FontAwesomeIcon icon={faCreditCard} className="mr-2" />
                       {pedido.formaPago}
                     </span>
                   </div>
+                  {pedido.factura && (
+                    <div className="flex justify-between items-center mt-2">
+                      <span className="text-sm text-text-dark-secondary">Factura:</span>
+                      <span className="text-sm text-text-dark-primary font-medium">
+                        #{pedido.factura.id.slice(-8).toUpperCase()}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -400,33 +430,56 @@ const DeliveryView: React.FC = () => {
             </div>
           ))
         )}
-      </div>
-
-      {/* Modal para completar entrega */}
-      <ConfirmationModal
-        show={modalCompletarEntrega.show}
-        title="Completar Entrega"
-        message={`¿Confirmas que has entregado el pedido #${modalCompletarEntrega.pedido?.id.slice(-8).toUpperCase()} al cliente?`}
-        confirmText="Sí, Completar Entrega"
-        cancelText="Cancelar"
-        onConfirm={completarEntrega}
-        onCancel={cerrarModalCompletarEntrega}
-        confirmButtonType="primary"
-      >
-        {modalCompletarEntrega.pedido && (
-          <div className="mt-4 p-4 bg-gray-50 rounded-lg">
-            <h4 className="font-semibold text-gray-800 mb-2">Resumen del Pedido</h4>
-            <div className="space-y-1 text-sm text-gray-600">
-              <p><strong>Cliente:</strong> {modalCompletarEntrega.pedido.cliente.nombre} {modalCompletarEntrega.pedido.cliente.apellido}</p>
-              <p><strong>Total:</strong> {formatearPrecio(Number(modalCompletarEntrega.pedido.total))}</p>
-              <p><strong>Forma de Pago:</strong> {modalCompletarEntrega.pedido.formaPago}</p>
-              {modalCompletarEntrega.pedido.domicilioEntrega && (
-                <p><strong>Dirección:</strong> {modalCompletarEntrega.pedido.domicilioEntrega.calle} {modalCompletarEntrega.pedido.domicilioEntrega.numero}</p>
-              )}
+      </div>      {/* Modal para completar entrega */}
+      {modalCompletarEntrega.show && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-dark-primary/80 backdrop-blur-md flex items-center justify-center transition-opacity p-4">
+          <div className="relative w-full max-w-lg transform flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark transition-all">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xl font-semibold text-text-dark-primary">Completar Entrega</h3>
+              <button
+                onClick={cerrarModalCompletarEntrega}
+                className="text-text-dark-secondary hover:text-text-dark-primary"
+              >
+                ✕
+              </button>
+            </div>
+            
+            <p className="text-text-dark-secondary">
+              ¿Confirmas que has entregado el pedido #{modalCompletarEntrega.pedido?.id.slice(-8).toUpperCase()} al cliente?
+            </p>
+            
+            {modalCompletarEntrega.pedido && (
+              <div className="mt-4 p-4 bg-dark-input rounded-lg">
+                <h4 className="font-semibold text-text-dark-primary mb-2">Resumen del Pedido</h4>
+                <div className="space-y-1 text-sm text-text-dark-secondary">
+                  <p><strong className="text-text-dark-primary">Cliente:</strong> {modalCompletarEntrega.pedido.cliente.nombre} {modalCompletarEntrega.pedido.cliente.apellido}</p>
+                  <p><strong className="text-text-dark-primary">Total:</strong> {formatearPrecio(Number(modalCompletarEntrega.pedido.total))}</p>
+                  <p><strong className="text-text-dark-primary">Forma de Pago:</strong> {modalCompletarEntrega.pedido.formaPago}</p>
+                  {modalCompletarEntrega.pedido.domicilioEntrega && (
+                    <p><strong className="text-text-dark-primary">Dirección:</strong> {modalCompletarEntrega.pedido.domicilioEntrega.calle} {modalCompletarEntrega.pedido.domicilioEntrega.numero}</p>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            <div className="flex gap-3 pt-4">
+              <EbButton
+                onClick={cerrarModalCompletarEntrega}
+                btnType="ghost"
+              >
+                Cancelar
+              </EbButton>
+              <EbButton
+                onClick={completarEntrega}
+                btnType="primary"
+                disabled={completandoPedido === modalCompletarEntrega.pedidoId}
+              >
+                {completandoPedido === modalCompletarEntrega.pedidoId ? 'Completando...' : 'Sí, Completar Entrega'}
+              </EbButton>
             </div>
           </div>
-        )}
-      </ConfirmationModal>
+        </div>
+      )}
     </div>
   );
 };
