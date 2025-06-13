@@ -11,8 +11,6 @@ import {
   faReceipt, 
   faRankingStar,
   faUsersCog,
-  faUtensils,
-  faBuilding,
   faChevronRight,
   faTags,
   faIndustry,
@@ -45,21 +43,9 @@ const routeMap: { [key: string]: { icon: any, path: string } } = {
     icon: faTag, 
     path: 'employee/ABM/UnidadDeMedida' 
   },
-  'Gestión de Menús | Menús': { 
-    icon: faUtensils, 
-    path: 'employee/ABM/Menus' 
-  },
   'Gestión de Usuarios | Usuarios': { 
     icon: faUsersCog, 
     path: 'employee/ABM/Usuarios' 
-  },
-  'Gestión de Sucursales | Sucursales': { 
-    icon: faBuilding, 
-    path: 'employee/ABM/Sucursales' 
-  },
-  'Gestión de Promociones | Promociones': { 
-    icon: faTags,
-    path: 'employee/ABM/Promociones' 
   },
   'Pedidos': { 
     icon: faClipboardList, 

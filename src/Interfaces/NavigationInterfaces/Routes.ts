@@ -37,31 +37,10 @@ export const ABMRoutes: Route[] = [
     type: 'ABM',
   },
   {
-    name: 'Gestión de Menús | Menús',
-    imagen: '/menu-icon.png', // Placeholder, buscar o crear un icono adecuado
-    route: 'Menus', // La parte de la ruta después de /employee/ABM/
-    dropdown: 'Gestión de Menús',
-    type: 'ABM',
-  },
-  {
     name: 'Gestión de Usuarios | Usuarios',
     imagen: '/user-management.png', // Placeholder, buscar o crear un icono adecuado
     route: 'Usuarios', // La parte de la ruta después de /employee/ABM/
     dropdown: 'Gestión de Usuarios',
-    type: 'ABM',
-  },
-  {
-    name: 'Gestión de Sucursales | Sucursales',
-    imagen: '/store-icon.png', // Placeholder, buscar o crear un icono adecuado
-    route: 'Sucursales', // La parte de la ruta después de /employee/ABM/
-    dropdown: 'Gestión de Sucursales',
-    type: 'ABM',
-  },
-  {
-    name: 'Gestión de Promociones | Promociones',
-    imagen: '/promo-icon.png', // Placeholder, buscar o crear un icono adecuado
-    route: 'Promociones', // La parte de la ruta después de /employee/ABM/
-    dropdown: 'Gestión de Promociones',
     type: 'ABM',
   },
 ];

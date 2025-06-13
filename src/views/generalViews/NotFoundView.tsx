@@ -47,7 +47,7 @@ export const NotFoundView = () => {
           {/* Image Section */}
           <div className="relative h-80 overflow-hidden rounded-2xl bg-gray-800/50 backdrop-blur-sm border border-gray-700/50 shadow-2xl md:h-auto">
             <img
-              src="https://images.unsplash.com/photo-1590642916589-592bca10dfbf?auto=format&q=75&fit=crop&w=600"
+              src="https://th.bing.com/th/id/OIP.Luz1-U8J0zTbkjwgM-lylQHaFj?w=600&h=450&rs=1&pid=ImgDetMain"
               loading="lazy"
               alt="Página no encontrada"
               className="absolute inset-0 h-full w-full object-cover object-center"

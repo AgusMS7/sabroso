@@ -842,9 +842,9 @@ export const CarritoView = () => {
                         type="button"
                         content={isSubmittingOrder ? <span className="flex items-center justify-center"><FontAwesomeIcon icon={faSpinner} className="animate-spin mr-2" /> Procesando...</span> : 'Confirmar Pedido (Efectivo)'}
                         callback={handleCrearPedido}
-                        className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-500/50 text-white font-bold py-3 px-6 rounded-lg transition-all text-lg flex items-center justify-center disabled:cursor-not-allowed"
+                        className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-600 disabled:hover:bg-gray-600 disabled:opacity-60 disabled:text-gray-300 text-white font-bold py-3 px-6 rounded-lg transition-all duration-300 text-lg flex items-center justify-center disabled:cursor-not-allowed disabled:shadow-none"
                         title="Confirmar el pedido y pagar en efectivo"
-                        disabled={isLoadingMP || isSubmittingOrder || !stockOk || cartItems.length === 0}
+                        disabled={isLoadingMP || isSubmittingOrder || !stockOk || cartItems.length === 0 || informacionPedido.tipoEnvio === "DELIVERY"}
                       />
                     </>
                   )}

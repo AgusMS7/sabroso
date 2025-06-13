@@ -40,10 +40,8 @@ export const Dashboard: React.FC = () => {
         <DashboardRankingProductos />
         <DashboardStockCritico />
         <DashboardFacturasRecientes />
-        <DashboardPromocionesActivas />
         <DashboardPedidosPendientes />
         <DashboardClientesNuevos />
-        <DashboardSucursalesActivas />
         <DashboardAlertas />
       </div>
     </section>

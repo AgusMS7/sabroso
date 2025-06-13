@@ -93,10 +93,11 @@ export const DetallePedidoClienteView = () => {
               id: detalle.articuloManufacturado.id,
               denominacion: detalle.articuloManufacturado.denominacion,
               precioVenta: detalle.articuloManufacturado.precioVenta,
-              // urlImagen: detalle.articuloManufacturado.urlImagen, // Esto NO viene del DetallePedidoSimpleDto del backend
+              urlImagen: detalle.articuloManufacturado.urlImagen, // ✅ Ahora SÍ viene del backend
             } : undefined,
             // Se podría mapear articuloInsumo de forma similar si es necesario
           }));
+          console.log(mappedArticulos);
           setArticulos(mappedArticulos);
         }
 
