@@ -169,9 +169,7 @@ export const IngredienteAddOrUpdate = () => {
     if (!id) return;
     setIsLoadingPage(true);
     try {
-      console.log('Cargando ingrediente con ID:', id);
       const insumoData = await InsumoService.getInsumoById(id);
-      console.log('Datos del ingrediente recibidos:', insumoData);
 
       setFormData({
         denominacion: insumoData.denominacion || '',

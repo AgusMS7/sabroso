@@ -73,7 +73,7 @@ export const DomicilioForm = ({
           headers: { Authorization: `Bearer ${accessToken}` },
         });
         if (response.data && response.data.id) {
-          console.log('Se obtuvo clienteId automáticamente:', response.data.id);
+  
           setClienteIdState(response.data.id);
         } else {
           console.warn('No se encontró un cliente existente para este usuario. Se procederá a crear uno si es necesario.');
@@ -155,7 +155,7 @@ export const DomicilioForm = ({
         headers: { Authorization: `Bearer ${accessToken}` }
       });
       
-      console.log('Flujo completo ejecutado con éxito:', response.data);
+
       notify('Cliente y domicilio registrados correctamente', 'success');
       
       setDomicilio(base_domicilio);

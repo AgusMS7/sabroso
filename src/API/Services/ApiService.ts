@@ -43,7 +43,6 @@ class ApiService {
     // Request interceptor para logging y configuración común
     axios.interceptors.request.use(
       (config) => {
-        console.log(`[API] ${config.method?.toUpperCase()} ${config.url}`);
         return config;
       },
       (error) => {
@@ -55,7 +54,6 @@ class ApiService {
     // Response interceptor para logging y manejo de errores
     axios.interceptors.response.use(
       (response) => {
-        console.log(`[API] Response ${response.status} from ${response.config.url}`);
         return response;
       },
       (error) => {

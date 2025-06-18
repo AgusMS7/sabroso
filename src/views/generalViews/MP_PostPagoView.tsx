@@ -87,7 +87,7 @@ export const MP_PostPagoView = () => {
         let pedido: Pedido = JSON.parse(informacionPedidoString);
         pedido.factura = factura;
 
-        console.log(informacionPedidoString);
+    
         if (mpstatus === 'approved') {
           try {
             const accessToken = await getAccessTokenSilently({

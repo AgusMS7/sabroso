@@ -63,10 +63,8 @@ export const crearClienteYObtenerID = async () => {
       email: `temp_${timestamp}@ejemplo.com`
     });
     
-    console.log('Respuesta completa de creación de usuario:', usuarioResponse);
-    
+
     let usuarioId = extractId(usuarioResponse.data);
-    console.log('ID de usuario extraído:', usuarioId);
     
     if (!usuarioId) {
       console.error('No se pudo extraer el ID del usuario de la respuesta:', usuarioResponse.data);
@@ -85,10 +83,8 @@ export const crearClienteYObtenerID = async () => {
       }
     );
     
-    console.log('Respuesta completa de creación de cliente:', clienteResponse);
     
     let clienteId = extractId(clienteResponse.data);
-    console.log('ID de cliente extraído:', clienteId);
     
     if (!clienteId) {
       console.error('No se pudo extraer el ID del cliente de la respuesta:', clienteResponse.data);
@@ -107,14 +103,12 @@ export const crearClienteYObtenerID = async () => {
 export const obtenerPrimerClienteId = async () => {
   try {
     const clientes = await axios.get(`${backend_url}/clientes`);
-    console.log('Respuesta de obtener clientes:', clientes);
     
     if (clientes.data && Array.isArray(clientes.data) && clientes.data.length > 0) {
       const primerCliente = clientes.data[0];
       const clienteId = extractId(primerCliente);
       
       if (clienteId) {
-        console.log('Usando primer cliente con ID:', clienteId);
         return clienteId;
       }
     }
@@ -133,11 +127,9 @@ export const obtenerPrimerClienteId = async () => {
         email: `emergencia_${timestamp}@ejemplo.com`
       });
       
-      console.log('Respuesta de creación de cliente directo:', clienteDirecto);
       const idClienteDirecto = extractId(clienteDirecto.data);
       
       if (idClienteDirecto) {
-        console.log('Cliente de emergencia creado con ID:', idClienteDirecto);
         return idClienteDirecto;
       }
     } catch (err) {
@@ -194,7 +186,6 @@ export const postDomicilioWithClienteId = async (domicilio: {
   pisoDpto?: number;
   clienteId: string;
 }) => {
-  console.log('Intentando crear domicilio con datos:', domicilio);
   
   if (!domicilio.clienteId) {
     throw new Error('Se requiere el ID del cliente para crear un domicilio');
@@ -212,42 +203,33 @@ export const postDomicilioWithClienteId = async (domicilio: {
   
   try {
     // Intento 1: con clienteId como query param
-    console.log(`Intento 1: POST a ${backend_url}/domicilios/cliente?clienteId=${domicilio.clienteId}`);
     const response = await axios.post(
       `${backend_url}/domicilios/cliente?clienteId=${domicilio.clienteId}`,
       domicilioData
     );
-    console.log('Respuesta de creación de domicilio (1):', response);
     return response;
   } catch (error) {
     console.error('Error en intento 1:', error);
-    console.log('Mensaje de error 1:', extractErrorMessage(error));
     
     try {
       // Intento 2: con clienteId en el body
-      console.log(`Intento 2: POST a ${backend_url}/domicilios/cliente con clienteId en el body`);
       const response = await axios.post(
         `${backend_url}/domicilios/cliente`,
         domicilio
       );
-      console.log('Respuesta de creación de domicilio (2):', response);
       return response;
     } catch (err) {
       console.error('Error en intento 2:', err);
-      console.log('Mensaje de error 2:', extractErrorMessage(err));
       
       try {
         // Intento 3: endpoint básico de domicilios
-        console.log(`Intento 3: POST a ${backend_url}/domicilios`);
         const response = await axios.post(
           `${backend_url}/domicilios`,
           domicilio
         );
-        console.log('Respuesta de creación de domicilio (3):', response);
         return response;
       } catch (err2) {
         console.error('Error en intento 3:', err2);
-        console.log('Mensaje de error 3:', extractErrorMessage(err2));
         
         // Crear un error combinado con información de todos los intentos
         const errorMessage = `No se pudo crear el domicilio después de 3 intentos. Errores: 1) ${extractErrorMessage(error)}, 2) ${extractErrorMessage(err)}, 3) ${extractErrorMessage(err2)}`;
@@ -282,7 +264,6 @@ export const crearUsuarioDomicilioCliente = async (datos: {
   numeroDpto?: number;
   pisoDpto?: number;
 }) => {
-  console.log('Iniciando creación completa de usuario+cliente+domicilio');
   
   try {
     // 1. Crear usuario
@@ -290,7 +271,6 @@ export const crearUsuarioDomicilioCliente = async (datos: {
     
     if (datos.auth0Id) {
       // Si viene con auth0Id, es un usuario autenticado
-      console.log('Creando usuario autenticado con auth0Id');
       const userResponse = await axios.post(
         `${backend_url}/v1/usuarios`,
         {
@@ -305,7 +285,6 @@ export const crearUsuarioDomicilioCliente = async (datos: {
       }
     } else {
       // Si no tiene auth0Id, creamos un usuario local
-      console.log('Creando usuario local sin auth0Id');
       const userResponse = await axios.post(
         `${backend_url}/v1/usuarios/local`,
         {
@@ -324,7 +303,6 @@ export const crearUsuarioDomicilioCliente = async (datos: {
       throw new Error('No se pudo crear el usuario. ID no recibido.');
     }
     
-    console.log('Usuario creado con ID:', userId);
     
     // 2. Crear cliente
     const clienteData = {
@@ -336,7 +314,6 @@ export const crearUsuarioDomicilioCliente = async (datos: {
       usuarioId: userId
     };
     
-    console.log('Creando cliente con datos:', clienteData);
     const clienteResponse = await axios.post(
       `${backend_url}/clientes?usuarioId=${userId}`,
       clienteData
@@ -351,7 +328,6 @@ export const crearUsuarioDomicilioCliente = async (datos: {
       throw new Error('No se pudo obtener el ID del cliente creado');
     }
     
-    console.log('Cliente creado con ID:', clienteId);
     
     // 3. Crear domicilio
     const domicilioData = {
@@ -363,7 +339,6 @@ export const crearUsuarioDomicilioCliente = async (datos: {
       pisoDpto: datos.pisoDpto
     };
     
-    console.log('Creando domicilio con datos:', domicilioData);
     const domicilioResponse = await axios.post(
       `${backend_url}/domicilios/cliente?clienteId=${clienteId}`,
       domicilioData
@@ -374,7 +349,6 @@ export const crearUsuarioDomicilioCliente = async (datos: {
     }
     
     const domicilioId = domicilioResponse.data.id || domicilioResponse.data._id;
-    console.log('Domicilio creado con ID:', domicilioId);
     
     return {
       userId,
@@ -406,7 +380,6 @@ export const verificarClienteUsuario = async (auth0Id: string, token?: string) =
     const usuarioResponse = await axios.get(`${backend_url}/v1/usuarios/auth0/${auth0Id}`, { headers });
     
     if (!usuarioResponse.data) {
-      console.log('Usuario no encontrado por auth0Id');
       return { tieneCliente: false };
     }
     
@@ -463,7 +436,6 @@ export const crearClienteConDomicilio = async (clienteData: {
   usuarioId: string;
 }) => {
   try {
-    console.log('Creando cliente con domicilioId y usuarioId:', clienteData);
     
     if (!clienteData.domicilioId) {
       throw new Error('El domicilioId es obligatorio para crear un cliente');
@@ -479,7 +451,6 @@ export const crearClienteConDomicilio = async (clienteData: {
       clienteData
     );
     
-    console.log('Cliente creado exitosamente:', response.data);
     return response.data;
   } catch (error: any) {
     console.error('Error al crear cliente con domicilioId:', error);
@@ -516,10 +487,8 @@ export const registroCompletoRefactorizado = async (datos: {
   pisoDpto?: number;
 }) => {
   try {
-    console.log('Iniciando proceso de registro refactorizado');
     
     // PASO 1: Crear usuario
-    console.log('PASO 1: Crear usuario');
     const datosUsuario = {
       auth0Id: datos.auth0Id,
       username: datos.username || datos.email.split('@')[0],
@@ -528,7 +497,6 @@ export const registroCompletoRefactorizado = async (datos: {
     };
     
     const usuarioResponse = await axios.post(`${backend_url}/v1/usuarios`, datosUsuario);
-    console.log('Respuesta creación usuario:', usuarioResponse.data);
     
     if (!usuarioResponse.data) {
       throw new Error('No se pudo crear el usuario: respuesta vacía');
@@ -538,10 +506,8 @@ export const registroCompletoRefactorizado = async (datos: {
     if (!usuarioId) {
       throw new Error('No se recibió ID del usuario creado');
     }
-    console.log('Usuario creado con ID:', usuarioId);
     
     // PASO 2: Crear cliente
-    console.log('PASO 2: Crear cliente');
     const datosCliente = {
       nombre: datos.nombre,
       apellido: datos.apellido,
@@ -552,7 +518,6 @@ export const registroCompletoRefactorizado = async (datos: {
     };
     
     const clienteResponse = await axios.post(`${backend_url}/clientes`, datosCliente);
-    console.log('Respuesta creación cliente:', clienteResponse.data);
     
     if (!clienteResponse.data) {
       throw new Error('No se pudo crear el cliente: respuesta vacía');
@@ -562,10 +527,8 @@ export const registroCompletoRefactorizado = async (datos: {
     if (!clienteId) {
       throw new Error('No se recibió ID del cliente creado');
     }
-    console.log('Cliente creado con ID:', clienteId);
     
     // PASO 3: Crear domicilio
-    console.log('PASO 3: Crear domicilio');
     const datosDomicilio = {
       calle: datos.calle,
       numero: datos.numero,
@@ -579,7 +542,6 @@ export const registroCompletoRefactorizado = async (datos: {
       `${backend_url}/domicilios/cliente?clienteId=${clienteId}`,
       datosDomicilio
     );
-    console.log('Respuesta creación domicilio:', domicilioResponse.data);
     
     if (!domicilioResponse.data) {
       throw new Error('No se pudo crear el domicilio: respuesta vacía');
@@ -589,7 +551,6 @@ export const registroCompletoRefactorizado = async (datos: {
     if (!domicilioId) {
       throw new Error('No se recibió ID del domicilio creado');
     }
-    console.log('Domicilio creado con ID:', domicilioId);
     
     return {
       usuario: usuarioResponse.data,

@@ -6,10 +6,8 @@ import { getApiUrl } from '../BaseRequests';
 export const getAllFathers = async () => {
   try {
     const url = getApiUrl('rubros-articulos/padres');
-    console.log(`[getAllFathers] Realizando solicitud GET a: ${url}`);
     
     const response = await axios.get(url);
-    console.log(`[getAllFathers] Respuesta:`, response.data);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
@@ -22,10 +20,8 @@ export const getAllFathers = async () => {
 export const getCategoryComplete = async (id: string | number) => {
   try {
     const url = getApiUrl(`rubros-articulos/${id}`);
-    console.log(`[getCategoryComplete] Realizando solicitud GET a: ${url}`);
     
     const response = await axios.get(url);
-    console.log(`[getCategoryComplete] Respuesta:`, response.data);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;

@@ -37,20 +37,13 @@ export const getAll = async ({ endpoint, token }: RequestInterface) => {
 export const getAllActive = async ({ endpoint, token }: RequestInterface) => {
   try {
     const url = getApiUrl(endpoint);
-    console.log(`[getAllActive] Realizando solicitud GET a: ${url}`);
     
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    console.log(`[getAllActive] Headers de solicitud:`, headers);
     
     const response = await axios.get(url, { headers });
-    console.log(`[getAllActive] Respuesta exitosa:`, response.data);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    console.error(`[getAllActive] Error al obtener datos de ${endpoint}:`, error);
-    console.error(`[getAllActive] Mensaje:`, error.message);
-    console.error(`[getAllActive] Estado:`, error.response?.status);
-    console.error(`[getAllActive] Datos:`, error.response?.data);
     
     notify(`Error al obtener datos de ${endpoint}: ${error.message}`, 'error');
     throw error;
@@ -88,14 +81,10 @@ export const hardDelete = async ({ id, endpoint, token }: RequestInterface) => {
 export const getOne = async ({ id, endpoint, token }: RequestInterface) => {
   try {
     const url = getApiUrl(`${endpoint}/${id}`);
-    console.log(`[getOne] Realizando solicitud GET a: ${url}`);
     
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    console.log(`[getOne] Headers de solicitud:`, headers);
-    console.log(`[getOne] Obteniendo datos sin autenticación para: ${endpoint}/${id}`);
     
     const response = await axios.get(url, { headers });
-    console.log(`[getOne] Respuesta exitosa:`, response.data);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;

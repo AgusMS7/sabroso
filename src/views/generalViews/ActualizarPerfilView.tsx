@@ -186,7 +186,7 @@ const ActualizarPerfilView: React.FC = () => {
           delete clienteData[key as keyof typeof clienteData];
         }
       });
-        console.log('Enviando actualización de cliente:', clienteData);
+
       
       // Actualizar cliente
       await ClienteService.updateCliente(

@@ -54,7 +54,7 @@ export const ProductDetailView = () => {
     
     // Asegurarnos de que el ID sea un string para preservar el UUID completo
     const idProducto = String(producto.id);
-    console.log('Agregando al carrito producto con UUID:', idProducto);
+
     
     addToCart({
       idArticuloManufacturado: idProducto,

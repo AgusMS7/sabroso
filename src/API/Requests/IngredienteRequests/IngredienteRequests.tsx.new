@@ -53,12 +53,10 @@ export const createIngrediente = async ({
       urlImagen: urlImagen // Incluir la URL de la imagen directamente en el DTO
     };
     
-    console.log('DTO enviado al backend:', data);
     
     // Crear el ingrediente con todos los datos, incluyendo la imagen
     const response = await axios.post(url, data);
     
-    console.log('Ingrediente creado:', response.data);
     
     // Mostrar dos notificaciones para asegurar visibilidad
     notify(`¡ÉXITO! El ingrediente "${ingrediente.denominacion}" ha sido creado correctamente`, 'success');
@@ -140,7 +138,6 @@ export const updateIngrediente = async ({
       ...(urlImagen && { urlImagen })
     };
     
-    console.log(`Actualizando ingrediente ID ${id}:`, data);
     
     const response = await axios.put(url, data);
     
@@ -193,7 +190,6 @@ export const deleteIngrediente = async (id: string | number) => {
   try {
     const url = `${getApiUrl('articulos-insumo')}/${id}`;
     
-    console.log(`Eliminando ingrediente ID ${id}`);
     
     // En lugar de eliminar físicamente, usamos un delete lógico
     await axios.delete(url);

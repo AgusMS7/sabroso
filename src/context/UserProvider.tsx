@@ -118,12 +118,10 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
               rol = decodedToken.role;
             }
             
-            console.log('Rol extraído del token:', rol);
             if (rol) {
               setUserRole(rol);
             } else {
               // Si no se encuentra rol, usar 'cliente' por defecto
-              console.log('No se encontró rol en el token, usando "cliente" por defecto');
               setUserRole('cliente');
             }
             
@@ -224,7 +222,6 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       );
       
       // Actualizar estados locales
-      console.log('Resultado de verificación cliente:', resultado.tieneCliente ? 'Tiene cliente' : 'No tiene cliente');
       
       // Primero actualizar el estado de cliente asociado
       setTieneClienteAsociado(resultado.tieneCliente);
@@ -273,12 +270,9 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
             token
           );
           
-          console.log('Resultado de verificación de usuario:', resultadoUsuario);
-          
           // Obtener ID si existe
           if (resultadoUsuario.usuario) {
             usuarioId = resultadoUsuario.usuario.id || resultadoUsuario.usuario._id || '';
-            console.log('ID de usuario encontrado:', usuarioId || 'Ninguno');
           }
         } catch (err) {
           console.warn('Error al verificar usuario, continuando sin ID de usuario:', err);
@@ -287,7 +281,6 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
         
         // Si ya tiene cliente, no necesitamos continuar
         if (resultadoUsuario?.tieneCliente) {
-          console.log('El usuario ya tiene un cliente asociado:', resultadoUsuario.cliente);
           setTieneClienteAsociado(true);
           
           if (resultadoUsuario.cliente) {
@@ -303,8 +296,6 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
 
         // 2. Registrar cliente y domicilio (pasando ID de usuario si existe)
         try {
-          console.log(`Iniciando registro de cliente y domicilio${usuarioId ? ` para usuario ${usuarioId}` : ' sin usuario relacionado'}`);
-          
           const resultado = await registrarUsuarioCompleto(
             datos,
             usuarioId, // Puede ser vacío, el backend lo manejará
@@ -312,18 +303,10 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
             token
           );
           
-          console.log('Resultado de registro completo:', resultado);
-          
           // Depuración específica para el domicilioId
-          if (resultado.domicilioId) {
-            console.log('domicilioId explícito encontrado:', resultado.domicilioId);
-          } else if (resultado.domicilio && resultado.domicilio.id) {
-            console.log('domicilioId encontrado en objeto domicilio:', resultado.domicilio.id);
-          } else if (resultado.domicilio && resultado.domicilio._id) {
-            console.log('domicilioId (como _id) encontrado en objeto domicilio:', resultado.domicilio._id);
-          } else if (resultado.cliente && resultado.cliente.domicilioId) {
-            console.log('domicilioId encontrado en objeto cliente:', resultado.cliente.domicilioId);
-          } else {
+          if (!resultado.domicilioId && 
+              !(resultado.domicilio && (resultado.domicilio.id || resultado.domicilio._id)) && 
+              !(resultado.cliente && resultado.cliente.domicilioId)) {
             console.warn('No se encontró domicilioId en ningún lugar de la respuesta');
           }
           
@@ -366,7 +349,6 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
         // Si no está autenticado, usar la importación manual
         const { crearUsuarioDomicilioCliente } = await import('../API/Requests/DomicilioRequests/DomicilioRequests');
         
-        console.log('Usando función crearUsuarioDomicilioCliente para usuario no autenticado');
         const resultado = await crearUsuarioDomicilioCliente({
           ...datos,
           auth0Id: undefined // Sin auth0Id porque no está autenticado

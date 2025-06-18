@@ -63,7 +63,7 @@ export const DetallePedidoClienteView = () => {
           throw new Error(errorData.message || `Error ${pedidoResponse.status}: No se pudo obtener el pedido.`);
         }
         const pedidoData: PedidoCompletoDto = await pedidoResponse.json();
-        console.log(pedidoData);
+  
         setPedido(pedidoData);
 
         // 2. Obtener detalles (artículos) del pedido
@@ -97,7 +97,7 @@ export const DetallePedidoClienteView = () => {
             } : undefined,
             // Se podría mapear articuloInsumo de forma similar si es necesario
           }));
-          console.log(mappedArticulos);
+      
           setArticulos(mappedArticulos);
         }
 

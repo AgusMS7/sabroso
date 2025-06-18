@@ -46,7 +46,6 @@ export const getCliente = async (clienteId: string, token?: string) => {
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const response = await axios.get(`${backend_url}/clientes/${clienteId}`, { headers });
     
-    console.log('Datos del cliente obtenidos:', response.data);
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
@@ -85,9 +84,6 @@ export const updateCliente = async ({ clienteId, clienteData, token }: UpdateCli
       }
     }
     
-    console.log(`Actualizando cliente con ID: ${clienteId}`);
-    console.log('Datos a actualizar:', clienteData);
-    
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const response = await axios.put(
       `${backend_url}/clientes/${clienteId}`,
@@ -95,7 +91,6 @@ export const updateCliente = async ({ clienteId, clienteData, token }: UpdateCli
       { headers }
     );
     
-    console.log('Cliente actualizado correctamente:', response.data);
     notify('Perfil actualizado correctamente', 'success');
     
     return response.data;
