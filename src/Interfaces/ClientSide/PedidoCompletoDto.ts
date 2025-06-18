@@ -28,6 +28,7 @@ export interface DomicilioEnCompleto {
   codigoPostal?: string;
   numeroDpto?: number;
   pisoDpto?: number;
+  direccionCompleta?: string; // Dirección formateada completa generada por el backend
 }
 
 export interface PedidoCompletoDto {
