@@ -75,7 +75,6 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
   const getDetallesIngrediente = async (id: number | string) => {
     setIsLoading(true);
     try {
-      console.log(`Obteniendo detalles para ID: ${id}`);
       
       // Hacemos la solicitud sin token de autenticación
       const detalles = await fetchWithTimeout(
@@ -115,8 +114,23 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
         <tr
           className="border-b border-border-dark-subtle even:bg-dark-primary hover:bg-dark-surface/70 text-text-dark-secondary"
         >
-          <td className="hidden whitespace-nowrap px-6 py-4 md:block">{ingrediente.id}</td>
           <td className="whitespace-nowrap px-6 py-4 text-text-dark-primary">{ingrediente.denominacion}</td>
+          <td className="px-6 py-4 text-center">
+            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+              (ingrediente.stockActual ?? 0) <= (ingrediente.stockMinimo ?? 0)
+                ? 'bg-red-100 text-red-800 border border-red-300'
+                : (ingrediente.stockActual ?? 0) <= ((ingrediente.stockMinimo ?? 0) * 1.5)
+                ? 'bg-yellow-100 text-yellow-800 border border-yellow-300'
+                : 'bg-green-100 text-green-800 border border-green-300'
+            }`}>
+              {ingrediente.stockActual ?? 0} {ingrediente.unidadMedida?.denominacion || ingrediente.unidadMedidaNombre || ''}
+            </span>
+          </td>
+          <td className="px-6 py-4 text-center text-text-dark-primary">
+            <span className="font-medium">
+              ${Number(ingrediente.precioCompra).toFixed(2) ?? '0.00'} / {ingrediente.unidadMedida?.denominacion || ingrediente.unidadMedidaNombre || ''}
+            </span>
+          </td>
           <td className="px-6 py-4">
             <div className="flex justify-end gap-2">
               <Button
@@ -124,13 +138,6 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                 content="Seleccionar"
                 type="button"
                 className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-3 py-1.5 rounded-md text-xs font-medium shadow-sm hover:shadow-md transition-all"
-              />
-              <Button
-                callback={() => ingrediente.id ? getDetallesIngrediente(ingrediente.id) : undefined}
-                content={isLoading ? "Cargando..." : "Ver Detalles"}
-                type="button"
-                className="border border-accent-magenta text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary px-3 py-1.5 rounded-md text-xs font-medium transition-all shadow-sm hover:shadow-md"
-                disabled={isLoading}
               />
             </div>
           </td>
@@ -185,7 +192,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
             <div className="bg-dark-surface rounded-t-lg">
               <div className="flex items-center justify-between border-b border-border-dark-subtle p-4 mb-4">
                 <h1 id="modal-headline" className="text-xl font-display font-semibold text-text-dark-primary">
-                  🔍 Seleccionar Ingrediente CyberChic
+                   Seleccionar Ingrediente
                 </h1>
                 {closeButton}
               </div>
@@ -194,11 +201,15 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                   <table className="min-w-full text-left text-sm">
                     <thead className="font-semibold uppercase">
                       <tr className="border-b-2 border-border-dark-subtle bg-dark-primary/50 text-text-dark-secondary">
-                        <th scope="col" className="hidden px-6 py-4 md:table-cell">
-                          ID
-                        </th>
+                       
                         <th scope="col" className="px-6 py-4">
                           INGREDIENTE
+                        </th>
+                        <th scope="col" className="px-6 py-4 text-center">
+                          STOCK ACTUAL
+                        </th>
+                        <th scope="col" className="px-6 py-4 text-center">
+                          PRECIO COMPRA
                         </th>
                         <th scope="col" className="px-6 py-4 text-center">
                           ACCIONES
@@ -208,7 +219,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                     <tbody className="divide-y divide-border-dark-subtle">
                       {isLoading && ingredientes.length === 0 ? (
                         <tr>
-                          <td colSpan={3} className="py-12 text-center">
+                          <td colSpan={4} className="py-12 text-center">
                             <div className="flex flex-col justify-center items-center">
                               <MoonLoader size={40} color="#00E0FF" />
                               <p className="mt-3 text-text-dark-secondary">Cargando ingredientes...</p>
@@ -219,7 +230,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                         renderFilasIngredientes(ingredientes)
                       ) : (
                         <tr>
-                          <td colSpan={3} className="py-12 text-center">
+                          <td colSpan={4} className="py-12 text-center">
                             <div className="text-text-dark-secondary">
                               <p className="text-lg font-medium mb-2">Sin ingredientes disponibles</p>
                               <p className="text-sm">No se encontraron ingredientes en el sistema.</p>

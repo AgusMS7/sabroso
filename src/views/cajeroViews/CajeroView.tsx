@@ -301,19 +301,7 @@ const CajeroView: React.FC = () => {
                   </div>
 
                   <div className="flex space-x-3">
-                    <EbButton
-                      btnType="ghost"
-                      onClick={() => validarConfirmacion(pedido.id)}
-                      disabled={validandoPedido === pedido.id}
-                    >
-                      {validandoPedido === pedido.id ? (
-                        <FontAwesomeIcon icon={faSync} className="mr-2 animate-spin" />
-                      ) : (
-                        <FontAwesomeIcon icon={faClipboardCheck} className="mr-2" />
-                      )}
-                      Validar Stock
-                    </EbButton>
-
+                  
                     <ConfirmationModal
                       triggerButtonContent={
                         confirmandoPedido === pedido.id ? (

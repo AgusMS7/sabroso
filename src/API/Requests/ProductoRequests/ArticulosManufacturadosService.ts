@@ -176,6 +176,53 @@ export class ArticulosManufacturadosService {
     });
   }
 
+  // 10.5. Actualizar artículo completo con insumos (multipart/form-data)
+  static async updateCompleto(id: string, data: Partial<CreateArticuloData>, imageFile?: File) {
+    console.log('=== UPDATE COMPLETO - FRONTEND ===');
+    console.log('ID del producto:', id);
+    console.log('Datos recibidos:', data);
+    console.log('Archivo de imagen:', imageFile);
+    
+    const formData = new FormData();
+    
+    // Convertir y agregar campos básicos
+    if (data.denominacion) formData.append('denominacion', data.denominacion);
+    if (data.descripcion) formData.append('descripcion', data.descripcion);
+    if (data.tiempoEstimadoCocina !== undefined && data.tiempoEstimadoCocina !== null)
+      formData.append('tiempoEstimadoCocina', String(data.tiempoEstimadoCocina));
+    if (data.precioVenta !== undefined && data.precioVenta !== null)
+      formData.append('precioVenta', String(data.precioVenta));
+    if (data.costo !== undefined && data.costo !== null)
+      formData.append('costo', String(data.costo));
+    if (data.categoriaId) formData.append('categoriaId', data.categoriaId);
+    
+    // Agregar insumos como JSON si existen
+    if (data.insumos && data.insumos.length > 0) {
+      console.log('Insumos a enviar:', data.insumos);
+      formData.append('insumos', JSON.stringify(data.insumos));
+    } else {
+      console.log('NO se enviaron insumos - array vacío o undefined');
+    }
+    
+    // Agregar imagen si existe
+    if (imageFile) {
+      formData.append('imagen', imageFile);
+    }
+
+    console.log('FormData preparado. Haciendo PUT a:', `${this.baseUrl}/${id}`);
+    
+    // Log del contenido del FormData
+    for (let [key, value] of formData.entries()) {
+      console.log(`FormData - ${key}:`, value);
+    }
+
+    return axios.put(`${this.baseUrl}/${id}`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  }
+
   // 11. Actualizar solo imagen (archivo)
   static async updateImage(id: string, imageFile: File) {
     const formData = new FormData();
