@@ -21,7 +21,8 @@ import {
   faCalendarAlt,
   faDollarSign,
   faImage,
-  faTrash
+  faTrash,
+  faEye
 } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
@@ -33,6 +34,7 @@ interface PromocionFiltersState extends Omit<GetPromocionesQueryDto, 'page' | 'l
   activa?: string; 
   fechaDesde?: string;
   fechaHasta?: string;
+  id?: string;
 }
 
 const initialPromocionFilters: PromocionFiltersState = {
@@ -40,7 +42,8 @@ const initialPromocionFilters: PromocionFiltersState = {
   sucursalId: undefined,
   activa: '', 
   fechaDesde: '',
-  fechaHasta: ''
+  fechaHasta: '',
+  id: ''
 };
 
 export const ABMPromociones = () => {
@@ -80,12 +83,34 @@ export const ABMPromociones = () => {
         page: page,
         limit: ITEMS_PER_PAGE_PROMOCIONES,
       };
+      
+      // Procesar filtro de estado activa
       if (currentAppliedFilters.activa === 'true') params.activa = true;
       else if (currentAppliedFilters.activa === 'false') params.activa = false;
       else delete params.activa;
 
+      // Limpiar filtros vacíos
       if (params.fechaDesde === '') delete params.fechaDesde;
       if (params.fechaHasta === '') delete params.fechaHasta;
+      if (params.id === '') delete params.id;
+      if (params.denominacion === '') delete params.denominacion;
+      if (params.sucursalId === '') delete params.sucursalId;
+
+      // Si hay un ID específico, buscar solo esa promoción
+      if (params.id && params.id.trim() !== '') {
+        try {
+          const promocionById = await PromocionService.getPromocionById(params.id.trim());
+          setPromociones([promocionById]);
+          setTotalItems(1);
+          setTotalPages(1);
+          setCurrentPage(1);
+          return;
+        } catch (idError) {
+          // Si no se encuentra por ID, continuar con búsqueda normal
+          console.warn('Promoción no encontrada por ID, realizando búsqueda general');
+          delete params.id;
+        }
+      }
 
       const response = await PromocionService.getPromociones(params);
       setPromociones(response.data);
@@ -146,6 +171,7 @@ export const ABMPromociones = () => {
   };
   
   const handleEditPromocion = (id: string) => navigate(`/employee/ABM/Promociones/edit/${id}`);
+  const handleViewPromocion = (id: string) => navigate(`/employee/ABM/Promociones/detail/${id}`);
   const handleAddPromocion = () => navigate('/employee/ABM/Promociones/newRegister');
 
   const handleDeletePromocion = async (promo: PromocionDto) => {
@@ -166,7 +192,11 @@ export const ABMPromociones = () => {
         <h3 className="text-lg font-semibold text-text-dark-primary mb-4 flex items-center">
           <FontAwesomeIcon icon={faFilter} className="mr-2 text-accent-cyan" /> Filtros
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 items-end">
+            <div>
+                <label htmlFor="id" className="block text-sm font-medium text-text-dark-secondary mb-1">ID</label>
+                <input type="text" name="id" id="id" value={filters.id || ''} onChange={handleFilterChange} placeholder="Buscar por ID..." className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70" />
+            </div>
             <div>
                 <label htmlFor="denominacion" className="block text-sm font-medium text-text-dark-secondary mb-1">Denominación</label>
                 <input type="text" name="denominacion" id="denominacion" value={filters.denominacion || ''} onChange={handleFilterChange} placeholder="Buscar por nombre..." className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70" />
@@ -183,7 +213,7 @@ export const ABMPromociones = () => {
                 <label htmlFor="sucursalId" className="block text-sm font-medium text-text-dark-secondary mb-1">Sucursal</label>
                 <select name="sucursalId" id="sucursalId" value={filters.sucursalId || ''} onChange={handleFilterChange} className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70">
                     <option value="">Todas las Sucursales</option>
-                    {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)} 
+                    {sucursales && sucursales.length > 0 ? sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>) : <option value="" disabled>No hay sucursales disponibles</option>} 
                 </select>
             </div>
             <div>
@@ -194,7 +224,7 @@ export const ABMPromociones = () => {
                     <option value="false">Inactiva</option>
                 </select>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3 sm:col-span-full md:col-span-1 xl:col-span-2 justify-end items-end">
+            <div className="flex flex-col sm:flex-row gap-3 sm:col-span-full md:col-span-1 xl:col-span-1 justify-end items-end">
                 <Button type="button" content={<><FontAwesomeIcon icon={faFilter} className="mr-2"/>Aplicar</>} callback={handleApplyFilters} className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 text-sm font-medium w-full sm:w-auto justify-center"/>
                 <Button type="button" content={<><FontAwesomeIcon icon={faRedo} className="mr-2"/>Limpiar</>} callback={handleClearFilters} className="bg-dark-hover text-text-dark-secondary hover:bg-dark-hover-strong px-4 py-2 text-sm font-medium w-full sm:w-auto justify-center"/>
             </div>
@@ -323,6 +353,13 @@ export const ABMPromociones = () => {
                       </td>
                       <td className="px-4 py-3 text-center">
                         <div className="flex items-center justify-center gap-1">
+                          <Button 
+                            type="button"
+                            callback={() => handleViewPromocion(promo.id)} 
+                            content={<FontAwesomeIcon icon={faEye}/>} 
+                            className="text-blue-400 hover:text-blue-300 p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                            title="Ver Detalle"
+                          />
                           <Button 
                             type="button"
                             callback={() => handleEditPromocion(promo.id)} 

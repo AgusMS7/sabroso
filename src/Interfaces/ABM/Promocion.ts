@@ -39,13 +39,16 @@ export interface PromocionDto {
     id: string;
     nombre: string;
   };
-  articulos: Array<{
+  detalles: PromocionDetalleDto[];
+  // Mantener para retrocompatibilidad
+  articulos?: Array<{
     id: string;
     denominacion: string;
     precioVenta: number;
   }>;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
 }
 
 export interface CreatePromocionDto {
@@ -58,6 +61,8 @@ export interface CreatePromocionDto {
   precioPromocional?: number;
   tipoPromocion: 'DESCUENTO' | 'PRECIO_FIJO';
   sucursalId: string;
+  detalles?: CreatePromocionDetalleDto[]; // Nuevo formato preferido con cantidades
+  // Mantener para retrocompatibilidad
   articulosIds?: string[];
   urlImagen?: string;
 }
@@ -65,10 +70,12 @@ export interface CreatePromocionDto {
 export interface UpdatePromocionDto extends Partial<CreatePromocionDto> {}
 
 export interface GetPromocionesQueryDto {
+  id?: string;
   denominacion?: string;
   fechaDesde?: string;
   fechaHasta?: string;
   activa?: boolean;
+  vigentes?: boolean;
   sucursalId?: string;
   page?: number;
   limit?: number;
@@ -79,4 +86,31 @@ export interface PaginatedPromocionesResponse {
   total: number;
   page: number;
   totalPages: number;
+}
+
+// Interface para detalles de promoción (con cantidad)
+export interface PromocionDetalleDto {
+  id?: string;
+  cantidad: number;
+  articulo: {
+    id: string;
+    denominacion: string;
+    precioVenta: number;
+    urlImagen?: string;
+  };
+}
+
+// Interface para crear/editar detalles de promoción
+export interface CreatePromocionDetalleDto {
+  articuloManufacturadoId: string;
+  cantidad: number;
+}
+
+// Interfaces para promociones vigentes y activas
+export interface PromocionVigenteDto extends PromocionDto {
+  vigente: boolean;
+}
+
+export interface PromocionActivaDto extends PromocionDto {
+  activa: true;
 } 

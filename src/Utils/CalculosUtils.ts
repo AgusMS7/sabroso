@@ -57,3 +57,34 @@ export const calcularCostoEstimado = (detallesProducto: DetalleProducto[]) => {
   
   return subtotal;
 };
+
+/**
+ * Formatea un precio a formato de moneda argentina
+ * @param precio - El precio a formatear
+ * @returns El precio formateado como string
+ */
+export const formatearPrecio = (precio: number): string => {
+  if (precio === null || precio === undefined || isNaN(precio)) {
+    return '$0.00';
+  }
+  
+  return precio.toLocaleString('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+};
+
+/**
+ * Formatea un precio simple sin símbolo de moneda
+ * @param precio - El precio a formatear
+ * @returns El precio formateado como string sin símbolo
+ */
+export const formatearPrecioSimple = (precio: number): string => {
+  if (precio === null || precio === undefined || isNaN(precio)) {
+    return '0.00';
+  }
+  
+  return precio.toFixed(2);
+};

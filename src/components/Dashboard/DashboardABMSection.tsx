@@ -18,7 +18,8 @@ import {
   faCashRegister,
   faFireAlt,
   faMotorcycle,
-  faStore
+  faStore,
+  faPercent
 } from '@fortawesome/free-solid-svg-icons';
 
 // Mapeo de nombres de ruta a iconos y rutas específicas
@@ -46,6 +47,10 @@ const routeMap: { [key: string]: { icon: any, path: string } } = {
   'Gestión de Usuarios | Usuarios': { 
     icon: faUsersCog, 
     path: 'employee/ABM/Usuarios' 
+  },
+  'Gestión de Promociones | Promociones': { 
+    icon: faPercent, 
+    path: 'employee/ABM/Promociones' 
   },
   'Pedidos': { 
     icon: faClipboardList, 

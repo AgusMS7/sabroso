@@ -226,3 +226,42 @@ export const formatDateToInputTypeDate = (fecha: Date | string | null | undefine
   
   return `${year}-${month}-${day}`;
 };
+
+/**
+ * Formatea una hora simple (HH:MM:SS o HH:MM) a formato legible
+ * @param hora - Hora en formato string (ej: "10:30:00" o "10:30")
+ * @returns Hora formateada o la hora original si ya está en formato correcto
+ */
+export const formatearHoraSimple = (hora: string | null): string => {
+  if (!hora) return '-';
+  
+  // Si la hora es un string vacío o tiene formato inválido
+  if (hora === "" || hora === "null" || hora === "undefined") {
+    return '-';
+  }
+  
+  try {
+    // Si ya es una hora simple (HH:MM o HH:MM:SS), formatearlo
+    const horaRegex = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+    const match = hora.match(horaRegex);
+    
+    if (match) {
+      const [, horas, minutos] = match;
+      const horasNum = parseInt(horas);
+      const minutosNum = parseInt(minutos);
+      
+      // Validar que las horas y minutos sean válidos
+      if (horasNum >= 0 && horasNum <= 23 && minutosNum >= 0 && minutosNum <= 59) {
+        const horasFormatted = horasNum.toString().padStart(2, '0');
+        const minutosFormatted = minutosNum.toString().padStart(2, '0');
+        return `${horasFormatted}:${minutosFormatted}`;
+      }
+    }
+    
+    // Si no es una hora simple, usar la función formatearHora existente
+    return formatearHora(hora);
+  } catch (error) {
+    console.error('Error al formatear hora simple:', error, hora);
+    return hora; // Devolver el valor original si hay error
+  }
+};

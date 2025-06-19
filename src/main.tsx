@@ -39,11 +39,10 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   
   <React.StrictMode>
     <BrowserRouter>
-      <Auth0ProviderWithNavigate>
-        <UserProvider>
-          <App />
-        </UserProvider>
-      </Auth0ProviderWithNavigate>
+      {/* Auth0 deshabilitado - aplicación funciona sin autenticación */}
+      <UserProvider>
+        <App />
+      </UserProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

@@ -8,6 +8,11 @@ import { map, catchError } from 'rxjs/operators';
 import apiService from './ApiService';
 
 // Interfaces básicas para promociones
+export interface CreatePromocionDetalleDto {
+  articuloManufacturadoId: string;
+  cantidad: number;
+}
+
 export interface CreatePromocionDto {
   denominacion: string;
   fechaDesde: string;
@@ -18,7 +23,8 @@ export interface CreatePromocionDto {
   precioPromocional?: number;
   tipoPromocion: string;
   sucursalId: string;
-  articulosIds?: string[];
+  detalles?: CreatePromocionDetalleDto[];
+  articulosIds?: string[]; // Mantener para retrocompatibilidad
   urlImagen?: string;
   [key: string]: any; // Índice de firma para permitir acceso dinámico
 }
@@ -44,6 +50,8 @@ export interface PromocionDto {
 }
 
 export interface UpdatePromocionDto extends Partial<CreatePromocionDto> {
+  detalles?: CreatePromocionDetalleDto[];
+  articulosIds?: string[]; // Mantener para retrocompatibilidad
   [key: string]: any; // Índice de firma para permitir acceso dinámico
 }
 
@@ -106,21 +114,40 @@ export class PromocionService {
    * Crear promoción con imagen
    */
   createPromocionWithImage(promocionData: CreatePromocionDto, imagen: File, token?: string): Observable<PromocionDto> {
-    console.log('🎯 Creando promoción con imagen:', promocionData);
+    console.log('🚀 Frontend - Datos a enviar:', promocionData);
     
     const formData = new FormData();
+    
+    // Procesar cada campo del objeto
     Object.keys(promocionData).forEach(key => {
-      if (promocionData[key] !== undefined && promocionData[key] !== null) {
-        if (key === 'articulosIds' && Array.isArray(promocionData[key])) {
-          formData.append(key, JSON.stringify(promocionData[key]));
+      const value = promocionData[key];
+      
+      if (value !== undefined && value !== null) {
+        // Log detallado de cada campo
+        console.log(`📝 Frontend - ${key}:`, value, `(tipo: ${typeof value})`);
+        
+        if (key === 'detalles' && Array.isArray(value)) {
+          // Nuevo formato con cantidades
+          console.log('📝 Frontend - detalles:', JSON.stringify(value), `(tipo: ${typeof JSON.stringify(value)})`);
+          formData.append(key, JSON.stringify(value));
+        } else if (key === 'articulosIds' && Array.isArray(value)) {
+          // Formato legacy
+          console.log('📝 Frontend - articulosIds:', JSON.stringify(value), `(tipo: ${typeof JSON.stringify(value)})`);
+          formData.append(key, JSON.stringify(value));
         } else {
-          formData.append(key, promocionData[key]);
+          formData.append(key, String(value));
         }
       }
     });
     
     if (imagen) {
       formData.append('imagen', imagen);
+    }
+    
+    // Debug: mostrar FormData
+    console.log('📨 Frontend - FormData siendo enviado:');
+    for (let [key, value] of formData.entries()) {
+      console.log(`  ${key}:`, value);
     }
     
     return from(apiService.postFormData<PromocionDto>(
@@ -133,7 +160,9 @@ export class PromocionService {
         return response;
       }),
       catchError(error => {
-        console.error('❌ Error al crear promoción con imagen:', error);
+        console.error('❌ Error completo:', error);
+        console.error('❌ Response data:', error.response?.data);
+        console.error('❌ Response status:', error.response?.status);
         throw error;
       })
     );
@@ -275,15 +304,23 @@ export class PromocionService {
    * Actualizar promoción con imagen
    */
   updatePromocionWithImage(id: string, promocionData: UpdatePromocionDto, imagen?: File, token?: string): Observable<PromocionDto> {
-    console.log('🔄 Actualizando promoción con imagen:', id, promocionData);
+    console.log('🔄 Frontend - Actualizando promoción con imagen:', id, promocionData);
     
     const formData = new FormData();
+    
+    // Procesar cada campo del objeto
     Object.keys(promocionData).forEach(key => {
-      if (promocionData[key] !== undefined && promocionData[key] !== null) {
-        if (key === 'articulosIds' && Array.isArray(promocionData[key])) {
-          formData.append(key, JSON.stringify(promocionData[key]));
+      const value = promocionData[key];
+      
+      if (value !== undefined && value !== null) {
+        if (key === 'detalles' && Array.isArray(value)) {
+          // Nuevo formato con cantidades
+          formData.append(key, JSON.stringify(value));
+        } else if (key === 'articulosIds' && Array.isArray(value)) {
+          // Formato legacy
+          formData.append(key, JSON.stringify(value));
         } else {
-          formData.append(key, promocionData[key]);
+          formData.append(key, String(value));
         }
       }
     });

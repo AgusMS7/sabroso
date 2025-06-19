@@ -43,6 +43,13 @@ export const ABMRoutes: Route[] = [
     dropdown: 'Gestión de Usuarios',
     type: 'ABM',
   },
+  {
+    name: 'Gestión de Promociones | Promociones',
+    imagen: '/burga.jpg',
+    route: 'Promociones',
+    dropdown: 'Gestión de Promociones',
+    type: 'ABM',
+  },
 ];
 
 export const PlanillaRoutes: Route[] = [

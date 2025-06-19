@@ -17,7 +17,9 @@ import {
   faCheck,
   faSearch,
   faUtensils,
-  faEye
+  faEye,
+  faPlus,
+  faMinus
 } from '@fortawesome/free-solid-svg-icons';
 
 import { CreatePromocionDto, UpdatePromocionDto, PromocionDto } from '../../../Interfaces/ABM/Promocion';
@@ -25,11 +27,33 @@ import { SucursalDto } from '../../../Interfaces/ABM/Sucursal';
 import { ArticuloManufacturadoDto } from '../../../Interfaces/ABM/ArticuloManufacturado';
 import PromocionService from '../../../API/Requests/PromocionRequests/PromocionService';
 import SucursalService from '../../../API/Requests/SucursalRequests/SucursalService';
-import ArticuloManufacturadoService from '../../../API/Services/ArticuloManufacturadoService';
+import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
 import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatDateToInputTypeDate } from '../../../Utils/DateUtils';
+
+// Función auxiliar para convertir formato de hora de HH:mm:ss a HH:mm para inputs
+const formatHourForInput = (hora: string): string => {
+  if (!hora) return '';
+  // Si tiene segundos (HH:mm:ss), remover los segundos
+  if (hora.includes(':') && hora.split(':').length === 3) {
+    return hora.substring(0, 5); // Retorna solo HH:mm
+  }
+  // Si ya está en formato HH:mm, devolver tal como está
+  return hora;
+};
+
+// Función auxiliar para convertir formato de hora de HH:mm a HH:mm:ss
+const formatHourForBackend = (hora: string): string => {
+  if (!hora) return '';
+  // Si ya tiene segundos, devolver tal como está
+  if (hora.includes(':') && hora.split(':').length === 3) {
+    return hora;
+  }
+  // Si solo tiene HH:mm, agregar :00 para los segundos
+  return hora + ':00';
+};
 
 interface FormData extends Omit<CreatePromocionDto, 'urlImagen'> {
   imagen?: File | null;
@@ -44,9 +68,10 @@ const initialFormData: FormData = {
   horaHasta: '23:59',
   descripcion: '',
   precioPromocional: undefined,
-  tipoPromocion: 'DESCUENTO',
+  tipoPromocion: 'PRECIO_FIJO',
   sucursalId: '',
-  articulosIds: [],
+  detalles: [],
+  articulosIds: [], // Mantener para retrocompatibilidad
   imagen: null,
   urlImagen: ''
 };
@@ -70,11 +95,21 @@ export const PromocionAddOrUpdate = () => {
     const fetchInitialData = async () => {
       setIsLoadingData(true);
       try {
-        // Temporalmente desactivamos sucursales hasta que el endpoint esté disponible
-        const articulosResponse = await ArticuloManufacturadoService.getArticulos({ limit: 500, activo: true });
+        // Cargar sucursales y artículos en paralelo
+        const [articulosResponse, sucursalesResponse] = await Promise.all([
+          articuloManufacturadoService.getArticulos({ limit: 500, activo: true }),
+          SucursalService.getSucursales({ limit: 500, activa: true })
+        ]);
 
-        // Configurar sucursales (temporalmente vacío)
-        setSucursales([]);
+        // Configurar sucursales
+        if (sucursalesResponse && sucursalesResponse.data && Array.isArray(sucursalesResponse.data)) {
+          setSucursales(sucursalesResponse.data);
+        } else if (Array.isArray(sucursalesResponse)) {
+          setSucursales(sucursalesResponse);
+        } else {
+          setSucursales([]);
+          console.warn('No se pudieron cargar las sucursales');
+        }
         
         // Configurar artículos manufacturados
         if (articulosResponse && articulosResponse.data && Array.isArray(articulosResponse.data)) {
@@ -92,13 +127,17 @@ export const PromocionAddOrUpdate = () => {
             denominacion: promocion.denominacion,
             fechaDesde: formatDateToInputTypeDate(promocion.fechaDesde),
             fechaHasta: formatDateToInputTypeDate(promocion.fechaHasta),
-            horaDesde: promocion.horaDesde,
-            horaHasta: promocion.horaHasta,
+            horaDesde: formatHourForInput(promocion.horaDesde),
+            horaHasta: formatHourForInput(promocion.horaHasta),
             descripcion: promocion.descripcion || '',
             precioPromocional: promocion.precioPromocional,
             tipoPromocion: promocion.tipoPromocion,
             sucursalId: promocion.sucursal.id,
-            articulosIds: promocion.articulos.map(a => a.id),
+            detalles: promocion.detalles ? promocion.detalles.map(d => ({
+              articuloManufacturadoId: d.articulo.id,
+              cantidad: d.cantidad
+            })) : [],
+            articulosIds: promocion.articulos ? promocion.articulos.map(a => a.id) : [],
             imagen: null,
             urlImagen: promocion.urlImagen || ''
           });
@@ -134,6 +173,50 @@ export const PromocionAddOrUpdate = () => {
     }));
   };
 
+  // Nueva función para manejar detalles con cantidad
+  const handleDetalleToggle = (articuloId: string) => {
+    setFormData(prev => {
+      const currentDetalles = prev.detalles || [];
+      const existingDetalle = currentDetalles.find(d => d.articuloManufacturadoId === articuloId);
+      
+      if (existingDetalle) {
+        // Si ya existe, lo eliminamos
+        return {
+          ...prev,
+          detalles: currentDetalles.filter(d => d.articuloManufacturadoId !== articuloId)
+        };
+      } else {
+        // Si no existe, lo agregamos con cantidad 1
+        return {
+          ...prev,
+          detalles: [...currentDetalles, { articuloManufacturadoId: articuloId, cantidad: 1 }]
+        };
+      }
+    });
+  };
+
+  // Función para actualizar la cantidad de un detalle
+  const handleCantidadChange = (articuloId: string, cantidad: number) => {
+    if (cantidad <= 0) {
+      // Si la cantidad es 0 o menos, eliminar el detalle
+      handleDetalleToggle(articuloId);
+      return;
+    }
+
+    setFormData(prev => {
+      const currentDetalles = prev.detalles || [];
+      return {
+        ...prev,
+        detalles: currentDetalles.map(d => 
+          d.articuloManufacturadoId === articuloId 
+            ? { ...d, cantidad }
+            : d
+        )
+      };
+    });
+  };
+
+  // Función legacy para retrocompatibilidad
   const handleArticuloToggle = (articuloId: string) => {
     setFormData(prev => {
       const currentIds = prev.articulosIds || [];
@@ -222,11 +305,10 @@ export const PromocionAddOrUpdate = () => {
       notify('La hora hasta es requerida', 'error');
       return false;
     }
-    // Temporalmente desactivado hasta que el endpoint de sucursales esté disponible
-    // if (!formData.sucursalId) {
-    //   notify('La sucursal es requerida', 'error');
-    //   return false;
-    // }
+    if (!formData.sucursalId || formData.sucursalId === '00000000-0000-0000-0000-000000000000') {
+      notify('Debe seleccionar una sucursal válida', 'error');
+      return false;
+    }
     if (new Date(formData.fechaDesde) > new Date(formData.fechaHasta)) {
       notify('La fecha desde no puede ser posterior a la fecha hasta', 'error');
       return false;
@@ -237,6 +319,8 @@ export const PromocionAddOrUpdate = () => {
     }
     return true;
   };
+
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -249,15 +333,22 @@ export const PromocionAddOrUpdate = () => {
         denominacion: formData.denominacion.trim(),
         fechaDesde: formData.fechaDesde,
         fechaHasta: formData.fechaHasta,
-        horaDesde: formData.horaDesde,
-        horaHasta: formData.horaHasta,
+        horaDesde: formatHourForBackend(formData.horaDesde),
+        horaHasta: formatHourForBackend(formData.horaHasta),
         descripcion: formData.descripcion?.trim() || undefined,
         precioPromocional: formData.precioPromocional,
         tipoPromocion: formData.tipoPromocion,
-        sucursalId: formData.sucursalId || '00000000-0000-0000-0000-000000000000', // Sucursal temporal
-        articulosIds: formData.articulosIds,
+        sucursalId: formData.sucursalId,
+        detalles: formData.detalles && formData.detalles.length > 0 ? formData.detalles : undefined,
+        articulosIds: formData.articulosIds && formData.articulosIds.length > 0 ? formData.articulosIds : undefined, // Mantener para retrocompatibilidad
         urlImagen: formData.urlImagen?.trim() || undefined
       };
+
+      console.log('🚀 Frontend - Datos preparados para envío:', {
+        ...submitData,
+        detalles: submitData.detalles?.map(d => `${d.articuloManufacturadoId} x${d.cantidad}`),
+        articulosIds: submitData.articulosIds
+      });
 
       if (id) {
         // Actualizar
@@ -269,7 +360,11 @@ export const PromocionAddOrUpdate = () => {
         notify('Promoción actualizada exitosamente', 'success');
       } else {
         // Crear
-        await PromocionService.createPromocionWithImage(submitData as CreatePromocionDto, formData.imagen || undefined);
+        if (formData.imagen) {
+          await PromocionService.createPromocionWithImage(submitData as CreatePromocionDto, formData.imagen);
+        } else {
+          await PromocionService.createPromocion(submitData as CreatePromocionDto);
+        }
         notify('Promoción creada exitosamente', 'success');
       }
 
@@ -445,30 +540,32 @@ export const PromocionAddOrUpdate = () => {
                 />
               </div>
 
-              {/* Sucursal - Temporalmente desactivada */}
+              {/* Sucursal */}
               <div className="lg:col-span-2">
                 <label htmlFor="sucursalId" className="block text-sm font-medium text-text-dark-secondary mb-2">
                   <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
-                  Sucursal (Temporalmente desactivada)
+                  Sucursal *
                 </label>
                 <select
                   id="sucursalId"
                   name="sucursalId"
                   value={formData.sucursalId}
                   onChange={handleInputChange}
-                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all opacity-50"
-                  disabled
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
+                  required
                 >
-                  <option value="">Endpoint de sucursales no disponible</option>
+                  <option value="">Seleccione una sucursal</option>
                   {sucursales.map((sucursal) => (
                     <option key={sucursal.id} value={sucursal.id}>
                       {sucursal.nombre}
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-text-dark-secondary mt-1">
-                  El endpoint /api/sucursales no está disponible. Se usará una sucursal por defecto.
-                </p>
+                {sucursales.length === 0 && (
+                  <p className="text-xs text-accent-red mt-1">
+                    No hay sucursales disponibles. Verifique que existan sucursales activas.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -494,7 +591,7 @@ export const PromocionAddOrUpdate = () => {
               <div className="flex items-center justify-between mb-4">
                 <label className="block text-sm font-medium text-text-dark-secondary">
                   <FontAwesomeIcon icon={faUtensils} className="mr-2 text-accent-cyan" />
-                  Artículos Manufacturados ({formData.articulosIds?.length || 0} seleccionados)
+                  Artículos Manufacturados ({formData.detalles?.length || 0} productos, {formData.detalles?.reduce((total, detalle) => total + detalle.cantidad, 0) || 0} unidades)
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="relative">
@@ -516,34 +613,67 @@ export const PromocionAddOrUpdate = () => {
               {/* Grid de productos */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
                 {displayedArticulos.map((articulo) => {
-                  const isSelected = formData.articulosIds?.includes(articulo.id) || false;
+                  const detalleExistente = formData.detalles?.find(d => d.articuloManufacturadoId === articulo.id);
+                  const isSelected = !!detalleExistente;
+                  const cantidad = detalleExistente?.cantidad || 0;
+                  
                   return (
                     <div
                       key={articulo.id}
-                      onClick={() => handleArticuloToggle(articulo.id)}
-                      className={`relative rounded-xl border-2 transition-all duration-300 cursor-pointer hover:shadow-xl hover:-translate-y-1 ${
+                      className={`relative rounded-xl border-2 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
                         isSelected
                           ? 'border-accent-cyan bg-accent-cyan/10 shadow-xl shadow-accent-cyan/20 scale-105'
                           : 'border-border-dark-subtle bg-dark-surface hover:border-accent-cyan/50 hover:shadow-lg'
                       }`}
                     >
-                      {/* Checkbox de selección */}
-                      <div className={`absolute top-3 right-3 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
-                        isSelected
-                          ? 'bg-accent-cyan border-accent-cyan'
-                          : 'border-border-dark-subtle'
-                      }`}>
-                        {isSelected && (
-                          <FontAwesomeIcon icon={faCheck} className="text-dark-primary text-sm" />
+                      {/* Controles de cantidad */}
+                      <div className="absolute top-3 right-3 flex items-center gap-2">
+                        {isSelected ? (
+                          <div className="flex items-center gap-1 bg-accent-cyan/20 backdrop-blur-sm rounded-lg px-2 py-1">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCantidadChange(articulo.id, cantidad - 1);
+                              }}
+                              className="w-6 h-6 rounded-full bg-red-500 hover:bg-red-600 text-white text-xs flex items-center justify-center transition-colors"
+                            >
+                              <FontAwesomeIcon icon={faMinus} />
+                            </button>
+                            <span className="text-sm font-semibold text-text-dark-primary px-2 min-w-[24px] text-center">
+                              {cantidad}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCantidadChange(articulo.id, cantidad + 1);
+                              }}
+                              className="w-6 h-6 rounded-full bg-green-500 hover:bg-green-600 text-white text-xs flex items-center justify-center transition-colors"
+                            >
+                              <FontAwesomeIcon icon={faPlus} />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDetalleToggle(articulo.id);
+                            }}
+                            className="w-8 h-8 rounded-full border-2 border-border-dark-subtle hover:border-accent-cyan hover:bg-accent-cyan/10 flex items-center justify-center transition-all"
+                          >
+                            <FontAwesomeIcon icon={faPlus} className="text-text-dark-secondary hover:text-accent-cyan text-sm" />
+                          </button>
                         )}
                       </div>
 
                       <div className="p-4">
                         {/* Imagen del producto */}
                         <div className="aspect-video mb-3 rounded-lg overflow-hidden bg-dark-surface border border-border-dark-subtle">
-                          {articulo.imagen ? (
+                          {articulo.urlImagen ? (
                             <img
-                              src={articulo.imagen}
+                              src={articulo.urlImagen}
                               alt={articulo.denominacion}
                               className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                               onError={(e) => {
@@ -553,7 +683,7 @@ export const PromocionAddOrUpdate = () => {
                               }}
                             />
                           ) : null}
-                          <div className={`w-full h-full flex flex-col items-center justify-center ${articulo.imagen ? 'hidden' : ''}`}>
+                          <div className={`w-full h-full flex flex-col items-center justify-center ${articulo.urlImagen ? 'hidden' : ''}`}>
                             <FontAwesomeIcon 
                               icon={faUtensils} 
                               className="text-3xl text-text-dark-secondary/30 mb-2" 
@@ -631,25 +761,28 @@ export const PromocionAddOrUpdate = () => {
               )}
 
               {/* Resumen de productos seleccionados */}
-              {formData.articulosIds && formData.articulosIds.length > 0 && (
+              {formData.detalles && formData.detalles.length > 0 && (
                 <div className="mt-4 p-4 rounded-lg bg-accent-cyan/10 border border-accent-cyan/20">
                   <h4 className="text-sm font-medium text-text-dark-primary mb-2">
-                    Productos seleccionados ({formData.articulosIds.length}):
+                    Productos en la promoción ({formData.detalles.length}):
                   </h4>
                   <div className="flex flex-wrap gap-2">
-                    {formData.articulosIds.map(articuloId => {
-                      const articulo = articulosManufacturados.find(a => a.id === articuloId);
+                    {formData.detalles.map(detalle => {
+                      const articulo = articulosManufacturados.find(a => a.id === detalle.articuloManufacturadoId);
                       return articulo ? (
                         <span
-                          key={articuloId}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-accent-cyan/20 text-xs text-text-dark-primary"
+                          key={detalle.articuloManufacturadoId}
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-full bg-accent-cyan/20 text-xs text-text-dark-primary"
                         >
-                          {articulo.denominacion}
+                          <span className="font-medium">{articulo.denominacion}</span>
+                          <span className="bg-accent-cyan/30 px-2 py-1 rounded-full text-xs font-bold">
+                            x{detalle.cantidad}
+                          </span>
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleArticuloToggle(articuloId);
+                              handleDetalleToggle(detalle.articuloManufacturadoId);
                             }}
                             className="ml-1 hover:text-red-400 transition-colors"
                           >
@@ -658,6 +791,11 @@ export const PromocionAddOrUpdate = () => {
                         </span>
                       ) : null;
                     })}
+                  </div>
+                  
+                  {/* Total de artículos */}
+                  <div className="mt-2 text-xs text-text-dark-secondary">
+                    Total de artículos: {formData.detalles.reduce((total, detalle) => total + detalle.cantidad, 0)} unidades
                   </div>
                 </div>
               )}
