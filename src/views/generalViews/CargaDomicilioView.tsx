@@ -44,7 +44,6 @@ const CargaDomicilioView: React.FC = () => {
       const email = datosCliente.email || `${datosCliente.nombre.toLowerCase()}.${datosCliente.apellido.toLowerCase()}_${timestamp}@ejemplo.com`;
       
       // 1. Crear un usuario primero
-      console.log('Creando usuario...');
       const usuarioData = {
         username: `${datosCliente.nombre.toLowerCase()}_${timestamp}`,
         role: 'cliente',
@@ -53,8 +52,6 @@ const CargaDomicilioView: React.FC = () => {
       
       // Usar getApiUrl para formatear la URL correctamente
       const usuarioResponse = await axios.post(getApiUrl('v1/usuarios'), usuarioData);
-
-      console.log('Respuesta completa del usuario:', usuarioResponse);
       
       // Intentar obtener el ID del usuario
       let usuarioId = null;
@@ -66,14 +63,10 @@ const CargaDomicilioView: React.FC = () => {
         usuarioId = usuarioResponse.data._id;
       } else if (usuarioResponse.data) {
         // Buscar cualquier propiedad que podría ser un ID
-        // Imprimir toda la respuesta para depuración
-        console.log('Respuesta completa para depuración:', JSON.stringify(usuarioResponse.data));
-        
         if (typeof usuarioResponse.data === 'object') {
           for (const key in usuarioResponse.data) {
             if (key.toLowerCase().includes('id') && usuarioResponse.data[key]) {
               usuarioId = usuarioResponse.data[key];
-              console.log('Encontrado ID en campo:', key, 'valor:', usuarioId);
               break;
             }
           }
@@ -82,11 +75,8 @@ const CargaDomicilioView: React.FC = () => {
         // Si la respuesta es un string, puede ser el ID directamente
         if (!usuarioId && typeof usuarioResponse.data === 'string') {
           usuarioId = usuarioResponse.data;
-          console.log('Usando la respuesta directa como ID:', usuarioId);
         }
       }
-      
-      console.log('Usuario creado con ID:', usuarioId);
 
       if (!usuarioId) {
         throw new Error('No se pudo obtener el ID del usuario creado. Por favor, contacta con soporte técnico.');

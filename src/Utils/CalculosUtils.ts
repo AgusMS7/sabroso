@@ -39,10 +39,7 @@ export const calcularTiempoEspera = (productosPedido: ArticuloManufacturado[]) =
 
 export const calcularCostoEstimado = (detallesProducto: DetalleProducto[]) => {
   let subtotal = 0;
-  console.log('Calculando costo estimado para', detallesProducto.length, 'detalles');
-
-  if (!detallesProducto || detallesProducto.length === 0) {
-    console.log('No hay detalles para calcular costo');
+    if (!detallesProducto || detallesProducto.length === 0) {
     return 0;
   }
 
@@ -50,13 +47,7 @@ export const calcularCostoEstimado = (detallesProducto: DetalleProducto[]) => {
     const precio = detalle.articuloInsumo?.precioCompra;
     const cantidad = detalle.cantidad;
     
-    console.log(`Detalle ${index}:`, {
-      articuloId: detalle.idArticuloInsumo || detalle.articuloInsumo?.id,
-      nombre: detalle.denominacion || detalle.articuloInsumo?.denominacion,
-      precio: precio,
-      cantidad: cantidad,
-      subtotalActual: precio && cantidad ? precio * cantidad : 0
-    });
+    const subtotalActual = precio && cantidad ? precio * cantidad : 0;
     
     if (precio && cantidad) {
       const costoDetalle = precio * cantidad;
@@ -64,6 +55,5 @@ export const calcularCostoEstimado = (detallesProducto: DetalleProducto[]) => {
     }
   });
   
-  console.log('Costo total calculado:', subtotal);
   return subtotal;
 };

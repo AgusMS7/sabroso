@@ -73,8 +73,6 @@ export class StockValidationService {
    */
   public async validateStock(products: ProductQuantity[]): Promise<StockValidationResult> {
     try {
-      console.log('🔍 Iniciando validación de stock para', products.length, 'productos');
-
       const result: StockValidationResult = {
         isValid: true,
         errors: [],
@@ -103,14 +101,6 @@ export class StockValidationService {
       // Actualizar resumen
       result.summary.availableProducts = products.length - result.errors.length;
       result.summary.unavailableProducts = result.errors.length;
-
-      console.log('✅ Validación completada:', {
-        total: result.summary.totalProducts,
-        disponibles: result.summary.availableProducts,
-        no_disponibles: result.summary.unavailableProducts,
-        errores: result.errors.length,
-        advertencias: result.warnings.length
-      });
 
       return result;
     } catch (error) {
@@ -325,7 +315,6 @@ export class StockValidationService {
    */
   public clearCache(): void {
     this.cache.clear();
-    console.log('🗑️ Cache de validación de stock limpiado');
   }
 
   /**

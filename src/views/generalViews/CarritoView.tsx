@@ -107,7 +107,6 @@ export const CarritoView = () => {
 
     if (productosCompletos) {
       // Usar directamente los datos del localStorage ya que están completos
-      console.log('Usando datos del carrito de localStorage (productos completos)');
       setCartItems(cart.map(detalleCarrito => ({
         ...(detalleCarrito.producto as ArticuloManufacturado),
         idArticuloManufacturado: String(detalleCarrito.idArticuloManufacturado),
@@ -127,9 +126,6 @@ export const CarritoView = () => {
     }
 
     try {
-      console.log('Intentando obtener productos para user.sub:', user.sub);
-      console.log('Carrito actual (localStorage):', JSON.stringify(cart));
-      
       // Usar el nuevo servicio para obtener los productos del carrito
       const idsArticulos = cart
         .map(item => item.idArticuloManufacturado)
@@ -140,11 +136,8 @@ export const CarritoView = () => {
         return;
       }
 
-      console.log('Obteniendo productos por IDs:', idsArticulos);
       const articulosManufacturadoService = ArticuloManufacturadoService.getInstance();
       const productosData = await articulosManufacturadoService.getArticulosCarrito(idsArticulos);
-      
-      console.log('Productos obtenidos del servicio:', JSON.stringify(productosData));
 
       const itemsConCantidad = productosData.map(productoApi => {
         const itemEnCarrito = cart.find(c => String(c.idArticuloManufacturado) === String(productoApi.id));
@@ -157,10 +150,8 @@ export const CarritoView = () => {
             : productoApi.urlImagen
         };
       });
-      console.log('Items con cantidad (antes de filtrar):', JSON.stringify(itemsConCantidad));
       
       const itemsFiltrados = itemsConCantidad.filter(item => item.cantidad > 0);
-      console.log('Items finales para setCartItems (después de filtrar):', JSON.stringify(itemsFiltrados));
       setCartItems(itemsFiltrados as CartArticuloManufacturado[]);
     } catch (error) {
       console.error('Error al obtener productos del carrito:', error);
@@ -178,8 +169,6 @@ export const CarritoView = () => {
     }
 
     try {
-      console.log('🔍 Iniciando validación de stock avanzada...');
-      
       // Convertir carrito a formato para validación
       const products = cart
         .filter(item => item.idArticuloManufacturado != null)
@@ -212,7 +201,6 @@ export const CarritoView = () => {
             const missingDetails = error.missingIngredients
               .map(ing => `${ing.ingredientName}: falta ${ing.deficit} ${ing.unit}`)
               .join(', ');
-            console.warn(`❌ ${error.productName}: ${missingDetails}`);
           }
         });
       }
@@ -233,13 +221,6 @@ export const CarritoView = () => {
       if (!validation.isValid) {
         notify(`Productos sin stock suficiente: ${problematicos.join(', ')}`, 'error', 8000);
       }
-
-      console.log('✅ Validación completada:', {
-        válido: validation.isValid,
-        productos_disponibles: validation.summary.availableProducts,
-        productos_sin_stock: validation.summary.unavailableProducts,
-        advertencias: validation.warnings.length
-      });
 
       return validation.isValid;
     } catch (error) {
@@ -352,10 +333,7 @@ export const CarritoView = () => {
       return;
     }
 
-    console.log('🛒 Iniciando proceso de creación de pedido...');
-
-    // 1. Validar horarios de negocio
-    console.log('🕐 Validando horarios de negocio...');
+          // 1. Validar horarios de negocio
     const businessHoursValidation = BusinessHoursValidator.canPlaceOrder();
     if (!businessHoursValidation.isOpen) {
       notify(businessHoursValidation.message, 'warning', 8000);
@@ -450,9 +428,7 @@ export const CarritoView = () => {
       }))
     };
 
-    console.log('Enviando Pedido DTO al backend:', JSON.stringify(pedidoDto, null, 2));
-    console.log('Cart antes de enviar:', JSON.stringify(cart, null, 2));
-    console.log('CartItems antes de enviar:', JSON.stringify(cartItems, null, 2));
+          // Enviando pedido al backend
 
     try {
       const nuevoPedidoResponse = await PedidoService.createPedidoCompleto(pedidoDto); 

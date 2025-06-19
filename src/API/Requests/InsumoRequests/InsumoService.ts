@@ -39,7 +39,6 @@ export class InsumoService {
     try {
       // Limpiar datos antes de enviar como JSON
       const cleanedData = cleanDataForJSON(insumoData as Record<string, any>);
-      console.log('Datos enviados para creación:', cleanedData);
       const response = await axios.post<InsumoDto>(this.baseUrl, cleanedData, {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -116,7 +115,6 @@ export class InsumoService {
       } else {
         // Limpiar datos antes de enviar como JSON
         const cleanedData = cleanDataForJSON(insumoData as Record<string, any>);
-        console.log('Datos enviados para actualización:', cleanedData);
         response = await axios.put<InsumoDto>(`${this.baseUrl}/${id}`, cleanedData, {
           headers: { 'Content-Type': 'application/json' },
         });

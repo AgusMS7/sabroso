@@ -133,14 +133,7 @@ export const ABMUnidadDeMedida = () => {
                                   title="Editar Unidad de Medida"
                                 />
                               </Link>
-                              <Link to={`/employee/ABM/UnidadDeMedida/${unidad.id}`}>
-                                <Button
-                                  type="button"
-                                  content={<FontAwesomeIcon icon={faEye} />}
-                                  className="text-text-dark-secondary hover:text-accent-cyan p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
-                                  title="Ver Detalles de Unidad de Medida"
-                                />
-                              </Link>
+
                               <Button
                                 type="button"
                                 callback={() => handleDeleteRegister(unidad.id)}

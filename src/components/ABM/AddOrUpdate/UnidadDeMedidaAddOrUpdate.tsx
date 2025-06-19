@@ -148,7 +148,6 @@ export const UnidadDeMedidaAddOrUpdate = () => {
                 Unidad de Medida
               </h3>
             </div>
-            {id !== undefined && <HardDeleteButton id={id} endpoint={'unidades-medida'} />}
           </div>
 
           <form

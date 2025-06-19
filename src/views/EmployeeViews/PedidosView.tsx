@@ -24,7 +24,7 @@ export const PedidosView = () => {
 
   const fetchPedidos = async (estadoQuery?: string | null, attempt = 1) => {    setIsLoading(true);    try {
       const estadoParaAPI = (estadoQuery === 'TODOS' || !estadoQuery) ? null : estadoQuery;
-      console.log(`[fetchPedidos] Attempt ${attempt} para estado: ${estadoParaAPI || 'TODOS'}`);
+      
       const data: PedidoPlanilla[] = await getPedidos(estadoParaAPI, undefined);
       
       const pedidosOrdenados = data.sort((a: PedidoPlanilla, b: PedidoPlanilla) => 

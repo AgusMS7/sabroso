@@ -6,9 +6,7 @@ import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufactu
 import { IngredienteModal } from './Modal/IngredienteModal';
 import TablaIngredientes from './Tables/TablaIngredientes';
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
-import {
-  updateProducto,
-} from '../../../API/Requests/ProductoRequests/ProductoRequests';
+// updateProducto removido - ahora usamos ArticulosManufacturadosService.updateCompleto
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
 import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
 import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
@@ -76,31 +74,50 @@ export const ProductoAddOrUpdate = () => {
       }
 
       // Construir array de insumos para el backend
+      console.log('=== PROCESANDO DETALLES PARA INSUMOS ===');
+      console.log('Detalles originales:', detalle);
+      
       const insumos = detalle
-        .filter((d) => (d.idArticuloInsumo || d.articuloInsumo?.id) && d.cantidad && d.cantidad > 0)
-        .map((d) => ({
-          insumoId: d.idArticuloInsumo ? String(d.idArticuloInsumo) : String(d.articuloInsumo?.id),
-          cantidad: Number(d.cantidad)
-        }));
+        .filter((d) => {
+          const hasId = d.idArticuloInsumo || d.articuloInsumo?.id;
+          const hasQuantity = d.cantidad && d.cantidad > 0;
+          console.log(`Detalle ${d.denominacion}: hasId=${hasId}, hasQuantity=${hasQuantity}`);
+          return hasId && hasQuantity;
+        })
+        .map((d) => {
+          const insumo = {
+            insumoId: d.idArticuloInsumo ? String(d.idArticuloInsumo) : String(d.articuloInsumo?.id),
+            cantidad: Number(d.cantidad)
+          };
+          console.log('Insumo procesado:', insumo);
+          return insumo;
+        });
+
+      console.log('Array final de insumos:', insumos);
+      console.log('Cantidad de insumos a enviar:', insumos.length);
 
       // Calcular costo estimado
       const costo = calcularCostoEstimado(detalle);
 
       let result;
       if (id) {
-        // Actualización (mantener lógica existente)
-        result = await updateProducto({
-          producto: { ...producto, costo },
-          detalles: detalle,
-          imagen: imagen,
-          id: id,
-        });
-        if (!result || !result.id) {
+        // ACTUALIZACIÓN: Usar endpoint moderno y enviar insumos correctamente
+        const data = {
+          denominacion: producto.denominacion,
+          descripcion: producto.descripcion,
+          tiempoEstimadoCocina: Number(producto.tiempoEstimadoCocina),
+          precioVenta: Number(producto.precioVenta),
+          categoriaId: producto.categoriaId,
+          costo,
+          insumos
+        };
+        result = await ArticulosManufacturadosService.updateCompleto(id, data, imagen || undefined);
+        if (!result || !result.data || !result.data.id) {
           notify('No se pudo actualizar el producto. Intente nuevamente.', 'error');
           setLoading(false);
           return;
         }
-        console.log('Producto actualizado exitosamente:', result);
+        console.log('Producto actualizado exitosamente:', result.data);
       } else {
         // CREACIÓN: Usar endpoint moderno y enviar insumos correctamente
         const data = {
@@ -485,9 +502,9 @@ export const ProductoAddOrUpdate = () => {
                 Imagen del producto
               </label>
               <div className="sm:col-span-4 flex flex-col gap-3">
-                {id && producto.imagen && (
+                {id && producto.urlImagen && (
                   <img
-                    src={producto.imagen || '/burga.jpg'}
+                    src={producto.urlImagen || '/burga.jpg'}
                     alt={producto.denominacion || 'Imagen del producto'}
                     className="w-full max-w-xs h-auto rounded-lg border-2 border-border-dark-subtle object-cover shadow-md"
                     onError={(e) => {

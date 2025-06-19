@@ -56,8 +56,6 @@ export class StockNotificationService {
       console.warn('El monitoreo de stock ya está activo');
       return;
     }
-
-    console.log('🔍 Iniciando monitoreo automático de stock crítico');
     
     // Verificación inicial
     this.checkStockLevels();
@@ -75,7 +73,6 @@ export class StockNotificationService {
     if (this.intervalId) {
       clearInterval(this.intervalId);
       this.intervalId = null;
-      console.log('⏹️ Monitoreo de stock detenido');
     }
   }
 
@@ -84,8 +81,6 @@ export class StockNotificationService {
    */
   public async checkStockLevels(): Promise<StockAlert[]> {
     try {
-      console.log('🔍 Verificando niveles de stock...');
-      
       const ingredientes = await this.ingredienteService.getIngredientes();
       const alerts: StockAlert[] = [];
 
@@ -167,8 +162,7 @@ export class StockNotificationService {
     // Mostrar alertas por severidad
     this.showAlerts(newAlerts);
 
-    // Log para debugeo
-    console.log(`📊 Alertas de stock procesadas: ${newAlerts.length} nuevas de ${alerts.length} totales`);
+    // Log para debugeo (removed console.log)
   }
 
   /**
@@ -267,7 +261,6 @@ export class StockNotificationService {
    */
   public updateConfig(newConfig: Partial<StockNotificationConfig>): void {
     this.config = { ...this.config, ...newConfig };
-    console.log('⚙️ Configuración de stock actualizada:', this.config);
   }
 
   /**
@@ -282,7 +275,6 @@ export class StockNotificationService {
    */
   public resetAlerts(): void {
     this.lastCheckedAlerts.clear();
-    console.log('🔄 Alertas reseteadas');
   }
 
   /**

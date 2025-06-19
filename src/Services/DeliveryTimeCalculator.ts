@@ -118,8 +118,6 @@ export class DeliveryTimeCalculator {
     try {
       const config = { ...DeliveryTimeCalculator.DEFAULT_KITCHEN_CONFIG, ...kitchenConfig };
       const factors: DeliveryTimeFactor[] = [];
-      
-      console.log('⏱️ Calculando tiempo de entrega para', items.length, 'productos');
 
       // 1. Tiempo base de preparación
       const baseTime = this.calculateBasePreparationTime(items, config);
@@ -192,13 +190,6 @@ export class DeliveryTimeCalculator {
         factors,
         complexity: complexityFactor.level
       };
-
-      console.log('✅ Tiempo calculado:', {
-        minutos: totalMinutes,
-        hora_estimada: result.estimatedTime,
-        complejidad: complexityFactor.level,
-        factores: factors.length
-      });
 
       return result;
     } catch (error) {

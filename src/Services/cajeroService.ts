@@ -37,7 +37,6 @@ export class CajeroService {
       }
 
       const data = await response.json();
-      console.log('📋 Pedidos pendientes obtenidos:', data);
       return data;
     } catch (error) {
       console.error('❌ Error al obtener pedidos pendientes:', error);
@@ -62,7 +61,6 @@ export class CajeroService {
       }
 
       const data = await response.json();
-      console.log('🔍 Validación de confirmación:', data);
       return data;
     } catch (error) {
       console.error('❌ Error al validar confirmación:', error);
@@ -75,8 +73,6 @@ export class CajeroService {
    */
   async confirmarPedido(pedidoId: string): Promise<any> {
     try {
-      console.log(`🏪 Confirmando pedido ${pedidoId}...`);
-      
       const response = await fetch(`${API_BASE_URL}/pedidos/${pedidoId}/confirmar`, {
         method: 'POST',
         headers: {
@@ -93,7 +89,6 @@ export class CajeroService {
       }
 
       const data = await response.json();
-      console.log('✅ Pedido confirmado exitosamente:', data);
       return data;
     } catch (error) {
       console.error('❌ Error al confirmar pedido:', error);

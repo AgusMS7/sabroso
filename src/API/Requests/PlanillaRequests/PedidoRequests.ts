@@ -67,7 +67,6 @@ export const anularPedido = async (id?: number, token?: string) => { // Añadir 
 
 export const getPedidos = async (estado: string | null, token?: string) => { // Añadir token
   try {
-    console.log(`Obteniendo pedidos${estado ? ` con estado: ${estado}` : ''} ${token ? 'con token' : 'sin token'}`);
     
     const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
     const response = await axios.get(`${backend_url}/pedidos`, {
@@ -79,14 +78,11 @@ export const getPedidos = async (estado: string | null, token?: string) => { // 
     });
     
     // Depuración de la respuesta
-    console.log('Respuesta exitosa de pedidos:', response.status);
     
     let data;
     if (response.data && Array.isArray(response.data)) {
-      console.log(`Se encontraron ${response.data.length} pedidos`);
       data = response.data;
     } else if (response.data && response.data.data && Array.isArray(response.data.data)) {
-      console.log(`Se encontraron ${response.data.data.length} pedidos (en data.data)`);
       data = response.data.data;
     } else {
       console.warn('Formato de respuesta inesperado:', response.data);
@@ -95,11 +91,6 @@ export const getPedidos = async (estado: string | null, token?: string) => { // 
     
     // Normalizar formatos de fecha si hay datos
     if (data.length > 0) {
-      console.log('Estructura de datos del primer pedido:', Object.keys(data[0]));
-      console.log('Formato de fechas antes de normalización:', {
-        fechaAlta: data[0].fechaAlta,
-        fechaModificacion: data[0].fechaModificacion
-      });
       
       // Estandarizar formatos de fecha en todos los pedidos
       data = data.map((pedido: { fechaAlta: any; fechaModificacion: any; }) => ({
@@ -137,7 +128,6 @@ export const getPedido = async (id?: string | number) => {
     if (!id) throw new Error('ID de pedido es requerido');
     
     // Obtener los detalles del pedido
-    console.log(`Obteniendo detalles para pedido ID: ${id}`);
     const response = await axios.get(`${backend_url}/pedidos/${id}/detalles`);
     return response.data;
   } catch (err) {
@@ -154,7 +144,6 @@ export const getPedidoCompleto = async (id?: string | number) => {
     if (!id) throw new Error('ID de pedido es requerido');
     
     // Obtener información completa del pedido en una sola llamada
-    console.log(`Obteniendo información completa para pedido ID: ${id}`);
     const response = await axios.get(`${backend_url}/pedidos/${id}/completo`);
     return response.data;
   } catch (err) {

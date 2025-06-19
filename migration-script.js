@@ -134,7 +134,6 @@ function migrateImports(content) {
   
   IMPORT_MIGRATIONS.forEach(migration => {
     if (migration.from.test(migrated)) {
-      console.log(`  ✓ Migrando import: ${migration.from} → ${migration.to}`);
       migrated = migrated.replace(migration.from, migration.to);
     }
   });
@@ -159,7 +158,6 @@ function migrateFunctionCalls(content) {
           `// TODO: MIGRAR MANUALMENTE: ${config.newMethod}(\n    ${oldFunction}(`
         );
       } else {
-        console.log(`  ✓ Migrando función: ${oldFunction} → ${config.newMethod}`);
         // Migración simple - reemplazar nombre de función
         migrated = migrated.replace(
           new RegExp(`\\b${oldFunction}\\s*\\(`, 'g'),
@@ -196,7 +194,6 @@ function addMigrationComments(content) {
 // Función principal de migración
 function migrateFile(filePath) {
   try {
-    console.log(`\n📁 Procesando: ${filePath}`);
     
     const content = fs.readFileSync(filePath, 'utf8');
     
@@ -208,7 +205,6 @@ function migrateFile(filePath) {
     );
     
     if (!needsMigration) {
-      console.log(`  ⏭️  No necesita migración`);
       return { success: true, warnings: [] };
     }
     
@@ -233,10 +229,8 @@ function migrateFile(filePath) {
     // Escribir archivo migrado
     fs.writeFileSync(filePath, migrated);
     
-    console.log(`  ✅ Migración completada (backup: ${backupPath})`);
     
     if (allWarnings.length > 0) {
-      console.log(`  ⚠️  Advertencias:`);
       allWarnings.forEach(warning => console.log(`      ${warning}`));
     }
     
@@ -250,7 +244,6 @@ function migrateFile(filePath) {
 
 // Función principal
 function main() {
-  console.log('🚀 Iniciando migración de Requests a Servicios...\n');
   
   const projectRoot = process.cwd();
   const srcPath = path.join(projectRoot, 'src');
@@ -261,7 +254,6 @@ function main() {
   }
   
   const tsxFiles = findTSXFiles(srcPath);
-  console.log(`📊 Encontrados ${tsxFiles.length} archivos TypeScript/React`);
   
   const results = {
     total: tsxFiles.length,
@@ -287,26 +279,13 @@ function main() {
   });
   
   // Resumen final
-  console.log('\n📋 RESUMEN DE MIGRACIÓN:');
-  console.log(`   Total de archivos: ${results.total}`);
-  console.log(`   ✅ Migrados: ${results.migrated}`);
-  console.log(`   ⏭️  Sin cambios: ${results.total - results.migrated - results.errors}`);
-  console.log(`   ❌ Errores: ${results.errors}`);
   
   if (results.warnings.length > 0) {
-    console.log(`\n⚠️  ADVERTENCIAS (${results.warnings.length}):`);
     [...new Set(results.warnings)].forEach(warning => {
       console.log(`   ${warning}`);
     });
   }
   
-  console.log('\n📝 PRÓXIMOS PASOS:');
-  console.log('   1. Revisar archivos con advertencias');
-  console.log('   2. Probar la aplicación completamente');
-  console.log('   3. Eliminar archivos .backup una vez verificado');
-  console.log('   4. Eliminar carpetas de Requests antiguos');
-  
-  console.log('\n🎉 Migración completada!');
 }
 
 // Ejecutar script

@@ -169,9 +169,7 @@ export const IngredienteAddOrUpdate = () => {
     if (!id) return;
     setIsLoadingPage(true);
     try {
-      console.log('Cargando ingrediente con ID:', id);
       const insumoData = await InsumoService.getInsumoById(id);
-      console.log('Datos del ingrediente recibidos:', insumoData);
 
       setFormData({
         denominacion: insumoData.denominacion || '',
@@ -260,8 +258,19 @@ export const IngredienteAddOrUpdate = () => {
   return (
     <div className="bg-dark-primary py-8 sm:py-12 lg:py-16 min-h-screen font-body">
       <div className="mx-auto max-w-screen-lg px-4 md:px-8">
+      <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+      <Button
+            type="button"
+            content="Volver a Ingredientes"
+            callback={() => navigate('/employee/ABM/Ingredientes')}
+            className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2 rounded-lg"
+          />
+          </div>
         <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
+          
+         
           <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+          
             <div className="mb-4 sm:mb-0">
               <h2 className="text-center sm:text-left text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
                 {id === undefined ? 'Nuevo Insumo' : 'Editar Insumo'} 
@@ -405,17 +414,8 @@ export const IngredienteAddOrUpdate = () => {
                 onChange={handleImageFileChange} // Usar el handler específico
                 // Quitar required si urlImagen puede ser suficiente
               />
-              <input 
-                name="urlImagen" 
-                type="text" 
-                placeholder="O pega una URL de imagen aquí"
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-                value={formData.urlImagen || ''}
-                onChange={handleFormInputChange}
-              />
-              <small className="text-xs text-text-dark-secondary/80">
-                {id ? "Sube una nueva imagen o URL solo si deseas cambiar la actual." : "Selecciona un archivo o pega una URL para la imagen."}
-              </small>
+              
+           
             </div>
 
             {/* Botones de Acción */}

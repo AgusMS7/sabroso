@@ -112,12 +112,11 @@ export const ProductsView = () => {
     setLoading(true);
     
     try {
-      console.log('🔍 Cargando productos...');
+
       
       // Intentar primero con el servicio de producción avanzado
       try {
         const productosConCapacidad = await productionService.getAllWithProductionCapacity();
-        console.log('✅ Productos cargados con servicio de producción:', productosConCapacidad);
         
         if (productosConCapacidad && productosConCapacidad.length > 0) {
           setTodosLosProductos(productosConCapacidad);
@@ -128,8 +127,6 @@ export const ProductsView = () => {
         console.warn('⚠️ Error con servicio de producción, usando método alternativo:', prodError);
       }
       
-      // Fallback: usar el endpoint básico de productos
-      console.log('🔄 Usando método alternativo para cargar productos...');
       const response = await axios.get(`${backend_url}/articulos-manufacturados`);
       
       let productos = [];
@@ -155,7 +152,6 @@ export const ProductsView = () => {
         }
       }));
       
-      console.log('✅ Productos cargados con método básico:', productosConCapacidadMock);
       setTodosLosProductos(productosConCapacidadMock);
       
     } catch (error) {

@@ -54,38 +54,31 @@ export const DetallePedidoClienteView = () => {
       setIsLoading(true);
       setError(null);
       setPedido(null);
-      setArticulos([]);try {
-        // 1. Obtener datos principales del pedido
-        const pedidoResponse = await fetch(`${backend_url}/pedidos/${id}`);
+      setArticulos([]);      try {
+        // Usar el endpoint optimizado que devuelve toda la información en una sola llamada
+        const pedidoResponse = await fetch(`${backend_url}/pedidos/${id}/completo`);
 
         if (!pedidoResponse.ok) {
           const errorData = await pedidoResponse.json().catch(() => ({}));
           throw new Error(errorData.message || `Error ${pedidoResponse.status}: No se pudo obtener el pedido.`);
         }
+        
         const pedidoData: PedidoCompletoDto = await pedidoResponse.json();
-        console.log(pedidoData);
+        
+        // Logging temporal para desarrollo - verificar qué datos llegan del backend
+        if (process.env.NODE_ENV === 'development') {
+          console.log('=== DEBUG: Datos del pedido completo (Cliente) ===');
+          console.log('Pedido:', pedidoData);
+          console.log('Domicilio de entrega:', pedidoData.domicilioEntrega);
+          console.log('Detalles:', pedidoData.detalles);
+          console.log('===============================================');
+        }
+  
         setPedido(pedidoData);
 
-        // 2. Obtener detalles (artículos) del pedido
-        const articulosResponse = await fetch(`${backend_url}/detalle-pedido/pedido/${id}`);
-
-        if (!articulosResponse.ok) {
-          const errorDataArticulos = await articulosResponse.json().catch(() => ({}));
-          // Concatenar error si ya hay uno, o establecer nuevo
-          const msjErrorArticulos = errorDataArticulos.message || `Error ${articulosResponse.status}: No se pudieron obtener los artículos del pedido.`;
-          console.error("Error al obtener artículos del pedido:", msjErrorArticulos);
-          // Se podría setear un error específico para artículos si se quisiera manejar diferente en la UI
-          // Por ahora, se mostrará el pedido base y un mensaje de error/vacío en la sección de artículos.
-          // O, si se considera crítico, propagar el error:
-          // throw new Error(msjErrorArticulos);
-          // Para este ejemplo, permitimos que el pedido se muestre y los artículos fallen en cargarse.
-        } else {
-          const detallesDesdeBackend: any[] = await articulosResponse.json(); 
-          // El tipo 'any[]' es porque DetallePedidoSimpleDto no está definido aquí.
-          // Se espera una estructura como:
-          // { id, cantidad, subtotal, articuloManufacturado: { id, denominacion, precioVenta } }
-
-          const mappedArticulos: DetalleArticuloDto[] = detallesDesdeBackend.map(detalle => ({
+        // Los detalles ya vienen incluidos en el endpoint /completo
+        if (pedidoData.detalles && pedidoData.detalles.length > 0) {
+          const mappedArticulos: DetalleArticuloDto[] = pedidoData.detalles.map(detalle => ({
             id: detalle.id,
             cantidad: detalle.cantidad,
             subtotal: detalle.subtotal,
@@ -97,7 +90,7 @@ export const DetallePedidoClienteView = () => {
             } : undefined,
             // Se podría mapear articuloInsumo de forma similar si es necesario
           }));
-          console.log(mappedArticulos);
+      
           setArticulos(mappedArticulos);
         }
 
@@ -194,7 +187,9 @@ export const DetallePedidoClienteView = () => {
                 <p><strong className="text-text-dark-tertiary">Tipo de Envío:</strong> 
                   <span className={`font-semibold ml-1 ${pedido.tipoEnvio === 'DELIVERY' ? 'text-accent-magenta' : 'text-accent-cyan'}`}>
                     <FontAwesomeIcon icon={pedido.tipoEnvio === 'DELIVERY' ? faTruck : faStore} className="mr-1.5" />
-                    {pedido.tipoEnvio}
+                    {pedido.tipoEnvio === 'DELIVERY' ? 'Delivery' : 
+                     pedido.tipoEnvio === 'TAKE_AWAY' ? 'Retiro en Local' : 
+                     pedido.tipoEnvio}
                   </span>
                 </p>
                 <p className="text-lg font-bold"><strong className="text-text-dark-tertiary">Total del Pedido:</strong> $ {Number(pedido.total).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
@@ -213,17 +208,40 @@ export const DetallePedidoClienteView = () => {
               )}
             </div>
 
-            {pedido.tipoEnvio === 'DELIVERY' && pedido.domicilioEntrega && (
+            {pedido.tipoEnvio === 'DELIVERY' && (
               <div className="bg-dark-primary p-5 rounded-lg shadow-inner-dark">
                 <h2 className="text-xl font-display text-accent-magenta mb-4 border-b border-border-dark-text-input pb-2">
                   <FontAwesomeIcon icon={faHome} className="mr-2" />
-                  Domicilio de Entrega
+                  Dirección de Entrega
                 </h2>
-                <div className="space-y-1 text-sm">
-                  <p>{pedido.domicilioEntrega.calle} {pedido.domicilioEntrega.numero}</p>
-                  {pedido.domicilioEntrega.pisoDpto && <p>Piso: {pedido.domicilioEntrega.pisoDpto}, Dpto: {pedido.domicilioEntrega.numeroDpto}</p>}
-                  <p>{pedido.domicilioEntrega.localidad} ({pedido.domicilioEntrega.codigoPostal})</p>
-                </div>
+                {pedido.domicilioEntrega ? (
+                  <div className="space-y-2 text-sm">
+                    <p className="text-text-dark-primary font-medium">
+                      {pedido.domicilioEntrega.direccionCompleta || 
+                       `${pedido.domicilioEntrega.calle} ${pedido.domicilioEntrega.numero || ''}, ${pedido.domicilioEntrega.localidad}`}
+                    </p>
+                    {(pedido.domicilioEntrega.pisoDpto || pedido.domicilioEntrega.numeroDpto) && (
+                      <p className="text-text-dark-secondary">
+                        {pedido.domicilioEntrega.pisoDpto && `Piso: ${pedido.domicilioEntrega.pisoDpto}`}
+                        {pedido.domicilioEntrega.pisoDpto && pedido.domicilioEntrega.numeroDpto && ' - '}
+                        {pedido.domicilioEntrega.numeroDpto && `Depto: ${pedido.domicilioEntrega.numeroDpto}`}
+                      </p>
+                    )}
+                    <p className="text-text-dark-secondary">
+                      <strong>Código Postal:</strong> {pedido.domicilioEntrega.codigoPostal || 'No especificado'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="text-center py-3">
+                    <FontAwesomeIcon icon={faExclamationTriangle} className="text-yellow-400 text-2xl mb-2" />
+                    <p className="text-text-dark-secondary text-sm">
+                      Tu pedido es para delivery pero no se encuentra la dirección asociada.
+                    </p>
+                    <p className="text-text-dark-tertiary text-xs mt-1">
+                      Por favor contacta con el local para confirmar la dirección de entrega.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
              {pedido.tipoEnvio !== 'DELIVERY' && (

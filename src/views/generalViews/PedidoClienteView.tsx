@@ -129,7 +129,7 @@ export const PedidoClienteView = () => {
                 </thead>
                 <tbody className="divide-y divide-border-dark-subtle">
                   {listaPedidos
-                    .sort((a, b) => parsearFecha(b.fechaAlta).getTime() - parsearFecha(a.fechaAlta).getTime())
+                    .sort((a, b) => parsearFecha(b.fechaPedido).getTime() - parsearFecha(a.fechaPedido).getTime())
                     .map((pedido) => {
                       const statusInfo = getStatusStylesForPlanilla(pedido.estado);
                       return (

@@ -14,7 +14,7 @@ export const HardDeleteButton = ({ id, endpoint: endpoint }: { id: string | numb
   
   const handleDelete = async () => {
     try {
-      console.log(`Eliminando registro con ID: ${id} del endpoint: ${endpoint}`);
+
       // Eliminar sin token
       await hardDelete({ id: id, endpoint: endpoint });
       notify('Se eliminó el registro', 'success');
