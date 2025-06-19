@@ -7,6 +7,7 @@ import { UserProvider } from './context/UserProvider';
 import { Auth0ProviderWithNavigate } from './components/Auth0/Auth0ProviderWithNavigate';
 import axios from 'axios';
 import { configureMockAPI, initMockBackend } from './Utils/MockBackend';
+import { initMercadoPago } from '@mercadopago/sdk-react';
 
 // Configurar el modo de desarrollo o producción
 const isDevelopment = process.env.NODE_ENV === 'development';
@@ -20,6 +21,18 @@ if (useMockBackend) {
   configureMockAPI(axios);
 } else {
   console.log('🔌 Conectando con backend real...');
+}
+
+// Configurar MercadoPago en el frontend
+const mercadoPagoPublicKey = import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY;
+
+if (mercadoPagoPublicKey) {
+  console.log('🔧 Configurando MercadoPago SDK con PUBLIC_KEY...');
+  initMercadoPago(mercadoPagoPublicKey);
+  console.log('✅ MercadoPago SDK configurado correctamente');
+} else {
+  console.error('❌ VITE_MERCADOPAGO_PUBLIC_KEY no está configurado en .env');
+  console.error('💡 Agrega VITE_MERCADOPAGO_PUBLIC_KEY=TEST-tu_public_key en sabroso-front/.env');
 }
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
