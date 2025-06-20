@@ -300,7 +300,7 @@ export const getRankedProductos = async (fechas: [string, string], accessToken?:
 
 export const downloadExcelRankedProductos = async (fechas: [string, string], accessToken?: string) => {
   try {
-    console.log(`Solicitando excel de ranking desde ${fechas[0]} hasta ${fechas[1]}`);
+    console.log(`📊 Generando reporte de ranking desde ${fechas[0]} hasta ${fechas[1]}`);
     
     const headers: Record<string, string> = {};
     
@@ -312,29 +312,53 @@ export const downloadExcelRankedProductos = async (fechas: [string, string], acc
     const response = await axios.get(
       `${backend_url}/articulos-manufacturados/ranking/excel?desde=${fechas[0]}&hasta=${fechas[1]}`,
       {
-        responseType: 'blob',
         headers
       }
     );
     
-    const blob = new Blob([response.data], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-    saveAs(blob, 'rankingProductos.xlsx');
-    notify('Excel descargado correctamente', 'success');
+    // Crear un nombre de archivo más descriptivo para Excel con columnas estructuradas
+    const fechaInicio = new Date(fechas[0]).toLocaleDateString('es-ES').replace(/\//g, '-');
+    const fechaFin = new Date(fechas[1]).toLocaleDateString('es-ES').replace(/\//g, '-');
+    const timestamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '_').replace(/-/g, '');
+    const fileName = `Ranking_Productos_Columnas_${fechaInicio}_${fechaFin}_${timestamp}.csv`;
+    
+    // El backend ahora devuelve un objeto con data y headers
+    if (response.data && response.data.data) {
+      const csvContent = response.data.data;
+      
+      // Agregar BOM para UTF-8 y configurar para Excel en español
+      const BOM = '\uFEFF';
+      const csvWithBOM = BOM + csvContent;
+      
+      const blob = new Blob([csvWithBOM], {
+        type: 'text/csv;charset=utf-8;header=present;separator=semicolon',
+      });
+      
+      saveAs(blob, fileName);
+      console.log('✅ Reporte generado y descargado exitosamente');
+    } else {
+      // Fallback para formato anterior
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      saveAs(blob, fileName.replace('.csv', '.xlsx'));
+      console.log('✅ Archivo Excel descargado exitosamente');
+    }
+    
+    notify('📊 Reporte de ranking descargado correctamente', 'success');
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    console.error('Error al descargar excel:', error.response?.data || error.message);
+    console.error('❌ Error al generar reporte:', error.response?.data || error.message);
     notify(
           typeof error.response?.data === 'object' &&
           error.response?.data !== null &&
           'message' in error.response.data &&
           typeof (error.response.data as { message?: string }).message === 'string'
-            ? (error.response.data as { message?: string }).message ?? 'Error al descargar el excel'
+            ? (error.response.data as { message?: string }).message ?? 'Error al generar el reporte'
             : typeof error.response?.data === 'string'
               ? error.response.data
-              : 'Error al descargar el excel',
+              : 'Error al generar el reporte de ranking',
           'error'
         );
     throw error;

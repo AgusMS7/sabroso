@@ -84,19 +84,35 @@ export const RankingView = () => {
     try {
       const fechaDesde = parseDate(startDate);
       const fechaHasta = parseDate(endDate);
-      const token = await getAccessTokenSilently({
-        authorizationParams: {
-          // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
-        },
-        timeoutInSeconds: 10, // Agregar timeout
-      });
-      const response = await getRankedProductos([fechaDesde, fechaHasta], token);
+      
+      // SOLUCIÓN TEMPORAL: Intentar sin token primero, si falla, intentar con token
+      let response;
+      try {
+        console.log('Intentando obtener ranking sin autenticación...');
+        response = await getRankedProductos([fechaDesde, fechaHasta]);
+      } catch (error) {
+        console.log('Fallo sin token, intentando con token...');
+        try {
+          const token = await getAccessTokenSilently({
+            authorizationParams: {
+              // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
+            },
+            timeoutInSeconds: 10, // Agregar timeout
+          });
+          response = await getRankedProductos([fechaDesde, fechaHasta], token);
+        } catch (authError: any) {
+          console.log('Error con token, procediendo sin autenticación...');
+          // Si Auth0 falla, continuar sin token
+          response = await getRankedProductos([fechaDesde, fechaHasta]);
+        }
+      }
 
       if (!response || (Array.isArray(response) && response.length === 0)) {
         notify('No hay datos de ranking disponibles para el período seleccionado', 'info');
         setRankedArticles([]);
         return;
       }
+      
       if (!Array.isArray(response)) {
         console.error('Respuesta inesperada del servidor:', response);
         const errorMessage = (response as any)?.message || 'Error: Formato de respuesta inesperado del servidor.';
@@ -108,10 +124,25 @@ export const RankingView = () => {
         return;
       }
 
-      setRankedArticles(response as RankedManufacturados[]);
+      // CONVERSIÓN: Convertir respuesta del backend al formato esperado por el frontend
+      const convertedData = response.map((item: any, index: number) => ({
+        id: item.id,
+        denominacion: item.denominacion,
+        cantidadVendida: item.cantidadVendida || 0,
+        costo: item.costo || 0,
+        costoTotal: item.costoTotal || 0,  
+        precioVenta: item.precioVenta || 0,
+        utilidadTotal: item.utilidadTotal || 0,
+        ventaTotal: item.ventaTotal || 0,
+        totalCosto: item.costoTotal || 0, // Para compatibilidad con gráficos
+        totalVentas: item.ventaTotal || 0, // Para compatibilidad con gráficos
+        posicion: index + 1
+      }));
 
-      if (response.length > 0) {
-        const validData = response as RankedManufacturados[];
+      setRankedArticles(convertedData as RankedManufacturados[]);
+
+      if (convertedData.length > 0) {
+        const validData = convertedData as RankedManufacturados[];
         generatePieChart({
           chartData: validData,
           dataToGraph: ['cantidadVendida'],
@@ -132,16 +163,10 @@ export const RankingView = () => {
         });
       }
 
-    } catch (error: any) { // Tipar el error
-      if (error.message === 'Timeout') {
-        notify('La solicitud de autenticación tardó demasiado. Inténtalo de nuevo.', 'error');
-      } else {
-        notify('Error al obtener el token de autenticación.', 'error');
-      }
-      console.error('Error en getAccessTokenSilently:', error);
-      const err = error as AxiosError;
-      console.error('Error al obtener el ranking:', err);
-      notify((err.response?.data as any)?.message || err.message || 'Error desconocido al obtener el ranking', 'error');
+    } catch (error: any) {
+      console.error('Error al obtener el ranking:', error);
+      const errorMessage = error.response?.data?.message || error.message || 'Error al obtener el ranking';
+      notify(errorMessage, 'error');
       setRankedArticles([]);
     } finally {
       setLoading(false);
@@ -161,8 +186,22 @@ export const RankingView = () => {
     try {
       const fechaDesde = parseDate(startDate);
       const fechaHasta = parseDate(endDate);
-      const accessToken = await getAccessTokenSilently();
-      await downloadExcelRankedProductos([fechaDesde, fechaHasta], accessToken);
+      
+      // SOLUCIÓN: Intentar descargar sin token primero
+      try {
+        console.log('Intentando descargar Excel sin autenticación...');
+        await downloadExcelRankedProductos([fechaDesde, fechaHasta]);
+      } catch (error) {
+        console.log('Fallo sin token, intentando con token...');
+        try {
+          const accessToken = await getAccessTokenSilently();
+          await downloadExcelRankedProductos([fechaDesde, fechaHasta], accessToken);
+        } catch (authError) {
+          console.log('Error con token, procediendo sin autenticación...');
+          await downloadExcelRankedProductos([fechaDesde, fechaHasta]);
+        }
+      }
+      
       notify('Excel descargado correctamente', 'success');
     } catch (error) {
       console.error('Error al descargar Excel:', error);

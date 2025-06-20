@@ -8,4 +8,8 @@ export interface RankedManufacturados {
   precioVenta: number;
   utilidadTotal: number;
   ventaTotal: number;
+  // Campos adicionales para compatibilidad con gráficos
+  totalCosto?: number;
+  totalVentas?: number;
+  posicion?: number;
 }
