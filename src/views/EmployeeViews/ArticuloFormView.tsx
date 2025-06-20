@@ -205,22 +205,15 @@ const ArticuloFormView: React.FC = () => {
         tiempoEstimadoCocina: formData.tiempoEstimadoCocina,
         precioVenta: formData.precioVenta,
         categoriaId: formData.categoriaId,
+        urlImagen: formData.urlImagen,
         insumos: formData.incluirInsumos ? formData.insumos : []
       };
 
       if (isEditing && id) {
-        // Actualización
-        if (imageData.file) {
-          // Actualizar imagen con archivo
-          await ArticulosManufacturadosService.updateImage(id, imageData.file);
-        } else if (formData.urlImagen && formData.urlImagen.trim() !== '') {
-          // Actualizar imagen con URL
-          await ArticulosManufacturadosService.updateImageUrl(id, formData.urlImagen);
-        }
-        
-        // Actualizar datos básicos
-        await ArticulosManufacturadosService.update(id, submitData);
-      } else {        // Creación
+        // Actualización - SIEMPRE usar updateCompleto para manejar insumos correctamente
+        await ArticulosManufacturadosService.updateCompleto(id, submitData, imageData.file || undefined);
+      } else {
+        // Creación
         if (imageData.file) {
           // Crear con archivo - NO incluir urlImagen en submitData
           if (formData.incluirInsumos) {
