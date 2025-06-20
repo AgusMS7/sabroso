@@ -413,6 +413,9 @@ export const CarritoView = () => {
 
     setIsSubmittingOrder(true);
 
+    // Crear pedido - El stock NO se descuenta aquí, solo se valida
+    // El cajero lo confirmará y ahí se descontará el stock una sola vez
+    
     // Estructura correcta según el backend AltaPedidoDto
     const pedidoDto = {
       auth0Id: user?.sub || '',
