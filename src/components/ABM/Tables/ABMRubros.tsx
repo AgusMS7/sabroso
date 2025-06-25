@@ -5,6 +5,7 @@ import {
   faPenToSquare,
   faPlus,
   faTrashCan,
+  faSearch,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -17,6 +18,8 @@ import { MoonLoader } from 'react-spinners';
 
 export const ABMRubroArticulos = () => {
   const [rubros, setRubros] = useState<RubroArticulo[]>([]);
+  const [filteredRubros, setFilteredRubros] = useState<RubroArticulo[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -29,12 +32,16 @@ export const ABMRubroArticulos = () => {
       
       if (Array.isArray(response)) {
         setRubros(response);
+        setFilteredRubros(response);
       } else if (response && typeof response === 'object') {
         const dataSources = [response.data, response.content, response.items, response.results];
         const foundArray = dataSources.find(Array.isArray);
-        setRubros(foundArray || []);
+        const rubrosData = foundArray || [];
+        setRubros(rubrosData);
+        setFilteredRubros(rubrosData);
       } else {
         setRubros([]);
+        setFilteredRubros([]);
       }
     } catch (err) {
       const error = err as AxiosError;
@@ -44,6 +51,7 @@ export const ABMRubroArticulos = () => {
         notify(`Error al cargar rubros: ${error.message}`, 'error');
       }
       setRubros([]);
+      setFilteredRubros([]);
     } finally {
       setIsLoading(false);
     }
@@ -61,6 +69,18 @@ export const ABMRubroArticulos = () => {
     } catch (err) {
       const error = err as AxiosError;
       notify(error.message, 'error');
+    }
+  };
+
+  const handleSearch = (term: string) => {
+    setSearchTerm(term);
+    if (term.trim() === '') {
+      setFilteredRubros(rubros);
+    } else {
+      const filtered = rubros.filter(rubro =>
+        rubro.denominacion?.toLowerCase().includes(term.toLowerCase())
+      );
+      setFilteredRubros(filtered);
     }
   };
 
@@ -94,6 +114,27 @@ export const ABMRubroArticulos = () => {
           </h1>
         </div>
 
+        {/* Search Bar */}
+        <div className="mb-6">
+          <div className="relative max-w-md">
+            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+              <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
+            </div>
+            <input
+              type="text"
+              placeholder="Buscar por denominación..."
+              value={searchTerm}
+              onChange={(e) => handleSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
+            />
+          </div>
+          {searchTerm && (
+            <p className="mt-2 text-sm text-text-dark-secondary">
+              Mostrando {filteredRubros.length} de {rubros.length} rubros
+            </p>
+          )}
+        </div>
+
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
             <MoonLoader size={50} color="#00E0FF" />
@@ -101,7 +142,7 @@ export const ABMRubroArticulos = () => {
           </div>
         ) : (
           <>
-            {rubros && rubros.length > 0 ? (
+            {filteredRubros && filteredRubros.length > 0 ? (
               <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-sm text-left text-text-dark-secondary">
@@ -114,11 +155,11 @@ export const ABMRubroArticulos = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-dark-subtle">
-                      {rubros.map((rubro, index) => (
+                      {filteredRubros.map((rubro, index) => (
                         <tr
                           key={rubro.id || `rubro-${index}`}
                           className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
-                            rubro.fechaBaja != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
+                            rubro.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
                           }`}
                         >
                           <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{rubro.id}</td>
@@ -148,9 +189,9 @@ export const ABMRubroArticulos = () => {
                                 type="button"
                                 callback={() => handleDeleteRegister(rubro.id)}
                                 content={<FontAwesomeIcon icon={faTrashCan} />}
-                                className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${rubro.fechaBaja ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                disabled={!!rubro.fechaBaja}
-                                title={rubro.fechaBaja ? "Rubro ya eliminado" : "Eliminar"}
+                                className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${rubro.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                disabled={!!rubro.deletedAt}
+                                title={rubro.deletedAt ? "Rubro ya eliminado" : "Eliminar"}
                                 key={`delete-${rubro.id || index}`}
                               />
                             </div>
@@ -163,17 +204,34 @@ export const ABMRubroArticulos = () => {
               </div>
             ) : (
               <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
-                <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Rubros CyberChic</h3>
-                <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
-                  Define las categorías para tus creaciones futuristas. ¡Añade tu primer rubro!
-                </p>
-                <Link to={`/employee/ABM/RubroArticulos/newRegister`}>
-                  <Button
-                    content="Añadir Primer Rubro"
-                    type="button"
-                    className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
-                  />
-                </Link>
+                {searchTerm ? (
+                  <>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">No se encontraron rubros</h3>
+                    <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                      No hay rubros que coincidan con "{searchTerm}". Intenta con otro término de búsqueda.
+                    </p>
+                    <Button
+                      content="Limpiar búsqueda"
+                      type="button"
+                      callback={() => handleSearch('')}
+                      className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Rubros CyberChic</h3>
+                    <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                      Define las categorías para tus creaciones futuristas. ¡Añade tu primer rubro!
+                    </p>
+                    <Link to={`/employee/ABM/RubroArticulos/newRegister`}>
+                      <Button
+                        content="Añadir Primer Rubro"
+                        type="button"
+                        className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                      />
+                    </Link>
+                  </>
+                )}
               </div>
             )}
           </>

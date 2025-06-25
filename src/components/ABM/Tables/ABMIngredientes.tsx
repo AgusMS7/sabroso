@@ -6,6 +6,7 @@ import {
   faPlus,
   faTrashCan,
   faTriangleExclamation,
+  faSearch,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -19,6 +20,8 @@ import { MoonLoader } from 'react-spinners';
 
 export const ABMIngredientes = () => {
   const [insumos, setInsumos] = useState<InsumoDto[]>([]);
+  const [filteredInsumos, setFilteredInsumos] = useState<InsumoDto[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
   const porcentajeStockMinimo = 1.2;
@@ -28,10 +31,12 @@ export const ABMIngredientes = () => {
     try {
       const response = await InsumoService.getInsumos();
       setInsumos(response);
+      setFilteredInsumos(response);
     } catch (err) {
       const error = err as AxiosError;
       notify(error.message || 'Error al cargar insumos', 'error');
       setInsumos([]);
+      setFilteredInsumos([]);
     }
     setIsLoading(false);
   };
@@ -48,6 +53,18 @@ export const ABMIngredientes = () => {
     } catch (err) {
       const error = err as AxiosError;
       notify(error.message || 'Error al eliminar insumo', 'error');
+    }
+  };
+
+  const handleSearch = (term: string) => {
+    setSearchTerm(term);
+    if (term.trim() === '') {
+      setFilteredInsumos(insumos);
+    } else {
+      const filtered = insumos.filter(insumo =>
+        insumo.denominacion?.toLowerCase().includes(term.toLowerCase())
+      );
+      setFilteredInsumos(filtered);
     }
   };
 
@@ -81,6 +98,27 @@ export const ABMIngredientes = () => {
           </h1>
         </div>
 
+        {/* Search Bar */}
+        <div className="mb-6">
+          <div className="relative max-w-md">
+            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+              <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
+            </div>
+            <input
+              type="text"
+              placeholder="Buscar por denominación..."
+              value={searchTerm}
+              onChange={(e) => handleSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
+            />
+          </div>
+          {searchTerm && (
+            <p className="mt-2 text-sm text-text-dark-secondary">
+              Mostrando {filteredInsumos.length} de {insumos.length} insumos
+            </p>
+          )}
+        </div>
+
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
             <MoonLoader size={50} color="#00E0FF" />
@@ -88,26 +126,24 @@ export const ABMIngredientes = () => {
           </div>
         ) : (
           <>
-            {insumos && insumos.length > 0 ? (
+            {filteredInsumos && filteredInsumos.length > 0 ? (
               <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-sm text-left text-text-dark-secondary">
                     <thead className="bg-dark-primary/50 uppercase font-semibold">
                       <tr className="border-b border-border-dark-subtle">
-                        <th className="px-5 py-3">ID</th>
                         <th className="px-5 py-3">Denominación</th>
                         <th className="px-5 py-3">Imagen</th>
                         <th className="px-5 py-3">Unidad</th>
                         <th className="px-5 py-3 text-right">Precio Compra</th>
                         <th className="px-5 py-3 text-center">Stock Actual</th>
                         <th className="px-5 py-3 text-center">Stock Mínimo</th>
-                        <th className="px-5 py-3 text-center">Diferencia</th>
                         <th className="px-5 py-3">Categoría</th>
                         <th className="px-5 py-3 text-center">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-dark-subtle">
-                      {insumos.map((insumo) => {
+                      {filteredInsumos.map((insumo) => {
                         const stockActualNum = Number(insumo.stockActual);
                         const stockMinimoNum = Number(insumo.stockMinimo);
                         const isStockLow =
@@ -126,7 +162,6 @@ export const ABMIngredientes = () => {
                               insumo.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
                             }`}
                           >
-                            <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{insumo.id}</td>
                             <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{insumo.denominacion}</td>
                             <td className="px-5 py-3">
                               <img
@@ -149,9 +184,7 @@ export const ABMIngredientes = () => {
                               )}
                             </td>
                             <td className="px-5 py-3 text-center whitespace-nowrap">{insumo.stockMinimo}</td>
-                            <td className="px-5 py-3 text-center whitespace-nowrap">
-                              {typeof insumo.stockActual === 'number' && typeof insumo.stockMinimo === 'number' ? (stockActualNum - stockMinimoNum) : 'N/A'}
-                            </td>
+                          
                             <td className="px-5 py-3 whitespace-nowrap">{insumo.rubroArticulo?.denominacion || 'N/A'}</td>
                             <td className="px-5 py-3">
                               <div className="flex items-center justify-center gap-2">
@@ -198,17 +231,34 @@ export const ABMIngredientes = () => {
               </div>
             ) : (
               <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
-                <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Insumos CyberChic</h3>
-                <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
-                  Parece que la despensa digital está vacía. ¡Añade tu primer insumo para empezar!
-                </p>
-                <Link to={`/employee/ABM/Ingredientes/newRegister`}>
-                  <Button
-                    content="Añadir Primer Insumo"
-                    type="button"
-                    className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
-                  />
-                </Link>
+                {searchTerm ? (
+                  <>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">No se encontraron insumos</h3>
+                    <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                      No hay insumos que coincidan con "{searchTerm}". Intenta con otro término de búsqueda.
+                    </p>
+                    <Button
+                      content="Limpiar búsqueda"
+                      type="button"
+                      callback={() => handleSearch('')}
+                      className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Insumos CyberChic</h3>
+                    <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                      Parece que la despensa digital está vacía. ¡Añade tu primer insumo para empezar!
+                    </p>
+                    <Link to={`/employee/ABM/Ingredientes/newRegister`}>
+                      <Button
+                        content="Añadir Primer Insumo"
+                        type="button"
+                        className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                      />
+                    </Link>
+                  </>
+                )}
               </div>
             )}
           </>

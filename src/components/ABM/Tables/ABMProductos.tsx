@@ -5,6 +5,7 @@ import {
   faBoxesStacked,
   faPlus,
   faTrashCan,
+  faSearch,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
@@ -21,6 +22,8 @@ const ITEMS_PER_PAGE = 10;
 
 export const ABMProductos = () => {
   const [productos, setProductos] = useState<ArticuloManufacturado[]>([]);
+  const [filteredProductos, setFilteredProductos] = useState<ArticuloManufacturado[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -40,6 +43,7 @@ export const ABMProductos = () => {
       const { data, total, page: currentPageFromAPI, limit } = response.data;
       
       setProductos(data || []);
+      setFilteredProductos(data || []);
       setTotalItems(total || 0);
       setTotalPages(Math.ceil((total || 0) / limit));
       setCurrentPage(currentPageFromAPI || page);
@@ -48,6 +52,7 @@ export const ABMProductos = () => {
       const error = err as AxiosError;
       notify(error.message || 'Error al cargar productos', 'error');
       setProductos([]);
+      setFilteredProductos([]);
       setTotalItems(0);
       setTotalPages(0);
     } finally {
@@ -79,9 +84,26 @@ export const ABMProductos = () => {
     getProductos(newPage);
   };
 
+  const handleSearch = (term: string) => {
+    setSearchTerm(term);
+    if (term.trim() === '') {
+      setFilteredProductos(productos);
+    } else {
+      const filtered = productos.filter(producto =>
+        producto.denominacion?.toLowerCase().includes(term.toLowerCase())
+      );
+      setFilteredProductos(filtered);
+    }
+  };
+
   useEffect(() => {
     getProductos(currentPage);
   }, [getProductos, currentPage]);
+
+  useEffect(() => {
+    // Aplicar filtro cuando cambien los productos
+    handleSearch(searchTerm);
+  }, [productos, searchTerm]);
 
   useEffect(() => {
     getAll({ endpoint: 'rubros-articulos' }).then((data) => {
@@ -126,6 +148,27 @@ export const ABMProductos = () => {
           </h1>
         </div>
 
+        {/* Search Bar */}
+        <div className="mb-6">
+          <div className="relative max-w-md">
+            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+              <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
+            </div>
+            <input
+              type="text"
+              placeholder="Buscar por denominación..."
+              value={searchTerm}
+              onChange={(e) => handleSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
+            />
+          </div>
+          {searchTerm && (
+            <p className="mt-2 text-sm text-text-dark-secondary">
+              Mostrando {filteredProductos.length} de {productos.length} productos en esta página
+            </p>
+          )}
+        </div>
+
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
             <MoonLoader size={50} color="#00E0FF" />
@@ -133,14 +176,13 @@ export const ABMProductos = () => {
           </div>
         ) : (
           <>
-            {productos && productos.length > 0 ? (
+            {filteredProductos && filteredProductos.length > 0 ? (
               <>
                 <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="min-w-full text-sm text-left text-text-dark-secondary">
                       <thead className="bg-dark-primary/50 uppercase font-semibold">
                         <tr className="border-b border-border-dark-subtle">
-                          <th className="px-5 py-3">ID</th>
                           <th className="px-5 py-3">Denominación</th>
                           <th className="px-5 py-3">Imagen</th>
                           <th className="px-5 py-3">Descripción</th>
@@ -151,19 +193,17 @@ export const ABMProductos = () => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-dark-subtle">
-                        {productos.map((producto) => {
+                        {filteredProductos.map((producto) => {
                           const categoriaId = producto.categoriaId || producto.categoria?.id;
                           const categoriaNombre = categorias.find(cat => cat.id === categoriaId)?.denominacion || 'N/A';
                           return (
                             <tr
                               key={producto.id}
                               className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
-                                producto.fechaBaja != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
+                                producto.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
                               }`}
                             >
-                              <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">
-                                {typeof producto.id === 'string' ? producto.id.substring(0, 8).toUpperCase() : producto.id}
-                              </td>
+                             
                               <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{producto.denominacion}</td>
                               <td className="px-5 py-3">
                                 <img
@@ -205,9 +245,9 @@ export const ABMProductos = () => {
                                     type="button"
                                     callback={() => handleDeleteRegister(producto.id)}
                                     content={<FontAwesomeIcon icon={faTrashCan} />}
-                                    className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${producto.fechaBaja ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                    disabled={!!producto.fechaBaja}
-                                    title={producto.fechaBaja ? "Producto ya eliminado" : "Eliminar Producto"}
+                                    className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${producto.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    disabled={!!producto.deletedAt}
+                                    title={producto.deletedAt ? "Producto ya eliminado" : "Eliminar Producto"}
                                   />
                                 </div>
                               </td>
@@ -219,7 +259,7 @@ export const ABMProductos = () => {
                   </div>
                   
                   {/* Controles de paginación mejorados */}
-                  {totalPages > 0 && (
+                  {totalPages > 0 && !searchTerm && (
                     <PaginationControls
                       currentPage={currentPage}
                       totalPages={totalPages}
@@ -232,17 +272,34 @@ export const ABMProductos = () => {
               </>
             ) : (
               <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
-                <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Productos CyberChic</h3>
-                <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
-                  La cocina futurista espera tus creaciones. ¡Añade tu primer producto!
-                </p>
-                <Link to={`/employee/ABM/Productos/newRegister`}>
-                  <Button
-                    content="Añadir Primer Producto"
-                    type="button"
-                    className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
-                  />
-                </Link>
+                {searchTerm ? (
+                  <>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">No se encontraron productos</h3>
+                    <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                      No hay productos que coincidan con "{searchTerm}". Intenta con otro término de búsqueda.
+                    </p>
+                    <Button
+                      content="Limpiar búsqueda"
+                      type="button"
+                      callback={() => handleSearch('')}
+                      className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Productos CyberChic</h3>
+                    <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                      La cocina futurista espera tus creaciones. ¡Añade tu primer producto!
+                    </p>
+                    <Link to={`/employee/ABM/Productos/newRegister`}>
+                      <Button
+                        content="Añadir Primer Producto"
+                        type="button"
+                        className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                      />
+                    </Link>
+                  </>
+                )}
               </div>
             )}
           </>
