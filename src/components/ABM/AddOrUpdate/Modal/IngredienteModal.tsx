@@ -6,7 +6,7 @@ import { ToastAlert, notify } from '../../../Toast/ToastAlert';
 import { getAll, getAllActive, getOne, getApiUrl } from '../../../../API/Requests/BaseRequests';
 import { AxiosError } from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faArrowRight } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faArrowRight, faSearch } from '@fortawesome/free-solid-svg-icons';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useAuth0 } from '@auth0/auth0-react';
@@ -18,19 +18,34 @@ export interface IngredienteModalProps {
 
 export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps) => {
   const [ingredientes, setIngredientes] = useState<ArticuloInsumo[]>([]);
+  const [filteredIngredientes, setFilteredIngredientes] = useState<ArticuloInsumo[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [visible, toggleVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
   const [isLoading, setIsLoading] = useState(false);
 
   const handleNextPage = () => {
-    const totalItems = ingredientes.length;
+    const totalItems = filteredIngredientes.length;
     const totalPages = Math.ceil(totalItems / itemsPerPage);
     setCurrentPage((prevPage) => (prevPage < totalPages ? prevPage + 1 : prevPage));
   };
 
   const handlePrevPage = () => {
     setCurrentPage((prevPage) => (prevPage > 1 ? prevPage - 1 : prevPage));
+  };
+
+  const handleSearch = (term: string) => {
+    setSearchTerm(term);
+    setCurrentPage(1); // Reset to first page when searching
+    if (term.trim() === '') {
+      setFilteredIngredientes(ingredientes);
+    } else {
+      const filtered = ingredientes.filter(ingrediente =>
+        ingrediente.denominacion?.toLowerCase().includes(term.toLowerCase())
+      );
+      setFilteredIngredientes(filtered);
+    }
   };
 
   useEffect(() => {
@@ -43,6 +58,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
       const data = await getAllActive({ endpoint: 'articulos-insumo' });
       console.log('Ingredientes obtenidos:', data);
       setIngredientes(data);
+      setFilteredIngredientes(data);
     } catch (err) {
       const error = err as AxiosError;
       console.error('Error al obtener ingredientes:', error);
@@ -196,6 +212,28 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                 </h1>
                 {closeButton}
               </div>
+
+              {/* Search Bar */}
+              <div className="px-4 mb-4">
+                <div className="relative max-w-md">
+                  <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                    <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Buscar ingrediente por denominación..."
+                    value={searchTerm}
+                    onChange={(e) => handleSearch(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors text-sm"
+                  />
+                </div>
+                {searchTerm && (
+                  <p className="mt-2 text-sm text-text-dark-secondary">
+                    Mostrando {filteredIngredientes.length} de {ingredientes.length} ingredientes
+                  </p>
+                )}
+              </div>
+
               <div className="my-3 h-96 overflow-y-auto px-1 custom-scrollbar">
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-left text-sm">
@@ -217,7 +255,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-dark-subtle">
-                      {isLoading && ingredientes.length === 0 ? (
+                      {isLoading && filteredIngredientes.length === 0 ? (
                         <tr>
                           <td colSpan={4} className="py-12 text-center">
                             <div className="flex flex-col justify-center items-center">
@@ -226,14 +264,29 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                             </div>
                           </td>
                         </tr>
-                      ) : ingredientes.length > 0 ? (
-                        renderFilasIngredientes(ingredientes)
+                      ) : filteredIngredientes.length > 0 ? (
+                        renderFilasIngredientes(filteredIngredientes)
                       ) : (
                         <tr>
                           <td colSpan={4} className="py-12 text-center">
                             <div className="text-text-dark-secondary">
-                              <p className="text-lg font-medium mb-2">Sin ingredientes disponibles</p>
-                              <p className="text-sm">No se encontraron ingredientes en el sistema.</p>
+                              {searchTerm ? (
+                                <>
+                                  <p className="text-lg font-medium mb-2">No se encontraron ingredientes</p>
+                                  <p className="text-sm mb-4">No hay ingredientes que coincidan con "{searchTerm}".</p>
+                                  <Button
+                                    type="button"
+                                    content="Limpiar búsqueda"
+                                    callback={() => handleSearch('')}
+                                    className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg text-sm font-medium"
+                                  />
+                                </>
+                              ) : (
+                                <>
+                                  <p className="text-lg font-medium mb-2">Sin ingredientes disponibles</p>
+                                  <p className="text-sm">No se encontraron ingredientes en el sistema.</p>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -257,10 +310,10 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                 />
                 <span className="text-sm text-text-dark-secondary bg-dark-primary px-3 py-1 rounded-md">
                   Página {currentPage} de{' '}
-                  {Math.ceil(ingredientes.length / itemsPerPage) || 1}
+                  {Math.ceil(filteredIngredientes.length / itemsPerPage) || 1}
                 </span>
                 <Button
-                  callback={currentPage === Math.ceil(ingredientes.length / itemsPerPage) ? () => {} : handleNextPage}
+                  callback={currentPage === Math.ceil(filteredIngredientes.length / itemsPerPage) ? () => {} : handleNextPage}
                   content={
                     <span className="flex items-center gap-2">
                       <span className="hidden sm:inline">Siguiente</span>
@@ -268,8 +321,8 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                     </span>
                   }
                   type="button"
-                  className={`px-3 py-2 rounded-md transition-colors text-sm ${currentPage === Math.ceil(ingredientes.length / itemsPerPage) ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover shadow-md'}`}
-                  disabled={currentPage === Math.ceil(ingredientes.length / itemsPerPage)}
+                  className={`px-3 py-2 rounded-md transition-colors text-sm ${currentPage === Math.ceil(filteredIngredientes.length / itemsPerPage) ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover shadow-md'}`}
+                  disabled={currentPage === Math.ceil(filteredIngredientes.length / itemsPerPage)}
                 />
               </div>
             </div>
