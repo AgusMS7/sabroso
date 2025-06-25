@@ -142,6 +142,8 @@ export const ProductoDetail = () => {
     );
   }
   
+  const productoConDates = producto as any;
+  
   const infoItems = [
     { label: 'ID', value: producto.id },
     { label: 'Descripción', value: producto.descripcion || 'Sin descripción' },
@@ -149,11 +151,10 @@ export const ProductoDetail = () => {
     { label: 'Tiempo Estimado Cocina', value: producto.tiempoEstimadoCocina ? `${producto.tiempoEstimadoCocina} min` : 'N/A',
       icon: faClock
     },
-    { label: 'Categoría', value: producto.categoria?.denominacion || producto.categoriaNombre || 'N/A' },
-    { label: 'Fecha de Alta', value: producto.fechaAlta ? new Date(producto.fechaAlta).toLocaleDateString() : 'N/A' },
-    { label: 'Fecha de Modificación', value: producto.fechaModificacion ? new Date(producto.fechaModificacion).toLocaleDateString() : 'N/A' },
-    { label: 'Fecha de Baja', value: producto.fechaBaja ? new Date(producto.fechaBaja).toLocaleDateString() : 'Activo',
-      className: producto.fechaBaja ? 'text-accent-magenta' : 'text-green-400'
+    { label: 'Categoría', value: producto.categoria?.denominacion || (producto as any).categoriaNombre || 'N/A' },
+    { label: 'Fecha de Alta', value: productoConDates.createdAt ? new Date(productoConDates.createdAt).toLocaleDateString() : 'N/A' },
+    { label: 'Estado', value: productoConDates.fechaBaja ? new Date(productoConDates.fechaBaja).toLocaleDateString() : 'Activo',
+      className: productoConDates.fechaBaja ? 'text-accent-magenta' : 'text-green-400'
     }
   ];
 

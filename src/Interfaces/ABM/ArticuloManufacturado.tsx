@@ -18,4 +18,5 @@ export interface ArticuloManufacturado extends Base {
   categoriaNombre?: string;
   fechaAlta?: string | Date;
   fechaModificacion?: string | Date;
+  fechaBaja?: string | Date | null;
 }
