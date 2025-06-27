@@ -46,7 +46,31 @@ export interface PromocionDto {
   updatedAt: string;
   deletedAt?: string;
   sucursal?: any;
-  articulos?: any[];
+  // Estructura nueva con cantidades específicas
+  detalles?: Array<{
+    id?: string;
+    cantidad: number;
+    // El backend puede enviar cualquiera de estas dos propiedades
+    articuloManufacturado?: {
+      id: string;
+      denominacion: string;
+      precioVenta: number;
+      urlImagen?: string;
+    };
+    articulo?: {
+      id: string;
+      denominacion: string;
+      precioVenta: number;
+      urlImagen?: string;
+    };
+  }>;
+  // Mantener para retrocompatibilidad
+  articulos?: Array<{
+    id: string;
+    denominacion: string;
+    precioVenta: number;
+    urlImagen?: string;
+  }>;
 }
 
 export interface UpdatePromocionDto extends Partial<CreatePromocionDto> {
@@ -229,6 +253,30 @@ export class PromocionService {
       }),
       catchError(error => {
         console.error('❌ Error al obtener promociones vigentes:', error);
+        throw error;
+      })
+    );
+  }
+
+  /**
+   * Obtener promociones activas y vigentes para el apartado de productos
+   */
+  getPromocionesParaProductos(sucursalId?: string, token?: string): Observable<PromocionDto[]> {
+    console.log('🛒 Obteniendo promociones para productos:', { sucursalId });
+    
+    const params = sucursalId ? { sucursalId } : undefined;
+    
+    return from(apiService.get<PromocionDto[]>(
+      `${this.endpoint}/productos`,
+      params,
+      { token }
+    )).pipe(
+      map(response => {
+        console.log(`✅ ${response.length} promociones para productos obtenidas`);
+        return response;
+      }),
+      catchError(error => {
+        console.error('❌ Error al obtener promociones para productos:', error);
         throw error;
       })
     );

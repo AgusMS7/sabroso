@@ -88,18 +88,6 @@ export interface PaginatedPromocionesResponse {
   totalPages: number;
 }
 
-// Interface para detalles de promoción (con cantidad)
-export interface PromocionDetalleDto {
-  id?: string;
-  cantidad: number;
-  articulo: {
-    id: string;
-    denominacion: string;
-    precioVenta: number;
-    urlImagen?: string;
-  };
-}
-
 // Interface para crear/editar detalles de promoción
 export interface CreatePromocionDetalleDto {
   articuloManufacturadoId: string;
