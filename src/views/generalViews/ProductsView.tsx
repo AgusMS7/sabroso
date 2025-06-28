@@ -16,6 +16,7 @@ import { PromocionService, PromocionDto } from '../../API/Services/PromocionServ
 import { useCart } from '../../context/CarritoProvider';
 import { useAuth0 } from '@auth0/auth0-react';
 import { ShoppingCartIcon } from '@heroicons/react/24/outline';
+import { InsumosVendiblesService, InsumoVendibleParaProducto } from '../../API/Services/InsumosVendiblesService';
 
 // Interfaz extendida para manejar promociones en el carrito
 interface DetallePedidoPromocion {
@@ -52,12 +53,25 @@ interface ProductoConCapacidad extends ArticuloManufacturado {
   capacidadProduccion: CapacidadProduccion;
 }
 
+// Tipo unificado para productos (manufacturados + insumos vendibles)
+type ProductoUnificado = ProductoConCapacidad | InsumoVendibleParaProducto;
+
+// Funciones auxiliares para type guards
+const esProductoManufacturado = (producto: ProductoUnificado): producto is ProductoConCapacidad => {
+  return 'capacidadProduccion' in producto;
+};
+
+const esInsumoVendible = (producto: ProductoUnificado): producto is InsumoVendibleParaProducto => {
+  return 'stockActual' in producto;
+};
+
 const ITEMS_PER_PAGE = 12; // Productos por página
 
 export const ProductsView = () => {
   // Estados principales
   const [todosLosProductos, setTodosLosProductos] = useState<ProductoConCapacidad[]>([]);
-  const [productosVisibles, setProductosVisibles] = useState<ProductoConCapacidad[]>([]);
+  const [todosLosInsumos, setTodosLosInsumos] = useState<InsumoVendibleParaProducto[]>([]);
+  const [productosVisibles, setProductosVisibles] = useState<ProductoUnificado[]>([]);
   const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [loading, setLoading] = useState(false);
@@ -85,6 +99,7 @@ export const ProductsView = () => {
   // Instancia del servicio
   const productionService = ProductionCalculatorService.getInstance();
   const promocionService = PromocionService.getInstance();
+  const insumosVendiblesService = InsumosVendiblesService.getInstance();
 
   // Hooks para carrito y autenticación
   const { addToCart } = useCart();
@@ -160,6 +175,27 @@ export const ProductsView = () => {
     }
   };
 
+  // Función para cargar insumos vendibles
+  const cargarInsumosVendibles = async () => {
+    console.log('🛒 Iniciando carga de insumos vendibles...');
+    try {
+      console.log('📞 Llamando al servicio de insumos vendibles...');
+      insumosVendiblesService.getInsumosVendiblesParaProductos().subscribe({
+        next: (insumosData) => {
+          console.log('✅ Insumos vendibles cargados exitosamente:', insumosData.length);
+          setTodosLosInsumos(insumosData);
+        },
+        error: (error) => {
+          console.error('❌ Error en observable de insumos vendibles:', error);
+          setTodosLosInsumos([]);
+        }
+      });
+    } catch (error) {
+      console.error('❌ Error general al cargar insumos vendibles:', error);
+      setTodosLosInsumos([]);
+    }
+  };
+
   // Función para obtener productos (fallback a método básico)
   const cargarProductosConCapacidad = async () => {
     setLoading(true);
@@ -225,11 +261,17 @@ export const ProductsView = () => {
 
   // Función para aplicar todos los filtros y paginación
   const aplicarFiltrosYPaginacion = () => {
-    console.log('🔍 Aplicando filtros y paginación. Productos totales:', todosLosProductos.length);
-    let filtrados = [...todosLosProductos];
-
-    // FILTRO PRINCIPAL: Solo productos que se pueden fabricar (invisible al cliente)
-    filtrados = filtrados.filter(p => p.capacidadProduccion.puedeSerFabricado);
+    console.log('🔍 Aplicando filtros y paginación. Productos totales:', todosLosProductos.length, 'Insumos vendibles:', todosLosInsumos.length);
+    
+    // Combinar productos manufacturados e insumos vendibles
+    let filtrados: ProductoUnificado[] = [];
+    
+    // Agregar productos manufacturados que se pueden fabricar
+    const productosDisponibles = todosLosProductos.filter(p => p.capacidadProduccion.puedeSerFabricado);
+    filtrados = [...productosDisponibles];
+    
+    // Agregar insumos vendibles (siempre disponibles para venta)
+    filtrados = [...filtrados, ...todosLosInsumos];
 
     // Filtro por búsqueda de texto
     if (inputValue) {
@@ -258,8 +300,18 @@ export const ProductsView = () => {
     // Aplicar ordenamiento
     switch (orden) {
       case 'mas-vendidos':
-        // Ordenar por capacidad de producción (mayor stock primero) pero sin mostrarlo
-        filtrados = filtrados.sort((a, b) => b.capacidadProduccion.maxProduccion - a.capacidadProduccion.maxProduccion);
+        // Ordenar por capacidad de producción para manufacturados, por stock para insumos
+        filtrados = filtrados.sort((a, b) => {
+          if (esProductoManufacturado(a) && esProductoManufacturado(b)) {
+            return b.capacidadProduccion.maxProduccion - a.capacidadProduccion.maxProduccion;
+          } else if (esInsumoVendible(a) && esInsumoVendible(b)) {
+            return b.stockActual - a.stockActual;
+          } else if (esProductoManufacturado(a) && esInsumoVendible(b)) {
+            return 1; // Productos manufacturados primero
+          } else {
+            return -1; // Insumos después
+          }
+        });
         break;
       case 'precio-asc':
         filtrados = filtrados.sort((a, b) => Number(a.precioVenta) - Number(b.precioVenta));
@@ -333,6 +385,7 @@ export const ProductsView = () => {
   useEffect(() => {
     console.log('🚀 ProductsView montado, iniciando carga de datos...');
     cargarProductosConCapacidad();
+    cargarInsumosVendibles(); // Cargar insumos vendibles
     getCategorias(); // Cargar categorías al montar el componente
     cargarPromociones(); // Cargar promociones al montar el componente
   }, []);
@@ -349,7 +402,7 @@ export const ProductsView = () => {
   // Aplicar filtros y paginación cuando cambien las dependencias
   useEffect(() => {
     aplicarFiltrosYPaginacion();
-  }, [todosLosProductos, currentPage, inputValue, filtros, precioMin, precioMax, orden]);
+  }, [todosLosProductos, todosLosInsumos, currentPage, inputValue, filtros, precioMin, precioMax, orden]);
 
   // Función para agregar promoción al carrito
   const handleAgregarPromocionAlCarrito = (promocion: PromocionDto) => {
@@ -625,7 +678,7 @@ export const ProductsView = () => {
                 Nuestra Selección CyberChic
               </h2>
               <p className="text-text-dark-secondary mt-1">
-                {totalItems} productos disponibles
+                {totalItems} productos disponibles ({todosLosProductos.filter(p => p.capacidadProduccion.puedeSerFabricado).length} manufacturados + {todosLosInsumos.length} productos directos)
               </p>
             </div>
             <div className="flex gap-3 items-center flex-wrap">
@@ -740,7 +793,7 @@ export const ProductsView = () => {
             <>
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {productosVisibles.map((producto) => (
-                  <ProductCard key={producto.id} producto={producto} />
+                  <ProductCard key={producto.id} producto={producto as any} />
                 ))}
               </div>
               

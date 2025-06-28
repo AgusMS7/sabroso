@@ -22,6 +22,7 @@ export interface CreateInsumoDto {
   stockMinimo: number;
   stockMaximo: number;
   esParaElaborar: boolean;
+  precioVenta?: number;
   urlImagen?: string;
   rubroArticuloId: string;
   unidadMedidaId: string;
@@ -34,6 +35,7 @@ export interface InsumoDto extends Base {
   stockMinimo: number;
   stockMaximo: number;
   esParaElaborar: boolean;
+  precioVenta?: number;
   urlImagen?: string;
   rubroArticuloId: string;
   unidadMedidaId: string;

@@ -34,6 +34,7 @@ interface IngredienteFormData {
   stockMinimo?: number | string;
   stockMaximo?: number | string; // Asegúrate que este campo existe en tu CreateInsumoDto si lo necesitas
   esParaElaborar: boolean;
+  precioVenta?: number | string; // Precio de venta para insumos vendibles
   urlImagen?: string;
   rubroArticuloId?: string; // Se usará para enviar
   unidadMedidaId?: string; // Se usará para enviar
@@ -48,7 +49,7 @@ const initialIngredienteFormData: IngredienteFormData = {
   stockActual: '',
   stockMinimo: '',
   stockMaximo: '',
-  esParaElaborar: false,
+  esParaElaborar: true, // Por defecto los insumos son para elaborar
   urlImagen: '',
   rubroArticulo: null,
   unidadMedida: null,
@@ -88,6 +89,7 @@ export const IngredienteAddOrUpdate = () => {
     const stockActualNum = formData.stockActual ? parseInt(String(formData.stockActual), 10) : 0;
     const stockMinimoNum = formData.stockMinimo ? parseInt(String(formData.stockMinimo), 10) : 0;
     const stockMaximoNum = formData.stockMaximo ? parseInt(String(formData.stockMaximo), 10) : 0;
+    const precioVentaNum = formData.precioVenta ? parseFloat(String(formData.precioVenta)) : undefined;
 
     if (isNaN(precioCompraNum) || isNaN(stockActualNum) || isNaN(stockMinimoNum) || isNaN(stockMaximoNum)) {
         notify('Verifica que los campos numéricos (precio, stocks) sean válidos.', 'error');
@@ -95,6 +97,11 @@ export const IngredienteAddOrUpdate = () => {
         return;
     }
 
+    if (precioVentaNum !== undefined && isNaN(precioVentaNum)) {
+        notify('Verifica que el precio de venta sea un número válido.', 'error');
+        setIsSubmitting(false);
+        return;
+    }
 
     const insumoPayload: CreateInsumoDto = {
       denominacion: formData.denominacion,
@@ -103,6 +110,7 @@ export const IngredienteAddOrUpdate = () => {
       stockMinimo: stockMinimoNum,
       stockMaximo: stockMaximoNum,
       esParaElaborar: formData.esParaElaborar,
+      precioVenta: precioVentaNum, // Incluir el precio de venta
       rubroArticuloId: categoria.id,
       unidadMedidaId: unidadDeMedida.id,
       urlImagen: formData.urlImagen || undefined, // Enviar solo si hay valor
@@ -179,6 +187,7 @@ export const IngredienteAddOrUpdate = () => {
         stockMinimo: insumoData.stockMinimo || '',
         stockMaximo: insumoData.stockMaximo || '',
         esParaElaborar: insumoData.esParaElaborar || false,
+        precioVenta: insumoData.precioVenta || '', // Cargar el precio de venta
         urlImagen: insumoData.urlImagen || '',
         rubroArticuloId: insumoData.rubroArticuloId || '',
         unidadMedidaId: insumoData.unidadMedidaId || '',
@@ -364,8 +373,28 @@ export const IngredienteAddOrUpdate = () => {
                 checked={formData.esParaElaborar}
                 onChange={handleFormInputChange}
               />
-              <label htmlFor="esParaElaborar" className="text-sm font-medium">¿Es para elaborar?</label>
+              <label htmlFor="esParaElaborar" className="text-sm font-medium" >¿Es para elaborar?</label>
             </div>
+
+            {/* Campo Precio de Venta - Solo visible cuando NO es para elaborar */}
+            {!formData.esParaElaborar && (
+              <>
+                <label htmlFor="precioVenta" className="sm:col-span-2 sm:text-right text-sm font-medium">
+                  Precio de Venta <span className="text-red-500">*</span>
+                </label>
+                <input
+                  name={'precioVenta'}
+                  id={'precioVenta'}
+                  type="number"
+                  className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                  onChange={handleFormInputChange}
+                  placeholder="Ej: 25.50"
+                  value={formData.precioVenta || ''}
+                  step="0.01"
+                  min="0"
+                />
+              </>
+            )}
 
             {/* Selector de Categoría (Rubro) */}
             <label htmlFor="idRubroArticulo" className="sm:col-span-2 sm:text-right text-sm font-medium">Categoría (Rubro)</label>

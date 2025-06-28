@@ -136,8 +136,8 @@ export const ABMIngredientes = () => {
                         <th className="px-5 py-3">Imagen</th>
                         <th className="px-5 py-3">Unidad</th>
                         <th className="px-5 py-3 text-right">Precio Compra</th>
+                        <th className="px-5 py-3 text-right">Precio Venta</th>
                         <th className="px-5 py-3 text-center">Stock Actual</th>
-                        <th className="px-5 py-3 text-center">Stock Mínimo</th>
                         <th className="px-5 py-3">Categoría</th>
                         <th className="px-5 py-3 text-center">Acciones</th>
                       </tr>
@@ -154,6 +154,10 @@ export const ABMIngredientes = () => {
                         const precioCompraNum = typeof insumo.precioCompra === 'string' 
                                               ? parseFloat(insumo.precioCompra) 
                                               : insumo.precioCompra;
+
+                        const precioVentaNum = typeof insumo.precioVenta === 'string' 
+                                             ? parseFloat(insumo.precioVenta) 
+                                             : insumo.precioVenta;
 
                         return (
                           <tr
@@ -177,14 +181,19 @@ export const ABMIngredientes = () => {
                                 ? `$${precioCompraNum.toFixed(2)}`
                                 : 'N/A'}
                             </td>
+                            <td className="px-5 py-3 text-right whitespace-nowrap">
+                              {typeof precioVentaNum === 'number' && !isNaN(precioVentaNum)
+                                ? `$${precioVentaNum.toFixed(2)}`
+                                : insumo.esParaElaborar 
+                                  ? <span className="text-text-dark-secondary text-xs">Para elaborar</span>
+                                  : <span className="text-accent-magenta text-xs">Sin precio</span>}
+                            </td>
                             <td className={`px-5 py-3 text-center whitespace-nowrap font-medium ${isStockLow ? 'text-accent-magenta' : 'text-text-dark-primary'}`}>
                               {insumo.stockActual}
                               {isStockLow && (
                                 <FontAwesomeIcon icon={faTriangleExclamation} className="ml-2 text-accent-magenta" title="Stock bajo" />
                               )}
                             </td>
-                            <td className="px-5 py-3 text-center whitespace-nowrap">{insumo.stockMinimo}</td>
-                          
                             <td className="px-5 py-3 whitespace-nowrap">{insumo.rubroArticulo?.denominacion || 'N/A'}</td>
                             <td className="px-5 py-3">
                               <div className="flex items-center justify-center gap-2">
