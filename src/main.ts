@@ -2,9 +2,24 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { envConfig } from './config/envs';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ValidationPipe, Logger } from '@nestjs/common';
 
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
+
   const app = await NestFactory.create(AppModule);
+
+  // Global validation pipe for automatic DTO validation
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: {
+        enableImplicitConversion: true,
+      },
+    }),
+  );
 
   app.enableCors({
     origin: '*',
@@ -17,19 +32,28 @@ async function bootstrap() {
 
   // Configuración de Swagger
   const config = new DocumentBuilder()
-  .setTitle('API Sabroso')
-  .setDescription('Documentación de la API de Sabroso')
-  .setVersion('1.0')
-  .addBearerAuth()
-  .build();
+    .setTitle('API Sabroso')
+    .setDescription('Documentación de la API de Sabroso')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
-
-
 
   app.setGlobalPrefix('api');
 
   const port = envConfig.PORT || 3000;
   await app.listen(port);
+
+  logger.log(
+    `🚀 Application is running on: http://${envConfig.HOST}:${port}/api`,
+  );
+  logger.log(
+    `📚 Swagger documentation: http://${envConfig.HOST}:${port}/api/docs`,
+  );
 }
-bootstrap();
+
+bootstrap().catch((error) => {
+  Logger.error('❌ Error starting the application:', error);
+  process.exit(1);
+});

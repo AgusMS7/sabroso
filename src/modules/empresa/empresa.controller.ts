@@ -1,28 +1,57 @@
-import { Controller, Get, Post, Body, Param, Put, ParseUUIDPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Put,
+  ParseUUIDPipe,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { Empresa } from 'src/domain/entities/empresa.entity';
-import { CreateEmpresaDto, UpdateEmpresaDto } from 'src/domain/dtos/empresa/empresa.dto';
+import {
+  CreateEmpresaDto,
+  UpdateEmpresaDto,
+} from 'src/domain/dtos/empresa/empresa.dto';
 import { EmpresaService } from './empresa.service';
 import { BaseController } from 'src/common/bases/base.controller';
-import { SerializerEmpresaDto, EmpresaSimpleDto } from 'src/domain/dtos/empresa/serializer-empresa.dto';
+import {
+  SerializerEmpresaDto,
+  EmpresaSimpleDto,
+} from 'src/domain/dtos/empresa/serializer-empresa.dto';
 
 @ApiTags('Empresa')
 @Controller('empresa')
-export class EmpresaController extends BaseController<Empresa, CreateEmpresaDto, UpdateEmpresaDto> {
+export class EmpresaController extends BaseController<
+  Empresa,
+  CreateEmpresaDto,
+  UpdateEmpresaDto
+> {
   constructor(protected readonly service: EmpresaService) {
     super(service);
   }
 
   @Get('principal')
   @ApiOperation({ summary: 'Obtener la empresa principal del sistema' })
-  @ApiResponse({ status: 200, description: 'Empresa principal encontrada', type: SerializerEmpresaDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Empresa principal encontrada',
+    type: SerializerEmpresaDto,
+  })
   async getEmpresaPrincipal(): Promise<SerializerEmpresaDto> {
     return this.service.getEmpresaPrincipal();
   }
 
   @Get('info')
-  @ApiOperation({ summary: 'Obtener información básica de la empresa para mostrar en la página principal' })
-  @ApiResponse({ status: 200, description: 'Información básica de la empresa', type: EmpresaSimpleDto })
+  @ApiOperation({
+    summary:
+      'Obtener información básica de la empresa para mostrar en la página principal',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Información básica de la empresa',
+    type: EmpresaSimpleDto,
+  })
   async getEmpresaInfo(): Promise<EmpresaSimpleDto> {
     return this.service.getEmpresaInfo();
   }
@@ -30,18 +59,28 @@ export class EmpresaController extends BaseController<Empresa, CreateEmpresaDto,
   @Get(':id/sucursales')
   @ApiOperation({ summary: 'Obtener empresa con todas sus sucursales' })
   @ApiParam({ name: 'id', description: 'ID de la empresa' })
-  @ApiResponse({ status: 200, description: 'Empresa con sucursales encontrada', type: SerializerEmpresaDto })
-  async getEmpresaWithSucursales(@Param('id', ParseUUIDPipe) id: string): Promise<SerializerEmpresaDto> {
+  @ApiResponse({
+    status: 200,
+    description: 'Empresa con sucursales encontrada',
+    type: SerializerEmpresaDto,
+  })
+  async getEmpresaWithSucursales(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SerializerEmpresaDto> {
     return this.service.getEmpresaWithSucursales(id);
   }
 
   @Put(':id/configuracion')
   @ApiOperation({ summary: 'Actualizar configuración principal de la empresa' })
   @ApiParam({ name: 'id', description: 'ID de la empresa' })
-  @ApiResponse({ status: 200, description: 'Configuración actualizada correctamente', type: SerializerEmpresaDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Configuración actualizada correctamente',
+    type: SerializerEmpresaDto,
+  })
   async updateConfiguracion(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() updateDto: UpdateEmpresaDto
+    @Body() updateDto: UpdateEmpresaDto,
   ): Promise<SerializerEmpresaDto> {
     return this.service.updateConfiguracion(id, updateDto);
   }

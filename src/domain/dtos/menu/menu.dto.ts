@@ -1,4 +1,13 @@
-import { IsString, IsOptional, IsEnum, IsDateString, IsBoolean, IsInt, IsArray, ValidateNested } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsEnum,
+  IsDateString,
+  IsBoolean,
+  IsInt,
+  IsArray,
+  ValidateNested,
+} from 'class-validator';
 import { Type, Expose } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TipoMenu, EstadoMenu, DiaSemana } from '../../enums';
@@ -46,7 +55,11 @@ export class CreateMenuDto {
   @IsString()
   imagen?: string;
 
-  @ApiPropertyOptional({ enum: DiaSemana, isArray: true, description: 'Días de la semana en que está disponible' })
+  @ApiPropertyOptional({
+    enum: DiaSemana,
+    isArray: true,
+    description: 'Días de la semana en que está disponible',
+  })
   @IsOptional()
   @IsArray()
   @IsEnum(DiaSemana, { each: true })
@@ -62,9 +75,10 @@ export class CreateMenuDto {
   @IsInt()
   orden?: number;
 
-  @ApiProperty({ description: 'ID de la sucursal' })
+  @ApiPropertyOptional({ description: 'ID de la sucursal' })
+  @IsOptional()
   @IsString()
-  sucursalId: string;
+  sucursalId?: string;
 }
 
 export class UpdateMenuDto {
@@ -113,7 +127,11 @@ export class UpdateMenuDto {
   @IsString()
   imagen?: string;
 
-  @ApiPropertyOptional({ enum: DiaSemana, isArray: true, description: 'Días de la semana en que está disponible' })
+  @ApiPropertyOptional({
+    enum: DiaSemana,
+    isArray: true,
+    description: 'Días de la semana en que está disponible',
+  })
   @IsOptional()
   @IsArray()
   @IsEnum(DiaSemana, { each: true })
@@ -131,7 +149,10 @@ export class UpdateMenuDto {
 }
 
 export class GetMenusQueryDto {
-  @ApiPropertyOptional({ enum: TipoMenu, description: 'Filtrar por tipo de menú' })
+  @ApiPropertyOptional({
+    enum: TipoMenu,
+    description: 'Filtrar por tipo de menú',
+  })
   @IsOptional()
   @IsEnum(TipoMenu)
   tipo?: TipoMenu;
@@ -141,7 +162,10 @@ export class GetMenusQueryDto {
   @IsEnum(EstadoMenu)
   estado?: EstadoMenu;
 
-  @ApiPropertyOptional({ enum: DiaSemana, description: 'Filtrar por día de la semana' })
+  @ApiPropertyOptional({
+    enum: DiaSemana,
+    description: 'Filtrar por día de la semana',
+  })
   @IsOptional()
   @IsEnum(DiaSemana)
   diaSemana?: DiaSemana;
@@ -174,12 +198,17 @@ export class CreateMenuItemDto {
   @IsString()
   articuloManufacturadoId: string;
 
-  @ApiPropertyOptional({ description: 'Precio específico para este item en el menú' })
+  @ApiPropertyOptional({
+    description: 'Precio específico para este item en el menú',
+  })
   @IsOptional()
   @Type(() => Number)
   precio?: number;
 
-  @ApiPropertyOptional({ description: 'Si el item está disponible', default: true })
+  @ApiPropertyOptional({
+    description: 'Si el item está disponible',
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   disponible?: boolean;
@@ -191,7 +220,9 @@ export class CreateMenuItemDto {
 }
 
 export class UpdateMenuItemDto {
-  @ApiPropertyOptional({ description: 'Precio específico para este item en el menú' })
+  @ApiPropertyOptional({
+    description: 'Precio específico para este item en el menú',
+  })
   @IsOptional()
   @Type(() => Number)
   precio?: number;
@@ -224,7 +255,7 @@ export class SerializerMenuItemDto {
   @ApiProperty({ description: 'Si el item está disponible' })
   @Expose()
   disponible: boolean;
-  
+
   @ApiProperty({ description: 'Orden de visualización' })
   @Expose()
   orden: number;
@@ -288,7 +319,11 @@ export class SerializerMenuDto {
   @Expose()
   imagen?: string;
 
-  @ApiProperty({ enum: DiaSemana, isArray: true, description: 'Días disponibles' })
+  @ApiProperty({
+    enum: DiaSemana,
+    isArray: true,
+    description: 'Días disponibles',
+  })
   @Expose()
   diasSemana: DiaSemana[];
 
@@ -299,7 +334,7 @@ export class SerializerMenuDto {
   @ApiProperty({ description: 'Orden de visualización' })
   @Expose()
   orden: number;
-  
+
   @ApiProperty({ description: 'ID de la sucursal' })
   @Expose()
   sucursalId: string;
@@ -321,7 +356,10 @@ export class SerializerMenuDto {
   @Expose()
   sucursal?: any;
 
-  @ApiPropertyOptional({ type: [SerializerMenuItemDto], description: 'Items del menú' })
+  @ApiPropertyOptional({
+    type: [SerializerMenuItemDto],
+    description: 'Items del menú',
+  })
   @Expose()
   menuItems?: SerializerMenuItemDto[];
 }

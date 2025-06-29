@@ -2,14 +2,24 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
 import { Empresa } from 'src/domain/entities/empresa.entity';
-import { CreateEmpresaDto, UpdateEmpresaDto } from 'src/domain/dtos/empresa/empresa.dto';
+import {
+  CreateEmpresaDto,
+  UpdateEmpresaDto,
+} from 'src/domain/dtos/empresa/empresa.dto';
 import { BaseService } from 'src/common/bases/base.service';
-import { SerializerEmpresaDto, EmpresaSimpleDto } from 'src/domain/dtos/empresa/serializer-empresa.dto';
+import {
+  SerializerEmpresaDto,
+  EmpresaSimpleDto,
+} from 'src/domain/dtos/empresa/serializer-empresa.dto';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { toDto } from 'src/common/util/transform-dto.util';
 
 @Injectable()
-export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, UpdateEmpresaDto> {
+export class EmpresaService extends BaseService<
+  Empresa,
+  CreateEmpresaDto,
+  UpdateEmpresaDto
+> {
   constructor(
     @InjectRepository(Empresa)
     private readonly empresaRepository: Repository<Empresa>,
@@ -26,7 +36,7 @@ export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, Updat
       const empresa = await this.empresaRepository.findOne({
         where: { deletedAt: IsNull() },
         relations: ['sucursales'],
-        order: { createdAt: 'ASC' }
+        order: { createdAt: 'ASC' },
       });
 
       if (!empresa) {
@@ -35,6 +45,9 @@ export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, Updat
 
       return this.mapToDto(empresa);
     } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -48,7 +61,7 @@ export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, Updat
     try {
       const empresa = await this.empresaRepository.findOne({
         where: { id, deletedAt: IsNull() },
-        relations: ['sucursales']
+        relations: ['sucursales'],
       });
 
       if (!empresa) {
@@ -57,6 +70,9 @@ export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, Updat
 
       return this.mapToDto(empresa);
     } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -69,7 +85,7 @@ export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, Updat
     try {
       const empresa = await this.empresaRepository.findOne({
         where: { deletedAt: IsNull() },
-        order: { createdAt: 'ASC' }
+        order: { createdAt: 'ASC' },
       });
 
       if (!empresa) {
@@ -79,9 +95,12 @@ export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, Updat
       return {
         id: empresa.id,
         nombre: empresa.nombre,
-        logoUrl: empresa.logoUrl
+        logoUrl: empresa.logoUrl,
       };
     } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -92,7 +111,10 @@ export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, Updat
    * @param updateDto Datos a actualizar
    * @returns Empresa actualizada
    */
-  async updateConfiguracion(id: string, updateDto: UpdateEmpresaDto): Promise<SerializerEmpresaDto> {
+  async updateConfiguracion(
+    id: string,
+    updateDto: UpdateEmpresaDto,
+  ): Promise<SerializerEmpresaDto> {
     try {
       await this.update(id, updateDto);
       return this.getEmpresaWithSucursales(id);
@@ -119,7 +141,7 @@ export class EmpresaService extends BaseService<Empresa, CreateEmpresaDto, Updat
       logoUrl: empresa.logoUrl,
       cantidadSucursales: empresa.sucursales?.length || 0,
       createdAt: empresa.createdAt,
-      updatedAt: new Date()
+      updatedAt: new Date(),
     });
   }
 }

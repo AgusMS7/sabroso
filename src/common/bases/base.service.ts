@@ -1,13 +1,16 @@
-import { DeepPartial, Repository, FindOptionsWhere } from "typeorm";
-import { PaginationDto } from "../dtos/pagination-common.dto";
-import { getPagingData, PaginationMetadata } from "../util/pagination-data.util";
-import { Base } from "./base.entity";
-import { ErrorManager } from "../exception/error.manager";
+import { DeepPartial, Repository, FindOptionsWhere } from 'typeorm';
+import { PaginationDto } from '../dtos/pagination-common.dto';
+import {
+  getPagingData,
+  PaginationMetadata,
+} from '../util/pagination-data.util';
+import { Base } from './base.entity';
+import { ErrorManager } from '../exception/error.manager';
 
 export abstract class BaseService<
   T extends Base,
   CreateDto extends DeepPartial<T>,
-  UpdateDto extends DeepPartial<T>
+  UpdateDto extends DeepPartial<T>,
 > {
   constructor(protected readonly repository: Repository<T>) {}
 
@@ -16,23 +19,26 @@ export abstract class BaseService<
     try {
       // Corregimos el tipo para FindOptionsWhere
       const where: FindOptionsWhere<T> = {
-        id
+        id,
       } as FindOptionsWhere<T>;
-      
+
       // Agregamos deletedAt: null de forma segura verificando que sea una propiedad en T
       if ('deletedAt' in this.repository.metadata.propertiesMap) {
         (where as any).deletedAt = null;
       }
-      
+
       const entity = await this.repository.findOne({
-        where
+        where,
       });
-      
+
       if (!entity) {
         throw new ErrorManager(`Entity with id ${id} not found`, 404);
       }
       return entity;
     } catch (error) {
+      if (error instanceof ErrorManager) {
+        throw error;
+      }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -49,7 +55,7 @@ export abstract class BaseService<
 
   // Retorna todas las entidades (deletedAt: null) paginadas
   async findAll(
-    paginationDto: PaginationDto
+    paginationDto: PaginationDto,
   ): Promise<{ data: T[]; meta: PaginationMetadata }> {
     try {
       // Aseguramos que page y limit sean números válidos
@@ -65,12 +71,12 @@ export abstract class BaseService<
       const entities = await this.repository.find({
         skip: (page - 1) * limit,
         take: limit,
-        where
+        where,
       });
 
       return {
         data: entities,
-        meta: getPagingData(entities, page, limit)
+        meta: getPagingData(entities, page, limit),
       };
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -79,7 +85,7 @@ export abstract class BaseService<
 
   // Retorna todas las entidades paginadas, incluidas las eliminadas
   async findAllIncludeDeletes(
-    paginationDto: PaginationDto
+    paginationDto: PaginationDto,
   ): Promise<{ data: T[]; meta: PaginationMetadata }> {
     try {
       // Aseguramos que page y limit sean números válidos
@@ -89,12 +95,12 @@ export abstract class BaseService<
       const entities = await this.repository.find({
         skip: (page - 1) * limit,
         take: limit,
-        withDeleted: true
+        withDeleted: true,
       });
 
       return {
         data: entities,
-        meta: getPagingData(entities, page, limit)
+        meta: getPagingData(entities, page, limit),
       };
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -144,12 +150,12 @@ export abstract class BaseService<
     try {
       // Corregimos el tipo para FindOptionsWhere
       const where: FindOptionsWhere<T> = {
-        id
+        id,
       } as FindOptionsWhere<T>;
-      
+
       const entity = await this.repository.findOne({
         where,
-        withDeleted: true
+        withDeleted: true,
       });
 
       if (!entity) {

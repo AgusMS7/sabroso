@@ -1,9 +1,18 @@
-import { Injectable, BadRequestException, NotFoundException, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { Repository, LessThanOrEqual, MoreThanOrEqual, IsNull } from 'typeorm';
 import { Promocion } from 'src/domain/entities/promocion.entity';
 import { PromocionDetalle } from 'src/domain/entities/promocion-detalle.entity';
-import { CreatePromocionDto, UpdatePromocionDto } from 'src/domain/dtos/promocion/promocion.dto';
+import {
+  CreatePromocionDto,
+  UpdatePromocionDto,
+} from 'src/domain/dtos/promocion/promocion.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { SerializerPromocionDto } from 'src/domain/dtos/promocion/serializer-promocion.dto';
 import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
@@ -12,7 +21,11 @@ import { ArticuloManufacturadoService } from '../articulo-manufacturado/articulo
 import { ImagenService } from 'src/common/services/imagen.service';
 
 @Injectable()
-export class PromocionService extends BaseService<Promocion, CreatePromocionDto, UpdatePromocionDto> {
+export class PromocionService extends BaseService<
+  Promocion,
+  CreatePromocionDto,
+  UpdatePromocionDto
+> {
   private readonly CLOUDINARY_FOLDER = 'promociones';
 
   constructor(
@@ -24,33 +37,45 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
     private readonly sucursalService: SucursalService,
     @Inject(forwardRef(() => ArticuloManufacturadoService))
     private readonly articuloManufacturadoService: ArticuloManufacturadoService,
-    private readonly imagenService: ImagenService
+    private readonly imagenService: ImagenService,
   ) {
     super(promocionRepository);
   }
 
   async findPromocionesActivas(): Promise<SerializerPromocionDto[]> {
-    const promociones = await this.promocionRepository.find({
-      where: { activa: true },
-      relations: ['sucursal', 'articulos']
-    });
-    return toDtoList(SerializerPromocionDto, promociones);
+    try {
+      const promociones = await this.promocionRepository.find({
+        where: { activa: true, deletedAt: IsNull() },
+        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
+      });
+      return toDtoList(SerializerPromocionDto, promociones);
+    } catch (error) {
+      throw new BadRequestException(
+        `Error al obtener promociones activas: ${error.message}`,
+      );
+    }
   }
 
   async findBySucursal(sucursalId: string): Promise<SerializerPromocionDto[]> {
-    // Validar que la sucursal existe
-    await this.sucursalService.findOne(sucursalId);
+    try {
+      // Validar que la sucursal existe
+      await this.sucursalService.findOne(sucursalId);
 
-    const promociones = await this.promocionRepository.find({
-      where: { sucursal: { id: sucursalId } },
-      relations: ['sucursal', 'articulos']
-    });
-    return toDtoList(SerializerPromocionDto, promociones);
+      const promociones = await this.promocionRepository.find({
+        where: { sucursal: { id: sucursalId }, deletedAt: IsNull() },
+        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
+      });
+      return toDtoList(SerializerPromocionDto, promociones);
+    } catch (error) {
+      throw new BadRequestException(
+        `Error al obtener promociones por sucursal: ${error.message}`,
+      );
+    }
   }
 
   async activarPromocion(id: string): Promise<SerializerPromocionDto> {
     const promocion = await this.findOne(id);
-    
+
     if (promocion.activa) {
       throw new BadRequestException('La promoción ya está activa');
     }
@@ -62,7 +87,7 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
 
   async desactivarPromocion(id: string): Promise<SerializerPromocionDto> {
     const promocion = await this.findOne(id);
-    
+
     if (!promocion.activa) {
       throw new BadRequestException('La promoción ya está inactiva');
     }
@@ -72,7 +97,9 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
     return toDto(SerializerPromocionDto, updated);
   }
 
-   async createWithDto(createDto: CreatePromocionDto): Promise<SerializerPromocionDto> {
+  async createWithDto(
+    createDto: CreatePromocionDto,
+  ): Promise<SerializerPromocionDto> {
     // Validaciones
     await this.validateCreatePromocion(createDto);
 
@@ -80,16 +107,16 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
     const promocion = this.promocionRepository.create({
       ...createDto,
       activa: true,
-      sucursal: { id: createDto.sucursalId }
+      sucursal: { id: createDto.sucursalId },
     });
 
     // Guardar promoción
     const savedPromocion = await this.promocionRepository.save(promocion);
-    
+
     // Cargar relaciones
     const promocionWithRelations = await this.promocionRepository.findOne({
       where: { id: savedPromocion.id },
-      relations: ['sucursal', 'articulos']
+      relations: ['sucursal', 'articulos'],
     });
 
     if (!promocionWithRelations) {
@@ -99,7 +126,10 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
     return toDto(SerializerPromocionDto, promocionWithRelations);
   }
 
-   async updateWithDto(id: string, updateDto: UpdatePromocionDto): Promise<SerializerPromocionDto> {
+  async updateWithDto(
+    id: string,
+    updateDto: UpdatePromocionDto,
+  ): Promise<SerializerPromocionDto> {
     // Validar que existe
     const promocion = await this.findOne(id);
 
@@ -107,7 +137,7 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
     if (updateDto.fechaDesde || updateDto.fechaHasta) {
       this.validateFechas({
         fechaDesde: updateDto.fechaDesde || promocion.fechaDesde,
-        fechaHasta: updateDto.fechaHasta || promocion.fechaHasta
+        fechaHasta: updateDto.fechaHasta || promocion.fechaHasta,
       });
     }
 
@@ -115,13 +145,15 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
     const updated = await this.promocionRepository.save({
       ...promocion,
       ...updateDto,
-      sucursal: updateDto.sucursalId ? { id: updateDto.sucursalId } : promocion.sucursal
+      sucursal: updateDto.sucursalId
+        ? { id: updateDto.sucursalId }
+        : promocion.sucursal,
     });
 
     // Cargar relaciones
     const promocionWithRelations = await this.promocionRepository.findOne({
       where: { id: updated.id },
-      relations: ['sucursal', 'articulos']
+      relations: ['sucursal', 'articulos'],
     });
 
     if (!promocionWithRelations) {
@@ -131,7 +163,9 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
     return toDto(SerializerPromocionDto, promocionWithRelations);
   }
 
-  private async validateCreatePromocion(dto: CreatePromocionDto): Promise<void> {
+  private async validateCreatePromocion(
+    dto: CreatePromocionDto,
+  ): Promise<void> {
     // Validar fechas
     this.validateFechas(dto);
 
@@ -149,77 +183,108 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
     }
   }
 
-  private validateFechas(dto: { fechaDesde: string; fechaHasta: string }): void {
+  private validateFechas(dto: {
+    fechaDesde: string;
+    fechaHasta: string;
+  }): void {
     const fechaDesde = new Date(dto.fechaDesde);
     const fechaHasta = new Date(dto.fechaHasta);
-    
+
     if (fechaDesde > fechaHasta) {
-      throw new BadRequestException('La fecha desde debe ser anterior a la fecha hasta');
+      throw new BadRequestException(
+        'La fecha desde debe ser anterior a la fecha hasta',
+      );
     }
 
     // Validar que la fecha desde no sea anterior a hoy (solo la fecha, no la hora)
     const hoy = new Date();
     const hoyString = hoy.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
     const fechaDesdeString = dto.fechaDesde;
-    
+
     if (fechaDesdeString < hoyString) {
-      throw new BadRequestException('La fecha desde no puede ser anterior a hoy');
+      throw new BadRequestException(
+        'La fecha desde no puede ser anterior a hoy',
+      );
     }
   }
 
-  private validateHoras(dto: { horaDesde: string; horaHasta: string; fechaDesde?: string; fechaHasta?: string }): void {
+  private validateHoras(dto: {
+    horaDesde: string;
+    horaHasta: string;
+    fechaDesde?: string;
+    fechaHasta?: string;
+  }): void {
     // Validar formato de horas (HH:mm:ss)
     const timeRegex = /^([01]\d|2[0-3]):([0-5]\d):([0-5]\d)$/;
-    
+
     if (!timeRegex.test(dto.horaDesde)) {
-      throw new BadRequestException('La hora desde debe tener el formato HH:mm:ss');
+      throw new BadRequestException(
+        'La hora desde debe tener el formato HH:mm:ss',
+      );
     }
-    
+
     if (!timeRegex.test(dto.horaHasta)) {
-      throw new BadRequestException('La hora hasta debe tener el formato HH:mm:ss');
+      throw new BadRequestException(
+        'La hora hasta debe tener el formato HH:mm:ss',
+      );
     }
 
     // Si es el mismo día, validar que hora desde sea anterior a hora hasta
     if (dto.fechaDesde && dto.fechaHasta && dto.fechaDesde === dto.fechaHasta) {
       const horaDesde = dto.horaDesde;
       const horaHasta = dto.horaHasta;
-      
+
       if (horaDesde >= horaHasta) {
-        throw new BadRequestException('La hora desde debe ser anterior a la hora hasta cuando es el mismo día');
+        throw new BadRequestException(
+          'La hora desde debe ser anterior a la hora hasta cuando es el mismo día',
+        );
       }
     }
   }
 
   async findPromocionesVigentes(): Promise<SerializerPromocionDto[]> {
-    const hoy = new Date();
-    const hoyString = hoy.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
-    
-    const promociones = await this.promocionRepository.find({
-      where: {
-        activa: true,
-        fechaDesde: LessThanOrEqual(hoyString),
-        fechaHasta: MoreThanOrEqual(hoyString)
-      },
-      relations: ['sucursal', 'articulos']
-    });
-    return toDtoList(SerializerPromocionDto, promociones);
+    try {
+      const hoy = new Date();
+      const hoyString = hoy.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
+
+      const promociones = await this.promocionRepository.find({
+        where: {
+          activa: true,
+          fechaDesde: LessThanOrEqual(hoyString),
+          fechaHasta: MoreThanOrEqual(hoyString),
+          deletedAt: IsNull(),
+        },
+        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
+      });
+      return toDtoList(SerializerPromocionDto, promociones);
+    } catch (error) {
+      throw new BadRequestException(
+        `Error al obtener promociones vigentes: ${error.message}`,
+      );
+    }
   }
 
-  async findPromocionesParaProductos(sucursalId?: string): Promise<SerializerPromocionDto[]> {
+  async findPromocionesParaProductos(
+    sucursalId?: string,
+  ): Promise<SerializerPromocionDto[]> {
     const ahora = new Date();
     const hoyString = ahora.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
     const horaActual = ahora.toTimeString().split(' ')[0]; // HH:mm:ss
-    
+
     console.log('🔍 Buscando promociones para productos:', {
       fecha: hoyString,
       hora: horaActual,
-      sucursalId
+      sucursalId,
     });
 
-    const queryBuilder = this.promocionRepository.createQueryBuilder('promocion')
+    const queryBuilder = this.promocionRepository
+      .createQueryBuilder('promocion')
       .leftJoinAndSelect('promocion.sucursal', 'sucursal')
       .leftJoinAndSelect('promocion.detalles', 'detalles')
-      .leftJoinAndSelect('detalles.articuloManufacturado', 'articuloManufacturado')
+      .leftJoinAndSelect(
+        'detalles.articuloManufacturado',
+        'articuloManufacturado',
+      )
       .where('promocion.activa = :activa', { activa: true })
       .andWhere('promocion.fechaDesde <= :fecha', { fecha: hoyString })
       .andWhere('promocion.fechaHasta >= :fecha', { fecha: hoyString })
@@ -228,29 +293,44 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
 
     // Filtro opcional por sucursal
     if (sucursalId) {
-      queryBuilder.andWhere('promocion.sucursalId = :sucursalId', { sucursalId });
+      queryBuilder.andWhere('promocion.sucursalId = :sucursalId', {
+        sucursalId,
+      });
     }
 
     // Ordenar por fecha de creación (más recientes primero)
     queryBuilder.orderBy('promocion.createdAt', 'DESC');
 
     const promociones = await queryBuilder.getMany();
-    
-    console.log(`✅ Encontradas ${promociones.length} promociones activas y vigentes`);
-    
+
+    console.log(
+      `✅ Encontradas ${promociones.length} promociones activas y vigentes`,
+    );
+
     // Mapear detalles a articulos para retrocompatibilidad con el frontend
-    const promocionesConArticulos = promociones.map(promocion => ({
+    const promocionesConArticulos = promociones.map((promocion) => ({
       ...promocion,
-      articulos: promocion.detalles?.map(detalle => detalle.articuloManufacturado).filter(Boolean) || []
+      articulos:
+        promocion.detalles
+          ?.map((detalle) => detalle.articuloManufacturado)
+          .filter(Boolean) || [],
     }));
-    
+
     return toDtoList(SerializerPromocionDto, promocionesConArticulos);
   }
 
   // Método helper privado para manejar imágenes
-  private async handleImageUpload(entity: Promocion, imagen?: Express.Multer.File, imageUrl?: string): Promise<string | null> {
+  private async handleImageUpload(
+    entity: Promocion,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<string | null> {
     if (imagen) {
-      const cloudinaryResponse = await this.imagenService.uploadImage(imagen, entity.id, this.CLOUDINARY_FOLDER);
+      const cloudinaryResponse = await this.imagenService.uploadImage(
+        imagen,
+        entity.id,
+        this.CLOUDINARY_FOLDER,
+      );
       return cloudinaryResponse.url;
     } else if (imageUrl && imageUrl.trim() !== '') {
       return imageUrl;
@@ -259,165 +339,226 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
   }
 
   // Método unificado para creación con transacción
-  async createUnificado(dto: CreatePromocionDto, imagen?: Express.Multer.File, imageUrl?: string): Promise<SerializerPromocionDto> {
+  async createUnificado(
+    dto: CreatePromocionDto,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerPromocionDto> {
     // Usar transacción para asegurar consistencia
-    return await this.promocionRepository.manager.transaction(async (transactionalEntityManager) => {
-      try {
-        console.log('🚀 createUnificado - DTO recibido:', JSON.stringify(dto, null, 2));
-        console.log('🔍 createUnificado - detalles:', dto.detalles);
-        console.log('🔍 createUnificado - articulosIds:', dto.articulosIds);
-        
-        // Validaciones
-        await this.validateCreatePromocion(dto);
+    return await this.promocionRepository.manager.transaction(
+      async (transactionalEntityManager) => {
+        try {
+          console.log(
+            '🚀 createUnificado - DTO recibido:',
+            JSON.stringify(dto, null, 2),
+          );
+          console.log('🔍 createUnificado - detalles:', dto.detalles);
+          console.log('🔍 createUnificado - articulosIds:', dto.articulosIds);
 
-        // Crear promoción base
-        const promocion = transactionalEntityManager.create(Promocion, {
-          denominacion: dto.denominacion,
-          fechaDesde: dto.fechaDesde,
-          fechaHasta: dto.fechaHasta,
-          horaDesde: dto.horaDesde,
-          horaHasta: dto.horaHasta,
-          descripcion: dto.descripcion,
-          precioPromocional: dto.precioPromocional,
-          tipoPromocion: dto.tipoPromocion,
-          activa: true,
-          urlImagen: null,
-          sucursal: { id: dto.sucursalId } as any
-        });
+          // Validaciones
+          await this.validateCreatePromocion(dto);
 
-        // Guardar promoción
-        const savedPromocion = await transactionalEntityManager.save(Promocion, promocion);
-        console.log('✅ Promoción guardada con ID:', savedPromocion.id);
-        
-        // Procesar imagen si existe
-        const finalImageUrl = await this.handleImageUpload(savedPromocion, imagen, imageUrl);
-        if (finalImageUrl) {
-          savedPromocion.urlImagen = finalImageUrl;
-          await transactionalEntityManager.save(Promocion, savedPromocion);
-        }
-
-        // Crear detalles de artículos
-        const articulosParaDetalles: { articuloId: string; cantidad: number }[] = [];
-        
-        // Procesar detalles (nuevo formato con cantidades)
-        if (dto.detalles?.length) {
-          console.log('🔗 Procesando detalles con cantidades:', dto.detalles);
-          for (const detalle of dto.detalles) {
-            articulosParaDetalles.push({
-              articuloId: detalle.articuloManufacturadoId,
-              cantidad: detalle.cantidad
-            });
-          }
-        }
-        // Retrocompatibilidad: manejar articulosIds (formato legacy)
-        else if (dto.articulosIds?.length) {
-          console.log('🔗 Procesando articulosIds (legacy):', dto.articulosIds);
-          for (const articuloId of dto.articulosIds) {
-            articulosParaDetalles.push({
-              articuloId: articuloId,
-              cantidad: 1
-            });
-          }
-        }
-
-        // Crear los detalles
-        for (const item of articulosParaDetalles) {
-          console.log(`🔍 Creando detalle para artículo: ${item.articuloId} x${item.cantidad}`);
-          
-          // Verificar que el artículo existe
-          const articulo = await this.articuloManufacturadoService.findOne(item.articuloId);
-          console.log(`📋 Artículo encontrado: ${articulo.denominacion}`);
-          
-          // Crear detalle de promoción
-          const promocionDetalle = transactionalEntityManager.create(PromocionDetalle, {
-            cantidad: item.cantidad,
-            promocion: savedPromocion,
-            articuloManufacturado: articulo
+          // Crear promoción base
+          const promocion = transactionalEntityManager.create(Promocion, {
+            denominacion: dto.denominacion,
+            fechaDesde: dto.fechaDesde,
+            fechaHasta: dto.fechaHasta,
+            horaDesde: dto.horaDesde,
+            horaHasta: dto.horaHasta,
+            descripcion: dto.descripcion,
+            precioPromocional: dto.precioPromocional,
+            tipoPromocion: dto.tipoPromocion,
+            activa: true,
+            urlImagen: null,
+            sucursal: { id: dto.sucursalId } as any,
           });
-          
-          await transactionalEntityManager.save(PromocionDetalle, promocionDetalle);
-          console.log(`✅ Detalle creado: ${articulo.denominacion} x${item.cantidad}`);
+
+          // Guardar promoción
+          const savedPromocion = await transactionalEntityManager.save(
+            Promocion,
+            promocion,
+          );
+          console.log('✅ Promoción guardada con ID:', savedPromocion.id);
+
+          // Procesar imagen si existe
+          const finalImageUrl = await this.handleImageUpload(
+            savedPromocion,
+            imagen,
+            imageUrl,
+          );
+          if (finalImageUrl) {
+            savedPromocion.urlImagen = finalImageUrl;
+            await transactionalEntityManager.save(Promocion, savedPromocion);
+          }
+
+          // Crear detalles de artículos
+          const articulosParaDetalles: {
+            articuloId: string;
+            cantidad: number;
+          }[] = [];
+
+          // Procesar detalles (nuevo formato con cantidades)
+          if (dto.detalles?.length) {
+            console.log('🔗 Procesando detalles con cantidades:', dto.detalles);
+            for (const detalle of dto.detalles) {
+              articulosParaDetalles.push({
+                articuloId: detalle.articuloManufacturadoId,
+                cantidad: detalle.cantidad,
+              });
+            }
+          }
+          // Retrocompatibilidad: manejar articulosIds (formato legacy)
+          else if (dto.articulosIds?.length) {
+            console.log(
+              '🔗 Procesando articulosIds (legacy):',
+              dto.articulosIds,
+            );
+            for (const articuloId of dto.articulosIds) {
+              articulosParaDetalles.push({
+                articuloId: articuloId,
+                cantidad: 1,
+              });
+            }
+          }
+
+          // Crear los detalles
+          for (const item of articulosParaDetalles) {
+            console.log(
+              `🔍 Creando detalle para artículo: ${item.articuloId} x${item.cantidad}`,
+            );
+
+            // Verificar que el artículo existe
+            const articulo = await this.articuloManufacturadoService.findOne(
+              item.articuloId,
+            );
+            console.log(`📋 Artículo encontrado: ${articulo.denominacion}`);
+
+            // Crear detalle de promoción
+            const promocionDetalle = transactionalEntityManager.create(
+              PromocionDetalle,
+              {
+                cantidad: item.cantidad,
+                promocion: savedPromocion,
+                articuloManufacturado: articulo,
+              },
+            );
+
+            await transactionalEntityManager.save(
+              PromocionDetalle,
+              promocionDetalle,
+            );
+            console.log(
+              `✅ Detalle creado: ${articulo.denominacion} x${item.cantidad}`,
+            );
+          }
+
+          // Cargar promoción con todas las relaciones
+          const promocionCompleta = await transactionalEntityManager.findOne(
+            Promocion,
+            {
+              where: { id: savedPromocion.id },
+              relations: [
+                'sucursal',
+                'detalles',
+                'detalles.articuloManufacturado',
+              ],
+            },
+          );
+
+          if (!promocionCompleta) {
+            throw new BadRequestException(
+              'Error al recuperar la promoción creada',
+            );
+          }
+
+          console.log(
+            '🎉 Promoción creada exitosamente con',
+            promocionCompleta.detalles?.length || 0,
+            'detalles',
+          );
+
+          // Debug: Ver los datos antes de la transformación
+          console.log('🔍 Datos de promoción antes de toDto:', {
+            id: promocionCompleta.id,
+            denominacion: promocionCompleta.denominacion,
+            detalles: promocionCompleta.detalles?.map((d) => ({
+              id: d.id,
+              cantidad: d.cantidad,
+              articuloManufacturado: {
+                id: d.articuloManufacturado?.id,
+                denominacion: d.articuloManufacturado?.denominacion,
+                precioVenta: d.articuloManufacturado?.precioVenta,
+              },
+            })),
+          });
+
+          // Mapear detalles a articulos para retrocompatibilidad
+          const promocionConArticulos = {
+            ...promocionCompleta,
+            articulos:
+              promocionCompleta.detalles
+                ?.map((detalle) => detalle.articuloManufacturado)
+                .filter(Boolean) || [],
+          };
+
+          return toDto(SerializerPromocionDto, promocionConArticulos);
+        } catch (error) {
+          console.error('❌ Error en createUnificado:', error);
+          throw error;
         }
-        
-        // Cargar promoción con todas las relaciones
-        const promocionCompleta = await transactionalEntityManager.findOne(Promocion, {
-          where: { id: savedPromocion.id },
-          relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado']
-        });
-
-        if (!promocionCompleta) {
-          throw new BadRequestException('Error al recuperar la promoción creada');
-        }
-
-                 console.log('🎉 Promoción creada exitosamente con', promocionCompleta.detalles?.length || 0, 'detalles');
-         
-         // Debug: Ver los datos antes de la transformación
-         console.log('🔍 Datos de promoción antes de toDto:', {
-           id: promocionCompleta.id,
-           denominacion: promocionCompleta.denominacion,
-           detalles: promocionCompleta.detalles?.map(d => ({
-             id: d.id,
-             cantidad: d.cantidad,
-             articuloManufacturado: {
-               id: d.articuloManufacturado?.id,
-               denominacion: d.articuloManufacturado?.denominacion,
-               precioVenta: d.articuloManufacturado?.precioVenta
-             }
-           }))
-         });
-
-         // Mapear detalles a articulos para retrocompatibilidad
-         const promocionConArticulos = {
-           ...promocionCompleta,
-           articulos: promocionCompleta.detalles?.map(detalle => detalle.articuloManufacturado).filter(Boolean) || []
-         };
-         
-         return toDto(SerializerPromocionDto, promocionConArticulos);
-        
-      } catch (error) {
-        console.error('❌ Error en createUnificado:', error);
-        throw error;
-      }
-    });
+      },
+    );
   }
 
   // Obtener todas las promociones con relaciones
   async findAllWithRelations(): Promise<SerializerPromocionDto[]> {
     const promociones = await this.promocionRepository.find({
       relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-      order: { createdAt: 'DESC' }
+      order: { createdAt: 'DESC' },
     });
     return toDtoList(SerializerPromocionDto, promociones);
   }
 
   // Obtener promociones con filtros
   async findWithFilters(filters: any): Promise<SerializerPromocionDto[]> {
-    const queryBuilder = this.promocionRepository.createQueryBuilder('promocion')
+    const queryBuilder = this.promocionRepository
+      .createQueryBuilder('promocion')
       .leftJoinAndSelect('promocion.sucursal', 'sucursal')
       .leftJoinAndSelect('promocion.detalles', 'detalles')
-      .leftJoinAndSelect('detalles.articuloManufacturado', 'articuloManufacturado');
+      .leftJoinAndSelect(
+        'detalles.articuloManufacturado',
+        'articuloManufacturado',
+      );
 
     // Aplicar filtros
     if (filters.denominacion) {
-      queryBuilder.andWhere('promocion.denominacion ILIKE :denominacion', { 
-        denominacion: `%${filters.denominacion}%` 
+      queryBuilder.andWhere('promocion.denominacion ILIKE :denominacion', {
+        denominacion: `%${filters.denominacion}%`,
       });
     }
 
     if (filters.activa !== undefined) {
-      queryBuilder.andWhere('promocion.activa = :activa', { activa: filters.activa });
+      queryBuilder.andWhere('promocion.activa = :activa', {
+        activa: filters.activa,
+      });
     }
 
     if (filters.sucursalId) {
-      queryBuilder.andWhere('promocion.sucursalId = :sucursalId', { sucursalId: filters.sucursalId });
+      queryBuilder.andWhere('promocion.sucursalId = :sucursalId', {
+        sucursalId: filters.sucursalId,
+      });
     }
 
     if (filters.fechaDesde) {
-      queryBuilder.andWhere('promocion.fechaDesde >= :fechaDesde', { fechaDesde: filters.fechaDesde });
+      queryBuilder.andWhere('promocion.fechaDesde >= :fechaDesde', {
+        fechaDesde: filters.fechaDesde,
+      });
     }
 
     if (filters.fechaHasta) {
-      queryBuilder.andWhere('promocion.fechaHasta <= :fechaHasta', { fechaHasta: filters.fechaHasta });
+      queryBuilder.andWhere('promocion.fechaHasta <= :fechaHasta', {
+        fechaHasta: filters.fechaHasta,
+      });
     }
 
     // Ordenar por fecha de creación descendente
@@ -431,9 +572,9 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
   async findOneWithRelations(id: string): Promise<SerializerPromocionDto> {
     const promocion = await this.promocionRepository.findOne({
       where: { id },
-      relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado']
+      relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
     });
-    
+
     if (!promocion) {
       throw new NotFoundException(`Promoción con ID ${id} no encontrada`);
     }
@@ -442,7 +583,12 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
   }
 
   // Método unificado para actualización
-  async updateUnificado(id: string, dto: UpdatePromocionDto, imagen?: Express.Multer.File, imageUrl?: string): Promise<SerializerPromocionDto> {
+  async updateUnificado(
+    id: string,
+    dto: UpdatePromocionDto,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerPromocionDto> {
     try {
       // Buscar promoción existente
       const promocion = await this.findOne(id);
@@ -451,7 +597,7 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
       if (dto.fechaDesde || dto.fechaHasta) {
         this.validateFechas({
           fechaDesde: dto.fechaDesde || promocion.fechaDesde,
-          fechaHasta: dto.fechaHasta || promocion.fechaHasta
+          fechaHasta: dto.fechaHasta || promocion.fechaHasta,
         });
       }
 
@@ -460,7 +606,7 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
           horaDesde: dto.horaDesde || promocion.horaDesde,
           horaHasta: dto.horaHasta || promocion.horaHasta,
           fechaDesde: dto.fechaDesde || promocion.fechaDesde,
-          fechaHasta: dto.fechaHasta || promocion.fechaHasta
+          fechaHasta: dto.fechaHasta || promocion.fechaHasta,
         });
       }
 
@@ -473,13 +619,17 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
       const updatedData = {
         ...promocion,
         ...dto,
-        sucursal: dto.sucursalId ? { id: dto.sucursalId } : promocion.sucursal
+        sucursal: dto.sucursalId ? { id: dto.sucursalId } : promocion.sucursal,
       };
 
       let savedPromocion = await this.promocionRepository.save(updatedData);
 
       // Procesar imagen si existe
-      const finalImageUrl = await this.handleImageUpload(savedPromocion, imagen, imageUrl);
+      const finalImageUrl = await this.handleImageUpload(
+        savedPromocion,
+        imagen,
+        imageUrl,
+      );
       if (finalImageUrl !== null) {
         savedPromocion.urlImagen = finalImageUrl;
         savedPromocion = await this.promocionRepository.save(savedPromocion);
@@ -488,20 +638,24 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
       // Actualizar detalles de artículos si se proporcionan
       if (dto.detalles !== undefined) {
         // Eliminar detalles existentes
-        await this.promocionDetalleRepository.delete({ promocion: { id: savedPromocion.id } });
-        
+        await this.promocionDetalleRepository.delete({
+          promocion: { id: savedPromocion.id },
+        });
+
         if (dto.detalles.length > 0) {
           for (const detalle of dto.detalles) {
-            const articulo = await this.articuloManufacturadoService.findOne(detalle.articuloManufacturadoId);
-            
+            const articulo = await this.articuloManufacturadoService.findOne(
+              detalle.articuloManufacturadoId,
+            );
+
             const promocionDetalle = this.promocionDetalleRepository.create({
-              cantidad: detalle.cantidad
+              cantidad: detalle.cantidad,
             });
-            
+
             // Asignar las relaciones usando las entidades completas
             promocionDetalle.promocion = savedPromocion;
             promocionDetalle.articuloManufacturado = articulo;
-            
+
             await this.promocionDetalleRepository.save(promocionDetalle);
           }
         }
@@ -509,20 +663,23 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
       // Retrocompatibilidad: manejar articulosIds (formato legacy)
       else if (dto.articulosIds !== undefined) {
         // Eliminar detalles existentes
-        await this.promocionDetalleRepository.delete({ promocion: { id: savedPromocion.id } });
-        
+        await this.promocionDetalleRepository.delete({
+          promocion: { id: savedPromocion.id },
+        });
+
         if (dto.articulosIds.length > 0) {
           for (const articuloId of dto.articulosIds) {
-            const articulo = await this.articuloManufacturadoService.findOne(articuloId);
-            
+            const articulo =
+              await this.articuloManufacturadoService.findOne(articuloId);
+
             const promocionDetalle = this.promocionDetalleRepository.create({
-              cantidad: 1
+              cantidad: 1,
             });
-            
+
             // Asignar las relaciones usando las entidades completas
             promocionDetalle.promocion = savedPromocion;
             promocionDetalle.articuloManufacturado = articulo;
-            
+
             await this.promocionDetalleRepository.save(promocionDetalle);
           }
         }
@@ -531,7 +688,7 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
       // Cargar relaciones actualizadas
       const promocionWithRelations = await this.promocionRepository.findOne({
         where: { id: savedPromocion.id },
-        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado']
+        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
       });
 
       if (!promocionWithRelations) {
@@ -558,16 +715,18 @@ export class PromocionService extends BaseService<Promocion, CreatePromocionDto,
   async hardDeleteWithImage(id: string): Promise<void> {
     try {
       const promocion = await this.findOne(id);
-      
+
       // Eliminar imagen de Cloudinary si existe
       if (promocion.urlImagen) {
         try {
           await this.imagenService.deleteImage(id, this.CLOUDINARY_FOLDER);
         } catch (error) {
-          console.warn(`No se pudo eliminar la imagen de Cloudinary para promoción ${id}: ${(error as Error).message}`);
+          console.warn(
+            `No se pudo eliminar la imagen de Cloudinary para promoción ${id}: ${(error as Error).message}`,
+          );
         }
       }
-      
+
       // Eliminar entidad
       await this.promocionRepository.delete(id);
     } catch (error) {

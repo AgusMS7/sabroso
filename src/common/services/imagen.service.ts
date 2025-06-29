@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
 import { envConfig } from '../../config/envs';
+import { LoggerService } from './logger.service';
 
 @Injectable()
 export class ImagenService {
-  constructor() {
+  constructor(private readonly loggerService: LoggerService) {
     cloudinary.config({
       cloud_name: envConfig.CLOUDINARY_CLOUD_NAME,
       api_key: envConfig.CLOUDINARY_API_KEY,
@@ -12,7 +13,11 @@ export class ImagenService {
     });
   }
 
-  async uploadImage(file: Express.Multer.File, id: string, folder: string): Promise<{ url: string }> {
+  async uploadImage(
+    file: Express.Multer.File,
+    id: string,
+    folder: string,
+  ): Promise<{ url: string }> {
     return new Promise((resolve, reject) => {
       const upload = cloudinary.uploader.upload_stream(
         {
@@ -26,14 +31,18 @@ export class ImagenService {
           } else {
             resolve({ url: result?.secure_url || '' });
           }
-        }
+        },
       );
 
       upload.end(file.buffer);
     });
   }
 
-  async uploadImageFromUrl(imageUrl: string, id: string, folder: string): Promise<{ url: string }> {
+  async uploadImageFromUrl(
+    imageUrl: string,
+    id: string,
+    folder: string,
+  ): Promise<{ url: string }> {
     try {
       const uploadResult = await cloudinary.uploader.upload(imageUrl, {
         folder: folder,
@@ -45,13 +54,17 @@ export class ImagenService {
         // Transformaciones opcionales
         transformation: [
           { width: 800, height: 600, crop: 'limit' }, // Limitar tamaño máximo
-          { quality: 'auto:good' } // Calidad automática optimizada
-        ]
+          { quality: 'auto:good' }, // Calidad automática optimizada
+        ],
       });
 
       return { url: uploadResult.secure_url };
     } catch (error) {
-      console.error('Error al subir imagen desde URL:', error);
+      this.loggerService.imageError('Error al subir imagen desde URL', error, {
+        imageUrl,
+        id,
+        folder,
+      });
       throw new Error(`Error al subir imagen desde URL: ${error.message}`);
     }
   }
@@ -60,7 +73,10 @@ export class ImagenService {
     try {
       await cloudinary.uploader.destroy(`${folder}/${id}`);
     } catch (error) {
-      console.error('Error al eliminar imagen:', error);
+      this.loggerService.imageError('Error al eliminar imagen', error, {
+        id,
+        folder,
+      });
     }
   }
 
@@ -69,18 +85,23 @@ export class ImagenService {
     return cloudinary.url(publicId, {
       fetch_format: 'auto',
       quality: 'auto',
-      ...options
+      ...options,
     });
   }
 
   // Método para generar URLs con transformaciones específicas
-  getTransformedUrl(publicId: string, width?: number, height?: number, crop = 'limit'): string {
+  getTransformedUrl(
+    publicId: string,
+    width?: number,
+    height?: number,
+    crop = 'limit',
+  ): string {
     return cloudinary.url(publicId, {
       fetch_format: 'auto',
       quality: 'auto',
       width,
       height,
-      crop
+      crop,
     });
   }
-} 
+}

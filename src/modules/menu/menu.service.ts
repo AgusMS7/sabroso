@@ -1,54 +1,57 @@
-// filepath: c:\Users\leang\Desktop\Sabroso\sabroso-back\Sabroso\src\modules\menu\menu.service.ts
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, IsNull } from 'typeorm';
 import { Menu } from '../../domain/entities/menu.entity';
 import { MenuItem } from '../../domain/entities/menu-item.entity';
-import { 
-  CreateMenuDto, 
-  UpdateMenuDto, 
-  GetMenusQueryDto, 
+import {
+  CreateMenuDto,
+  UpdateMenuDto,
+  GetMenusQueryDto,
   CreateMenuItemDto,
   UpdateMenuItemDto,
-  SerializerMenuDto 
+  SerializerMenuDto,
 } from '../../domain/dtos/menu/menu.dto';
 import { EstadoMenu, TipoMenu, DiaSemana } from '../../domain/enums';
+import { BaseService } from '../../common/bases/base.service';
+import { ErrorManager } from '../../common/exception/error.manager';
 
 @Injectable()
-export class MenuService {
+export class MenuService extends BaseService<
+  Menu,
+  CreateMenuDto,
+  UpdateMenuDto
+> {
   constructor(
     @InjectRepository(Menu)
     private readonly menuRepository: Repository<Menu>,
     @InjectRepository(MenuItem)
     private readonly menuItemRepository: Repository<MenuItem>,
-  ) {}
+  ) {
+    super(menuRepository);
+  }
 
   // =============== MÉTODOS PARA MENU ===============
 
   async crearMenu(createMenuDto: CreateMenuDto): Promise<SerializerMenuDto> {
     try {
-      // Validar fechas
-      if (createMenuDto.fechaFin && new Date(createMenuDto.fechaInicio) > new Date(createMenuDto.fechaFin)) {
-        throw new BadRequestException('La fecha de inicio no puede ser posterior a la fecha de fin');
-      }
-
-      // Validar horas
-      if (createMenuDto.horaInicio && createMenuDto.horaFin) {
-        const horaInicio = createMenuDto.horaInicio.split(':').map(Number);
-        const horaFin = createMenuDto.horaFin.split(':').map(Number);
-        if (horaInicio[0] > horaFin[0] || (horaInicio[0] === horaFin[0] && horaInicio[1] >= horaFin[1])) {
-          throw new BadRequestException('La hora de inicio debe ser anterior a la hora de fin');
-        }
-      }
+      this.validateDateRange(createMenuDto.fechaInicio, createMenuDto.fechaFin);
+      this.validateTimeRange(createMenuDto.horaInicio, createMenuDto.horaFin);
 
       const menu = this.menuRepository.create({
         ...createMenuDto,
         fechaInicio: new Date(createMenuDto.fechaInicio),
-        fechaFin: createMenuDto.fechaFin ? new Date(createMenuDto.fechaFin) : undefined,
+        fechaFin: createMenuDto.fechaFin
+          ? new Date(createMenuDto.fechaFin)
+          : undefined,
         estado: createMenuDto.estado || EstadoMenu.ACTIVO,
         disponible: createMenuDto.disponible ?? true,
         orden: createMenuDto.orden || 0,
         diasSemana: createMenuDto.diasSemana || [],
+        sucursalId: createMenuDto.sucursalId || 'default-sucursal-id',
       });
 
       const savedMenu = await this.menuRepository.save(menu);
@@ -57,134 +60,156 @@ export class MenuService {
       if (error instanceof BadRequestException) {
         throw error;
       }
-      throw new BadRequestException('Error al crear el menú: ' + error.message);
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
 
-  async obtenerMenus(query: GetMenusQueryDto): Promise<{ data: SerializerMenuDto[], total: number, page: number, limit: number }> {
-    const { page = 1, limit = 10, tipo, estado, diaSemana, soloDisponibles } = query;
-    
-    const queryBuilder = this.menuRepository
-      .createQueryBuilder('menu')
-      .leftJoinAndSelect('menu.sucursal', 'sucursal')
-      .leftJoinAndSelect('menu.menuItems', 'menuItems')
-      .leftJoinAndSelect('menuItems.articuloManufacturado', 'articuloManufacturado');
+  async obtenerMenus(query: GetMenusQueryDto): Promise<{
+    data: SerializerMenuDto[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    try {
+      const {
+        page = 1,
+        limit = 10,
+        tipo,
+        estado,
+        diaSemana,
+        soloDisponibles,
+      } = query;
 
-    // Aplicar filtros
-    if (tipo) {
-      queryBuilder.andWhere('menu.tipo = :tipo', { tipo });
+      // Build filter conditions
+      const whereConditions: any = { deletedAt: IsNull() };
+
+      if (tipo) {
+        whereConditions.tipo = tipo;
+      }
+
+      if (estado) {
+        whereConditions.estado = estado;
+      }
+
+      if (soloDisponibles) {
+        whereConditions.disponible = true;
+      }
+
+      // Get menus with basic pagination
+      const [menus, total] = await this.menuRepository.findAndCount({
+        where: whereConditions,
+        take: limit,
+        skip: (page - 1) * limit,
+        order: { orden: 'ASC', createdAt: 'DESC' },
+      });
+
+      // Filter by day of week if specified (since JSON filtering is complex in SQL)
+      let filteredMenus = menus;
+      if (diaSemana) {
+        filteredMenus = menus.filter(
+          (menu) =>
+            menu.diasSemana && menu.diasSemana.includes(diaSemana as any),
+        );
+      }
+
+      return {
+        data: filteredMenus.map((menu) => this.convertirASerializerDto(menu)),
+        total: diaSemana ? filteredMenus.length : total,
+        page,
+        limit,
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
-
-    if (estado) {
-      queryBuilder.andWhere('menu.estado = :estado', { estado });
-    }
-
-    if (soloDisponibles) {
-      queryBuilder.andWhere('menu.disponible = :disponible', { disponible: true });
-    }
-
-    if (diaSemana) {
-      queryBuilder.andWhere(':diaSemana = ANY(menu.diasSemana)', { diaSemana });
-    }
-
-    // Paginación
-    const skip = (page - 1) * limit;
-    queryBuilder.skip(skip).take(limit);
-
-    // Ordenar por orden y luego por fecha de creación
-    queryBuilder.orderBy('menu.orden', 'ASC').addOrderBy('menu.fechaCreacion', 'DESC');
-
-    const [menus, total] = await queryBuilder.getManyAndCount();
-
-    return {
-      data: menus.map(menu => this.convertirASerializerDto(menu)),
-      total,
-      page,
-      limit
-    };
   }
 
   async obtenerMenuPorId(id: string): Promise<SerializerMenuDto> {
-    const menu = await this.menuRepository.findOne({
-      where: { id },
-      relations: ['sucursal', 'menuItems', 'menuItems.articuloManufacturado']
-    });
+    try {
+      const menu = await this.menuRepository.findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: ['sucursal', 'menuItems', 'menuItems.articuloManufacturado'],
+      });
 
-    if (!menu) {
-      throw new NotFoundException(`Menú con ID ${id} no encontrado`);
+      if (!menu) {
+        throw new NotFoundException(`Menú con ID ${id} no encontrado`);
+      }
+
+      return this.convertirASerializerDto(menu);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
-
-    return this.convertirASerializerDto(menu);
   }
 
-  async actualizarMenu(id: string, updateMenuDto: UpdateMenuDto): Promise<SerializerMenuDto> {
-    const menu = await this.menuRepository.findOne({
-      where: { id }
-    });
+  async actualizarMenu(
+    id: string,
+    updateMenuDto: UpdateMenuDto,
+  ): Promise<SerializerMenuDto> {
+    try {
+      const menu = await this.findOne(id);
 
-    if (!menu) {
-      throw new NotFoundException(`Menú con ID ${id} no encontrado`);
-    }
+      // Validar fechas si se proporcionan
+      const fechaInicio = updateMenuDto.fechaInicio
+        ? new Date(updateMenuDto.fechaInicio)
+        : menu.fechaInicio;
+      const fechaFin = updateMenuDto.fechaFin
+        ? new Date(updateMenuDto.fechaFin)
+        : menu.fechaFin;
 
-    // Validar fechas si se proporcionan
-    const fechaInicio = updateMenuDto.fechaInicio ? new Date(updateMenuDto.fechaInicio) : menu.fechaInicio;
-    const fechaFin = updateMenuDto.fechaFin ? new Date(updateMenuDto.fechaFin) : menu.fechaFin;
+      this.validateDateRange(fechaInicio, fechaFin || undefined);
+      this.validateTimeRange(updateMenuDto.horaInicio, updateMenuDto.horaFin);
 
-    if (fechaFin && fechaInicio > fechaFin) {
-      throw new BadRequestException('La fecha de inicio no puede ser posterior a la fecha de fin');
-    }
+      // Aplicar actualizaciones
+      Object.assign(menu, {
+        ...updateMenuDto,
+        fechaInicio: updateMenuDto.fechaInicio
+          ? new Date(updateMenuDto.fechaInicio)
+          : menu.fechaInicio,
+        fechaFin: updateMenuDto.fechaFin
+          ? new Date(updateMenuDto.fechaFin)
+          : menu.fechaFin,
+      });
 
-    // Validar horas si se proporcionan
-    if (updateMenuDto.horaInicio && updateMenuDto.horaFin) {
-      const horaInicio = updateMenuDto.horaInicio.split(':').map(Number);
-      const horaFin = updateMenuDto.horaFin.split(':').map(Number);
-      if (horaInicio[0] > horaFin[0] || (horaInicio[0] === horaFin[0] && horaInicio[1] >= horaFin[1])) {
-        throw new BadRequestException('La hora de inicio debe ser anterior a la hora de fin');
+      const savedMenu = await this.menuRepository.save(menu);
+      return this.convertirASerializerDto(savedMenu);
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
       }
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
-
-    // Aplicar actualizaciones
-    Object.assign(menu, {
-      ...updateMenuDto,
-      fechaInicio: updateMenuDto.fechaInicio ? new Date(updateMenuDto.fechaInicio) : menu.fechaInicio,
-      fechaFin: updateMenuDto.fechaFin ? new Date(updateMenuDto.fechaFin) : menu.fechaFin,
-    });
-
-    const savedMenu = await this.menuRepository.save(menu);
-    return this.convertirASerializerDto(savedMenu);
   }
 
   async eliminarMenu(id: string): Promise<void> {
-    const result = await this.menuRepository.delete(id);
-    
-    if (result.affected === 0) {
-      throw new NotFoundException(`Menú con ID ${id} no encontrado`);
+    try {
+      // Use soft delete from base service
+      await this.softRemove(id);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
 
   // =============== MÉTODOS PARA MENU ITEMS ===============
 
-  async agregarItemAlMenu(createMenuItemDto: CreateMenuItemDto): Promise<any> {
+  async agregarItemAlMenu(
+    createMenuItemDto: CreateMenuItemDto,
+  ): Promise<MenuItem> {
     try {
       // Verificar que el menú existe
-      const menu = await this.menuRepository.findOne({
-        where: { id: createMenuItemDto.menuId }
-      });
-
-      if (!menu) {
-        throw new NotFoundException(`Menú con ID ${createMenuItemDto.menuId} no encontrado`);
-      }
+      await this.findOne(createMenuItemDto.menuId);
 
       // Verificar que no existe ya este item en el menú
       const existingItem = await this.menuItemRepository.findOne({
         where: {
           menuId: createMenuItemDto.menuId,
-          articuloManufacturadoId: createMenuItemDto.articuloManufacturadoId
-        }
+          articuloManufacturadoId: createMenuItemDto.articuloManufacturadoId,
+          deletedAt: IsNull(),
+        },
       });
 
       if (existingItem) {
-        throw new BadRequestException('El artículo ya está agregado a este menú');
+        throw new BadRequestException(
+          'El artículo ya está agregado a este menú',
+        );
       }
 
       const menuItem = this.menuItemRepository.create({
@@ -195,46 +220,90 @@ export class MenuService {
 
       return await this.menuItemRepository.save(menuItem);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new BadRequestException('Error al agregar item al menú: ' + error.message);
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
 
-  async actualizarItemDelMenu(itemId: string, updateMenuItemDto: UpdateMenuItemDto): Promise<any> {
-    const menuItem = await this.menuItemRepository.findOne({
-      where: { id: itemId }
-    });
-
-    if (!menuItem) {
-      throw new NotFoundException(`Item del menú con ID ${itemId} no encontrado`);
+  async actualizarItemDelMenu(
+    itemId: string,
+    updateMenuItemDto: UpdateMenuItemDto,
+  ): Promise<MenuItem> {
+    try {
+      const menuItem = await this.findMenuItem(itemId);
+      Object.assign(menuItem, updateMenuItemDto);
+      return await this.menuItemRepository.save(menuItem);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
-
-    Object.assign(menuItem, updateMenuItemDto);
-
-    return await this.menuItemRepository.save(menuItem);
   }
 
   async eliminarItemDelMenu(itemId: string): Promise<void> {
-    const result = await this.menuItemRepository.delete(itemId);
-    
-    if (result.affected === 0) {
-      throw new NotFoundException(`Item del menú con ID ${itemId} no encontrado`);
+    try {
+      const menuItem = await this.findMenuItem(itemId);
+      await this.menuItemRepository.softRemove(menuItem);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
 
-  async obtenerItemsDelMenu(menuId: string): Promise<any[]> {
-    const items = await this.menuItemRepository.find({
-      where: { menuId },
-      relations: ['articuloManufacturado'],
-      order: { orden: 'ASC' }
-    });
+  async obtenerItemsDelMenu(menuId: string): Promise<MenuItem[]> {
+    try {
+      // Verify menu exists
+      await this.findOne(menuId);
 
-    return items;
+      return await this.menuItemRepository.find({
+        where: { menuId, deletedAt: IsNull() },
+        relations: ['articuloManufacturado'],
+        order: { orden: 'ASC' },
+      });
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
   }
 
-  // =============== MÉTODOS AUXILIARES ===============
+  // =============== MÉTODOS AUXILIARES PRIVADOS ===============
+
+  private validateDateRange(
+    fechaInicio: Date | string,
+    fechaFin?: Date | string,
+  ): void {
+    if (fechaFin) {
+      const inicio = new Date(fechaInicio);
+      const fin = new Date(fechaFin);
+      if (inicio > fin) {
+        throw new BadRequestException(
+          'La fecha de inicio no puede ser posterior a la fecha de fin',
+        );
+      }
+    }
+  }
+
+  private validateTimeRange(horaInicio?: string, horaFin?: string): void {
+    if (horaInicio && horaFin) {
+      const inicio = horaInicio.split(':').map(Number);
+      const fin = horaFin.split(':').map(Number);
+      if (inicio[0] > fin[0] || (inicio[0] === fin[0] && inicio[1] >= fin[1])) {
+        throw new BadRequestException(
+          'La hora de inicio debe ser anterior a la hora de fin',
+        );
+      }
+    }
+  }
+
+  private async findMenuItem(itemId: string): Promise<MenuItem> {
+    const menuItem = await this.menuItemRepository.findOne({
+      where: { id: itemId, deletedAt: IsNull() },
+    });
+
+    if (!menuItem) {
+      throw new NotFoundException(
+        `Item del menú con ID ${itemId} no encontrado`,
+      );
+    }
+
+    return menuItem;
+  }
+
   private convertirASerializerDto(menu: Menu): SerializerMenuDto {
     return {
       id: menu.id,
@@ -253,19 +322,9 @@ export class MenuService {
       sucursalId: menu.sucursalId,
       createdAt: menu.createdAt,
       updatedAt: menu.updatedAt,
-      deletedAt: menu.deletedAt,
-      sucursal: menu.sucursal,
-      menuItems: menu.menuItems?.map(item => ({
-        id: item.id,
-        articuloManufacturadoId: item.articuloManufacturadoId,
-        precio: item.precio,
-        disponible: item.disponible,
-        orden: item.orden,
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
-        deletedAt: item.deletedAt,
-        articuloManufacturado: item.articuloManufacturado
-      }))
+      deletedAt: menu.deletedAt ?? undefined,
+      sucursal: undefined,
+      menuItems: undefined,
     };
   }
 }

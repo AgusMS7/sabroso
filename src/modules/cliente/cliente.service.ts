@@ -1,8 +1,16 @@
-import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
 import { Cliente } from '../../domain/entities/cliente.entity';
-import { CreateClienteDto, UpdateClienteDto } from '../../domain/dtos/cliente/cliente.dto';
+import {
+  CreateClienteDto,
+  UpdateClienteDto,
+} from '../../domain/dtos/cliente/cliente.dto';
 import { SerializerClienteDto } from '../../domain/dtos/cliente/cliente-serializer.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
@@ -11,16 +19,20 @@ import { User } from 'src/domain/entities/user.entity';
 import { Domicilio } from 'src/domain/entities/domicilio.entity';
 
 @Injectable()
-export class ClienteService extends BaseService<Cliente, CreateClienteDto, UpdateClienteDto> {
+export class ClienteService extends BaseService<
+  Cliente,
+  CreateClienteDto,
+  UpdateClienteDto
+> {
   private readonly logger = new Logger(ClienteService.name);
-  
+
   constructor(
     @InjectRepository(Cliente)
     private readonly clienteRepository: Repository<Cliente>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     @InjectRepository(Domicilio)
-    private readonly domicilioRepository: Repository<Domicilio>
+    private readonly domicilioRepository: Repository<Domicilio>,
   ) {
     super(clienteRepository);
   }
@@ -34,7 +46,7 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
     try {
       return await this.clienteRepository.findOne({
         where: { usuario: { auth0Id } },
-        relations: ['usuario', 'pedidos', 'productosFavoritos']
+        relations: ['usuario', 'pedidos', 'productosFavoritos'],
       });
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -46,14 +58,16 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
    * @param auth0Id ID de Auth0
    * @returns DTO del cliente o null si no existe
    */
-  async findDtoByAuth0Id(auth0Id: string): Promise<SerializerClienteDto | null> {
+  async findDtoByAuth0Id(
+    auth0Id: string,
+  ): Promise<SerializerClienteDto | null> {
     try {
       const cliente = await this.findByAuth0Id(auth0Id);
-      
+
       if (!cliente) {
         return null;
       }
-      
+
       return this.mapToDto(cliente);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -65,21 +79,43 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
    * @param usuarioId ID del usuario
    * @returns Cliente en formato DTO
    */
-  async findByUsuarioId(usuarioId: string): Promise<SerializerClienteDto | null> {
+  async findByUsuarioId(
+    usuarioId: string,
+  ): Promise<SerializerClienteDto | null> {
     try {
       const cliente = await this.clienteRepository.findOne({
         where: { usuario: { id: usuarioId } },
-        relations: ['usuario', 'pedidos', 'productosFavoritos']
+        relations: ['usuario', 'pedidos', 'productosFavoritos'],
       });
-      
+
       if (!cliente) {
         return null;
       }
-      
+
       return this.mapToDto(cliente);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
+  }
+
+  /**
+   * Verifica si ya existe un cliente con el email proporcionado
+   * @param email Email a verificar
+   * @param excludeId ID opcional a excluir de la verificación (para actualizaciones)
+   * @returns true si existe, false si no
+   */
+  async existsByEmail(email: string, excludeId?: string): Promise<boolean> {
+    const query = this.clienteRepository
+      .createQueryBuilder('cliente')
+      .where('LOWER(cliente.email) = LOWER(:email)', { email })
+      .andWhere('cliente.deletedAt IS NULL');
+
+    if (excludeId) {
+      query.andWhere('cliente.id != :id', { id: excludeId });
+    }
+
+    const count = await query.getCount();
+    return count > 0;
   }
 
   /**
@@ -90,60 +126,79 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
   async createWithUser(dto: CreateClienteDto): Promise<SerializerClienteDto> {
     try {
       this.logger.debug(`Creando cliente con datos: ${JSON.stringify(dto)}`);
-      
+
+      // Verificar email único si se proporciona
+      if (dto.email) {
+        const emailExists = await this.existsByEmail(dto.email);
+        if (emailExists) {
+          throw new BadRequestException(
+            `Ya existe un cliente con el email: ${dto.email}`,
+          );
+        }
+      }
+
       // Verificar si se proporcionó un ID de usuario
       if (dto.usuarioId) {
         this.logger.log(`Buscando usuario con ID: ${dto.usuarioId}`);
-        
+
         const user = await this.userRepository.findOne({
-          where: { id: dto.usuarioId }
+          where: { id: dto.usuarioId },
         });
-        
+
         if (!user) {
-          throw new BadRequestException(`Usuario con ID ${dto.usuarioId} no encontrado`);
+          throw new BadRequestException(
+            `Usuario con ID ${dto.usuarioId} no encontrado`,
+          );
         }
-        
+
         this.logger.log(`Usuario encontrado: ${user.username}`);
-        
+
         // Verificar si ya existe un cliente con este usuario
         const existingCliente = await this.clienteRepository.findOne({
-          where: { usuario: { id: dto.usuarioId } }
+          where: { usuario: { id: dto.usuarioId } },
         });
-        
+
         if (existingCliente) {
-          throw new BadRequestException(`Ya existe un cliente asociado al usuario con ID ${dto.usuarioId}`);
+          throw new BadRequestException(
+            `Ya existe un cliente asociado al usuario con ID ${dto.usuarioId}`,
+          );
         }
-        
+
         // Crear el objeto cliente con la relación al usuario
         const clienteData = { ...dto };
         delete clienteData.usuarioId; // Eliminamos el usuarioId del DTO para evitar conflictos
-        
+
         const cliente = this.clienteRepository.create(clienteData);
-        
+
         // Asignar explícitamente el usuario al cliente
         cliente.usuario = user;
-        
+
         this.logger.log(`Guardando cliente con usuario ID: ${user.id}`);
         const savedCliente = await this.clienteRepository.save(cliente);
-        
+
         // Cargar relaciones para el DTO
         const clienteConRelaciones = await this.clienteRepository.findOne({
           where: { id: savedCliente.id },
-          relations: ['usuario', 'pedidos', 'productosFavoritos']
+          relations: ['usuario', 'pedidos', 'productosFavoritos'],
         });
-        
+
         if (!clienteConRelaciones) {
-          throw new NotFoundException(`No se pudo cargar el cliente recién creado con ID: ${savedCliente.id}`);
+          throw new NotFoundException(
+            `No se pudo cargar el cliente recién creado con ID: ${savedCliente.id}`,
+          );
         }
-        
+
         return this.mapToDto(clienteConRelaciones);
       }
-      
+
       // Si no se proporcionó usuario, crear solo el cliente
       this.logger.log('Creando cliente sin usuario asociado');
       return this.mapToDto(await super.create(dto));
     } catch (error) {
       this.logger.error(`Error al crear cliente: ${error.message}`);
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -154,29 +209,71 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
    * @param domicilioId ID del domicilio a asignar como principal
    * @returns Cliente actualizado
    */
-  async asignarDomicilio(clienteId: string, domicilioId: string): Promise<SerializerClienteDto> {
+  async asignarDomicilio(
+    clienteId: string,
+    domicilioId: string,
+  ): Promise<SerializerClienteDto> {
     try {
       // Verificar que el cliente existe
       const cliente = await this.clienteRepository.findOne({
-        where: { id: clienteId, deletedAt: IsNull() }
+        where: { id: clienteId, deletedAt: IsNull() },
       });
-      
+
       if (!cliente) {
-        throw new NotFoundException(`Cliente con ID ${clienteId} no encontrado`);
+        throw new NotFoundException(
+          `Cliente con ID ${clienteId} no encontrado`,
+        );
       }
-      
+
       // Verificar que el domicilio existe y pertenece al cliente
       const domicilio = await this.domicilioRepository.findOne({
-        where: { id: domicilioId, cliente: { id: clienteId }, deletedAt: IsNull() }
+        where: {
+          id: domicilioId,
+          cliente: { id: clienteId },
+          deletedAt: IsNull(),
+        },
       });
-      
+
       if (!domicilio) {
-        throw new BadRequestException(`Domicilio con ID ${domicilioId} no encontrado o no pertenece al cliente`);
+        throw new BadRequestException(
+          `Domicilio con ID ${domicilioId} no encontrado o no pertenece al cliente`,
+        );
       }
-      
+
       // Devolver el cliente actualizado
       return this.mapToDto(cliente);
     } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Sobrescribe el método update para agregar validación de email único
+   * @param id ID del cliente a actualizar
+   * @param dto DTO de actualización
+   * @returns Cliente actualizado
+   */
+  async updateWithValidation(
+    id: string,
+    dto: UpdateClienteDto,
+  ): Promise<SerializerClienteDto> {
+    try {
+      // Si viene email, verificar que sea único
+      if (dto.email) {
+        const exists = await this.existsByEmail(dto.email, id);
+        if (exists) {
+          throw new BadRequestException(
+            `Ya existe otro cliente con el email: ${dto.email}`,
+          );
+        }
+      }
+
+      const entity = await super.update(id, dto);
+      return this.mapToDto(entity);
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -190,13 +287,13 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
     try {
       const cliente = await this.clienteRepository.findOne({
         where: { id },
-        relations: ['pedidos', 'pedidos.detallePedidos']
+        relations: ['pedidos', 'pedidos.detallesPedido'],
       });
-      
+
       if (!cliente) {
         throw new NotFoundException(`Cliente con ID ${id} no encontrado`);
       }
-      
+
       return cliente.pedidos;
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -210,7 +307,7 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
    */
   public async mapToDto(entity: Cliente): Promise<SerializerClienteDto> {
     const dto = new SerializerClienteDto();
-    
+
     // Solo incluir los campos requeridos
     dto.id = entity.id;
     //domicilioId
@@ -220,8 +317,9 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
     dto.fechaNacimiento = entity.fechaNacimiento || undefined;
     dto.usuarioId = entity.usuario?.id || undefined;
     // Productos favoritos
-    dto.productosFavoritosIds = entity.productosFavoritos?.map(p => p.id) || [];
-    
+    dto.productosFavoritosIds =
+      entity.productosFavoritos?.map((p) => p.id) || [];
+
     return dto;
   }
 
@@ -233,10 +331,10 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
     try {
       const clientes = await this.clienteRepository.find({
         where: { deletedAt: IsNull() },
-        relations: ['usuario', 'pedidos', 'productosFavoritos']
+        relations: ['usuario', 'pedidos', 'productosFavoritos'],
       });
-      
-      return Promise.all(clientes.map(cliente => this.mapToDto(cliente)));
+
+      return Promise.all(clientes.map((cliente) => this.mapToDto(cliente)));
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -251,13 +349,13 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
     try {
       const cliente = await this.clienteRepository.findOne({
         where: { id },
-        relations: ['usuario', 'pedidos', 'productosFavoritos']
+        relations: ['usuario', 'pedidos', 'productosFavoritos'],
       });
-      
+
       if (!cliente) {
         throw new NotFoundException(`Cliente con ID ${id} no encontrado`);
       }
-      
+
       return this.mapToDto(cliente);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -270,35 +368,45 @@ export class ClienteService extends BaseService<Cliente, CreateClienteDto, Updat
    * @param productoId ID del producto
    * @param agregar true para agregar, false para quitar
    */
-  async toggleProductoFavorito(clienteId: string, productoId: string, agregar: boolean): Promise<SerializerClienteDto> {
+  async toggleProductoFavorito(
+    clienteId: string,
+    productoId: string,
+    agregar: boolean,
+  ): Promise<SerializerClienteDto> {
     try {
       const cliente = await this.clienteRepository.findOne({
         where: { id: clienteId },
-        relations: ['productosFavoritos']
+        relations: ['productosFavoritos'],
       });
-      
+
       if (!cliente) {
-        throw new NotFoundException(`Cliente con ID ${clienteId} no encontrado`);
+        throw new NotFoundException(
+          `Cliente con ID ${clienteId} no encontrado`,
+        );
       }
-      
+
       if (agregar) {
         // Verificar si ya existe
-        const yaExiste = cliente.productosFavoritos?.some(p => p.id === productoId);
-        
+        const yaExiste = cliente.productosFavoritos?.some(
+          (p) => p.id === productoId,
+        );
+
         if (!yaExiste) {
           if (!cliente.productosFavoritos) {
             cliente.productosFavoritos = [];
           }
-          
+
           cliente.productosFavoritos.push({ id: productoId } as any);
         }
       } else {
         // Quitar de favoritos
         if (cliente.productosFavoritos) {
-          cliente.productosFavoritos = cliente.productosFavoritos.filter(p => p.id !== productoId);
+          cliente.productosFavoritos = cliente.productosFavoritos.filter(
+            (p) => p.id !== productoId,
+          );
         }
       }
-      
+
       const savedCliente = await this.clienteRepository.save(cliente);
       return this.mapToDto(savedCliente);
     } catch (error) {

@@ -10,7 +10,14 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { MenuService } from './menu.service';
 import {
   CreateMenuDto,
@@ -27,12 +34,12 @@ import { Role } from '../../domain/enums';
 
 @ApiTags('Menu')
 @Controller('menu')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
 export class MenuController {
   constructor(private readonly menuService: MenuService) {}
 
   @Post()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Crear un nuevo menú' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -43,7 +50,9 @@ export class MenuController {
     status: HttpStatus.BAD_REQUEST,
     description: 'Datos inválidos',
   })
-  async crearMenu(@Body() createMenuDto: CreateMenuDto): Promise<SerializerMenuDto> {
+  async crearMenu(
+    @Body() createMenuDto: CreateMenuDto,
+  ): Promise<SerializerMenuDto> {
     return await this.menuService.crearMenu(createMenuDto);
   }
 
@@ -53,12 +62,39 @@ export class MenuController {
     status: HttpStatus.OK,
     description: 'Lista de menús obtenida exitosamente',
   })
-  @ApiQuery({ name: 'tipo', required: false, description: 'Filtrar por tipo de menú' })
-  @ApiQuery({ name: 'estado', required: false, description: 'Filtrar por estado' })
-  @ApiQuery({ name: 'diaSemana', required: false, description: 'Filtrar por día de la semana' })
-  @ApiQuery({ name: 'soloDisponibles', required: false, type: Boolean, description: 'Solo menús disponibles' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Página (default: 1)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Límite por página (default: 10)' })
+  @ApiQuery({
+    name: 'tipo',
+    required: false,
+    description: 'Filtrar por tipo de menú',
+  })
+  @ApiQuery({
+    name: 'estado',
+    required: false,
+    description: 'Filtrar por estado',
+  })
+  @ApiQuery({
+    name: 'diaSemana',
+    required: false,
+    description: 'Filtrar por día de la semana',
+  })
+  @ApiQuery({
+    name: 'soloDisponibles',
+    required: false,
+    type: Boolean,
+    description: 'Solo menús disponibles',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Página (default: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Límite por página (default: 10)',
+  })
   async obtenerMenus(@Query() query: GetMenusQueryDto) {
     return await this.menuService.obtenerMenus(query);
   }
@@ -79,6 +115,8 @@ export class MenuController {
     return await this.menuService.obtenerMenuPorId(id);
   }
   @Put(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Actualizar un menú' })
   @ApiParam({ name: 'id', description: 'ID del menú' })
   @ApiResponse({
@@ -101,6 +139,8 @@ export class MenuController {
     return await this.menuService.actualizarMenu(id, updateMenuDto);
   }
   @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Eliminar un menú' })
   @ApiParam({ name: 'id', description: 'ID del menú' })
   @ApiResponse({
@@ -116,6 +156,8 @@ export class MenuController {
   }
 
   @Post(':menuId/items')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Agregar un item al menú' })
   @ApiParam({ name: 'menuId', description: 'ID del menú' })
   @ApiResponse({
@@ -149,6 +191,8 @@ export class MenuController {
     return await this.menuService.obtenerItemsDelMenu(menuId);
   }
   @Put('items/:itemId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Actualizar un item del menú' })
   @ApiParam({ name: 'itemId', description: 'ID del item del menú' })
   @ApiResponse({
@@ -163,9 +207,14 @@ export class MenuController {
     @Param('itemId') itemId: string,
     @Body() updateMenuItemDto: UpdateMenuItemDto,
   ) {
-    return await this.menuService.actualizarItemDelMenu(itemId, updateMenuItemDto);
+    return await this.menuService.actualizarItemDelMenu(
+      itemId,
+      updateMenuItemDto,
+    );
   }
   @Delete('items/:itemId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Eliminar un item del menú' })
   @ApiParam({ name: 'itemId', description: 'ID del item del menú' })
   @ApiResponse({

@@ -14,23 +14,23 @@ export class Empresa extends Base {
   @Column({ length: 255, nullable: false })
   razonSocial: string;
 
-  @Column({ length: 11, nullable: false, unique: true })
+  @Column({ length: 13, nullable: false, unique: true })
   cuil: string;
-  
+
   @Column({ length: 255, nullable: true })
   email: string;
-  
+
   @Column({ length: 20, nullable: true })
   telefono: string;
-  
+
   @Column({ length: 255, nullable: true })
   sitioWeb: string;
-  
+
   @Column({ type: 'text', nullable: true })
   descripcion: string;
-  
+
   @Column({ length: 255, nullable: true })
-  logoUrl: string;
+  logoUrl?: string;
 
   @OneToMany(() => Sucursal, (sucursal) => sucursal.empresa)
   sucursales: Sucursal[];

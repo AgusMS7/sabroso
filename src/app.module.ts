@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { ModulesModule } from './modules/modules.module';
+import { ServicesModule } from './common/services/services.module';
 import { envConfig } from './config/envs';
 
 @Module({
@@ -21,7 +22,7 @@ import { envConfig } from './config/envs';
         synchronize: true,
         autoLoadEntities: false,
         entities: [
-          __dirname + '/**/*.entity{.ts,.js}',       // carga todas tus entidades
+          __dirname + '/**/*.entity{.ts,.js}', // carga todas tus entidades
           // o bien:
           // ArticuloInsumo,
           // UnidadMedida,
@@ -31,6 +32,7 @@ import { envConfig } from './config/envs';
       }),
     }),
 
+    ServicesModule,
     ModulesModule,
   ],
 })
