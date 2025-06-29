@@ -1,0 +1,86 @@
+import { Injectable } from '@nestjs/common';
+import { v2 as cloudinary } from 'cloudinary';
+import { envConfig } from '../../config/envs';
+
+@Injectable()
+export class ImagenService {
+  constructor() {
+    cloudinary.config({
+      cloud_name: envConfig.CLOUDINARY_CLOUD_NAME,
+      api_key: envConfig.CLOUDINARY_API_KEY,
+      api_secret: envConfig.CLOUDINARY_API_SECRET,
+    });
+  }
+
+  async uploadImage(file: Express.Multer.File, id: string, folder: string): Promise<{ url: string }> {
+    return new Promise((resolve, reject) => {
+      const upload = cloudinary.uploader.upload_stream(
+        {
+          folder: folder,
+          public_id: id,
+          resource_type: 'auto',
+        },
+        (error, result) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve({ url: result?.secure_url || '' });
+          }
+        }
+      );
+
+      upload.end(file.buffer);
+    });
+  }
+
+  async uploadImageFromUrl(imageUrl: string, id: string, folder: string): Promise<{ url: string }> {
+    try {
+      const uploadResult = await cloudinary.uploader.upload(imageUrl, {
+        folder: folder,
+        public_id: id,
+        resource_type: 'auto',
+        // Optimizaciones automáticas
+        fetch_format: 'auto',
+        quality: 'auto',
+        // Transformaciones opcionales
+        transformation: [
+          { width: 800, height: 600, crop: 'limit' }, // Limitar tamaño máximo
+          { quality: 'auto:good' } // Calidad automática optimizada
+        ]
+      });
+
+      return { url: uploadResult.secure_url };
+    } catch (error) {
+      console.error('Error al subir imagen desde URL:', error);
+      throw new Error(`Error al subir imagen desde URL: ${error.message}`);
+    }
+  }
+
+  async deleteImage(id: string, folder: string): Promise<void> {
+    try {
+      await cloudinary.uploader.destroy(`${folder}/${id}`);
+    } catch (error) {
+      console.error('Error al eliminar imagen:', error);
+    }
+  }
+
+  // Método para generar URLs optimizadas
+  getOptimizedUrl(publicId: string, options?: any): string {
+    return cloudinary.url(publicId, {
+      fetch_format: 'auto',
+      quality: 'auto',
+      ...options
+    });
+  }
+
+  // Método para generar URLs con transformaciones específicas
+  getTransformedUrl(publicId: string, width?: number, height?: number, crop = 'limit'): string {
+    return cloudinary.url(publicId, {
+      fetch_format: 'auto',
+      quality: 'auto',
+      width,
+      height,
+      crop
+    });
+  }
+} 

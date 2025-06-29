@@ -1,0 +1,9 @@
+export enum TipoMenu {
+  DESAYUNO = 'DESAYUNO',
+  ALMUERZO = 'ALMUERZO',
+  MERIENDA = 'MERIENDA',
+  CENA = 'CENA',
+  ESPECIAL = 'ESPECIAL',
+  PROMOCION = 'PROMOCION',
+  COMBO = 'COMBO'
+}

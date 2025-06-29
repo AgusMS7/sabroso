@@ -1,0 +1,310 @@
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, IsNull, In, Not } from 'typeorm';
+import { RubroArticulo } from 'src/domain/entities/rubro-articulo.entity';
+import { CreateRubroArticuloDto, UpdateRubroArticuloDto } from 'src/domain/dtos/rubro-articulo/rubro-articulo.dto';
+import { SerializerRubroArticuloDto } from 'src/domain/dtos/rubro-articulo/serializer-rubro-articulo.dto';
+import { BaseService } from 'src/common/bases/base.service';
+import { ErrorManager } from 'src/common/exception/error.manager';
+import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
+
+// DTOs adicionales para operaciones específicas
+export class SimpleRubroArticuloDto {
+  id: string;
+  denominacion: string;
+}
+
+export class CompleteRubroArticuloDto extends SimpleRubroArticuloDto {
+  rubroPadre?: SimpleRubroArticuloDto;
+  subRubros?: SimpleRubroArticuloDto[];
+}
+
+@Injectable()
+export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubroArticuloDto, UpdateRubroArticuloDto> {
+  constructor(
+    @InjectRepository(RubroArticulo)
+    private readonly rubroArticuloRepository: Repository<RubroArticulo>,
+  ) {
+    super(rubroArticuloRepository);
+  }
+
+  /**
+   * Crea un nuevo RubroArticulo
+   * @param createDto DTO con los datos para crear el rubro
+   * @returns DTO del rubro creado con datos completos
+   */
+  async createRubro(createDto: CreateRubroArticuloDto): Promise<SerializerRubroArticuloDto> {
+    const rubro = this.rubroArticuloRepository.create({
+      ...createDto,
+      rubroPadre: createDto.rubroPadreId ? { id: createDto.rubroPadreId } : undefined
+    });
+
+    const savedRubro = await this.rubroArticuloRepository.save(rubro);
+    return this.getOne(savedRubro.id);
+  }
+
+  /**
+   * Actualiza un RubroArticulo existente
+   * @param id ID del rubro a actualizar
+   * @param updateDto DTO con los datos para actualizar
+   * @returns DTO del rubro actualizado con datos completos
+   */
+  async updateRubro(id: string, updateDto: UpdateRubroArticuloDto): Promise<SerializerRubroArticuloDto> {
+    const rubro = await this.findOne(id);
+    
+    if (updateDto.rubroPadreId === id) {
+      throw new BadRequestException('Un rubro no puede ser su propio padre');
+    }
+
+    const updatedRubro = await this.rubroArticuloRepository.save({
+      ...rubro,
+      ...updateDto,
+      rubroPadre: updateDto.rubroPadreId ? { id: updateDto.rubroPadreId } : undefined
+    });
+
+    return this.getOne(updatedRubro.id);
+  }
+
+  /**
+   * Elimina un RubroArticulo y sus subrubros (borrado lógico)
+   * @param id ID del rubro a eliminar
+   * @returns true si la operación fue exitosa
+   */
+  async deleteRubro(id: string): Promise<boolean> {
+    const rubro = await this.findOne(id);
+    await this.rubroArticuloRepository.softDelete(id);
+    return true;
+  }
+
+  /**
+   * Obtiene un RubroArticulo por su ID con todas sus relaciones
+   * @param id ID del rubro
+   * @returns Entidad RubroArticulo con sus relaciones
+   */
+  private async findOneDetailed(id: string): Promise<RubroArticulo | null> {
+    return this.rubroArticuloRepository.findOne({
+      where: { id, deletedAt: IsNull() },
+      relations: ['rubroPadre', 'subRubros']
+    });
+  }
+
+  /**
+   * Obtiene un RubroArticulo por su ID y lo transforma a DTO
+   * @param id ID del rubro
+   * @returns DTO del rubro con datos completos
+   */
+  async getOne(id: string): Promise<SerializerRubroArticuloDto> {
+    const rubro = await this.rubroArticuloRepository.findOne({
+      where: { id, deletedAt: IsNull() },
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo']
+    });
+
+    if (!rubro) {
+      throw new NotFoundException(`Rubro con ID ${id} no encontrado`);
+    }
+
+    return toDto(SerializerRubroArticuloDto, {
+      ...rubro,
+      cantidadArticulos: rubro.articulosInsumo?.length || 0
+    });
+  }
+
+  /**
+   * Obtiene todos los RubroArticulo de nivel superior (sin padre)
+   * @returns Lista de DTOs de rubros raíz
+   */
+  async getAllParents(): Promise<SerializerRubroArticuloDto[]> {
+    const rubros = await this.rubroArticuloRepository.find({
+      where: { rubroPadre: IsNull(), deletedAt: IsNull() },
+      relations: ['subRubros', 'articulosInsumo']
+    });
+
+    return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
+      ...rubro,
+      cantidadArticulos: rubro.articulosInsumo?.length || 0
+    })));
+  }
+
+  /**
+   * Obtiene todos los RubroArticulo en formato simple
+   * @returns Lista de DTOs de todos los rubros
+   */
+  async getAllSimple(): Promise<SimpleRubroArticuloDto[]> {
+    try {
+      const rubros = await this.rubroArticuloRepository.find({
+        where: { deletedAt: IsNull() },
+        order: { denominacion: 'ASC' }
+      });
+
+      return rubros.map(rubro => ({
+        id: rubro.id,
+        denominacion: rubro.denominacion
+      }));
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Obtiene la estructura jerárquica completa de rubros
+   * @returns Árbol de rubros
+   */
+  async getRubroTree(): Promise<SerializerRubroArticuloDto[]> {
+    const rubros = await this.rubroArticuloRepository.find({
+      where: { deletedAt: IsNull() },
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo']
+    });
+
+    return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
+      ...rubro,
+      cantidadArticulos: rubro.articulosInsumo?.length || 0
+    })));
+  }
+
+  /**
+   * Verifica si un rubro tiene artículos insumo asociados
+   * @param id ID del rubro
+   * @returns true si tiene artículos insumo asociados
+   */
+  async hasArticulos(id: string): Promise<boolean> {
+    try {
+      const count = await this.rubroArticuloRepository.count({
+        where: { 
+          id, 
+          articulosInsumo: { 
+            id: Not(IsNull()) 
+          },
+          deletedAt: IsNull()
+        },
+        relations: ['articulosInsumo']
+      });
+      return count > 0;
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Mapea un RubroArticulo a un DTO completo
+   * @param rubro Entidad RubroArticulo
+   * @returns DTO del rubro
+   */
+  private mapToCompleteDto(rubro: RubroArticulo): SerializerRubroArticuloDto {
+    return toDto(SerializerRubroArticuloDto, this.prepareDtoData(rubro));
+  }
+
+  /**
+   * Prepara los datos de un RubroArticulo para transformarlos a DTO
+   * @param rubro Entidad RubroArticulo
+   * @param includeFullHierarchy Si debe incluir la jerarquía completa
+   * @returns Datos preparados para DTO
+   */
+  private prepareDtoData(rubro: RubroArticulo, includeFullHierarchy: boolean = false): any {
+    const data: any = {
+      id: rubro.id,
+      denominacion: rubro.denominacion,
+      activo: rubro.activo,
+      createdAt: rubro.createdAt,
+      updatedAt: rubro.updatedAt || new Date(),
+      cantidadArticulos: rubro.articulosInsumo?.length || 0
+    };
+
+    // Incluir rubro padre si existe
+    if (rubro.rubroPadre) {
+      data.rubroPadre = {
+        id: rubro.rubroPadre.id,
+        denominacion: rubro.rubroPadre.denominacion
+      };
+    }
+
+    // Incluir subrubros si existen
+    if (rubro.subRubros && rubro.subRubros.length > 0) {
+      data.subRubros = rubro.subRubros
+        .filter(subRubro => !subRubro.deletedAt)
+        .map(subRubro => ({
+          id: subRubro.id,
+          denominacion: subRubro.denominacion
+        }));
+    }
+
+    return data;
+  }
+
+  /**
+   * Carga recursivamente los subrubros de un rubro
+   * @param rubro Rubro a procesar
+   */
+  private async loadSubRubrosRecursively(rubro: RubroArticulo): Promise<void> {
+    if (!rubro.subRubros || rubro.subRubros.length === 0) {
+      return;
+    }
+
+    for (const subRubro of rubro.subRubros) {
+      // Cargar subrubros del subrubro actual
+      const loadedSubRubro = await this.rubroArticuloRepository.findOne({
+        where: { 
+          id: subRubro.id,
+          deletedAt: IsNull()
+        },
+        relations: ['subRubros']
+      });
+
+      if (loadedSubRubro && loadedSubRubro.subRubros.length > 0) {
+        // Actualizar la referencia
+        subRubro.subRubros = loadedSubRubro.subRubros;
+        // Procesar recursivamente
+        await this.loadSubRubrosRecursively(subRubro);
+      }
+    }
+  }
+
+  /**
+   * Elimina recursivamente un rubro y sus subrubros
+   * @param rubro Rubro a eliminar
+   */
+  private async recursiveDelete(rubro: RubroArticulo): Promise<void> {
+    // Si tiene subrubros, eliminarlos primero
+    if (rubro.subRubros && rubro.subRubros.length > 0) {
+      for (const subRubro of rubro.subRubros) {
+        await this.recursiveDelete(subRubro);
+      }
+    }
+
+    // Marcar como eliminado
+    await this.rubroArticuloRepository.softDelete(rubro.id);
+  }
+
+  /**
+   * Verifica si asignar un nuevo padre crearía un ciclo en la jerarquía
+   * @param rubroId ID del rubro a actualizar
+   * @param newParentId ID del nuevo padre
+   * @returns true si se crearía un ciclo
+   */
+  private async checkForHierarchyCycles(rubroId: string, newParentId: string): Promise<boolean> {
+    let currentParentId = newParentId;
+    
+    // Recorrer hacia arriba en la jerarquía para detectar ciclos
+    while (currentParentId) {
+      // Si encontramos el ID original, hay un ciclo
+      if (currentParentId === rubroId) {
+        return true;
+      }
+      
+      // Obtener el padre del padre actual
+      const parent = await this.rubroArticuloRepository.findOne({
+        where: { id: currentParentId, deletedAt: IsNull() },
+        relations: ['rubroPadre']
+      });
+      
+      if (!parent || !parent.rubroPadre) {
+        // Llegamos a un nodo raíz, no hay ciclo
+        return false;
+      }
+      
+      // Continuar con el siguiente nivel
+      currentParentId = parent.rubroPadre.id;
+    }
+    
+    return false;
+  }
+}
