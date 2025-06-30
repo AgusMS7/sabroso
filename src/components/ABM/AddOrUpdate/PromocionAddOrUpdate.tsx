@@ -147,33 +147,41 @@ export const PromocionAddOrUpdate = () => {
           console.log('🔍 Detalles de promoción:', promocion.detalles);
           console.log('🔍 Artículos de promoción:', promocion.articulos);
 
-          // Mapear detalles correctamente
+          // Mapear detalles correctamente - prioritize detalles over articulos
           let detallesFormateados = [];
           if (promocion.detalles && promocion.detalles.length > 0) {
-            detallesFormateados = promocion.detalles.map((d) => ({
-              articuloManufacturadoId: d.articulo?.id || d.articuloId || d.articuloManufacturadoId,
-              cantidad: d.cantidad || 1,
-            }));
+            detallesFormateados = promocion.detalles
+              .map((d) => ({
+                articuloManufacturadoId:
+                  d.articuloManufacturadoId ||
+                  d.articuloId ||
+                  d.articulo?.id ||
+                  d.articuloManufacturado?.id,
+                cantidad: d.cantidad || 1,
+              }))
+              .filter((d) => d.articuloManufacturadoId); // Filter out invalid entries
           } else if (promocion.articulos && promocion.articulos.length > 0) {
             // Fallback: convertir artículos a detalles con cantidad 1
-            detallesFormateados = promocion.articulos.map((a) => ({
-              articuloManufacturadoId: a.id,
-              cantidad: 1,
-            }));
+            detallesFormateados = promocion.articulos
+              .map((a) => ({
+                articuloManufacturadoId: a.id,
+                cantidad: 1,
+              }))
+              .filter((d) => d.articuloManufacturadoId); // Filter out invalid entries
           }
 
           console.log('🔍 Detalles formateados:', detallesFormateados);
 
           setFormData({
-            denominacion: promocion.denominacion,
+            denominacion: promocion.denominacion || '',
             fechaDesde: formatDateToInputTypeDate(promocion.fechaDesde),
             fechaHasta: formatDateToInputTypeDate(promocion.fechaHasta),
             horaDesde: formatHourForInput(promocion.horaDesde),
             horaHasta: formatHourForInput(promocion.horaHasta),
             descripcion: promocion.descripcion || '',
             precioPromocional: promocion.precioPromocional,
-            tipoPromocion: promocion.tipoPromocion,
-            sucursalId: promocion.sucursal?.id || undefined,
+            tipoPromocion: promocion.tipoPromocion || 'PRECIO_FIJO',
+            sucursalId: promocion.sucursal?.id || promocion.idSucursal || undefined,
             detalles: detallesFormateados,
             articulosIds: promocion.articulos ? promocion.articulos.map((a) => a.id) : [],
             imagen: null,
@@ -185,6 +193,8 @@ export const PromocionAddOrUpdate = () => {
           }
 
           console.log('✅ FormData configurado para edición:', {
+            denominacion: promocion.denominacion,
+            sucursalId: promocion.sucursal?.id || promocion.idSucursal,
             detallesCount: detallesFormateados.length,
             articulosIdsCount: promocion.articulos?.length || 0,
             formDataDetalles: detallesFormateados,
@@ -338,7 +348,8 @@ export const PromocionAddOrUpdate = () => {
   };
 
   const validateForm = (): boolean => {
-    if (!formData.denominacion.trim()) {
+    // Basic required fields validation
+    if (!formData.denominacion?.trim()) {
       notify('La denominación es requerida', 'error');
       return false;
     }
@@ -358,35 +369,55 @@ export const PromocionAddOrUpdate = () => {
       notify('La hora hasta es requerida', 'error');
       return false;
     }
-    // Sucursal es opcional ahora
-    // if (!formData.sucursalId || formData.sucursalId === '00000000-0000-0000-0000-000000000000') {
-    //   notify('Debe seleccionar una sucursal válida', 'error');
-    //   return false;
-    // }
-    // Validar que las fechas sean coherentes
+
+    // Date and time validation
     const fechaDesde = new Date(formData.fechaDesde + 'T00:00:00');
     const fechaHasta = new Date(formData.fechaHasta + 'T23:59:59');
     const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0); // Resetear hora para comparar solo fechas
+    hoy.setHours(0, 0, 0, 0);
 
     if (fechaDesde > fechaHasta) {
       notify('La fecha desde no puede ser posterior a la fecha hasta', 'error');
       return false;
     }
 
-    // Solo validar fechas futuras al crear (no al editar)
+    // Only validate future dates when creating (not editing)
     if (!id && fechaDesde < hoy) {
       notify('La fecha desde no puede ser anterior a hoy para nuevas promociones', 'error');
       return false;
     }
+
+    // Time validation for same day
     if (formData.fechaDesde === formData.fechaHasta && formData.horaDesde >= formData.horaHasta) {
       notify('En el mismo día, la hora desde debe ser anterior a la hora hasta', 'error');
       return false;
     }
 
-    // Validar que hay productos en la promoción
+    // Products validation
     if (!formData.detalles || formData.detalles.length === 0) {
       notify('Debe agregar al menos un producto a la promoción', 'error');
+      return false;
+    }
+
+    // Validate products have valid IDs and quantities
+    const validDetalles = formData.detalles.filter(
+      (d) => d.articuloManufacturadoId && d.articuloManufacturadoId.trim() !== '' && d.cantidad > 0
+    );
+
+    if (validDetalles.length === 0) {
+      notify('Debe agregar al menos un producto válido con cantidad mayor a 0', 'error');
+      return false;
+    }
+
+    // Price validation for PRECIO_FIJO type
+    if (formData.tipoPromocion === 'PRECIO_FIJO' && !formData.precioPromocional) {
+      notify('El precio promocional es requerido para promociones de precio fijo', 'error');
+      return false;
+    }
+
+    // Price should be positive
+    if (formData.precioPromocional && formData.precioPromocional <= 0) {
+      notify('El precio promocional debe ser mayor a 0', 'error');
       return false;
     }
 
@@ -419,26 +450,65 @@ export const PromocionAddOrUpdate = () => {
         return;
       }
 
-      const submitData: CreatePromocionDto | UpdatePromocionDto = {
+      // Build submitData dynamically, only including valid fields
+      const submitData: any = {
         denominacion: formData.denominacion.trim(),
         fechaDesde: formatDateForBackend(formData.fechaDesde),
         fechaHasta: formatDateForBackend(formData.fechaHasta),
         horaDesde: formatHourForBackend(formData.horaDesde),
         horaHasta: formatHourForBackend(formData.horaHasta),
-        descripcion: formData.descripcion?.trim() || undefined,
-        precioPromocional: formData.precioPromocional,
         tipoPromocion: formData.tipoPromocion,
-        sucursalId:
-          formData.sucursalId && formData.sucursalId.trim() !== ''
-            ? formData.sucursalId
-            : undefined,
         detalles: detallesValidos,
-        articulosIds:
-          formData.articulosIds && formData.articulosIds.length > 0
-            ? formData.articulosIds
-            : undefined, // Mantener para retrocompatibilidad
-        urlImagen: formData.urlImagen?.trim() || undefined,
       };
+
+      // Only add optional fields if they have valid values
+      if (formData.descripcion?.trim()) {
+        submitData.descripcion = formData.descripcion.trim();
+      }
+
+      if (formData.precioPromocional && formData.precioPromocional > 0) {
+        submitData.precioPromocional = formData.precioPromocional;
+      }
+
+      if (formData.urlImagen?.trim()) {
+        submitData.urlImagen = formData.urlImagen.trim();
+      }
+
+      // Handle sucursalId specially - only include if valid UUID
+      console.log('🔍 Evaluating sucursalId:', {
+        original: formData.sucursalId,
+        type: typeof formData.sucursalId,
+        trimmed: formData.sucursalId?.trim(),
+        isEmpty: !formData.sucursalId || formData.sucursalId.trim() === '',
+        isNull: formData.sucursalId === 'null',
+        isEmptyUuid: formData.sucursalId === '00000000-0000-0000-0000-000000000000',
+      });
+
+      if (
+        formData.sucursalId &&
+        typeof formData.sucursalId === 'string' &&
+        formData.sucursalId.trim() !== '' &&
+        formData.sucursalId !== 'null' &&
+        formData.sucursalId !== '00000000-0000-0000-0000-000000000000' &&
+        formData.sucursalId.length === 36 && // Basic UUID length check
+        formData.sucursalId.includes('-') // Basic UUID format check
+      ) {
+        const cleanId = formData.sucursalId.trim();
+        console.log('✅ Including sucursalId:', cleanId);
+        submitData.sucursalId = cleanId;
+      } else {
+        console.log('❌ Excluding sucursalId completely - invalid or empty');
+        // Don't include sucursalId field at all
+      }
+
+      // Handle backward compatibility
+      if (
+        detallesValidos.length === 0 &&
+        formData.articulosIds &&
+        formData.articulosIds.length > 0
+      ) {
+        submitData.articulosIds = formData.articulosIds;
+      }
 
       console.log('🚀 Frontend - Datos preparados para envío:', {
         ...submitData,
@@ -446,6 +516,9 @@ export const PromocionAddOrUpdate = () => {
         articulosIds: submitData.articulosIds,
         totalDetalles: submitData.detalles?.length,
         detallesCompletos: submitData.detalles,
+        sucursalId: submitData.sucursalId,
+        sucursalIdType: typeof submitData.sucursalId,
+        sucursalIdOriginal: formData.sucursalId,
         fechasOriginales: {
           fechaDesde: formData.fechaDesde,
           fechaHasta: formData.fechaHasta,
@@ -721,16 +794,29 @@ export const PromocionAddOrUpdate = () => {
                   onChange={handleInputChange}
                   className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                 >
-                  <option value="">Sin sucursal específica</option>
+                  <option value="">🌍 Promoción general (todas las sucursales)</option>
                   {sucursales.map((sucursal) => (
                     <option key={sucursal.id} value={sucursal.id}>
-                      {sucursal.nombre}
+                      🏢 {sucursal.nombre}
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-xs text-text-dark-secondary">
-                  Deja en blanco para crear una promoción general sin restricción de sucursal
-                </p>
+                <div className="mt-2 flex items-start gap-2">
+                  <div className="rounded-lg border border-blue-500/20 bg-blue-500/10 p-3">
+                    <p className="text-xs text-blue-400">
+                      💡 <strong>Consejo:</strong> Las promociones generales aplican a todas las
+                      sucursales. Si seleccionas una sucursal específica, la promoción solo será
+                      válida en esa ubicación.
+                    </p>
+                  </div>
+                </div>
+                {sucursales.length === 0 && (
+                  <div className="mt-2 rounded-lg border border-yellow-500/20 bg-yellow-500/10 p-3">
+                    <p className="text-xs text-yellow-400">
+                      ⚠️ No hay sucursales disponibles. La promoción se creará como general.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 

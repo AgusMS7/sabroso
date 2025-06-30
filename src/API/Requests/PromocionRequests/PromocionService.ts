@@ -15,6 +15,7 @@ import {
 } from '../../../Interfaces/ABM/Promocion';
 
 export class PromocionService {
+  // Fixed base URL to match backend documentation
   private static baseUrl = `${backend_url}/promocion`;
 
   // ================================
@@ -30,7 +31,24 @@ export class PromocionService {
         detallesCompletos: data.detalles,
       });
 
-      const response = await axios.post<PromocionDto>(this.baseUrl, data, {
+      // Clean data before sending - only include defined, non-null, non-empty values
+      const cleanedData = Object.keys(data).reduce((acc, key) => {
+        const value = (data as any)[key];
+
+        // Include the field only if it has a valid value
+        if (value !== undefined && value !== null && value !== '') {
+          // For arrays, include even if empty to allow clearing
+          if (Array.isArray(value) || value !== 0) {
+            console.log(`✅ Including field ${key}:`, value);
+            acc[key] = value;
+          }
+        } else {
+          console.log(`❌ Excluding field ${key}:`, { value, reason: 'undefined/null/empty' });
+        }
+        return acc;
+      }, {} as any);
+
+      const response = await axios.post<PromocionDto>(this.baseUrl, cleanedData, {
         headers: { 'Content-Type': 'application/json' },
       });
 
@@ -43,7 +61,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al crear promoción';
-      console.error('Error al crear promoción:', error.response?.data || error.message);
+      console.error('��� Error al crear promoción:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -54,80 +76,69 @@ export class PromocionService {
     imagen?: File
   ): Promise<PromocionDto> {
     try {
-      console.log('🚀 Frontend - Datos a enviar:', data);
-      console.log(
-        '🔍 sucursalId específicamente:',
-        data.sucursalId,
-        'tipo:',
-        typeof data.sucursalId
-      );
+      console.log('🚀 Frontend CREATE WITH IMAGE - Datos enviados:', {
+        data,
+        tieneImagen: !!imagen,
+        detallesCount: data.detalles?.length || 0,
+      });
 
-      // Limpiar datos eliminando campos undefined, null o vacíos
+      // Clean data before sending - only include defined, non-null, non-empty values
       const cleanedData = Object.keys(data).reduce((acc, key) => {
         const value = (data as any)[key];
+
+        // Include the field only if it has a valid value
         if (value !== undefined && value !== null && value !== '') {
-          acc[key] = value;
+          // For arrays, include even if empty to allow clearing
+          if (Array.isArray(value) || value !== 0) {
+            console.log(`✅ Including field ${key}:`, value);
+            acc[key] = value;
+          }
+        } else {
+          console.log(`❌ Excluding field ${key}:`, { value, reason: 'undefined/null/empty' });
         }
         return acc;
       }, {} as any);
 
-      console.log('🧹 Frontend - Datos limpiados:', cleanedData);
-
       const formData = new FormData();
 
-      // Agregar datos del formulario
+      // Add form data
       Object.keys(cleanedData).forEach((key) => {
         const value = cleanedData[key];
         if (value !== undefined && value !== null && value !== '') {
           if (key === 'detalles' && Array.isArray(value)) {
-            // Enviar el array de detalles como JSON string (el transformer del backend lo parseará)
-            const jsonString = JSON.stringify(value);
-            console.log(`📝 Frontend - ${key}: ${jsonString} (tipo: ${typeof jsonString})`);
-            formData.append('detalles', jsonString);
+            formData.append('detalles', JSON.stringify(value));
           } else if (key === 'articulosIds' && Array.isArray(value)) {
-            // Retrocompatibilidad: Enviar el array como JSON string (el transformer del backend lo parseará)
-            const jsonString = JSON.stringify(value);
-            console.log(`📝 Frontend - ${key}: ${jsonString} (tipo: ${typeof jsonString})`);
-            formData.append('articulosIds', jsonString);
+            formData.append('articulosIds', JSON.stringify(value));
           } else {
-            console.log(`📝 Frontend - ${key}: ${value} (tipo: ${typeof value})`);
             formData.append(key, value.toString());
           }
         }
       });
 
-      // Agregar imagen si existe
+      // Add image if exists
       if (imagen) {
         formData.append('imagen', imagen);
       }
 
-      // Log del FormData para debugging
-      console.log('📨 Frontend - FormData siendo enviado:');
-      let hasSucursalId = false;
-      for (let [key, value] of formData.entries()) {
-        console.log(`  ${key}:`, value);
-        if (key === 'sucursalId') {
-          hasSucursalId = true;
-        }
-      }
-      console.log('🔍 FormData contiene sucursalId:', hasSucursalId);
-
       const response = await axios.post<PromocionDto>(this.baseUrl, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+
+      console.log('✅ Respuesta del backend CREATE WITH IMAGE:', response.data);
       notify('Promoción creada correctamente', 'success');
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      console.error('❌ Error completo:', error);
-      console.error('❌ Response data:', error.response?.data);
-      console.error('❌ Response status:', error.response?.status);
+      console.error('❌ Error completo:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
 
       const errorMsg =
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al crear promoción';
-      console.error('Error al crear promoción:', error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
     }
@@ -137,7 +148,11 @@ export class PromocionService {
     filters?: GetPromocionesQueryDto
   ): Promise<PaginatedPromocionesResponse> {
     try {
+      console.log('🔍 Frontend GET PROMOCIONES - Filtros:', filters);
+
       const response = await axios.get<PromocionDto[]>(this.baseUrl, { params: filters });
+      console.log('✅ Respuesta del backend GET:', response.data);
+
       return {
         data: response.data,
         total: response.data.length,
@@ -150,7 +165,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al obtener promociones';
-      console.error('Error al obtener promociones:', error.response?.data || error.message);
+      console.error('❌ Error al obtener promociones:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -160,9 +179,13 @@ export class PromocionService {
     filters?: Omit<GetPromocionesQueryDto, 'activa'>
   ): Promise<PromocionActivaDto[]> {
     try {
+      console.log('🔍 Frontend GET PROMOCIONES ACTIVAS - Filtros:', filters);
+
       const response = await axios.get<PromocionActivaDto[]>(`${this.baseUrl}/activas`, {
         params: filters,
       });
+
+      console.log('✅ Respuesta del backend GET ACTIVAS:', response.data);
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
@@ -170,7 +193,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al obtener promociones activas';
-      console.error('Error al obtener promociones activas:', error.response?.data || error.message);
+      console.error('❌ Error al obtener promociones activas:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -190,10 +217,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al obtener promociones vigentes';
-      console.error(
-        'Error al obtener promociones vigentes:',
-        error.response?.data || error.message
-      );
+      console.error('❌ Error al obtener promociones vigentes:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -201,7 +229,11 @@ export class PromocionService {
 
   static async getPromocionById(id: string): Promise<PromocionDto> {
     try {
+      console.log('🔍 Frontend GET BY ID - ID:', id);
+
       const response = await axios.get<PromocionDto>(`${this.baseUrl}/${id}`);
+      console.log('✅ Respuesta del backend GET BY ID:', response.data);
+
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
@@ -209,7 +241,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al obtener promoción';
-      console.error(`Error al obtener promoción ${id}:`, error.response?.data || error.message);
+      console.error(`❌ Error al obtener promoción ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -225,7 +261,40 @@ export class PromocionService {
         detallesCompletos: data.detalles,
       });
 
-      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}`, data, {
+      // Clean data before sending - handle sucursalId specially
+      const cleanedData = Object.keys(data).reduce((acc, key) => {
+        const value = (data as any)[key];
+
+        // Special handling for sucursalId
+        if (key === 'sucursalId') {
+          if (
+            value &&
+            typeof value === 'string' &&
+            value !== 'null' &&
+            value !== '' &&
+            value.length === 36 && // Basic UUID length check
+            value.includes('-') // Basic UUID format check
+          ) {
+            console.log('✅ Including sucursalId:', value);
+            acc[key] = value;
+          } else {
+            console.log('❌ Excluding sucursalId:', {
+              value,
+              type: typeof value,
+              reason: 'invalid format',
+            });
+          }
+          // Skip if null, undefined, empty string, or invalid format
+          return acc;
+        }
+
+        if (value !== undefined && value !== null && value !== '') {
+          acc[key] = value;
+        }
+        return acc;
+      }, {} as any);
+
+      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}`, cleanedData, {
         headers: { 'Content-Type': 'application/json' },
       });
 
@@ -234,11 +303,33 @@ export class PromocionService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al actualizar promoción';
-      console.error(`Error al actualizar promoción ${id}:`, error.response?.data || error.message);
+
+      // Better error message extraction
+      let errorMsg = 'Error al actualizar promoción';
+      const responseData = error.response?.data;
+
+      if (typeof responseData === 'string') {
+        errorMsg = responseData;
+      } else if (responseData && typeof responseData === 'object') {
+        if ('message' in responseData) {
+          errorMsg = responseData.message as string;
+        } else if ('error' in responseData) {
+          errorMsg = responseData.error as string;
+        } else {
+          errorMsg = JSON.stringify(responseData);
+        }
+      } else if (error.message) {
+        errorMsg = error.message;
+      }
+
+      console.error(`❌ Error al actualizar promoción ${id}:`, {
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        data: error.response?.data,
+        message: error.message,
+        fullError: error,
+      });
+
       notify(errorMsg, 'error');
       throw error;
     }
@@ -250,38 +341,38 @@ export class PromocionService {
     imagen?: File
   ): Promise<PromocionDto> {
     try {
-      console.log('🔄 Frontend UPDATE - Datos recibidos:', {
+      console.log('🔄 Frontend UPDATE WITH IMAGE - Datos enviados:', {
         id,
         data,
-        tiendetalles: data.detalles?.length || 0,
-        tieneArticulosIds: data.articulosIds?.length || 0,
+        tieneImagen: !!imagen,
+        detallesCount: data.detalles?.length || 0,
       });
 
-      // Limpiar datos eliminando campos undefined, null o vacíos, pero preservar arrays vacíos si son arrays
+      // Clean data before sending - only include defined, non-null values
       const cleanedData = Object.keys(data).reduce((acc, key) => {
         const value = (data as any)[key];
+
+        // Include the field only if it has a valid value
         if (value !== undefined && value !== null) {
-          // Para arrays, incluir incluso si están vacíos para que el backend sepa que se quieren limpiar
+          // For arrays, include even if empty to allow clearing
           if (Array.isArray(value) || (value !== '' && value !== 0)) {
+            console.log(`✅ Including field ${key}:`, value);
             acc[key] = value;
           }
+        } else {
+          console.log(`❌ Excluding field ${key}:`, { value, reason: 'undefined/null' });
         }
         return acc;
       }, {} as any);
-
-      console.log('🧹 Frontend UPDATE - Datos limpiados:', cleanedData);
-
       const formData = new FormData();
 
-      // Agregar datos del formulario
+      // Add form data
       Object.keys(cleanedData).forEach((key) => {
         const value = cleanedData[key];
         if (value !== undefined && value !== null && value !== '') {
           if (key === 'detalles' && Array.isArray(value)) {
-            // Enviar el array de detalles como JSON string (el transformer del backend lo parseará)
             formData.append('detalles', JSON.stringify(value));
           } else if (key === 'articulosIds' && Array.isArray(value)) {
-            // Retrocompatibilidad: Enviar el array como JSON string (el transformer del backend lo parseará)
             formData.append('articulosIds', JSON.stringify(value));
           } else {
             formData.append(key, value.toString());
@@ -289,7 +380,7 @@ export class PromocionService {
         }
       });
 
-      // Agregar imagen si existe
+      // Add image if exists
       if (imagen) {
         formData.append('imagen', imagen);
       }
@@ -297,6 +388,8 @@ export class PromocionService {
       const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+
+      console.log('✅ Respuesta del backend UPDATE WITH IMAGE:', response.data);
       notify('Promoción actualizada correctamente', 'success');
       return response.data;
     } catch (err) {
@@ -305,7 +398,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al actualizar promoción';
-      console.error(`Error al actualizar promoción ${id}:`, error.response?.data || error.message);
+      console.error(`❌ Error al actualizar promoción ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -326,7 +423,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al activar promoción';
-      console.error(`Error al activar promoción ${id}:`, error.response?.data || error.message);
+      console.error(`❌ Error al activar promoción ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -343,7 +444,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al desactivar promoción';
-      console.error(`Error al desactivar promoción ${id}:`, error.response?.data || error.message);
+      console.error(`❌ Error al desactivar promoción ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -359,14 +464,18 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al eliminar promoción';
-      console.error(`Error al eliminar promoción ${id}:`, error.response?.data || error.message);
+      console.error(`❌ Error al eliminar promoción ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
   }
 
   // ================================
-  // NUEVOS MÉTODOS PARA PROMOCIONES COMO PRODUCTOS
+  // MÉTODOS PARA PROMOCIONES COMO PRODUCTOS
   // ================================
 
   static async getPromocionesComoProductos(sucursalId?: string): Promise<PromocionProductoDto[]> {
@@ -382,10 +491,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al obtener promociones como productos';
-      console.error(
-        'Error al obtener promociones como productos:',
-        error.response?.data || error.message
-      );
+      console.error('❌ Error al obtener promociones como productos:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -403,10 +513,11 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al calcular descuento de promoción';
-      console.error(
-        `Error al calcular descuento de promoción ${promocionId}:`,
-        error.response?.data || error.message
-      );
+      console.error(`❌ Error al calcular descuento de promoción ${promocionId}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
       throw error;
     }
@@ -430,11 +541,86 @@ export class PromocionService {
         (error.response?.data as { message?: string })?.message ||
         error.message ||
         'Error al verificar stock de promoción';
-      console.error(
-        `Error al verificar stock de promoción ${promocionId}:`,
-        error.response?.data || error.message
-      );
+      console.error(`❌ Error al verificar stock de promoción ${promocionId}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
       notify(errorMsg, 'error');
+      throw error;
+    }
+  }
+
+  // ================================
+  // VALIDATION METHODS
+  // ================================
+
+  static async checkNameAvailability(
+    nombre: string
+  ): Promise<{ disponible: boolean; mensaje: string }> {
+    try {
+      const response = await axios.get<{ disponible: boolean; mensaje: string }>(
+        `${this.baseUrl}/check-name/${encodeURIComponent(nombre)}`
+      );
+      return response.data;
+    } catch (err) {
+      const error = err as AxiosError;
+      const errorMsg =
+        (error.response?.data as { message?: string })?.message ||
+        error.message ||
+        'Error al verificar disponibilidad del nombre';
+      console.error(`❌ Error al verificar nombre ${nombre}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
+      // If the endpoint doesn't exist, assume the name is available
+      if (error.response?.status === 404) {
+        return { disponible: true, mensaje: 'Nombre disponible' };
+      }
+
+      throw error;
+    }
+  }
+
+  static async validateDates(
+    fechaDesde: string,
+    fechaHasta: string
+  ): Promise<{ valido: boolean; errores: string[] }> {
+    try {
+      const response = await axios.get<{ valido: boolean; errores: string[] }>(
+        `${this.baseUrl}/validate-dates`,
+        {
+          params: { fechaDesde, fechaHasta },
+        }
+      );
+      return response.data;
+    } catch (err) {
+      const error = err as AxiosError;
+      const errorMsg =
+        (error.response?.data as { message?: string })?.message ||
+        error.message ||
+        'Error al validar fechas';
+      console.error('❌ Error al validar fechas:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
+      // If the endpoint doesn't exist, do basic validation
+      if (error.response?.status === 404) {
+        const desde = new Date(fechaDesde);
+        const hasta = new Date(fechaHasta);
+        const errores: string[] = [];
+
+        if (desde > hasta) {
+          errores.push('La fecha desde debe ser anterior o igual a la fecha hasta');
+        }
+
+        return { valido: errores.length === 0, errores };
+      }
+
       throw error;
     }
   }

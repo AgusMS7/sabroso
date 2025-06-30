@@ -1,26 +1,25 @@
-import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
-import { ABMSucursales } from '../../components/ABM/Tables/ABMSucursales';
-import { SucursalAddOrUpdate } from '../../components/ABM/AddOrUpdate/SucursalAddOrUpdate';
-import { employeeRoles } from '../../Utils/Constants/UserRoles';
+import React from 'react';
+import ABMSucursales from '../../components/ABM/Tables/ABMSucursales';
+import SucursalAddOrUpdate from '../../components/ABM/AddOrUpdate/SucursalAddOrUpdate';
+import SucursalDetail from '../../components/ABM/Details/SucursalDetail';
 
 export const SucursalABMRoutes = [
   {
     path: '/employee/ABM/Sucursales',
-    element: (
-      <AuthenticationGuard component={ABMSucursales} roles={[employeeRoles.ADMINISTRADOR]} />
-    ),
+    element: <ABMSucursales />,
   },
   {
     path: '/employee/ABM/Sucursales/newRegister',
-    element: (
-      <AuthenticationGuard component={SucursalAddOrUpdate} roles={[employeeRoles.ADMINISTRADOR]} />
-    ),
+    element: <SucursalAddOrUpdate />,
   },
   {
     path: '/employee/ABM/Sucursales/edit/:id',
-    element: (
-      <AuthenticationGuard component={SucursalAddOrUpdate} roles={[employeeRoles.ADMINISTRADOR]} />
-    ),
+    element: <SucursalAddOrUpdate />,
   },
-  // No se prevé una vista de detalle separada por ahora, se usa el formulario de edición.
-]; 
+  {
+    path: '/employee/ABM/Sucursales/detail/:id',
+    element: <SucursalDetail />,
+  },
+];
+
+export default SucursalABMRoutes;

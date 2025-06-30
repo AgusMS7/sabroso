@@ -1,58 +1,87 @@
-export interface DireccionDto {
+// ================================
+// DOMICILIO INTERFACES
+// ================================
+
+export interface DomicilioDto {
+  id?: string;
   calle: string;
-  numero: string;
-  localidad: string;
+  numero: number;
   codigoPostal: string;
-  // provincia?: string; // Opcional, dependiendo del nivel de detalle
-  // pais?: string; // Opcional, por defecto Argentina
+  localidad: string;
+  numeroVivienda?: number;
+  pisoVivienda?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
 
-export interface HorarioAtencionDto {
-  id?: string; // Opcional si se manejan como valor y no entidad separada en el front
-  diaSemana: 'LUNES' | 'MARTES' | 'MIERCOLES' | 'JUEVES' | 'VIERNES' | 'SABADO' | 'DOMINGO';
-  horaApertura: string; // Formato HH:mm
-  horaCierre: string; // Formato HH:mm
+export interface CreateDomicilioDto {
+  calle: string;
+  numero: number;
+  codigoPostal: string;
+  localidad: string;
+  numeroVivienda?: number;
+  pisoVivienda?: number;
 }
+
+// ================================
+// EMPRESA INTERFACES
+// ================================
+
+export interface EmpresaDto {
+  id: string;
+  nombre: string;
+  logoUrl?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// ================================
+// SUCURSAL INTERFACES
+// ================================
 
 export interface SucursalDto {
   id: string;
   nombre: string;
-  direccion: DireccionDto;
-  telefono?: string;
-  emailContacto?: string;
-  horariosAtencion: HorarioAtencionDto[];
-  esCasaMatriz: boolean;
-  activa: boolean; // Para soft delete o desactivación
-  // Podríamos añadir latitud/longitud si se usa mapa
-  // latitud?: number;
-  // longitud?: number;
-  createdAt: string; // ISO Date string
-  updatedAt: string; // ISO Date string
-  deletedAt?: string | null; // ISO Date string para soft delete
+  horarioApertura: string; // Time format HH:mm:ss
+  horarioCierre: string; // Time format HH:mm:ss
+  activa: boolean;
+  empresa?: EmpresaDto;
+  empresaId?: string;
+  domicilio?: DomicilioDto;
+  domicilioId?: string;
+  promociones?: any[]; // Array of promotions (can be detailed later)
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
 }
 
 export interface CreateSucursalDto {
   nombre: string;
-  direccion: DireccionDto;
-  telefono?: string;
-  emailContacto?: string;
-  horariosAtencion: HorarioAtencionDto[];
-  esCasaMatriz?: boolean; // Por defecto podría ser false
-  activa?: boolean; // Por defecto podría ser true
+  horarioApertura: string; // Time format HH:mm:ss
+  horarioCierre: string; // Time format HH:mm:ss
+  activa?: boolean; // Default true
+  empresaId: string; // Required - reference to empresa
+  domicilioId: string; // Required - reference to existing domicilio
 }
 
 export interface UpdateSucursalDto extends Partial<CreateSucursalDto> {
-  // Todos los campos de CreateSucursalDto son opcionales para la actualización
+  id?: string; // Optional for update operations
 }
 
+// ================================
+// QUERY AND PAGINATION INTERFACES
+// ================================
+
 export interface GetSucursalesQueryDto {
+  id?: string;
   nombre?: string;
   localidad?: string;
   activa?: boolean;
-  esCasaMatriz?: boolean;
+  empresaId?: string;
   page?: number;
   limit?: number;
-  sortBy?: string; // ej: 'nombre',
+  sortBy?: 'nombre' | 'horarioApertura' | 'horarioCierre' | 'createdAt';
   order?: 'ASC' | 'DESC';
 }
 
@@ -60,6 +89,89 @@ export interface PaginatedSucursalesResponse {
   data: SucursalDto[];
   total: number;
   page: number;
-  limit: number;
   totalPages: number;
-} 
+  hasNextPage?: boolean;
+  hasPrevPage?: boolean;
+}
+
+// ================================
+// SPECIALIZED INTERFACES
+// ================================
+
+export interface SucursalActivaDto extends SucursalDto {
+  activa: true;
+}
+
+export interface SucursalConPromocionesDto extends SucursalDto {
+  promociones: Array<{
+    id: string;
+    denominacion: string;
+    activa: boolean;
+    vigente: boolean;
+  }>;
+}
+
+// ================================
+// VALIDATION INTERFACES
+// ================================
+
+export interface ValidacionHorarioDto {
+  valido: boolean;
+  errores: string[];
+  advertencias?: string[];
+}
+
+export interface ValidacionDomicilioDto {
+  valido: boolean;
+  errores: string[];
+  sugerencias?: string[];
+}
+
+// ================================
+// BULK OPERATIONS INTERFACES
+// ================================
+
+export interface BulkOperationSucursalDto {
+  ids: string[];
+  operacion: 'activar' | 'desactivar' | 'eliminar';
+  fecha?: string; // For scheduled operations
+}
+
+export interface BulkOperationResultDto {
+  exitoso: string[];
+  fallidos: Array<{
+    id: string;
+    motivo: string;
+  }>;
+  resumen: {
+    total: number;
+    exitosos: number;
+    fallidos: number;
+  };
+}
+
+// ================================
+// EXPORT ALL TYPES
+// ================================
+
+export type {
+  // Main interfaces
+  SucursalDto as Sucursal,
+  CreateSucursalDto as CreateSucursal,
+  UpdateSucursalDto as UpdateSucursal,
+  DomicilioDto as Domicilio,
+  CreateDomicilioDto as CreateDomicilio,
+  EmpresaDto as Empresa,
+  // Query interfaces
+  GetSucursalesQueryDto as GetSucursalesQuery,
+  PaginatedSucursalesResponse as PaginatedSucursales,
+  // Specialized interfaces
+  SucursalActivaDto as SucursalActiva,
+  SucursalConPromocionesDto as SucursalConPromociones,
+  // Validation interfaces
+  ValidacionHorarioDto as ValidacionHorario,
+  ValidacionDomicilioDto as ValidacionDomicilio,
+  // Bulk operation interfaces
+  BulkOperationSucursalDto as BulkOperationSucursal,
+  BulkOperationResultDto as BulkOperationResult,
+};

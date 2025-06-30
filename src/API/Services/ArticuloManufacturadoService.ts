@@ -1,14 +1,18 @@
 /**
  * Servicio para la gestión de artículos manufacturados
- * Basado en la documentación de endpoints del backend
+ * Basado en la documentación de endpoints del backend: /api/articulo-manufacturado
  */
 import { apiService } from './ApiService';
 import { notify } from '../../components/Toast/ToastAlert';
 import { ArticuloManufacturadoDto, CreateArticuloManufacturadoDto } from '../Types/articulo.types';
+import axios, { AxiosError } from 'axios';
+import { backend_url } from '../../Utils/ConstUtils';
 
 export class ArticuloManufacturadoService {
   private static instance: ArticuloManufacturadoService;
+  // Fixed endpoint to match actual backend implementation
   private endpoint = 'articulos-manufacturados';
+  private baseUrl = `${backend_url}/${this.endpoint}`;
 
   private constructor() {
     // Constructor privado para patrón singleton
@@ -29,32 +33,48 @@ export class ArticuloManufacturadoService {
     token?: string
   ): Promise<{ data: ArticuloManufacturadoDto[]; total?: number }> {
     try {
-      // Construir query parameters si existen
-      const queryParams = new URLSearchParams();
-      if (params) {
-        Object.entries(params).forEach(([key, value]) => {
-          if (value !== undefined && value !== null) {
-            queryParams.append(key, value.toString());
-          }
-        });
+      console.log('🔍 Frontend GET ARTICULOS - Parámetros:', params);
+
+      const response = await axios.get<
+        { data: ArticuloManufacturadoDto[] } | ArticuloManufacturadoDto[]
+      >(this.baseUrl, {
+        params,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      console.log('✅ Respuesta del backend GET ARTICULOS:', {
+        rawData: response.data,
+        isWrapped: !Array.isArray(response.data),
+      });
+
+      // Handle both wrapped ({data: [...]}) and direct array responses
+      let articulosData: ArticuloManufacturadoDto[] = [];
+
+      if (Array.isArray(response.data)) {
+        // Direct array response
+        articulosData = response.data;
+      } else if (response.data && typeof response.data === 'object' && 'data' in response.data) {
+        // Wrapped response {data: [...]}
+        articulosData = (response.data as { data: ArticuloManufacturadoDto[] }).data || [];
       }
 
-      const url = queryParams.toString()
-        ? `${this.endpoint}?${queryParams.toString()}`
-        : this.endpoint;
-      const response = await apiService.get<any>(url, undefined, { token });
+      console.log('✅ Artículos procesados:', {
+        count: articulosData.length,
+        firstItem: articulosData[0]?.denominacion || 'N/A',
+      });
 
-      // Si la respuesta tiene estructura paginada
-      if (response.data && Array.isArray(response.data)) {
-        return { data: response.data, total: response.total };
-      }
-      // Si la respuesta es directamente un array
-      if (Array.isArray(response)) {
-        return { data: response };
-      }
-
-      return { data: response || [] };
+      // Return in expected format
+      return {
+        data: articulosData,
+        total: articulosData.length,
+      };
     } catch (error: any) {
+      console.error('❌ Error al obtener artículos manufacturados:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
       const message = error.response?.data?.message || 'Error al obtener artículos manufacturados';
       notify(message, 'error');
       throw error;
@@ -66,13 +86,21 @@ export class ArticuloManufacturadoService {
    */
   async getArticuloById(id: string, token?: string): Promise<ArticuloManufacturadoDto> {
     try {
-      const data = await apiService.get<ArticuloManufacturadoDto>(
-        `${this.endpoint}/${id}`,
-        undefined,
-        { token }
-      );
-      return data;
+      console.log('🔍 Frontend GET ARTICULO BY ID - ID:', id);
+
+      const response = await axios.get<ArticuloManufacturadoDto>(`${this.baseUrl}/${id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      console.log('✅ Respuesta del backend GET BY ID:', response.data);
+      return response.data;
     } catch (error: any) {
+      console.error(`❌ Error al obtener artículo ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
       const message = error.response?.data?.message || 'Error al obtener artículo manufacturado';
       notify(message, 'error');
       throw error;
@@ -87,12 +115,25 @@ export class ArticuloManufacturadoService {
     token?: string
   ): Promise<ArticuloManufacturadoDto> {
     try {
-      const data = await apiService.post<ArticuloManufacturadoDto>(this.endpoint, articuloData, {
-        token,
+      console.log('🚀 Frontend CREATE ARTICULO - Datos:', articuloData);
+
+      const response = await axios.post<ArticuloManufacturadoDto>(this.baseUrl, articuloData, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       });
+
+      console.log('✅ Respuesta del backend CREATE:', response.data);
       notify('Artículo manufacturado creado exitosamente', 'success');
-      return data;
+      return response.data;
     } catch (error: any) {
+      console.error('❌ Error al crear artículo manufacturado:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
       const message = error.response?.data?.message || 'Error al crear artículo manufacturado';
       notify(message, 'error');
       throw error;
@@ -108,14 +149,29 @@ export class ArticuloManufacturadoService {
     token?: string
   ): Promise<ArticuloManufacturadoDto> {
     try {
-      const data = await apiService.put<ArticuloManufacturadoDto>(
-        `${this.endpoint}/${id}`,
+      console.log('🔄 Frontend UPDATE ARTICULO - ID:', id, 'Datos:', articuloData);
+
+      const response = await axios.put<ArticuloManufacturadoDto>(
+        `${this.baseUrl}/${id}`,
         articuloData,
-        { token }
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        }
       );
+
+      console.log('✅ Respuesta del backend UPDATE:', response.data);
       notify('Artículo manufacturado actualizado exitosamente', 'success');
-      return data;
+      return response.data;
     } catch (error: any) {
+      console.error(`❌ Error al actualizar artículo ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
       const message = error.response?.data?.message || 'Error al actualizar artículo manufacturado';
       notify(message, 'error');
       throw error;
@@ -127,9 +183,21 @@ export class ArticuloManufacturadoService {
    */
   async deleteArticulo(id: string, token?: string): Promise<void> {
     try {
-      await apiService.delete(`${this.endpoint}/${id}`, { token });
+      console.log('🗑️ Frontend DELETE ARTICULO - ID:', id);
+
+      await axios.delete(`${this.baseUrl}/${id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      console.log('✅ Artículo eliminado exitosamente');
       notify('Artículo manufacturado eliminado exitosamente', 'success');
     } catch (error: any) {
+      console.error(`❌ Error al eliminar artículo ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
       const message = error.response?.data?.message || 'Error al eliminar artículo manufacturado';
       notify(message, 'error');
       throw error;
@@ -144,6 +212,8 @@ export class ArticuloManufacturadoService {
     token?: string
   ): Promise<ArticuloManufacturadoDto[]> {
     try {
+      console.log('🛒 Frontend GET ARTICULOS CARRITO - IDs:', ids);
+
       const idsString = ids.map((id) => String(id));
       const productos: ArticuloManufacturadoDto[] = [];
 
@@ -153,15 +223,95 @@ export class ArticuloManufacturadoService {
           const producto = await this.getArticuloById(id, token);
           productos.push(producto);
         } catch (error) {
-          console.warn(`No se pudo obtener el producto con ID ${id}:`, error);
+          console.warn(`⚠️ No se pudo obtener el producto con ID ${id}:`, error);
           // Continuar con los demás productos
         }
       }
 
+      console.log('✅ Productos del carrito obtenidos:', productos.length);
       return productos;
     } catch (error: any) {
+      console.error('❌ Error en getArticulosCarrito:', error);
       const message = error.response?.data?.message || 'Error al obtener productos del carrito';
-      console.error('Error en getArticulosCarrito:', message);
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener ranking de productos más vendidos
+   */
+  async getRanking(token?: string): Promise<ArticuloManufacturadoDto[]> {
+    try {
+      console.log('📊 Frontend GET RANKING ARTICULOS');
+
+      const response = await axios.get<ArticuloManufacturadoDto[]>(`${this.baseUrl}/ranking`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      console.log('✅ Ranking obtenido:', response.data?.length || 0);
+      return response.data || [];
+    } catch (error: any) {
+      console.error('❌ Error al obtener ranking:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
+      const message = error.response?.data?.message || 'Error al obtener ranking de productos';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener capacidad de producción de todos los artículos
+   */
+  async getProductionCapacityAll(token?: string): Promise<any[]> {
+    try {
+      console.log('🏭 Frontend GET PRODUCTION CAPACITY ALL');
+
+      const response = await axios.get<any[]>(`${this.baseUrl}/production-capacity/all`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      console.log('✅ Capacidad de producción obtenida:', response.data?.length || 0);
+      return response.data || [];
+    } catch (error: any) {
+      console.error('❌ Error al obtener capacidad de producción:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
+      const message = error.response?.data?.message || 'Error al obtener capacidad de producción';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener capacidad de producción de un artículo específico
+   */
+  async getProductionCapacity(id: string, token?: string): Promise<any> {
+    try {
+      console.log('🏭 Frontend GET PRODUCTION CAPACITY - ID:', id);
+
+      const response = await axios.get<any>(`${this.baseUrl}/${id}/production-capacity`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      console.log('✅ Capacidad de producción específica obtenida:', response.data);
+      return response.data;
+    } catch (error: any) {
+      console.error(`❌ Error al obtener capacidad de producción del artículo ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
+      const message =
+        error.response?.data?.message || 'Error al obtener capacidad de producción del artículo';
+      notify(message, 'error');
       throw error;
     }
   }

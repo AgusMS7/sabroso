@@ -44,6 +44,13 @@ export const ABMRoutes: Route[] = [
     type: 'ABM',
   },
   {
+    name: 'Gestión de Sucursales | Sucursales',
+    imagen: '/building.png',
+    route: 'Sucursales',
+    dropdown: 'Gestión de Sucursales',
+    type: 'ABM',
+  },
+  {
     name: 'Gestión de Promociones | Promociones',
     imagen: '/burga.jpg',
     route: 'Promociones',
@@ -58,7 +65,7 @@ export const PlanillaRoutes: Route[] = [
     imagen: '/pedido.jpg',
     // Ajustar la ruta para que coincida con la configuración de PedidoABMRoutes (employee/ABM/Pedidos)
     // Si routeMap ya lo maneja, esto es solo para consistencia o si se usa directo.
-    route: 'ABM/Pedidos', 
+    route: 'ABM/Pedidos',
     dropdown: 'Pedidos',
     type: 'Planilla',
   },
@@ -66,7 +73,7 @@ export const PlanillaRoutes: Route[] = [
     name: 'Facturas',
     imagen: '/facturas.jpg',
     // Ajustar la ruta para que coincida con la configuración de FacturaABMRoutes (employee/ABM/Facturas)
-    route: 'ABM/Facturas', 
+    route: 'ABM/Facturas',
     dropdown: 'Facturas',
     type: 'Planilla',
   },

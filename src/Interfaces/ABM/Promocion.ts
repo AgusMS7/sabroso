@@ -1,27 +1,39 @@
-import { SucursalDto } from './Sucursal'; // Para asociar promociones a sucursales
-import { ArticuloManufacturadoDto } from './ArticuloManufacturado'; // Si PromocionDetalleDto lo usa directamente
-import { InsumoDto } from './Insumo'; // Si PromocionDetalleDto lo usa directamente
+import { SucursalDto } from './Sucursal';
+import { ArticuloManufacturadoDto } from './ArticuloManufacturado';
+import { InsumoDto } from './Insumo';
 
-// Enum para el tipo de descuento si se quisiera expandir en el futuro.
-// Por ahora, la guía solo menciona "precio promocional", lo que podría ser un descuento total o un precio fijo para el conjunto.
-// export enum TipoDescuentoPromocion {
-//   PORCENTAJE = 'PORCENTAJE',
-//   PRECIO_FIJO_TOTAL = 'PRECIO_FIJO_TOTAL',
-//   // Otros tipos como "2x1", "segunda unidad al X%", etc.
-// }
+// ================================
+// TYPES AND ENUMS
+// ================================
+
+export type TipoPromocion = 'DESCUENTO' | 'PRECIO_FIJO';
+
+// ================================
+// DETALLE PROMOCION INTERFACES
+// ================================
 
 export interface PromocionDetalleDto {
   id?: string;
-  // tipoArticulo: 'MANUFACTURADO' | 'INSUMO'; // Para diferenciar si el ID es de un producto o insumo
-  // articuloId: string; // ID del ArticuloManufacturado o Insumo
-  // Por simplicidad inicial y si el backend lo maneja así, podríamos tener campos separados o un DTO genérico de artículo
-  articuloManufacturado?: ArticuloManufacturadoDto | null; // O solo el ID: string;
+  articuloManufacturado?: ArticuloManufacturadoDto | null;
   articuloManufacturadoId?: string | null;
-  insumo?: InsumoDto | null; // O solo el ID: string;
+  articulo?: ArticuloManufacturadoDto | null; // For compatibility with backend response
+  articuloId?: string | null; // For compatibility with backend response
+  insumo?: InsumoDto | null;
   insumoId?: string | null;
   cantidad: number;
-  // precioPromocionalUnitario?: number; // Si cada item en la promo tiene un precio especial
+  createdAt?: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
+
+export interface CreatePromocionDetalleDto {
+  articuloManufacturadoId: string;
+  cantidad: number;
+}
+
+// ================================
+// MAIN PROMOCION INTERFACES
+// ================================
 
 export interface PromocionDto {
   id: string;
@@ -32,20 +44,25 @@ export interface PromocionDto {
   horaHasta: string;
   descripcion?: string;
   precioPromocional?: number;
-  tipoPromocion: 'DESCUENTO' | 'PRECIO_FIJO';
+  tipoPromocion: TipoPromocion;
   activa: boolean;
   urlImagen?: string;
-  sucursal: {
+  // Sucursal information
+  sucursal?: {
     id: string;
     nombre: string;
-  };
-  detalles: PromocionDetalleDto[];
-  // Mantener para retrocompatibilidad
+  } | null;
+  idSucursal?: string | null; // For backend compatibility
+  // New format with quantities (preferred)
+  detalles?: PromocionDetalleDto[];
+  // Legacy format for backward compatibility
   articulos?: Array<{
     id: string;
     denominacion: string;
     precioVenta: number;
+    urlImagen?: string;
   }>;
+  // Timestamps
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -59,15 +76,22 @@ export interface CreatePromocionDto {
   horaHasta: string;
   descripcion?: string;
   precioPromocional?: number;
-  tipoPromocion: 'DESCUENTO' | 'PRECIO_FIJO';
-  sucursalId?: string;
-  detalles?: CreatePromocionDetalleDto[]; // Nuevo formato preferido con cantidades
-  // Mantener para retrocompatibilidad
+  tipoPromocion: TipoPromocion;
+  sucursalId?: string | null; // Optional - can be null for general promotions
+  // New format with quantities (preferred)
+  detalles?: CreatePromocionDetalleDto[];
+  // Legacy format for backward compatibility
   articulosIds?: string[];
   urlImagen?: string;
 }
 
-export interface UpdatePromocionDto extends Partial<CreatePromocionDto> {}
+export interface UpdatePromocionDto extends Partial<CreatePromocionDto> {
+  id?: string; // Optional for update operations
+}
+
+// ================================
+// QUERY AND PAGINATION INTERFACES
+// ================================
 
 export interface GetPromocionesQueryDto {
   id?: string;
@@ -79,6 +103,10 @@ export interface GetPromocionesQueryDto {
   sucursalId?: string;
   page?: number;
   limit?: number;
+  // Additional filters
+  tipoPromocion?: TipoPromocion;
+  ordenarPor?: 'fechaDesde' | 'fechaHasta' | 'denominacion' | 'createdAt';
+  orden?: 'ASC' | 'DESC';
 }
 
 export interface PaginatedPromocionesResponse {
@@ -86,42 +114,51 @@ export interface PaginatedPromocionesResponse {
   total: number;
   page: number;
   totalPages: number;
+  hasNextPage?: boolean;
+  hasPrevPage?: boolean;
 }
 
-// Interface para crear/editar detalles de promoción
-export interface CreatePromocionDetalleDto {
-  articuloManufacturadoId: string;
-  cantidad: number;
-}
+// ================================
+// SPECIALIZED PROMOCION INTERFACES
+// ================================
 
-// Interfaces para promociones vigentes y activas
 export interface PromocionVigenteDto extends PromocionDto {
   vigente: boolean;
+  enHorario?: boolean;
+  diasRestantes?: number;
 }
 
 export interface PromocionActivaDto extends PromocionDto {
   activa: true;
+  vigente?: boolean;
+  enHorario?: boolean;
 }
 
 // ================================
-// NUEVAS INTERFACES PARA PROMOCIONES COMO PRODUCTOS
+// PROMOCIONES COMO PRODUCTOS
 // ================================
 
 export interface DescuentoInfoDto {
   porcentaje: number;
   mensaje: string;
   ahorro: number;
+  precioOriginal: number;
+  precioPromocional: number;
 }
 
 export interface StockInfoDto {
   disponible: boolean;
   cantidad: number;
   articulosSinStock: string[];
+  stockMinimo?: number;
 }
 
 export interface DetallePromocionProductoDto {
   articulo: string;
+  articuloId: string;
   cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
 }
 
 export interface VigenciaPromocionDto {
@@ -129,6 +166,9 @@ export interface VigenciaPromocionDto {
   fechaHasta: string;
   horaDesde: string;
   horaHasta: string;
+  vigente: boolean;
+  enHorario: boolean;
+  diasRestantes: number;
 }
 
 export interface PromocionProductoDto {
@@ -143,7 +183,15 @@ export interface PromocionProductoDto {
   stock: StockInfoDto;
   detalles: DetallePromocionProductoDto[];
   vigencia: VigenciaPromocionDto;
+  sucursal?: {
+    id: string;
+    nombre: string;
+  };
 }
+
+// ================================
+// CALCULATION AND VALIDATION INTERFACES
+// ================================
 
 export interface CalculoDescuentoDto {
   porcentaje: number;
@@ -151,10 +199,129 @@ export interface CalculoDescuentoDto {
   precioOriginal: number;
   precioPromocional: number;
   ahorro: number;
+  tipoPromocion: TipoPromocion;
+  esValido: boolean;
+  errores?: string[];
 }
 
 export interface VerificacionStockDto {
   disponible: boolean;
   stockMinimo: number;
   articulosSinStock: string[];
+  mensaje: string;
+  advertencias?: string[];
+  detallesStock: Array<{
+    articuloId: string;
+    articulo: string;
+    stockDisponible: number;
+    cantidadRequerida: number;
+    suficiente: boolean;
+  }>;
 }
+
+// ================================
+// VALIDATION RESPONSE INTERFACES
+// ================================
+
+export interface ValidacionNombreDto {
+  disponible: boolean;
+  mensaje: string;
+  sugerencias?: string[];
+}
+
+export interface ValidacionFechasDto {
+  valido: boolean;
+  errores: string[];
+  advertencias?: string[];
+  diasDuracion?: number;
+}
+
+// ================================
+// ESTADISTICAS Y REPORTES
+// ================================
+
+export interface EstadisticasPromocionDto {
+  id: string;
+  denominacion: string;
+  totalUsos: number;
+  totalVentas: number;
+  ahorroGenerado: number;
+  popularidad: number;
+  efectividad: number;
+  periodo: {
+    fechaDesde: string;
+    fechaHasta: string;
+  };
+}
+
+export interface ReportePromocionesDto {
+  totalPromociones: number;
+  promocionesActivas: number;
+  promocionesVigentes: number;
+  promocionesVencidas: number;
+  ventasTotales: number;
+  ahorroTotal: number;
+  promocionMasPopular: EstadisticasPromocionDto;
+  promocionMasEfectiva: EstadisticasPromocionDto;
+  periodo: {
+    fechaDesde: string;
+    fechaHasta: string;
+  };
+}
+
+// ================================
+// BULK OPERATIONS INTERFACES
+// ================================
+
+export interface BulkOperationPromocionDto {
+  ids: string[];
+  operacion: 'activar' | 'desactivar' | 'eliminar';
+  fecha?: string; // For scheduled operations
+}
+
+export interface BulkOperationResultDto {
+  exitoso: string[];
+  fallidos: Array<{
+    id: string;
+    motivo: string;
+  }>;
+  resumen: {
+    total: number;
+    exitosos: number;
+    fallidos: number;
+  };
+}
+
+// ================================
+// EXPORT ALL TYPES
+// ================================
+
+export type {
+  // Main interfaces
+  PromocionDto as Promocion,
+  CreatePromocionDto as CreatePromocion,
+  UpdatePromocionDto as UpdatePromocion,
+  PromocionDetalleDto as PromocionDetalle,
+  CreatePromocionDetalleDto as CreatePromocionDetalle,
+  // Query interfaces
+  GetPromocionesQueryDto as GetPromocionesQuery,
+  PaginatedPromocionesResponse as PaginatedPromociones,
+  // Specialized interfaces
+  PromocionVigenteDto as PromocionVigente,
+  PromocionActivaDto as PromocionActiva,
+  PromocionProductoDto as PromocionProducto,
+  // Calculation interfaces
+  CalculoDescuentoDto as CalculoDescuento,
+  VerificacionStockDto as VerificacionStock,
+  DescuentoInfoDto as DescuentoInfo,
+  StockInfoDto as StockInfo,
+  // Validation interfaces
+  ValidacionNombreDto as ValidacionNombre,
+  ValidacionFechasDto as ValidacionFechas,
+  // Statistics interfaces
+  EstadisticasPromocionDto as EstadisticasPromocion,
+  ReportePromocionesDto as ReportePromociones,
+  // Bulk operation interfaces
+  BulkOperationPromocionDto as BulkOperationPromocion,
+  BulkOperationResultDto as BulkOperationResult,
+};
