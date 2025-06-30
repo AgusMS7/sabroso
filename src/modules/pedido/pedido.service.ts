@@ -1,0 +1,1715 @@
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Pedido } from 'src/domain/entities/pedido.entity';
+import { CreatePedidoDto, UpdatePedidoDto } from 'src/domain/dtos/pedido/pedido.dto';
+import { SerializerPedidoDto, DetallePedidoItemDto, ArticuloManufacturadoEnDetalleDto, ClienteEnPedidoDto } from 'src/domain/dtos/pedido/serializer-pedido.dto';
+import { BaseService } from 'src/common/bases/base.service';
+import { ErrorManager } from 'src/common/exception/error.manager';
+import { DetallePedido } from 'src/domain/entities/detalle-pedido.entity';
+import { Cliente } from 'src/domain/entities/cliente.entity';
+import { Domicilio } from 'src/domain/entities/domicilio.entity';
+import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
+import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
+import { EstadoPedido } from 'src/domain/enums/estado-pedido.enum';
+import { TipoEnvio } from 'src/domain/enums/tipo-envio.enum';
+import { FormaPago } from 'src/domain/enums/forma-pago.enum';
+import { ClienteService } from '../cliente/cliente.service';
+import { DomicilioService } from '../domicilio/domicilio.service';
+import { ArticuloManufacturadoService } from '../articulo-manufacturado/articulo-manufacturado.service';
+import { ArticuloInsumoService } from '../articulo-insumo/articulo-insumo.service';
+import { FacturaService, AltaPedidoFacturaDto } from '../factura/factura.service';
+import { DetallePedidoService } from '../detalle-pedido/detalle-pedido.service';
+import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
+import { PedidoCompletoDto } from 'src/domain/dtos/pedido/pedido-completo.dto';
+import { DetallePedidoSimpleDto } from 'src/domain/dtos/detalle-pedido/detalle-pedido.dto';
+import { IsNull, Between, MoreThanOrEqual, LessThanOrEqual, In } from 'typeorm';
+import { 
+  QueueStatsDto, 
+  QueuePedidoDto, 
+  QueueCompleteDto, 
+  KitchenCapacityDto, 
+  DeliveryForecastDto, 
+  HistoricalMetricsDto 
+} from 'src/domain/dtos/pedido/queue-stats.dto';
+
+// DTO para alta de detalle de pedido
+export class AltaPedidoDetallePedidoDto {
+  idArticuloManufacturado: string;
+  cantidad: number;
+}
+
+// DTO para alta de pedido
+export class AltaPedidoDto {
+  auth0Id: string;
+  tipoEnvio: TipoEnvio;
+  idDomicilioEntrega?: string;
+  tiempoEstimadoFinalizacion: number;
+  factura: AltaPedidoFacturaDto;
+  productos: AltaPedidoDetallePedidoDto[];
+}
+
+// DTO para filtros de pedidos
+export interface GetPedidosFilterDto {
+  clienteId?: string;
+  estado?: EstadoPedido;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  tipoEnvio?: TipoEnvio;
+  formaPago?: FormaPago;
+  page?: number;
+  limit?: number;
+  sortBy?: string;
+  order?: 'ASC' | 'DESC';
+}
+
+// Respuesta paginada
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: {
+    totalItems: number;
+    itemsPerPage: number;
+    currentPage: number;
+    totalPages: number;
+  };
+}
+
+// Interfaces para validación detallada de stock
+interface ErrorStock {
+  idProducto: string;
+  nombreProducto: string;
+  mensaje: string;
+  insumosProblematicos: {
+    idInsumo: string;
+    nombreInsumo: string;
+    stockActual: number;
+    stockNecesario: number;
+    deficit: number;
+  }[];
+}
+
+interface AdvertenciaStock {
+  idProducto: string;
+  nombreProducto: string;
+  mensaje: string;
+  insumosAdvertencia: {
+    idInsumo: string;
+    nombreInsumo: string;
+    stockActual: number;
+    stockMinimo: number;
+    stockDespuesUso: number;
+  }[];
+}
+
+interface ValidacionStockDetallada {
+  esValido: boolean;
+  errores: ErrorStock[];
+  advertencias: AdvertenciaStock[];
+}
+
+@Injectable()
+export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePedidoDto> {
+  constructor(
+    @InjectRepository(Pedido)
+    private readonly pedidoRepository: Repository<Pedido>,
+    
+    @InjectRepository(DetallePedido)
+    private readonly detallePedidoRepository: Repository<DetallePedido>,
+    
+    @InjectRepository(DetalleArticuloManufacturado)
+    private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
+    
+    private readonly clienteService: ClienteService,
+    private readonly domicilioService: DomicilioService,
+    private readonly articuloManufacturadoService: ArticuloManufacturadoService,
+    private readonly articuloInsumoService: ArticuloInsumoService,
+    private readonly facturaService: FacturaService,
+    private readonly detallePedidoService: DetallePedidoService,
+    // private readonly mailService: MailService, // Implementar si es necesario
+  ) {
+    super(pedidoRepository);
+  }
+
+  /**
+   * Crear un nuevo pedido (alta)
+   * IMPORTANTE: El stock NO se descuenta aquí, solo se valida.
+   * El stock se descontará cuando el cajero confirme el pedido.
+   */
+  async altaPedido(altaPedidoDto: AltaPedidoDto): Promise<SerializerPedidoDto> {
+    try {
+      // Variables para totales
+      let total = 0;
+      let totalCosto = 0;
+      
+      // Obtener y validar detalles
+      const detallesPedido = await this.getValidDetallesPedido(altaPedidoDto.productos);
+      
+      // VALIDAR STOCK ANTES DE CREAR EL PEDIDO
+      const stockValidation = await this.validarStockDetallado(altaPedidoDto.productos);
+      
+      if (!stockValidation.esValido) {
+        // Crear mensaje detallado de los problemas de stock
+        const mensajesError = stockValidation.errores.map(error => 
+          `${error.nombreProducto}: ${error.mensaje}`
+        ).join('\n');
+        
+        throw new BadRequestException(
+          `No se puede crear el pedido debido a problemas de stock:\n${mensajesError}`
+        );
+      }
+      
+      // Si hay advertencias de stock bajo, las registramos pero continuamos
+      if (stockValidation.advertencias.length > 0) {
+        console.warn('⚠️ Advertencias de stock:', stockValidation.advertencias.map(adv => 
+          `${adv.nombreProducto}: ${adv.mensaje}`
+        ).join(', '));
+      }
+      
+      
+      // Calcular totales
+      for (const detalle of detallesPedido) {
+        total += detalle.subtotal;
+        totalCosto += detalle.subtotalCosto;
+      }
+      
+      // Validar y obtener domicilio si es necesario
+      let domicilio: Domicilio | null = null;
+      if (altaPedidoDto.tipoEnvio !== TipoEnvio.TAKE_AWAY && altaPedidoDto.idDomicilioEntrega) {
+        domicilio = await this.domicilioService.findOne(altaPedidoDto.idDomicilioEntrega);
+      }
+      
+      // Obtener cliente
+      const cliente = await this.clienteService.findByAuth0Id(altaPedidoDto.auth0Id);
+      if (!cliente) {
+        throw new BadRequestException(`No se encontró un cliente con el Auth0Id ${altaPedidoDto.auth0Id}`);
+      }
+      
+      // Determinar estado inicial según forma de pago
+      const estadoInicial = altaPedidoDto.factura.formaPago === FormaPago.EFECTIVO 
+        ? EstadoPedido.PENDIENTE_PAGO 
+        : EstadoPedido.PAGADO;
+        
+      // Calcular hora estimada de finalización
+      const tiempoEstimadoMinutos = Number(altaPedidoDto.tiempoEstimadoFinalizacion);
+
+      if (isNaN(tiempoEstimadoMinutos) || tiempoEstimadoMinutos <= 0) {
+        throw new BadRequestException(
+          `El valor de tiempoEstimadoFinalizacion ('${altaPedidoDto.tiempoEstimadoFinalizacion}') no es un número de minutos válido y positivo.`,
+        );
+      }
+
+      const horaEstimadaFinalizacion = new Date();
+      horaEstimadaFinalizacion.setMinutes(horaEstimadaFinalizacion.getMinutes() + tiempoEstimadoMinutos);
+
+      if (isNaN(horaEstimadaFinalizacion.getTime())) {
+          throw new BadRequestException('Error al calcular la horaEstimadaFinalizacion. Resultó en una fecha inválida.');
+      }
+      
+      // Validar que todos los valores requeridos estén definidos
+      if (!cliente) throw new BadRequestException('Cliente requerido');
+      if (!horaEstimadaFinalizacion) throw new BadRequestException('Hora estimada requerida');
+      if (!altaPedidoDto.tipoEnvio) throw new BadRequestException('Tipo de envío requerido');
+      if (!altaPedidoDto.factura.formaPago) throw new BadRequestException('Forma de pago requerida');
+      if (!estadoInicial) throw new BadRequestException('Estado inicial requerido');
+      if (total === undefined || total === null) throw new BadRequestException('Total requerido');
+      if (totalCosto === undefined || totalCosto === null) throw new BadRequestException('Total costo requerido');
+      
+      // Crear objeto con valores garantizados
+      const pedidoData = {
+        cliente: cliente,
+        fechaPedido: new Date(),
+        horaEstimadaFinalizacion: horaEstimadaFinalizacion,
+        tipoEnvio: altaPedidoDto.tipoEnvio,
+        formaPago: altaPedidoDto.factura.formaPago,
+        totalCosto: Number(totalCosto),
+        total: Number(total),
+        estado: estadoInicial,
+        ...(domicilio && { domicilioEntrega: domicilio })
+      };
+      
+      
+      // Crear pedido con repository.create
+      const pedido = this.pedidoRepository.create(pedidoData);
+      
+      
+      // Guardar pedido
+      const savedPedido = await this.pedidoRepository.save(pedido);
+      
+      if (!savedPedido) {
+        throw new BadRequestException('Error al crear el pedido, el guardado no retornó un pedido.');
+      }
+      
+      // Guardar detalles del pedido (SIN restar stock - se hará cuando el cajero confirme)
+      for (const detalle of detallesPedido) {
+        detalle.pedido = savedPedido;
+        await this.detallePedidoRepository.save(detalle);
+        // NOTA: Stock se descontará cuando el cajero confirme el pedido
+      }
+      
+      
+      // Crear factura si no es pago en efectivo
+      if (altaPedidoDto.factura.formaPago !== FormaPago.EFECTIVO) {
+        await this.facturaService.saveFacturaFromPedidoAlta(
+          savedPedido,
+          altaPedidoDto.factura
+        );
+      }
+      
+      // Enviar email (implementar si es necesario)
+      /*
+      try {
+        await this.mailService.sendAltaPedidoEmail(cliente.email, savedPedido);
+      } catch (error) {
+        console.error('Error enviando email:', error);
+      }
+      */
+      
+      // Transformar a DTO
+      return toDto(SerializerPedidoDto, this.mapPedidoToDto(savedPedido));
+      
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+          throw error;
+      }
+      console.error('Error detallado en altaPedido:', error);
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Validar y construir detalles de pedido
+   */
+  private async getValidDetallesPedido(productos: AltaPedidoDetallePedidoDto[]): Promise<DetallePedido[]> {
+    if (!productos?.length) {
+      throw new BadRequestException('Debe seleccionar al menos un producto para realizar un pedido.');
+    }
+    
+    const detallesPedido: DetallePedido[] = [];
+    
+    for (const detalleAlta of productos) {
+      // Buscar artículo manufacturado
+      const articuloManufacturado = await this.articuloManufacturadoService.findOne(detalleAlta.idArticuloManufacturado);
+      
+      // Validar cantidad
+      const cantidad = detalleAlta.cantidad;
+      if (!cantidad || cantidad <= 0) {
+        throw new BadRequestException(`No se puede seleccionar una cantidad menor o igual a cero - id: ${detalleAlta.idArticuloManufacturado} cantidad: ${cantidad}`);
+      }
+      
+      // Crear detalle
+      const detallePedido = new DetallePedido();
+      detallePedido.articuloManufacturado = articuloManufacturado;
+      detallePedido.cantidad = cantidad;
+      detallePedido.subtotal = (articuloManufacturado.precioVenta || 0) * cantidad;
+      detallePedido.subtotalCosto = (articuloManufacturado.costo || 0) * cantidad;
+      
+      detallesPedido.push(detallePedido);
+    }
+    
+    return detallesPedido;
+  }
+
+  /**
+   * Actualizar estado de un pedido
+   */
+  async updateEstado(id: string, estado: EstadoPedido): Promise<SerializerPedidoDto> {
+    try {
+      const pedido = await this.findOne(id);
+      
+      if (!estado) {
+        throw new BadRequestException('El estado nuevo no puede ser nulo.');
+      }
+      
+      const estadoAnterior = pedido.estado;
+      
+      // Manejar según forma de pago
+      if (pedido.formaPago === FormaPago.EFECTIVO) {
+        await this.updateEstadoEfectivo(estado, pedido);
+      } else {
+        await this.updateEstadoMercadoPago(estado, pedido);
+      }
+      
+      // Enviar email (implementar si es necesario)
+      /*
+      try {
+        await this.mailService.sendEmail(
+          pedido.cliente.email,
+          'Actualización pedido Buen Sabor',
+          `Tu pedido ha cambiado de estado: ${estadoAnterior} -> ${estado}`
+        );
+      } catch (error) {
+        console.error('Error enviando email:', error);
+      }
+      */
+      
+      // Buscar pedido actualizado
+      const updatedPedido = await this.findOne(id);
+      
+      // Transformar a DTO
+      return toDto(SerializerPedidoDto, this.mapPedidoToDto(updatedPedido));
+      
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Actualizar estado para pedidos con pago en efectivo
+   */
+  private async updateEstadoEfectivo(newEstado: EstadoPedido, pedido: Pedido): Promise<void> {
+    // Validar transición de estado
+    this.validateStateTransition(pedido.estado, newEstado, FormaPago.EFECTIVO, pedido.tipoEnvio);
+    
+    switch (newEstado) {
+      case EstadoPedido.PAGADO:
+      case EstadoPedido.COMPLETADO:
+        pedido.estado = EstadoPedido.COMPLETADO;
+        pedido = await this.pedidoRepository.save(pedido);
+        await this.facturaService.saveFacturaAfterPagoEfectivo(pedido);
+        break;
+        
+      case EstadoPedido.PENDIENTE_PAGO:
+      case EstadoPedido.PENDIENTE_ENTREGA:
+      case EstadoPedido.PREPARACION:
+      case EstadoPedido.EN_CAMINO:
+        pedido.estado = newEstado;
+        await this.pedidoRepository.save(pedido);
+        break;
+        
+      case EstadoPedido.CANCELADO:
+        await this.retornarStock(pedido);
+        pedido.estado = newEstado;
+        await this.pedidoRepository.softDelete(pedido.id);
+        break;
+        
+      case EstadoPedido.NOTA_CREDITO:
+        await this.retornarStock(pedido);
+        pedido.estado = newEstado;
+        pedido = await this.pedidoRepository.save(pedido);
+        await this.facturaService.crearNotaCredito(pedido);
+        break;
+        
+      default:
+        throw new BadRequestException('Estado inválido');
+    }
+  }
+
+  /**
+   * Actualizar estado para pedidos con pago por MercadoPago
+   */
+  private async updateEstadoMercadoPago(newEstado: EstadoPedido, pedido: Pedido): Promise<void> {
+    // Validar transición de estado
+    this.validateStateTransition(pedido.estado, newEstado, FormaPago.MERCADO_PAGO, pedido.tipoEnvio);
+    
+    switch (newEstado) {
+      case EstadoPedido.PAGADO:
+      case EstadoPedido.PREPARACION:
+      case EstadoPedido.PENDIENTE_ENTREGA:
+      case EstadoPedido.EN_CAMINO:
+      case EstadoPedido.COMPLETADO:
+        pedido.estado = newEstado;
+        await this.pedidoRepository.save(pedido);
+        break;
+        
+      case EstadoPedido.NOTA_CREDITO:
+        // Devolver stock si el pedido tenía stock descontado
+        await this.retornarStock(pedido);
+        pedido.estado = newEstado;
+        pedido = await this.pedidoRepository.save(pedido);
+        await this.facturaService.crearNotaCredito(pedido);
+        break;
+        
+      case EstadoPedido.PENDIENTE_PAGO:
+        throw new BadRequestException('Estado PENDIENTE_PAGO en pedidos de MERCADO_PAGO no implementado a través de método updateEstado.');
+        
+      case EstadoPedido.CANCELADO:
+        throw new BadRequestException('Estado CANCELADO en pedidos de MERCADO_PAGO no implementado a través de método updateEstado.');
+        
+      default:
+        throw new BadRequestException('Estado seleccionado inválido.');
+    }
+  }
+
+  /**
+   * Validar transición de estado
+   */
+  private validateStateTransition(
+    currentState: EstadoPedido, 
+    newState: EstadoPedido, 
+    formaPago: FormaPago,
+    tipoEnvio: TipoEnvio
+  ): void {
+    // Esta función simula el comportamiento del método isValidNextState() en Java
+    // Aquí se implementarían todas las reglas de validación de transiciones
+    
+    // Ejemplo simplificado de validación:
+    const validTransitions = {
+      [EstadoPedido.PENDIENTE_PAGO]: [EstadoPedido.PAGADO, EstadoPedido.CANCELADO],
+      [EstadoPedido.PAGADO]: [EstadoPedido.PREPARACION, EstadoPedido.NOTA_CREDITO],
+      [EstadoPedido.PREPARACION]: [EstadoPedido.PENDIENTE_ENTREGA],
+      [EstadoPedido.PENDIENTE_ENTREGA]: [EstadoPedido.EN_CAMINO, EstadoPedido.COMPLETADO],
+      [EstadoPedido.EN_CAMINO]: [EstadoPedido.COMPLETADO],
+      [EstadoPedido.COMPLETADO]: [EstadoPedido.NOTA_CREDITO]
+    };
+    
+    const isValid = validTransitions[currentState]?.includes(newState);
+    
+    if (!isValid) {
+      throw new BadRequestException(`${currentState} -> ${newState} es una transición de estados inválida para pedidos con forma de pago ${formaPago}`);
+    }
+    
+    // Validaciones específicas por tipo de envío
+    if (tipoEnvio === TipoEnvio.TAKE_AWAY && newState === EstadoPedido.EN_CAMINO) {
+      throw new BadRequestException(`${currentState} -> ${newState} es una transición de estados inválida en pedidos TAKE_AWAY`);
+    }
+    
+    if (tipoEnvio === TipoEnvio.DELIVERY && 
+        currentState === EstadoPedido.PENDIENTE_ENTREGA && 
+        (newState === EstadoPedido.PAGADO || newState === EstadoPedido.COMPLETADO)) {
+      throw new BadRequestException(`${currentState} -> ${newState} es una transición de estados inválida en pedidos DELIVERY`);
+    }
+  }
+
+  /**
+   * Buscar todos los pedidos, filtrados por estado opcionalmente
+   */
+  async findAllByEstado(estado?: EstadoPedido): Promise<SerializerPedidoDto[]> {
+    try {
+      let pedidos: Pedido[];
+      
+      if (estado) {
+        pedidos = await this.pedidoRepository.find({
+          where: { estado },
+          relations: ['cliente', 'domicilioEntrega']
+        });
+      } else {
+        pedidos = await this.pedidoRepository.find({
+          relations: ['cliente', 'domicilioEntrega']
+        });
+      }
+      
+      // Transformar a DTOs
+      return toDtoList(SerializerPedidoDto, pedidos.map(p => this.mapPedidoToDto(p)));
+      
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Validar stock para productos de un pedido
+   */
+  async validarStock(productos: AltaPedidoDetallePedidoDto[]): Promise<boolean> {
+    try {
+      const productosEntity = await this.getValidDetallesPedido(productos);
+      
+      for (const detallePedido of productosEntity) {
+        const tieneStock = await this.articuloInsumoService.validarStock(detallePedido);
+        if (!tieneStock) {
+          return false;
+        }
+      }
+      
+      return true;
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Validar stock con información detallada de problemas y advertencias
+   */
+  async validarStockDetallado(productos: AltaPedidoDetallePedidoDto[]): Promise<ValidacionStockDetallada> {
+    try {
+      const validacion: ValidacionStockDetallada = {
+        esValido: true,
+        errores: [],
+        advertencias: []
+      };
+
+      const productosEntity = await this.getValidDetallesPedido(productos);
+      
+      for (const detallePedido of productosEntity) {
+        const resultadoProducto = await this.validarStockUnProducto(detallePedido);
+        
+        if (!resultadoProducto.tieneStock) {
+          validacion.esValido = false;
+          validacion.errores.push(resultadoProducto.error!);
+        }
+        
+        if (resultadoProducto.advertencia) {
+          validacion.advertencias.push(resultadoProducto.advertencia);
+        }
+      }
+      
+      return validacion;
+      
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Validar stock para un producto específico con información detallada
+   */
+  private async validarStockUnProducto(detallePedido: DetallePedido): Promise<{
+    tieneStock: boolean;
+    error?: ErrorStock;
+    advertencia?: AdvertenciaStock;
+  }> {
+    try {
+      if (!detallePedido.articuloManufacturado) {
+        throw new BadRequestException('El detalle debe tener un artículo manufacturado asociado.');
+      }
+
+             // Obtener ingredientes del artículo manufacturado con todas las relaciones necesarias
+       const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
+         where: { articuloManufacturado: { id: detallePedido.articuloManufacturado.id } },
+         relations: ['articuloInsumo', 'articuloInsumo.rubroArticulo', 'articuloInsumo.unidadMedida']
+       });
+
+      const insumosProblematicos: any[] = [];
+      const insumosAdvertencia: any[] = [];
+      let tieneStock = true;
+
+      // Verificar cada ingrediente
+      for (const ingrediente of ingredientes) {
+        const insumo = ingrediente.articuloInsumo;
+        const stockActual = insumo.stockActual;
+        const cantidadNecesaria = ingrediente.cantidad * detallePedido.cantidad;
+        const stockDespuesUso = stockActual - cantidadNecesaria;
+
+        // Verificar si hay stock suficiente
+        if (stockActual < cantidadNecesaria) {
+          tieneStock = false;
+          insumosProblematicos.push({
+            idInsumo: insumo.id,
+            nombreInsumo: insumo.denominacion,
+            stockActual,
+            stockNecesario: cantidadNecesaria,
+            deficit: cantidadNecesaria - stockActual
+          });
+        }
+        // Verificar si el stock quedará por debajo del mínimo
+        else if (stockDespuesUso < insumo.stockMinimo) {
+          insumosAdvertencia.push({
+            idInsumo: insumo.id,
+            nombreInsumo: insumo.denominacion,
+            stockActual,
+            stockMinimo: insumo.stockMinimo,
+            stockDespuesUso
+          });
+        }
+      }
+
+      const resultado: any = { tieneStock };
+
+      // Crear error si no hay stock suficiente
+      if (!tieneStock) {
+        resultado.error = {
+          idProducto: detallePedido.articuloManufacturado.id,
+          nombreProducto: detallePedido.articuloManufacturado.denominacion,
+          mensaje: `Stock insuficiente. Se requieren insumos que no están disponibles en la cantidad necesaria.`,
+          insumosProblematicos
+        };
+      }
+
+      // Crear advertencia si hay stock bajo
+      if (insumosAdvertencia.length > 0) {
+        resultado.advertencia = {
+          idProducto: detallePedido.articuloManufacturado.id,
+          nombreProducto: detallePedido.articuloManufacturado.denominacion,
+          mensaje: `Algunos insumos quedarán por debajo del stock mínimo después de usar este producto.`,
+          insumosAdvertencia
+        };
+      }
+
+      return resultado;
+
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Verificar si un pedido tiene stock descontado
+   * Solo los pedidos confirmados (PREPARACION o posterior) tienen stock descontado
+   */
+  private tieneStockDescontado(estado: EstadoPedido): boolean {
+    const estadosConStockDescontado = [
+      EstadoPedido.PREPARACION,
+      EstadoPedido.PENDIENTE_ENTREGA, 
+      EstadoPedido.EN_CAMINO,
+      EstadoPedido.COMPLETADO
+    ];
+    return estadosConStockDescontado.includes(estado);
+  }
+
+  /**
+   * Devolver stock de artículos de un pedido
+   * Solo devuelve stock si el pedido había sido confirmado anteriormente
+   */
+  private async retornarStock(pedido: Pedido): Promise<void> {
+    // Solo devolver stock si el pedido tenía stock descontado
+    if (!this.tieneStockDescontado(pedido.estado)) {
+      console.log(`⚠️ No se devuelve stock para pedido ${pedido.id} en estado ${pedido.estado} - Stock no había sido descontado`);
+      return;
+    }
+
+    console.log(`🔄 Devolviendo stock para pedido ${pedido.id} en estado ${pedido.estado}`);
+    
+    const detallesPedidos = await this.detallePedidoRepository.find({
+      where: { pedido: { id: pedido.id } },
+      relations: ['articuloManufacturado', 'articuloInsumo']
+    });
+    
+    for (const detallePedido of detallesPedidos) {
+      await this.articuloInsumoService.retornarStock(detallePedido);
+    }
+  }
+
+  /**
+   * Obtener detalles de un pedido
+   */
+  async getDetallesPedido(pedidoId: string): Promise<DetallePedidoSimpleDto[]> {
+    try {
+      const pedido = await this.findOne(pedidoId);
+      
+      const detalles = await this.detallePedidoRepository.find({
+        where: { pedido: { id: pedidoId } },
+        relations: ['articuloManufacturado']
+      });
+      
+      // Transformar a DTOs
+      return detalles.map(detalle => ({
+        id: detalle.id,
+        cantidad: detalle.cantidad,
+        subtotal: detalle.subtotal,
+        subtotalCosto: detalle.subtotalCosto,
+        articuloManufacturado: detalle.articuloManufacturado ? {
+          id: detalle.articuloManufacturado.id,
+          denominacion: detalle.articuloManufacturado.denominacion,
+          precioVenta: detalle.articuloManufacturado.precioVenta || 0,
+          urlImagen: detalle.articuloManufacturado.urlImagen || undefined
+        } : undefined
+      }));
+      
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Buscar pedidos por usuario (Auth0Id)
+   */
+  async findAllByUser(auth0Id: string): Promise<SerializerPedidoDto[]> {
+    try {
+      if (!auth0Id) {
+        throw new BadRequestException('Debe proporcionar un Auth0Id.');
+      }
+      
+      const pedidos = await this.pedidoRepository
+        .createQueryBuilder('pedido')
+        .leftJoinAndSelect('pedido.cliente', 'cliente') 
+        .innerJoin('cliente.usuario', 'usuario')      
+        .where('usuario.auth0Id = :auth0Id', { auth0Id })  
+        .leftJoinAndSelect('pedido.domicilioEntrega', 'domicilioEntrega') 
+        // Añadimos los joins para cargar los detalles del pedido y sus artículos manufacturados
+        .leftJoinAndSelect('pedido.detallesPedido', 'detallePedido')
+        .leftJoinAndSelect('detallePedido.articuloManufacturado', 'articuloManufacturado')
+        // Si también necesitas cargar articuloInsumo en los detalles:
+        // .leftJoinAndSelect('detallePedido.articuloInsumo', 'articuloInsumo')
+        .orderBy('pedido.fechaPedido', 'DESC') 
+        .addOrderBy('detallePedido.createdAt', 'ASC') // Opcional: para ordenar los detalles
+        .getMany();
+      
+      if (!pedidos || pedidos.length === 0) {
+          return [];
+      }
+
+      return toDtoList(SerializerPedidoDto, pedidos.map(p => this.mapPedidoToDto(p)));
+      
+    } catch (error) {
+      console.error(`Error detallado en findAllByUser para auth0Id ${auth0Id}:`, error);
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async findAllByCliente(clienteId: string): Promise<SerializerPedidoDto[]> {
+    try {
+      // Usar relación correcta en el where
+      const pedidos = await this.pedidoRepository.find({
+        where: { 
+          cliente: { id: clienteId } 
+        },
+        relations: ['domicilioEntrega', 'cliente', 'detallesPedido', 'detallesPedido.articuloManufacturado'],
+        order: { fechaPedido: 'DESC' }
+      });
+      
+      return pedidos.map(p => this.mapPedidoToDto(p));
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Buscar un pedido con relaciones específicas
+   */
+  async findOneWithRelations(id: string, relations: string[]): Promise<Pedido | null> {
+    try {
+      return await this.pedidoRepository.findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: relations
+      });
+    } catch (error) {
+      throw ErrorManager.createSignatureError(error.message);
+    }
+  }
+
+  /**
+   * Mapear pedido a DTO
+   */
+  private mapPedidoToDto(pedido: Pedido): SerializerPedidoDto {
+    const dto = new SerializerPedidoDto();
+    
+    dto.id = pedido.id;
+    dto.estado = pedido.estado;
+    dto.total = pedido.total;
+    dto.fechaPedido = new Date(pedido.fechaPedido);
+    dto.horaEstimadaFinalizacion = new Date(pedido.horaEstimadaFinalizacion);
+    dto.tipoEnvio = pedido.tipoEnvio;
+    dto.formaPago = pedido.formaPago;
+    dto.createdAt = new Date(pedido.createdAt as string | Date); 
+    dto.updatedAt = new Date(pedido.updatedAt as string | Date);
+
+    if (pedido.domicilioEntrega) {
+      dto.domicilioEntrega = {
+        id: pedido.domicilioEntrega.id,
+        calle: pedido.domicilioEntrega.calle
+      };
+    }
+    
+    if (pedido.cliente) {
+      dto.cliente = {
+        id: pedido.cliente.id,
+        nombre: pedido.cliente.nombre || 'Cliente' 
+      };
+    }
+
+    if (pedido.detallesPedido && pedido.detallesPedido.length > 0) {
+      dto.detalles = pedido.detallesPedido.map(detalle => {
+        const detalleDto = new DetallePedidoItemDto();
+        detalleDto.id = detalle.id;
+        detalleDto.cantidad = detalle.cantidad;
+        detalleDto.subtotal = detalle.subtotal;
+        if (detalle.articuloManufacturado) {
+          detalleDto.articuloManufacturado = {
+            id: detalle.articuloManufacturado.id,
+            denominacion: detalle.articuloManufacturado.denominacion,
+            precioVenta: detalle.articuloManufacturado.precioVenta !== undefined && detalle.articuloManufacturado.precioVenta !== null 
+                          ? Number(detalle.articuloManufacturado.precioVenta) 
+                          : 0 
+          };
+        }
+        return detalleDto;
+      });
+    } else {
+      dto.detalles = []; 
+    }
+    return dto;
+  }
+
+  /**
+   * Obtiene un pedido completo con todos sus detalles y relaciones
+   */
+  async getPedidoCompleto(id: string): Promise<PedidoCompletoDto> {
+    try {
+      const pedido = await this.pedidoRepository.findOne({
+        where: { id },
+        relations: [
+          'cliente',
+          'domicilioEntrega',
+          'detallesPedido',
+          'detallesPedido.articuloManufacturado',
+          'detallesPedido.articuloInsumo'
+        ]
+      });
+
+      if (!pedido) {
+        throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
+      }
+
+      // Obtener detalles del pedido usando el repositorio directamente
+      const detalles = await this.detallePedidoRepository.find({
+        where: { 
+          pedido: { id },
+          deletedAt: IsNull()
+        },
+        relations: ['articuloManufacturado', 'articuloInsumo'],
+        order: { createdAt: 'ASC' }
+      });
+
+      // Mapear a DTO
+      const dto = new PedidoCompletoDto();
+      dto.id = pedido.id;
+      dto.estado = pedido.estado;
+      dto.total = pedido.total;
+      dto.fechaPedido = pedido.fechaPedido;
+      dto.horaEstimadaFinalizacion = pedido.horaEstimadaFinalizacion;
+      dto.tipoEnvio = pedido.tipoEnvio;
+      dto.formaPago = pedido.formaPago;
+
+      // Mapear detalles usando el método existente
+      dto.detalles = await this.getDetallesPedido(id);
+
+      // Mapear datos del cliente
+      if (pedido.cliente) {
+        dto.cliente = {
+          id: pedido.cliente.id,
+          nombre: pedido.cliente.nombre,
+          apellido: pedido.cliente.apellido,
+          email: pedido.cliente.email,
+          telefono: pedido.cliente.telefono
+        };
+      }
+
+      // Mapear domicilio de entrega si existe
+      if (pedido.domicilioEntrega) {
+        // Crear dirección completa formateada
+        let direccionCompleta = `${pedido.domicilioEntrega.calle} ${pedido.domicilioEntrega.numero || ''}`.trim();
+        
+        if (pedido.domicilioEntrega.pisoDpto || pedido.domicilioEntrega.numeroDpto) {
+          const pisoInfo: string[] = [];
+          if (pedido.domicilioEntrega.pisoDpto) pisoInfo.push(`Piso ${pedido.domicilioEntrega.pisoDpto}`);
+          if (pedido.domicilioEntrega.numeroDpto) pisoInfo.push(`Depto ${pedido.domicilioEntrega.numeroDpto}`);
+          direccionCompleta += `, ${pisoInfo.join(' ')}`;
+        }
+        
+        direccionCompleta += `, ${pedido.domicilioEntrega.localidad}, CP ${pedido.domicilioEntrega.codigoPostal}`;
+
+        dto.domicilioEntrega = {
+          id: pedido.domicilioEntrega.id,
+          calle: pedido.domicilioEntrega.calle,
+          numero: pedido.domicilioEntrega.numero,
+          localidad: pedido.domicilioEntrega.localidad,
+          codigoPostal: pedido.domicilioEntrega.codigoPostal,
+          numeroDpto: pedido.domicilioEntrega.numeroDpto,
+          pisoDpto: pedido.domicilioEntrega.pisoDpto,
+          direccionCompleta: direccionCompleta
+        };
+      }
+
+      return dto;
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Obtener pedidos con filtros y paginación
+   */
+  async findAllWithFilters(filters: GetPedidosFilterDto): Promise<PaginatedResponse<SerializerPedidoDto>> {
+    try {
+      // Configurar valores por defecto
+      const page = filters.page || 1;
+      const limit = filters.limit || 10;
+      const sortBy = filters.sortBy || 'fechaPedido';
+      const order = filters.order || 'DESC';
+      
+      // Construir query con QueryBuilder para mayor flexibilidad
+      const queryBuilder = this.pedidoRepository
+        .createQueryBuilder('pedido')
+        .leftJoinAndSelect('pedido.cliente', 'cliente')
+        .leftJoinAndSelect('pedido.domicilioEntrega', 'domicilioEntrega')
+        .leftJoinAndSelect('pedido.detallesPedido', 'detallesPedido')
+        .leftJoinAndSelect('detallesPedido.articuloManufacturado', 'articuloManufacturado')
+        .where('pedido.deletedAt IS NULL'); // Solo pedidos no eliminados
+
+      // Aplicar filtros si están presentes
+      if (filters.clienteId) {
+        queryBuilder.andWhere('cliente.id = :clienteId', { clienteId: filters.clienteId });
+      }
+
+      if (filters.estado) {
+        queryBuilder.andWhere('pedido.estado = :estado', { estado: filters.estado });
+      }
+
+      if (filters.tipoEnvio) {
+        queryBuilder.andWhere('pedido.tipoEnvio = :tipoEnvio', { tipoEnvio: filters.tipoEnvio });
+      }
+
+      if (filters.formaPago) {
+        queryBuilder.andWhere('pedido.formaPago = :formaPago', { formaPago: filters.formaPago });
+      }
+
+      // Filtros de fecha
+      if (filters.fechaDesde && filters.fechaHasta) {
+        const fechaDesde = new Date(filters.fechaDesde);
+        const fechaHasta = new Date(filters.fechaHasta);
+        fechaHasta.setHours(23, 59, 59, 999); // Incluir todo el día final
+        
+        queryBuilder.andWhere('pedido.fechaPedido BETWEEN :fechaDesde AND :fechaHasta', {
+          fechaDesde,
+          fechaHasta
+        });
+      } else if (filters.fechaDesde) {
+        const fechaDesde = new Date(filters.fechaDesde);
+        queryBuilder.andWhere('pedido.fechaPedido >= :fechaDesde', { fechaDesde });
+      } else if (filters.fechaHasta) {
+        const fechaHasta = new Date(filters.fechaHasta);
+        fechaHasta.setHours(23, 59, 59, 999);
+        queryBuilder.andWhere('pedido.fechaPedido <= :fechaHasta', { fechaHasta });
+      }
+
+      // Ordenamiento
+      const allowedSortFields = ['fechaPedido', 'total', 'estado', 'tipoEnvio', 'formaPago', 'createdAt'];
+      const finalSortBy = allowedSortFields.includes(sortBy) ? sortBy : 'fechaPedido';
+      queryBuilder.orderBy(`pedido.${finalSortBy}`, order as 'ASC' | 'DESC');
+
+      // Paginación
+      const offset = (page - 1) * limit;
+      queryBuilder.skip(offset).take(limit);
+
+      // Obtener resultados y total
+      const [pedidos, totalItems] = await queryBuilder.getManyAndCount();
+
+      // Calcular metadatos de paginación
+      const totalPages = Math.ceil(totalItems / limit);
+
+      // Mapear a DTOs
+      const pedidosDto = pedidos.map(pedido => this.mapPedidoToDto(pedido));
+
+      return {
+        data: pedidosDto,
+        meta: {
+          totalItems,
+          itemsPerPage: limit,
+          currentPage: page,
+          totalPages
+        }
+      };
+
+    } catch (error) {
+      console.error('Error en findAllWithFilters:', error);
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  // =============== MÉTODOS PARA COLA DE PEDIDOS ===============
+
+  /**
+   * Obtiene estadísticas completas de la cola de pedidos
+   */
+  async getQueueStats(): Promise<QueueStatsDto> {
+    try {
+      const now = new Date();
+      const estadosActivos = [
+        EstadoPedido.PREPARACION,
+        EstadoPedido.PENDIENTE_ENTREGA,
+        EstadoPedido.EN_CAMINO
+      ];
+
+      // Obtener pedidos activos
+      const pedidosActivos = await this.pedidoRepository.find({
+        where: {
+          estado: In(estadosActivos),
+          deletedAt: IsNull()
+        },
+        relations: ['detallesPedido']
+      });
+
+      // Calcular estadísticas básicas
+      const totalActivePedidos = pedidosActivos.length;
+      const pedidosEnPreparacion = pedidosActivos.filter(p => p.estado === EstadoPedido.PREPARACION).length;
+      const pedidosPendientesEntrega = pedidosActivos.filter(p => p.estado === EstadoPedido.PENDIENTE_ENTREGA).length;
+      const pedidosEnCamino = pedidosActivos.filter(p => p.estado === EstadoPedido.EN_CAMINO).length;
+
+      // Contar por tipo de envío
+      const delivery = pedidosActivos.filter(p => p.tipoEnvio === TipoEnvio.DELIVERY).length;
+      const takeaway = pedidosActivos.filter(p => p.tipoEnvio === TipoEnvio.TAKE_AWAY).length;
+
+      // Calcular tiempo promedio de preparación (basado en pedidos completados recientes)
+      const tiempoPromedioPreparacion = await this.calculateAveragePreparationTime();
+
+      // Calcular tiempo estimado de espera para nuevos pedidos
+      const tiempoEstimadoEspera = this.calculateEstimatedWaitTime(pedidosActivos);
+
+      // Determinar si es periodo pico
+      const esPeriodoPico = this.isPeakTime(now);
+
+      return {
+        totalActivePedidos,
+        pedidosEnPreparacion,
+        pedidosPendientesEntrega,
+        pedidosEnCamino,
+        tiempoPromedioPreparacion,
+        tiempoEstimadoEspera,
+        pedidosPorTipoEnvio: {
+          delivery,
+          takeaway
+        },
+        esPeriodoPico,
+        ultimaActualizacion: now
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error obteniendo estadísticas de cola: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Obtiene la lista detallada de pedidos en cola
+   */
+  async getQueuePedidos(): Promise<QueuePedidoDto[]> {
+    try {
+      const estadosActivos = [
+        EstadoPedido.PREPARACION,
+        EstadoPedido.PENDIENTE_ENTREGA,
+        EstadoPedido.EN_CAMINO
+      ];
+
+      const pedidosActivos = await this.pedidoRepository.find({
+        where: {
+          estado: In(estadosActivos),
+          deletedAt: IsNull()
+        },
+        relations: ['detallesPedido', 'detallesPedido.articuloManufacturado'],
+        order: { fechaPedido: 'ASC' }
+      });
+
+      const now = new Date();
+      
+      return pedidosActivos.map(pedido => {
+        const tiempoTranscurrido = Math.floor((now.getTime() - pedido.fechaPedido.getTime()) / (1000 * 60));
+        const tiempoRestante = Math.max(0, Math.floor((pedido.horaEstimadaFinalizacion.getTime() - now.getTime()) / (1000 * 60)));
+        const numeroProductos = pedido.detallesPedido?.reduce((sum, detalle) => sum + detalle.cantidad, 0) || 0;
+        const complejidad = this.calculateOrderComplexity(pedido);
+        const prioridad = this.calculateOrderPriority(pedido, tiempoTranscurrido);
+
+        return {
+          id: pedido.id,
+          fechaPedido: pedido.fechaPedido,
+          horaEstimadaFinalizacion: pedido.horaEstimadaFinalizacion,
+          estado: pedido.estado,
+          tipoEnvio: pedido.tipoEnvio,
+          tiempoTranscurrido,
+          tiempoRestante,
+          numeroProductos,
+          complejidad,
+          prioridad
+        };
+      });
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error obteniendo pedidos en cola: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Obtiene información completa de la cola (estadísticas + pedidos)
+   */
+  async getQueueComplete(): Promise<QueueCompleteDto> {
+    try {
+      const [estadisticas, pedidosActivos] = await Promise.all([
+        this.getQueueStats(),
+        this.getQueuePedidos()
+      ]);
+
+      return {
+        estadisticas,
+        pedidosActivos
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error obteniendo información completa de cola: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Obtiene información de capacidad de la cocina
+   */
+  async getKitchenCapacity(): Promise<KitchenCapacityDto> {
+    try {
+      // Configuración de cocina (en un sistema real esto vendría de configuración/base de datos)
+      const cocinerosDisponibles = 2; // Por defecto según especificaciones
+      const capacidadMaxima = 8; // Máximo de pedidos simultáneos
+      
+      const pedidosEnPreparacion = await this.pedidoRepository.count({
+        where: {
+          estado: EstadoPedido.PREPARACION,
+          deletedAt: IsNull()
+        }
+      });
+
+      const porcentajeUtilizacion = Math.round((pedidosEnPreparacion / capacidadMaxima) * 100);
+      const eficienciaPromedio = 0.85; // Por defecto según especificaciones
+      const tiempoPromedioPorPedido = await this.calculateAveragePreparationTime();
+
+      return {
+        cocinerosDisponibles,
+        capacidadMaxima,
+        pedidosEnPreparacion,
+        porcentajeUtilizacion,
+        eficienciaPromedio,
+        tiempoPromedioPorPedido
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error obteniendo capacidad de cocina: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Calcula pronóstico de tiempo de entrega para nuevos pedidos
+   */
+  async getDeliveryForecast(numeroProductos: number = 1, tipoEnvio: TipoEnvio = TipoEnvio.TAKE_AWAY): Promise<DeliveryForecastDto> {
+    try {
+      const tiempoBase = 15; // 15 minutos base según especificaciones
+      const estadisticas = await this.getQueueStats();
+      
+      // Calcular factores
+      const factorCola = Math.min(estadisticas.totalActivePedidos * 2, 20); // Max 20 min por cola
+      const factorHorarioPico = estadisticas.esPeriodoPico ? 10 : 0;
+      
+      // Factor de complejidad basado en número de productos
+      let factorComplejidad = 0;
+      if (numeroProductos <= 2) {
+        factorComplejidad = 0; // Baja complejidad
+      } else if (numeroProductos <= 4) {
+        factorComplejidad = 5; // Media complejidad
+      } else {
+        factorComplejidad = 10; // Alta complejidad
+      }
+
+      const capacidad = await this.getKitchenCapacity();
+      const factorCapacidad = capacidad.porcentajeUtilizacion > 80 ? 15 : 0;
+
+      // Tiempo total estimado
+      let tiempoTotalEstimado = tiempoBase + factorCola + factorHorarioPico + factorComplejidad + factorCapacidad;
+
+      // Agregar tiempo de delivery si es necesario
+      if (tipoEnvio === TipoEnvio.DELIVERY) {
+        tiempoTotalEstimado += 15; // 15 minutos adicionales para delivery
+      }
+
+      // Aplicar eficiencia de cocina
+      tiempoTotalEstimado = Math.round(tiempoTotalEstimado * (2 - capacidad.eficienciaPromedio));
+
+      const horaEstimadaFinalizacion = new Date();
+      horaEstimadaFinalizacion.setMinutes(horaEstimadaFinalizacion.getMinutes() + tiempoTotalEstimado);
+
+      return {
+        tiempoBase,
+        factorCola,
+        factorHorarioPico,
+        factorComplejidad,
+        factorCapacidad,
+        tiempoTotalEstimado,
+        horaEstimadaFinalizacion,
+        rangoConfianza: 5 // ±5 minutos
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error calculando pronóstico de entrega: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Obtiene métricas históricas de la cocina
+   */
+  async getHistoricalMetrics(): Promise<HistoricalMetricsDto> {
+    try {
+      const now = new Date();
+      const unaHoraAtras = new Date(now.getTime() - 60 * 60 * 1000);
+      const inicioDelDia = new Date(now);
+      inicioDelDia.setHours(0, 0, 0, 0);
+      const dosHorasAtras = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+
+      // Obtener pedidos completados en diferentes periodos
+      const [
+        pedidosUltimaHora,
+        pedidosHoy,
+        pedidosUltimas2Horas
+      ] = await Promise.all([
+        this.pedidoRepository.find({
+          where: {
+            estado: EstadoPedido.COMPLETADO,
+            fechaPedido: MoreThanOrEqual(unaHoraAtras),
+            deletedAt: IsNull()
+          }
+        }),
+        this.pedidoRepository.find({
+          where: {
+            estado: EstadoPedido.COMPLETADO,
+            fechaPedido: MoreThanOrEqual(inicioDelDia),
+            deletedAt: IsNull()
+          }
+        }),
+        this.pedidoRepository.find({
+          where: {
+            estado: EstadoPedido.COMPLETADO,
+            fechaPedido: MoreThanOrEqual(dosHorasAtras),
+            deletedAt: IsNull()
+          }
+        })
+      ]);
+
+      // Calcular tiempos promedio
+      const tiempoPromedioUltimaHora = this.calculateAverageTimeFromPedidos(pedidosUltimaHora);
+      const tiempoPromedioHoy = this.calculateAverageTimeFromPedidos(pedidosHoy);
+
+      // Calcular eficiencia (pedidos completados vs tiempo transcurrido)
+      const eficienciaUltimas2Horas = pedidosUltimas2Horas.length / 120; // pedidos por minuto * 100
+
+      // Calcular tendencia de demanda
+      const pedidosHora1 = pedidosUltimas2Horas.filter(p => p.fechaPedido >= unaHoraAtras).length;
+      const pedidosHora2 = pedidosUltimas2Horas.filter(p => p.fechaPedido < unaHoraAtras).length;
+      let tendenciaDemanda = 0;
+      if (pedidosHora1 > pedidosHora2) tendenciaDemanda = 1;
+      else if (pedidosHora1 < pedidosHora2) tendenciaDemanda = -1;
+
+      return {
+        tiempoPromedioUltimaHora,
+        tiempoPromedioHoy,
+        pedidosCompletadosUltimaHora: pedidosUltimaHora.length,
+        pedidosCompletadosHoy: pedidosHoy.length,
+        eficienciaUltimas2Horas: Math.min(eficienciaUltimas2Horas, 1.0),
+        tendenciaDemanda
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error obteniendo métricas históricas: ${(error as Error).message}`);
+    }
+  }
+
+  // =============== MÉTODOS AUXILIARES PARA COLA ===============
+
+  /**
+   * Calcula el tiempo promedio de preparación basado en pedidos recientes
+   */
+  private async calculateAveragePreparationTime(): Promise<number> {
+    try {
+      const hace24Horas = new Date();
+      hace24Horas.setHours(hace24Horas.getHours() - 24);
+
+      const pedidosCompletados = await this.pedidoRepository.find({
+        where: {
+          estado: EstadoPedido.COMPLETADO,
+          fechaPedido: MoreThanOrEqual(hace24Horas),
+          deletedAt: IsNull()
+        },
+        take: 50 // Limitar para mejor performance
+      });
+
+      if (pedidosCompletados.length === 0) {
+        return 20; // Tiempo por defecto
+      }
+
+      return this.calculateAverageTimeFromPedidos(pedidosCompletados);
+    } catch (error) {
+      console.error('Error calculando tiempo promedio:', error);
+      return 20; // Tiempo por defecto en caso de error
+    }
+  }
+
+  /**
+   * Calcula tiempo promedio de una lista de pedidos
+   */
+  private calculateAverageTimeFromPedidos(pedidos: Pedido[]): number {
+    if (pedidos.length === 0) return 20;
+
+    const tiempoTotal = pedidos.reduce((sum, pedido) => {
+      const diferencia = pedido.horaEstimadaFinalizacion.getTime() - pedido.fechaPedido.getTime();
+      return sum + (diferencia / (1000 * 60)); // Convertir a minutos
+    }, 0);
+
+    return Math.round(tiempoTotal / pedidos.length);
+  }
+
+  /**
+   * Calcula el tiempo estimado de espera considerando la cola actual
+   */
+  private calculateEstimatedWaitTime(pedidosActivos: Pedido[]): number {
+    const pedidosEnPreparacion = pedidosActivos.filter(p => p.estado === EstadoPedido.PREPARACION).length;
+    const tiempoBasePorPedido = 15; // minutos
+    const cocinerosDisponibles = 2;
+    
+    return Math.round((pedidosEnPreparacion * tiempoBasePorPedido) / cocinerosDisponibles);
+  }
+
+  /**
+   * Determina si es horario pico según las especificaciones
+   * ⚠️ COMENTADO TEMPORALMENTE - FUNCIONAMIENTO 24 HORAS
+   */
+  private isPeakTime(fecha: Date): boolean {
+    // ⚠️ DETECCIÓN DE HORARIO PICO COMENTADA - FUNCIONAMIENTO 24 HORAS
+    // DESCOMENTAR LAS LÍNEAS SIGUIENTES PARA ACTIVAR DETECCIÓN DE HORARIOS PICO
+    
+    /*
+    const hora = fecha.getHours();
+    const diaSemana = fecha.getDay(); // 0 = domingo, 6 = sábado
+    
+    // Horarios pico según especificaciones:
+    // L-V: 20:00-00:00 (solo cena)
+    // S-D: 11:00-15:00 (almuerzo) y 20:00-00:00 (cena)
+    
+    if (diaSemana >= 1 && diaSemana <= 5) {
+      // Lunes a viernes: solo horario de cena es pico
+      return hora >= 20 || hora < 1; // 20:00 a 00:00
+    } else {
+      // Sábado y domingo: almuerzo y cena son pico
+      return (hora >= 11 && hora < 15) || (hora >= 20 || hora < 1);
+    }
+    */
+
+    // 🕐 MODO 24 HORAS ACTIVADO - NO HAY HORARIOS PICO
+    return false;
+  }
+
+  /**
+   * Calcula la complejidad de un pedido basado en sus productos
+   */
+  private calculateOrderComplexity(pedido: Pedido): 'low' | 'medium' | 'high' {
+    const totalProductos = pedido.detallesPedido?.reduce((sum, detalle) => sum + detalle.cantidad, 0) || 0;
+    
+    if (totalProductos <= 2) return 'low';
+    if (totalProductos <= 4) return 'medium';
+    return 'high';
+  }
+
+  /**
+   * Calcula la prioridad de un pedido
+   */
+  private calculateOrderPriority(pedido: Pedido, tiempoTranscurrido: number): number {
+    let prioridad = 3; // Prioridad base
+    
+    // Aumentar prioridad si está retrasado
+    const tiempoEstimado = Math.floor((pedido.horaEstimadaFinalizacion.getTime() - pedido.fechaPedido.getTime()) / (1000 * 60));
+    if (tiempoTranscurrido > tiempoEstimado) {
+      prioridad = 5; // Alta prioridad
+    } else if (tiempoTranscurrido > tiempoEstimado * 0.8) {
+      prioridad = 4; // Prioridad alta-media
+    }
+    
+    // Delivery tiene menor prioridad que takeaway
+    if (pedido.tipoEnvio === TipoEnvio.DELIVERY && prioridad > 1) {
+      prioridad -= 1;
+    }
+    
+    return Math.max(1, Math.min(5, prioridad));
+  }
+
+  // =============== MÉTODOS ESPECÍFICOS PARA CAJERO ===============
+
+  /**
+   * Obtener pedidos pendientes para el cajero
+   */
+  async getPedidosPendientesCajero(): Promise<PedidoCompletoDto[]> {
+    try {
+      const pedidos = await this.pedidoRepository.find({
+        where: { 
+          estado: EstadoPedido.PENDIENTE_PAGO,
+          deletedAt: IsNull()
+        },
+        relations: [
+          'cliente',
+          'domicilioEntrega',
+          'factura',
+          'detallesPedido',
+          'detallesPedido.articuloManufacturado'
+        ],
+        order: { fechaPedido: 'ASC' }
+      });
+
+      const pedidosCompletos: PedidoCompletoDto[] = [];
+
+      for (const pedido of pedidos) {
+        const pedidoCompleto = await this.getPedidoCompleto(pedido.id);
+        pedidosCompletos.push(pedidoCompleto);
+      }
+
+      return pedidosCompletos;
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al obtener pedidos pendientes: ${error.message}`);
+    }
+  }
+
+  /**
+   * Validar si un pedido puede ser confirmado (verificar stock)
+   */
+  async validarConfirmacionPedido(id: string): Promise<any> {
+    try {
+      const pedido = await this.pedidoRepository.findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: ['detallesPedido', 'detallesPedido.articuloManufacturado']
+      });
+
+      if (!pedido) {
+        throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
+      }
+
+      if (pedido.estado !== EstadoPedido.PENDIENTE_PAGO) {
+        return {
+          esValido: false,
+          errores: [{
+            idProducto: 'pedido',
+            nombreProducto: 'Estado del pedido',
+            mensaje: `El pedido está en estado ${pedido.estado}. Solo se pueden confirmar pedidos PENDIENTE_PAGO.`,
+            insumosProblematicos: []
+          }],
+          advertencias: [],
+          mensaje: 'El pedido no puede ser confirmado'
+        };
+      }
+
+      // Convertir detalles del pedido al formato esperado
+      const productos: AltaPedidoDetallePedidoDto[] = pedido.detallesPedido.map(detalle => ({
+        idArticuloManufacturado: detalle.articuloManufacturado.id,
+        cantidad: detalle.cantidad
+      }));
+
+      // Validar stock actual
+      const validacion = await this.validarStockDetallado(productos);
+
+      return {
+        esValido: validacion.esValido,
+        errores: validacion.errores,
+        advertencias: validacion.advertencias,
+        mensaje: validacion.esValido 
+          ? 'El pedido puede ser confirmado' 
+          : 'El pedido no puede ser confirmado por falta de stock'
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al validar confirmación del pedido: ${error.message}`);
+    }
+  }
+
+  /**
+   * Confirmar pedido: cambiar estado a PREPARACIÓN y descontar stock automáticamente
+   * ESTE ES EL ÚNICO LUGAR DONDE SE DESCUENTA EL STOCK DE LOS INSUMOS
+   */
+  async confirmarPedido(id: string): Promise<SerializerPedidoDto> {
+    try {
+
+      const pedido = await this.pedidoRepository.findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: [
+          'detallesPedido', 
+          'detallesPedido.articuloManufacturado',
+          'cliente',
+          'domicilioEntrega',
+          'factura'
+        ]
+      });
+
+      if (!pedido) {
+        throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
+      }
+
+      if (pedido.estado !== EstadoPedido.PENDIENTE_PAGO) {
+        throw new BadRequestException(
+          `No se puede confirmar el pedido. Estado actual: ${pedido.estado}. ` +
+          `Solo se pueden confirmar pedidos en estado PENDIENTE_PAGO.`
+        );
+      }
+
+      // Validar stock una vez más antes de confirmar
+      const productos: AltaPedidoDetallePedidoDto[] = pedido.detallesPedido.map(detalle => ({
+        idArticuloManufacturado: detalle.articuloManufacturado.id,
+        cantidad: detalle.cantidad
+      }));
+
+      const validacion = await this.validarStockDetallado(productos);
+
+      if (!validacion.esValido) {
+        const mensajesError = validacion.errores.map(error => 
+          `${error.nombreProducto}: ${error.mensaje}`
+        ).join('\n');
+        
+        throw new BadRequestException(
+          `No se puede confirmar el pedido debido a problemas de stock:\n${mensajesError}`
+        );
+      }
+
+      // DESCONTAR STOCK AUTOMÁTICAMENTE
+      await this.descontarStockPorPedido(pedido);
+
+      // GENERAR FACTURA AUTOMÁTICAMENTE SI NO EXISTE
+      if (!pedido.factura && pedido.formaPago === FormaPago.EFECTIVO) {
+        try {
+          console.log('💰 Generando factura automática para pedido:', pedido.id);
+          await this.facturaService.saveFacturaAfterPagoEfectivo(pedido);
+        } catch (facturaError) {
+          console.warn('⚠️ Error al generar factura automática:', facturaError.message);
+          // No fallar la confirmación del pedido por un error de facturación
+        }
+      }
+
+      // Cambiar estado a PREPARACION
+      pedido.estado = EstadoPedido.PREPARACION;
+      
+      // Actualizar timestamp (como string en formato ISO)
+      pedido.updatedAt = new Date().toISOString() as any;
+
+      const pedidoActualizado = await this.pedidoRepository.save(pedido);
+
+      return this.mapPedidoToDto(pedidoActualizado);
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al confirmar pedido: ${error.message}`);
+    }
+  }
+
+  /**
+   * Descontar stock de insumos basado en los productos del pedido
+   */
+  private async descontarStockPorPedido(pedido: Pedido): Promise<void> {
+    try {
+
+      for (const detallePedido of pedido.detallesPedido) {
+
+        // Usar el método restarStock que ya existe
+        await this.articuloInsumoService.restarStock(detallePedido);
+      }
+
+    } catch (error) {
+      console.error('❌ Error al descontar stock:', error);
+      throw new BadRequestException(`Error al descontar stock: ${error.message}`);
+    }
+  }
+
+  // =============== NUEVOS MÉTODOS PARA FUNCIONALIDADES DE DELIVERY ===============
+
+  /**
+   * Obtener pedidos en estado PENDIENTE_ENTREGA
+   */
+  async getPedidosPendienteEntrega(): Promise<PedidoCompletoDto[]> {
+    try {
+      const pedidos = await this.pedidoRepository.find({
+        where: { 
+          estado: EstadoPedido.PENDIENTE_ENTREGA,
+          deletedAt: IsNull()
+        },
+        relations: [
+          'cliente',
+          'domicilioEntrega',
+          'factura',
+          'detallesPedido',
+          'detallesPedido.articuloManufacturado',
+          'delivery'
+        ],
+        order: { fechaPedido: 'ASC' }
+      });
+
+      const pedidosCompletos: PedidoCompletoDto[] = [];
+
+      for (const pedido of pedidos) {
+        const pedidoCompleto = await this.getPedidoCompleto(pedido.id);
+        pedidosCompletos.push(pedidoCompleto);
+      }
+
+      return pedidosCompletos;
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al obtener pedidos pendientes de entrega: ${error.message}`);
+    }
+  }
+
+  /**
+   * Entregar pedido en local (TAKE_AWAY) - cambiar estado a COMPLETADO
+   */
+  async entregarPedidoLocal(id: string): Promise<SerializerPedidoDto> {
+    try {
+
+      const pedido = await this.pedidoRepository.findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: [
+          'cliente',
+          'domicilioEntrega',
+          'factura',
+          'detallesPedido',
+          'detallesPedido.articuloManufacturado'
+        ]
+      });
+
+      if (!pedido) {
+        throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
+      }
+
+      if (pedido.estado !== EstadoPedido.PENDIENTE_ENTREGA) {
+        throw new BadRequestException(
+          `No se puede entregar el pedido. Estado actual: ${pedido.estado}. ` +
+          `Solo se pueden entregar pedidos en estado PENDIENTE_ENTREGA.`
+        );
+      }
+
+      if (pedido.tipoEnvio !== TipoEnvio.TAKE_AWAY) {
+        throw new BadRequestException(
+          `Este pedido es de tipo ${pedido.tipoEnvio}. Solo se pueden entregar localmente pedidos TAKE_AWAY.`
+        );
+      }
+
+      // Cambiar estado a COMPLETADO
+      pedido.estado = EstadoPedido.COMPLETADO;
+      
+      // Actualizar timestamp
+      pedido.updatedAt = new Date().toISOString() as any;
+
+      const pedidoActualizado = await this.pedidoRepository.save(pedido);
+
+
+      return this.mapPedidoToDto(pedidoActualizado);
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al entregar pedido local: ${error.message}`);
+    }
+  }
+
+  /**
+   * Entregar pedido a delivery - cambiar estado a EN_CAMINO
+   * Este método se usa cuando el cajero le entrega el pedido al delivery
+   */
+  async entregarPedidoDelivery(id: string): Promise<SerializerPedidoDto> {
+    try {
+
+      const pedido = await this.pedidoRepository.findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: [
+          'cliente',
+          'domicilioEntrega',
+          'factura',
+          'detallesPedido',
+          'detallesPedido.articuloManufacturado',
+          'delivery'
+        ]
+      });
+
+      if (!pedido) {
+        throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
+      }
+
+      if (pedido.estado !== EstadoPedido.PENDIENTE_ENTREGA) {
+        throw new BadRequestException(
+          `No se puede entregar el pedido. Estado actual: ${pedido.estado}. ` +
+          `Solo se pueden entregar pedidos en estado PENDIENTE_ENTREGA.`
+        );
+      }
+
+      if (pedido.tipoEnvio !== TipoEnvio.DELIVERY) {
+        throw new BadRequestException(
+          `Este pedido es de tipo ${pedido.tipoEnvio}. Solo se pueden entregar a delivery pedidos DELIVERY.`
+        );
+      }
+
+      if (!pedido.delivery) {
+        throw new BadRequestException(
+          'Este pedido no tiene un delivery asignado. Debe asignar un delivery antes de entregarlo.'
+        );
+      }
+
+      // Cambiar estado a EN_CAMINO
+      pedido.estado = EstadoPedido.EN_CAMINO;
+      
+      // Actualizar timestamp
+      pedido.updatedAt = new Date().toISOString() as any;
+
+      const pedidoActualizado = await this.pedidoRepository.save(pedido);
+
+
+      return this.mapPedidoToDto(pedidoActualizado);
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al entregar pedido a delivery: ${error.message}`);
+    }
+  }
+}

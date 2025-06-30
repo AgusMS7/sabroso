@@ -1,0 +1,500 @@
+import { Injectable, BadRequestException, Inject, forwardRef } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Factura } from 'src/domain/entities/factura.entity';
+import { CreateFacturaDto, UpdateFacturaDto } from 'src/domain/dtos/factura/factura.dto';
+import { BaseService } from 'src/common/bases/base.service';
+import { DetalleFacturaService } from '../detalle-factura/detalle-factura.service';
+import { DetallePedido } from 'src/domain/entities/detalle-pedido.entity';
+import { Pedido } from 'src/domain/entities/pedido.entity';
+import { FormaPago } from 'src/domain/enums/forma-pago.enum';
+import { ErrorManager } from 'src/common/exception/error.manager';
+import { SerializerFacturaDto } from 'src/domain/dtos/factura/serializer-factura.dto';
+import { toDto } from 'src/common/util/transform-dto.util';
+
+// DTO para alta de pedido con factura
+export class AltaPedidoFacturaDto {
+  mpPaymentId?: number;
+  mpMerchantOrderId?: number;
+  mpPreferenceId?: string;
+  mpPaymentType?: string;
+  formaPago: FormaPago;
+}
+
+@Injectable()
+export class FacturaService extends BaseService<Factura, CreateFacturaDto, UpdateFacturaDto> {
+  constructor(
+    @InjectRepository(Factura)
+    private readonly facturaRepository: Repository<Factura>,
+    
+    @InjectRepository(DetallePedido)
+    private readonly detallePedidoRepository: Repository<DetallePedido>,
+    
+    @Inject(forwardRef(() => DetalleFacturaService))
+    private readonly detalleFacturaService: DetalleFacturaService
+  ) {
+    super(facturaRepository);
+  }
+
+  /**
+   * Sobrescribir findOne para incluir todas las relaciones necesarias
+   */
+  async findOne(id: string): Promise<Factura> {
+    const factura = await this.facturaRepository.findOne({
+      where: { id },
+      relations: [
+        'pedido',
+        'pedido.cliente', 
+        'pedido.domicilioEntrega',
+        'pedido.detallesPedido',
+        'pedido.detallesPedido.articuloManufacturado',
+        'pedido.detallesPedido.articuloInsumo'
+      ]
+    });
+
+    if (!factura) {
+      throw new Error(`Factura con ID ${id} no encontrada`);
+    }
+
+    return factura;
+  }
+
+  /**
+   * Crea una factura a partir de un pedido con alta
+   */
+  async saveFacturaFromPedidoAlta(
+    pedido: Pedido,
+    facturaAltaDto: AltaPedidoFacturaDto
+  ): Promise<Factura> {
+    try {
+      // Validar datos de factura
+      this.validateFacturaAltaDto(facturaAltaDto);
+      
+      // Crear factura
+      const factura = this.facturaRepository.create({
+        mpMerchantOrderId: facturaAltaDto.mpMerchantOrderId,
+        mpPaymentId: facturaAltaDto.mpPaymentId,
+        mpPreferenceId: facturaAltaDto.mpPreferenceId,
+        mpPaymentType: facturaAltaDto.mpPaymentType,
+        formaPago: facturaAltaDto.formaPago,
+        fechaFacturacion: pedido.fechaPedido,
+        totalVenta: pedido.total,
+        pedido: pedido
+      });
+      
+      // Guardar factura
+      const savedFactura = await this.facturaRepository.save(factura);
+      
+      // Buscar los detalles de pedido reales basados en los DTOs
+      const detallesPedido = await this.detallePedidoRepository.find({
+        where: { pedido: { id: pedido.id } },
+        relations: ['articuloManufacturado', 'articuloInsumo']
+      });
+      
+      // Crear detalles de factura
+      for (const detallePedido of detallesPedido) {
+        await this.detalleFacturaService.saveDetalleFromPedido(detallePedido, savedFactura);
+      }
+      
+      return savedFactura;
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Valida los datos de alta de factura según forma de pago
+   */
+  private validateFacturaAltaDto(facturaAltaDto: AltaPedidoFacturaDto): void {
+    if (facturaAltaDto.formaPago === FormaPago.MERCADO_PAGO) {
+      if (!facturaAltaDto.mpPaymentId) {
+        throw new BadRequestException('El campo mpPaymentId es obligatorio cuando el método de pago es MERCADO_PAGO.');
+      }
+      if (!facturaAltaDto.mpMerchantOrderId) {
+        throw new BadRequestException('El campo mpMerchantOrderId es obligatorio cuando el método de pago es MERCADO_PAGO.');
+      }
+      if (!facturaAltaDto.mpPreferenceId) {
+        throw new BadRequestException('El campo mpPreferenceId es obligatorio cuando el método de pago es MERCADO_PAGO.');
+      }
+      if (!facturaAltaDto.mpPaymentType) {
+        throw new BadRequestException('El campo mpPaymentType es obligatorio cuando el método de pago es MERCADO_PAGO.');
+      }
+    }
+  }
+
+  /**
+   * Crea una factura después de pago en efectivo
+   */
+  async saveFacturaAfterPagoEfectivo(pedido: Pedido): Promise<Factura> {
+    try {
+      // Verificar que no exista una factura para este pedido
+      const existeFactura = await this.facturaRepository.findOne({
+        where: { pedido: { id: pedido.id } }
+      });
+      
+      if (existeFactura) {
+        throw new BadRequestException('Ya existe una factura para el pedido dado.');
+      }
+      
+      // Crear factura
+      const factura = this.facturaRepository.create({
+        fechaFacturacion: pedido.fechaPedido,
+        totalVenta: pedido.total,
+        pedido: pedido,
+        formaPago: FormaPago.EFECTIVO
+      });
+      
+      // Guardar factura
+      const savedFactura = await this.facturaRepository.save(factura);
+      
+      // Obtener detalles del pedido
+      const detallesPedido = await this.detallePedidoRepository.find({
+        where: { pedido: { id: pedido.id } },
+        relations: ['articuloManufacturado', 'articuloInsumo']
+      });
+      
+      // Crear detalles de factura
+      for (const detallePedido of detallesPedido) {
+        await this.detalleFacturaService.saveDetalleFromPedido(detallePedido, savedFactura);
+      }
+      
+      return savedFactura;
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Crea una nota de crédito (anulación de factura)
+   */
+  async crearNotaCredito(pedido: Pedido): Promise<SerializerFacturaDto> {
+    try {
+      const factura = await this.facturaRepository.findOne({
+        where: { pedido: { id: pedido.id } },
+        relations: ['pedido']
+      });
+      
+      if (!factura) {
+        throw new BadRequestException('No se encontró factura para el pedido dado.');
+      }
+      
+      if (factura.estado === 'anulada') {
+        throw new BadRequestException('La factura ya está anulada.');
+      }
+      
+      factura.estado = 'anulada';
+      await this.facturaRepository.save(factura);
+      
+      return toDto(SerializerFacturaDto, {
+        ...factura,
+        pedido: {
+          id: factura.pedido.id,
+          numero: factura.pedido.id.toString().substring(0, 8)
+        }
+      });
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async findFacturasByEstado(estado: string): Promise<Factura[]> {
+    return this.facturaRepository.find({
+      where: { estado },
+      relations: ['pedido']
+    });
+  }
+
+  async findFacturasByPedido(pedidoId: string): Promise<Factura[]> {
+    return this.facturaRepository.find({
+      where: { pedido: { id: pedidoId } },
+      relations: ['pedido']
+    });
+  }
+
+  // ================== NUEVOS MÉTODOS PARA REPORTES Y ESTADÍSTICAS ==================
+
+  /**
+   * Obtener estadísticas generales de facturación
+   */
+  async getEstadisticasFacturacion(fechaDesde?: Date, fechaHasta?: Date): Promise<any> {
+    try {
+      const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1); // Inicio del año
+      const hasta = fechaHasta || new Date(); // Hoy
+
+      const queryBuilder = this.facturaRepository.createQueryBuilder('f')
+        .leftJoin('f.pedido', 'p')
+        .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
+        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' });
+
+      // Estadísticas básicas
+      const estadisticasBasicas = await queryBuilder
+        .select([
+          'COUNT(f.id) as totalFacturas',
+          'SUM(f.totalVenta) as ingresosTotales',
+          'AVG(f.totalVenta) as promedioFactura',
+          'MIN(f.totalVenta) as facturaMinima',
+          'MAX(f.totalVenta) as facturaMaxima'
+        ])
+        .getRawOne();
+
+      // Facturación por forma de pago
+      const facturacionPorFormaPago = await this.facturaRepository
+        .createQueryBuilder('f')
+        .select(['f.formaPago as formaPago', 'COUNT(f.id) as cantidad', 'SUM(f.totalVenta) as total'])
+        .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
+        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .groupBy('f.formaPago')
+        .getRawMany();
+
+      // Facturación por día
+      const facturacionPorDia = await this.facturaRepository
+        .createQueryBuilder('f')
+        .select([
+          'DATE(f.fechaFacturacion) as fecha',
+          'COUNT(f.id) as cantidad',
+          'SUM(f.totalVenta) as total'
+        ])
+        .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
+        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .groupBy('DATE(f.fechaFacturacion)')
+        .orderBy('fecha', 'ASC')
+        .getRawMany();
+
+      return {
+        periodo: { desde, hasta },
+        estadisticasBasicas: {
+          totalFacturas: Number(estadisticasBasicas.totalFacturas) || 0,
+          ingresosTotales: Number(estadisticasBasicas.ingresosTotales) || 0,
+          promedioFactura: Number(estadisticasBasicas.promedioFactura) || 0,
+          facturaMinima: Number(estadisticasBasicas.facturaMinima) || 0,
+          facturaMaxima: Number(estadisticasBasicas.facturaMaxima) || 0
+        },
+        facturacionPorFormaPago,
+        facturacionPorDia
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al obtener estadísticas de facturación: ${error.message}`);
+    }
+  }
+
+  /**
+   * Obtener ranking de productos más facturados
+   */
+  async getRankingProductosFacturados(fechaDesde?: Date, fechaHasta?: Date): Promise<any[]> {
+    try {
+      const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1);
+      const hasta = fechaHasta || new Date();
+
+      const ranking = await this.facturaRepository
+        .createQueryBuilder('f')
+        .innerJoin('detalle_factura', 'df', 'df.id_factura = f.id')
+        .innerJoin('articulo_manufacturado', 'am', 'am.id = df.id_articulo_manufacturado')
+        .select([
+          'am.id as productoId',
+          'am.denominacion as nombreProducto',
+          'SUM(df.cantidad) as cantidadFacturada',
+          'SUM(df.subtotal) as ingresosTotales',
+          'AVG(df.subtotal / df.cantidad) as precioPromedio'
+        ])
+        .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
+        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .groupBy('am.id, am.denominacion')
+        .orderBy('cantidadFacturada', 'DESC')
+        .getRawMany();
+
+      return ranking.map((item, index) => ({
+        posicion: index + 1,
+        productoId: item.productoId,
+        nombreProducto: item.nombreProducto,
+        cantidadFacturada: Number(item.cantidadFacturada),
+        ingresosTotales: Number(item.ingresosTotales),
+        precioPromedio: Number(item.precioPromedio)
+      }));
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al obtener ranking de productos facturados: ${error.message}`);
+    }
+  }
+
+  /**
+   * Obtener reportes de facturación con filtros avanzados
+   */
+  async getReporteFacturacion(filtros: {
+    fechaDesde?: Date;
+    fechaHasta?: Date;
+    formaPago?: FormaPago;
+    estado?: string;
+    clienteId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ facturas: any[]; total: number; estadisticas: any }> {
+    try {
+      const queryBuilder = this.facturaRepository.createQueryBuilder('f')
+        .leftJoin('f.pedido', 'p')
+        .leftJoin('p.cliente', 'c')
+        .select([
+          'f.id',
+          'f.fechaFacturacion',
+          'f.totalVenta',
+          'f.formaPago',
+          'f.estado',
+          'f.mpPaymentId',
+          'p.id as pedidoId',
+          'c.nombre as clienteNombre',
+          'c.apellido as clienteApellido'
+        ]);
+
+      if (filtros.fechaDesde) {
+        queryBuilder.andWhere('f.fechaFacturacion >= :fechaDesde', { fechaDesde: filtros.fechaDesde });
+      }
+
+      if (filtros.fechaHasta) {
+        queryBuilder.andWhere('f.fechaFacturacion <= :fechaHasta', { fechaHasta: filtros.fechaHasta });
+      }
+
+      if (filtros.formaPago) {
+        queryBuilder.andWhere('f.formaPago = :formaPago', { formaPago: filtros.formaPago });
+      }
+
+      if (filtros.estado) {
+        queryBuilder.andWhere('f.estado = :estado', { estado: filtros.estado });
+      }
+
+      if (filtros.clienteId) {
+        queryBuilder.andWhere('c.id = :clienteId', { clienteId: filtros.clienteId });
+      }
+
+      // Contar total de registros
+      const total = await queryBuilder.getCount();
+
+      // Aplicar paginación
+      if (filtros.limit) {
+        queryBuilder.limit(filtros.limit);
+      }
+      if (filtros.offset) {
+        queryBuilder.offset(filtros.offset);
+      }
+
+      queryBuilder.orderBy('f.fechaFacturacion', 'DESC');
+
+      const facturas = await queryBuilder.getRawMany();
+
+      // Calcular estadísticas del reporte
+      const estadisticas = await this.getEstadisticasFacturacion(filtros.fechaDesde, filtros.fechaHasta);
+
+      return {
+        facturas: facturas.map(f => ({
+          id: f.f_id,
+          fechaFacturacion: f.f_fechaFacturacion,
+          totalVenta: Number(f.f_totalVenta),
+          formaPago: f.f_formaPago,
+          estado: f.f_estado,
+          mpPaymentId: f.f_mpPaymentId,
+          pedido: {
+            id: f.pedidoId
+          },
+          cliente: {
+            nombre: f.clienteNombre,
+            apellido: f.clienteApellido
+          }
+        })),
+        total,
+        estadisticas
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al obtener reporte de facturación: ${error.message}`);
+    }
+  }
+
+  /**
+   * Obtener métricas de facturación por período
+   */
+  async getMetricasPorPeriodo(tipo: 'dia' | 'semana' | 'mes', fechaDesde?: Date, fechaHasta?: Date): Promise<any[]> {
+    try {
+      const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1);
+      const hasta = fechaHasta || new Date();
+
+      let formatoFecha: string;
+      let agrupamiento: string;
+
+      switch (tipo) {
+        case 'dia':
+          formatoFecha = 'YYYY-MM-DD';
+          agrupamiento = 'DATE(f.fechaFacturacion)';
+          break;
+        case 'semana':
+          formatoFecha = 'YYYY-WW';
+          agrupamiento = 'YEARWEEK(f.fechaFacturacion)';
+          break;
+        case 'mes':
+          formatoFecha = 'YYYY-MM';
+          agrupamiento = 'DATE_FORMAT(f.fechaFacturacion, "%Y-%m")';
+          break;
+      }
+
+      const metricas = await this.facturaRepository
+        .createQueryBuilder('f')
+        .select([
+          `${agrupamiento} as periodo`,
+          'COUNT(f.id) as cantidadFacturas',
+          'SUM(f.totalVenta) as ingresosTotales',
+          'AVG(f.totalVenta) as promedioFactura'
+        ])
+        .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
+        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .groupBy(agrupamiento)
+        .orderBy('periodo', 'ASC')
+        .getRawMany();
+
+      return metricas.map(m => ({
+        periodo: m.periodo,
+        cantidadFacturas: Number(m.cantidadFacturas),
+        ingresosTotales: Number(m.ingresosTotales),
+        promedioFactura: Number(m.promedioFactura)
+      }));
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al obtener métricas por período: ${error.message}`);
+    }
+  }
+
+  /**
+   * Obtener top clientes por facturación
+   */
+  async getTopClientesPorFacturacion(limit: number = 10, fechaDesde?: Date, fechaHasta?: Date): Promise<any[]> {
+    try {
+      const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1);
+      const hasta = fechaHasta || new Date();
+
+      const topClientes = await this.facturaRepository
+        .createQueryBuilder('f')
+        .innerJoin('f.pedido', 'p')
+        .innerJoin('p.cliente', 'c')
+        .select([
+          'c.id as clienteId',
+          'c.nombre as clienteNombre',
+          'c.apellido as clienteApellido',
+          'c.email as clienteEmail',
+          'COUNT(f.id) as cantidadFacturas',
+          'SUM(f.totalVenta) as totalFacturado'
+        ])
+        .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
+        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .groupBy('c.id, c.nombre, c.apellido, c.email')
+        .orderBy('totalFacturado', 'DESC')
+        .limit(limit)
+        .getRawMany();
+
+      return topClientes.map((cliente, index) => ({
+        posicion: index + 1,
+        clienteId: cliente.clienteId,
+        nombre: cliente.clienteNombre,
+        apellido: cliente.clienteApellido,
+        email: cliente.clienteEmail,
+        cantidadFacturas: Number(cliente.cantidadFacturas),
+        totalFacturado: Number(cliente.totalFacturado),
+        promedioFactura: Number(cliente.totalFacturado) / Number(cliente.cantidadFacturas)
+      }));
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al obtener top clientes por facturación: ${error.message}`);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+export enum EstadoMenu {
+  ACTIVO = 'ACTIVO',
+  INACTIVO = 'INACTIVO',
+  PAUSADO = 'PAUSADO',
+  PROGRAMADO = 'PROGRAMADO'
+}
