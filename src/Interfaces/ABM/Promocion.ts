@@ -19,7 +19,7 @@ export interface PromocionDetalleDto {
   articuloManufacturadoId?: string | null;
   insumo?: InsumoDto | null; // O solo el ID: string;
   insumoId?: string | null;
-  cantidad: number; 
+  cantidad: number;
   // precioPromocionalUnitario?: number; // Si cada item en la promo tiene un precio especial
 }
 
@@ -60,7 +60,7 @@ export interface CreatePromocionDto {
   descripcion?: string;
   precioPromocional?: number;
   tipoPromocion: 'DESCUENTO' | 'PRECIO_FIJO';
-  sucursalId: string;
+  sucursalId?: string;
   detalles?: CreatePromocionDetalleDto[]; // Nuevo formato preferido con cantidades
   // Mantener para retrocompatibilidad
   articulosIds?: string[];
@@ -101,4 +101,60 @@ export interface PromocionVigenteDto extends PromocionDto {
 
 export interface PromocionActivaDto extends PromocionDto {
   activa: true;
-} 
+}
+
+// ================================
+// NUEVAS INTERFACES PARA PROMOCIONES COMO PRODUCTOS
+// ================================
+
+export interface DescuentoInfoDto {
+  porcentaje: number;
+  mensaje: string;
+  ahorro: number;
+}
+
+export interface StockInfoDto {
+  disponible: boolean;
+  cantidad: number;
+  articulosSinStock: string[];
+}
+
+export interface DetallePromocionProductoDto {
+  articulo: string;
+  cantidad: number;
+}
+
+export interface VigenciaPromocionDto {
+  fechaDesde: string;
+  fechaHasta: string;
+  horaDesde: string;
+  horaHasta: string;
+}
+
+export interface PromocionProductoDto {
+  id: string;
+  tipo: 'PROMOCION';
+  denominacion: string;
+  descripcion?: string;
+  precio: number;
+  precioOriginal: number;
+  urlImagen?: string;
+  descuento: DescuentoInfoDto;
+  stock: StockInfoDto;
+  detalles: DetallePromocionProductoDto[];
+  vigencia: VigenciaPromocionDto;
+}
+
+export interface CalculoDescuentoDto {
+  porcentaje: number;
+  mensaje: string;
+  precioOriginal: number;
+  precioPromocional: number;
+  ahorro: number;
+}
+
+export interface VerificacionStockDto {
+  disponible: boolean;
+  stockMinimo: number;
+  articulosSinStock: string[];
+}

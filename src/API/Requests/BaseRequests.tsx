@@ -14,11 +14,11 @@ interface RequestInterface {
 
 // Helper function to ensure the API URL is correctly formatted
 export const getApiUrl = (path: string) => {
-  if (backend_url.endsWith('/api')) {
-    return `${backend_url}/${path}`;
-  } else {
-    return `${backend_url}/api/${path}`;
-  }
+  // Remove leading slash from path if present
+  const cleanPath = path.startsWith('/') ? path.slice(1) : path;
+
+  // backend_url should already include /api from environment variable
+  return `${backend_url}/${cleanPath}`;
 };
 
 export const getAll = async ({ endpoint, token }: RequestInterface) => {
@@ -37,14 +37,14 @@ export const getAll = async ({ endpoint, token }: RequestInterface) => {
 export const getAllActive = async ({ endpoint, token }: RequestInterface) => {
   try {
     const url = getApiUrl(endpoint);
-    
+
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    
+
     const response = await axios.get(url, { headers });
     return response.data;
   } catch (err) {
     const error = err as AxiosError;
-    
+
     notify(`Error al obtener datos de ${endpoint}: ${error.message}`, 'error');
     throw error;
   }
@@ -81,9 +81,9 @@ export const hardDelete = async ({ id, endpoint, token }: RequestInterface) => {
 export const getOne = async ({ id, endpoint, token }: RequestInterface) => {
   try {
     const url = getApiUrl(`${endpoint}/${id}`);
-    
+
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    
+
     const response = await axios.get(url, { headers });
     return response.data;
   } catch (err) {
@@ -92,7 +92,7 @@ export const getOne = async ({ id, endpoint, token }: RequestInterface) => {
     console.error(`[getOne] Mensaje:`, error.message);
     console.error(`[getOne] Estado:`, error.response?.status);
     console.error(`[getOne] Datos:`, error.response?.data);
-    
+
     notify(`Error al obtener ${endpoint}: ${error.message}`, 'error');
     throw error;
   }

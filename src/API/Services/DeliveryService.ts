@@ -1,14 +1,14 @@
 import { AxiosResponse } from 'axios';
 import { notify } from '../../components/Toast/ToastAlert';
-import { 
-  DeliveryDto, 
-  CreateDeliveryDto, 
-  UpdateDeliveryDto, 
+import {
+  DeliveryDto,
+  CreateDeliveryDto,
+  UpdateDeliveryDto,
   AsignarPedidoDeliveryDto,
-  PedidoDeliveryDto 
+  PedidoDeliveryDto,
 } from '../../Interfaces/Delivery';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const API_BASE_URL = import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000/api';
 
 export class DeliveryService {
   private static async makeRequest<T>(
@@ -132,7 +132,11 @@ export class DeliveryService {
   /**
    * Actualizar delivery
    */
-  static async updateDelivery(id: string, delivery: UpdateDeliveryDto, token?: string): Promise<DeliveryDto> {
+  static async updateDelivery(
+    id: string,
+    delivery: UpdateDeliveryDto,
+    token?: string
+  ): Promise<DeliveryDto> {
     try {
       const data = await this.makeRequest<DeliveryDto>(
         `${API_BASE_URL}/delivery/${id}`,
@@ -155,11 +159,7 @@ export class DeliveryService {
    */
   static async deleteDelivery(id: string, token?: string): Promise<void> {
     try {
-      await this.makeRequest<void>(
-        `${API_BASE_URL}/delivery/${id}`,
-        { method: 'DELETE' },
-        token
-      );
+      await this.makeRequest<void>(`${API_BASE_URL}/delivery/${id}`, { method: 'DELETE' }, token);
       notify('Delivery eliminado exitosamente', 'success');
     } catch (error) {
       notify('Error al eliminar delivery', 'error');
@@ -170,7 +170,10 @@ export class DeliveryService {
   /**
    * Asignar pedido a delivery
    */
-  static async asignarPedido(asignacion: AsignarPedidoDeliveryDto, token?: string): Promise<DeliveryDto> {
+  static async asignarPedido(
+    asignacion: AsignarPedidoDeliveryDto,
+    token?: string
+  ): Promise<DeliveryDto> {
     try {
       const data = await this.makeRequest<DeliveryDto>(
         `${API_BASE_URL}/delivery/asignar-pedido`,
@@ -222,4 +225,4 @@ export class DeliveryService {
       throw error;
     }
   }
-} 
+}

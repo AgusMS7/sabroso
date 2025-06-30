@@ -2,13 +2,13 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ABMRoutes, PlanillaRoutes } from '../../Interfaces/NavigationInterfaces/Routes';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faCogs, 
-  faBoxOpen, 
-  faBoxesStacked, 
-  faTag, 
-  faClipboardList, 
-  faReceipt, 
+import {
+  faCogs,
+  faBoxOpen,
+  faBoxesStacked,
+  faTag,
+  faClipboardList,
+  faReceipt,
   faRankingStar,
   faUsersCog,
   faChevronRight,
@@ -19,88 +19,93 @@ import {
   faFireAlt,
   faMotorcycle,
   faStore,
-  faPercent
+  faPercent,
+  faBuilding,
 } from '@fortawesome/free-solid-svg-icons';
-
 // Mapeo de nombres de ruta a iconos y rutas específicas
-const routeMap: { [key: string]: { icon: any, path: string } } = {
-  'Rubro de los Artículos | Categorías': { 
-    icon: faCogs, 
-    path: 'employee/ABM/RubroArticulos' 
+const routeMap: { [key: string]: { icon: any; path: string } } = {
+  'Rubro de los Artículos | Categorías': {
+    icon: faCogs,
+    path: 'employee/ABM/RubroArticulos',
   },
-  'Gestión de Categorías | Categorías': { 
-    icon: faTags, 
-    path: 'employee/ABM/Categorias' 
+  'Gestión de Categorías | Categorías': {
+    icon: faTags,
+    path: 'employee/ABM/Categorias',
   },
-  'Artículos Insumos | Ingredientes': { 
-    icon: faBoxOpen, 
-    path: 'employee/ABM/Ingredientes' 
+  'Artículos Insumos | Ingredientes': {
+    icon: faBoxOpen,
+    path: 'employee/ABM/Ingredientes',
   },
-  'Artículos Manufacturados | Productos': { 
-    icon: faBoxesStacked, 
-    path: 'employee/ABM/Productos' 
+  'Artículos Manufacturados | Productos': {
+    icon: faBoxesStacked,
+    path: 'employee/ABM/Productos',
   },
-  'Unidad De Medida': { 
-    icon: faTag, 
-    path: 'employee/ABM/UnidadDeMedida' 
+  'Unidad De Medida': {
+    icon: faTag,
+    path: 'employee/ABM/UnidadDeMedida',
   },
-  'Gestión de Usuarios | Usuarios': { 
-    icon: faUsersCog, 
-    path: 'employee/ABM/Usuarios' 
+  'Gestión de Usuarios | Usuarios': {
+    icon: faUsersCog,
+    path: 'employee/ABM/Usuarios',
   },
-  'Gestión de Promociones | Promociones': { 
-    icon: faPercent, 
-    path: 'employee/ABM/Promociones' 
+  'Gestión de Sucursales | Sucursales': {
+    icon: faBuilding,
+    path: 'employee/ABM/Sucursales',
   },
-  'Pedidos': { 
-    icon: faClipboardList, 
-    path: 'employee/ABM/Pedidos'
+  'Gestión de Promociones | Promociones': {
+    icon: faPercent,
+    path: 'employee/ABM/Promociones',
   },
-  'Facturas': { 
-    icon: faReceipt, 
-    path: 'employee/ABM/Facturas'
+  Pedidos: {
+    icon: faClipboardList,
+    path: 'employee/ABM/Pedidos',
   },
-  'Ranking Productos': { 
-    icon: faRankingStar, 
-    path: 'employee/Ranking/Productos' 
+  Facturas: {
+    icon: faReceipt,
+    path: 'employee/ABM/Facturas',
+  },
+  'Ranking Productos': {
+    icon: faRankingStar,
+    path: 'employee/Ranking/Productos',
   },
 };
 
 export const DashboardABMSection: React.FC = () => {
   return (
     <section className="mb-16">
-      <h2 className="text-2xl md:text-3xl font-bold font-display text-text-dark-primary mb-8 text-center">
+      <h2 className="mb-8 text-center font-display text-2xl font-bold text-text-dark-primary md:text-3xl">
         Consola de Gestión Rápida
       </h2>
-      
-      <div className="max-w-6xl mx-auto">
+
+      <div className="mx-auto max-w-6xl">
         {/* Sección ABM */}
         <div className="mb-10">
-          <h3 className="text-xl font-semibold text-text-dark-primary mb-6 px-3 border-l-4 border-accent-cyan flex items-center">
+          <h3 className="mb-6 flex items-center border-l-4 border-accent-cyan px-3 text-xl font-semibold text-text-dark-primary">
             <FontAwesomeIcon icon={faCogs} className="mr-3 text-accent-cyan" />
             Administración de Datos (ABM)
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">            
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {ABMRoutes.map((route) => {
-              const targetPath = routeMap[route.name]?.path || `employee/${route.type}/${route.route}`;
+              const targetPath =
+                routeMap[route.name]?.path || `employee/${route.type}/${route.route}`;
               const icon = routeMap[route.name]?.icon || faCogs;
 
               return (
                 <Link
                   to={`/${targetPath}`}
                   key={route.name + route.type}
-                  className="group flex flex-col items-center p-6 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-cyan transform hover:-translate-y-1"
+                  className="hover:bg-dark-hover group flex transform flex-col items-center rounded-xl border border-gray-700/50 bg-dark-surface p-6 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-cyan hover:shadow-lg"
                 >
-                  <FontAwesomeIcon 
+                  <FontAwesomeIcon
                     icon={icon}
-                    className="text-3xl text-accent-cyan group-hover:text-accent-purple transition-colors duration-300 mb-4" 
+                    className="group-hover:text-accent-purple mb-4 text-3xl text-accent-cyan transition-colors duration-300"
                   />
                   <div className="text-center">
-                    <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-purple transition-colors duration-300 block mb-1">
+                    <span className="group-hover:text-accent-purple mb-1 block text-sm font-semibold text-text-dark-primary transition-colors duration-300">
                       {route.name.split(' | ')[0]}
                     </span>
                     {route.name.split(' | ')[1] && (
-                      <span className="text-xs text-text-dark-secondary group-hover:text-accent-purple/80 transition-colors duration-300">
+                      <span className="group-hover:text-accent-purple/80 text-xs text-text-dark-secondary transition-colors duration-300">
                         {route.name.split(' | ')[1]}
                       </span>
                     )}
@@ -113,38 +118,39 @@ export const DashboardABMSection: React.FC = () => {
 
         {/* Sección Planillas y Reportes */}
         <div className="mb-8">
-          <h3 className="text-xl font-semibold text-text-dark-primary mb-6 px-3 border-l-4 border-accent-purple flex items-center">
-            <FontAwesomeIcon icon={faClipboardList} className="mr-3 text-accent-purple" />
+          <h3 className="border-accent-purple mb-6 flex items-center border-l-4 px-3 text-xl font-semibold text-text-dark-primary">
+            <FontAwesomeIcon icon={faClipboardList} className="text-accent-purple mr-3" />
             Planillas y Reportes
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">            
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {PlanillaRoutes.map((route) => {
-              const targetPath = routeMap[route.name]?.path || `employee/${route.type}/${route.route}`;
+              const targetPath =
+                routeMap[route.name]?.path || `employee/${route.type}/${route.route}`;
               const icon = routeMap[route.name]?.icon || faClipboardList;
 
               return (
                 <Link
                   to={`/${targetPath}`}
                   key={route.name + route.type}
-                  className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-purple transform hover:-translate-y-1"
+                  className="hover:bg-dark-hover hover:border-accent-purple group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg"
                 >
                   <div className="flex items-center space-x-4">
-                    <FontAwesomeIcon 
+                    <FontAwesomeIcon
                       icon={icon}
-                      className="text-2xl text-accent-purple group-hover:text-accent-cyan transition-colors duration-300" 
+                      className="text-accent-purple text-2xl transition-colors duration-300 group-hover:text-accent-cyan"
                     />
                     <div>
-                      <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                      <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
                         {route.name}
                       </span>
-                      <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                      <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
                         {route.type}
                       </span>
                     </div>
                   </div>
-                  <FontAwesomeIcon 
+                  <FontAwesomeIcon
                     icon={faChevronRight}
-                    className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+                    className="text-sm text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan"
                   />
                 </Link>
               );
@@ -154,128 +160,128 @@ export const DashboardABMSection: React.FC = () => {
 
         {/* Sección Herramientas de Producción */}
         <div className="mb-8">
-          <h3 className="text-xl font-semibold text-text-dark-primary mb-6 px-3 border-l-4 border-accent-magenta flex items-center">
+          <h3 className="mb-6 flex items-center border-l-4 border-accent-magenta px-3 text-xl font-semibold text-text-dark-primary">
             <FontAwesomeIcon icon={faIndustry} className="mr-3 text-accent-magenta" />
             Herramientas de Producción
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <Link
               to="/ProductionCalculator"
-              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+              className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
             >
               <div className="flex items-center space-x-4">
-                <FontAwesomeIcon 
+                <FontAwesomeIcon
                   icon={faCalculator}
-                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                  className="text-2xl text-accent-magenta transition-colors duration-300 group-hover:text-accent-cyan"
                 />
                 <div>
-                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                  <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
                     Calculadora de Producción
                   </span>
-                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                  <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
                     Analiza capacidad basada en stock de insumos
                   </span>
                 </div>
               </div>
-              <FontAwesomeIcon 
+              <FontAwesomeIcon
                 icon={faChevronRight}
-                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+                className="text-sm text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan"
               />
             </Link>
-            
+
             <Link
               to="/cajero"
-              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+              className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
             >
               <div className="flex items-center space-x-4">
-                <FontAwesomeIcon 
+                <FontAwesomeIcon
                   icon={faCashRegister}
-                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                  className="text-2xl text-accent-magenta transition-colors duration-300 group-hover:text-accent-cyan"
                 />
                 <div>
-                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                  <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
                     Vista Cajero
                   </span>
-                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                  <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
                     Confirma pedidos y descuenta stock automáticamente
                   </span>
                 </div>
               </div>
-              <FontAwesomeIcon 
+              <FontAwesomeIcon
                 icon={faChevronRight}
-                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+                className="text-sm text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan"
               />
             </Link>
 
             <Link
               to="/cocinero"
-              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+              className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
             >
               <div className="flex items-center space-x-4">
-                <FontAwesomeIcon 
+                <FontAwesomeIcon
                   icon={faFireAlt}
-                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                  className="text-2xl text-accent-magenta transition-colors duration-300 group-hover:text-accent-cyan"
                 />
                 <div>
-                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                  <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
                     Vista Cocinero
                   </span>
-                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                  <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
                     Gestiona preparación de pedidos en cocina
                   </span>
                 </div>
               </div>
-              <FontAwesomeIcon 
+              <FontAwesomeIcon
                 icon={faChevronRight}
-                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+                className="text-sm text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan"
               />
             </Link>
 
             <Link
               to="/employee/cajero-extendido"
-              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+              className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
             >
               <div className="flex items-center space-x-4">
-                <FontAwesomeIcon 
+                <FontAwesomeIcon
                   icon={faStore}
-                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                  className="text-2xl text-accent-magenta transition-colors duration-300 group-hover:text-accent-cyan"
                 />
                 <div>
-                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                  <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
                     Cajero Extendido
                   </span>
-                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                  <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
                     Gestiona entregas y asigna deliveries
                   </span>
                 </div>
               </div>
-              <FontAwesomeIcon 
+              <FontAwesomeIcon
                 icon={faChevronRight}
-                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+                className="text-sm text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan"
               />
             </Link>
 
             <Link
               to="/employee/delivery"
-              className="group flex items-center justify-between p-5 bg-dark-surface hover:bg-dark-hover rounded-xl shadow-md hover:shadow-lg transition-all duration-300 ease-in-out border border-gray-700/50 hover:border-accent-magenta transform hover:-translate-y-1"
+              className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
             >
               <div className="flex items-center space-x-4">
-                <FontAwesomeIcon 
+                <FontAwesomeIcon
                   icon={faMotorcycle}
-                  className="text-2xl text-accent-magenta group-hover:text-accent-cyan transition-colors duration-300" 
+                  className="text-2xl text-accent-magenta transition-colors duration-300 group-hover:text-accent-cyan"
                 />
                 <div>
-                  <span className="text-sm font-semibold text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300 block">
+                  <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
                     Panel Delivery
                   </span>
-                  <span className="text-xs text-text-dark-secondary group-hover:text-accent-cyan/80 transition-colors duration-300">
+                  <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
                     Vista para repartidores y entregas
                   </span>
                 </div>
               </div>
-              <FontAwesomeIcon 
+              <FontAwesomeIcon
                 icon={faChevronRight}
-                className="text-sm text-text-dark-secondary group-hover:text-accent-cyan transition-colors duration-300" 
+                className="text-sm text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan"
               />
             </Link>
           </div>

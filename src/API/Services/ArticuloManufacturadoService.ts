@@ -24,7 +24,10 @@ export class ArticuloManufacturadoService {
   /**
    * Obtener todos los artículos manufacturados con parámetros opcionales
    */
-  async getArticulos(params?: { limit?: number; activo?: boolean; [key: string]: any }, token?: string): Promise<{ data: ArticuloManufacturadoDto[]; total?: number }> {
+  async getArticulos(
+    params?: { limit?: number; nombre?: string; page?: number; [key: string]: any },
+    token?: string
+  ): Promise<{ data: ArticuloManufacturadoDto[]; total?: number }> {
     try {
       // Construir query parameters si existen
       const queryParams = new URLSearchParams();
@@ -35,10 +38,12 @@ export class ArticuloManufacturadoService {
           }
         });
       }
-      
-      const url = queryParams.toString() ? `${this.endpoint}?${queryParams.toString()}` : this.endpoint;
+
+      const url = queryParams.toString()
+        ? `${this.endpoint}?${queryParams.toString()}`
+        : this.endpoint;
       const response = await apiService.get<any>(url, undefined, { token });
-      
+
       // Si la respuesta tiene estructura paginada
       if (response.data && Array.isArray(response.data)) {
         return { data: response.data, total: response.total };
@@ -47,7 +52,7 @@ export class ArticuloManufacturadoService {
       if (Array.isArray(response)) {
         return { data: response };
       }
-      
+
       return { data: response || [] };
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener artículos manufacturados';
@@ -61,7 +66,11 @@ export class ArticuloManufacturadoService {
    */
   async getArticuloById(id: string, token?: string): Promise<ArticuloManufacturadoDto> {
     try {
-      const data = await apiService.get<ArticuloManufacturadoDto>(`${this.endpoint}/${id}`, undefined, { token });
+      const data = await apiService.get<ArticuloManufacturadoDto>(
+        `${this.endpoint}/${id}`,
+        undefined,
+        { token }
+      );
       return data;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener artículo manufacturado';
@@ -73,9 +82,14 @@ export class ArticuloManufacturadoService {
   /**
    * Crear un nuevo artículo manufacturado
    */
-  async createArticulo(articuloData: CreateArticuloManufacturadoDto, token?: string): Promise<ArticuloManufacturadoDto> {
+  async createArticulo(
+    articuloData: CreateArticuloManufacturadoDto,
+    token?: string
+  ): Promise<ArticuloManufacturadoDto> {
     try {
-      const data = await apiService.post<ArticuloManufacturadoDto>(this.endpoint, articuloData, { token });
+      const data = await apiService.post<ArticuloManufacturadoDto>(this.endpoint, articuloData, {
+        token,
+      });
       notify('Artículo manufacturado creado exitosamente', 'success');
       return data;
     } catch (error: any) {
@@ -88,9 +102,17 @@ export class ArticuloManufacturadoService {
   /**
    * Actualizar un artículo manufacturado
    */
-  async updateArticulo(id: string, articuloData: Partial<CreateArticuloManufacturadoDto>, token?: string): Promise<ArticuloManufacturadoDto> {
+  async updateArticulo(
+    id: string,
+    articuloData: Partial<CreateArticuloManufacturadoDto>,
+    token?: string
+  ): Promise<ArticuloManufacturadoDto> {
     try {
-      const data = await apiService.put<ArticuloManufacturadoDto>(`${this.endpoint}/${id}`, articuloData, { token });
+      const data = await apiService.put<ArticuloManufacturadoDto>(
+        `${this.endpoint}/${id}`,
+        articuloData,
+        { token }
+      );
       notify('Artículo manufacturado actualizado exitosamente', 'success');
       return data;
     } catch (error: any) {
@@ -117,11 +139,14 @@ export class ArticuloManufacturadoService {
   /**
    * Obtener múltiples artículos por sus IDs (para carrito)
    */
-  async getArticulosCarrito(ids: (string | number)[], token?: string): Promise<ArticuloManufacturadoDto[]> {
+  async getArticulosCarrito(
+    ids: (string | number)[],
+    token?: string
+  ): Promise<ArticuloManufacturadoDto[]> {
     try {
-      const idsString = ids.map(id => String(id));
+      const idsString = ids.map((id) => String(id));
       const productos: ArticuloManufacturadoDto[] = [];
-      
+
       // Obtener cada producto por ID individualmente
       for (const id of idsString) {
         try {
@@ -132,7 +157,7 @@ export class ArticuloManufacturadoService {
           // Continuar con los demás productos
         }
       }
-      
+
       return productos;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener productos del carrito';

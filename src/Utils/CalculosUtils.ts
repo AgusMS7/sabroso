@@ -8,10 +8,25 @@ export const calcularSubtotal = (
 ) => {
   let subtotal = 0;
 
+  // Calcular productos normales
   for (let producto of productosPedido) {
-    if (producto.precioVenta !== null)
-      subtotal += producto.precioVenta * detalles[productosPedido.indexOf(producto)]?.cantidad;
+    if (producto.precioVenta !== null) {
+      const detalle = detalles.find(
+        (d) => String(d.idArticuloManufacturado) === String(producto.idArticuloManufacturado)
+      );
+      if (detalle) {
+        subtotal += producto.precioVenta * detalle.cantidad;
+      }
+    }
   }
+
+  // Calcular promociones
+  const promociones = detalles.filter((d) => d.esPromocion && d.idPromocion);
+  for (let promocion of promociones) {
+    const precio = promocion.precioUnitario || promocion.promocion?.precio || 0;
+    subtotal += precio * promocion.cantidad;
+  }
+
   return subtotal;
 };
 
@@ -39,22 +54,22 @@ export const calcularTiempoEspera = (productosPedido: ArticuloManufacturado[]) =
 
 export const calcularCostoEstimado = (detallesProducto: DetalleProducto[]) => {
   let subtotal = 0;
-    if (!detallesProducto || detallesProducto.length === 0) {
+  if (!detallesProducto || detallesProducto.length === 0) {
     return 0;
   }
 
   detallesProducto.forEach((detalle, index) => {
     const precio = detalle.articuloInsumo?.precioCompra;
     const cantidad = detalle.cantidad;
-    
+
     const subtotalActual = precio && cantidad ? precio * cantidad : 0;
-    
+
     if (precio && cantidad) {
       const costoDetalle = precio * cantidad;
       subtotal += costoDetalle;
     }
   });
-  
+
   return subtotal;
 };
 
@@ -67,12 +82,12 @@ export const formatearPrecio = (precio: number): string => {
   if (precio === null || precio === undefined || isNaN(precio)) {
     return '$0.00';
   }
-  
+
   return precio.toLocaleString('es-AR', {
     style: 'currency',
     currency: 'ARS',
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   });
 };
 
@@ -85,6 +100,6 @@ export const formatearPrecioSimple = (precio: number): string => {
   if (precio === null || precio === undefined || isNaN(precio)) {
     return '0.00';
   }
-  
+
   return precio.toFixed(2);
 };

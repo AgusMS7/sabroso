@@ -18,10 +18,7 @@ import { Domicilio } from '../../Interfaces/ClientSide/Domicilio';
 import { useAuth0 } from '@auth0/auth0-react';
 import { DomicilioSimpleForm } from '../../components/Formularios/DomicilioSimpleForm';
 import { useNavigate } from 'react-router-dom';
-import {
-  calcularSubtotal,
-  calcularTiempoEspera,
-} from '../../Utils/CalculosUtils';
+import { calcularSubtotal, calcularTiempoEspera } from '../../Utils/CalculosUtils';
 import { useCart } from '../../context/CarritoProvider';
 import axios from 'axios';
 import { backend_url } from '../../Utils/ConstUtils';
@@ -87,17 +84,17 @@ export const CarritoView = () => {
   const getDomiciliosUsuario = async () => {
     try {
       if (!user?.sub) return;
-      
+
       const domiciliosData = await DomicilioService.getDomiciliosByAuth0Id(user.sub);
-      
+
       if (domiciliosData && Array.isArray(domiciliosData)) {
         setDomicilios(domiciliosData);
         if (domiciliosData.length > 0 && !informacionPedido.idDomicilioEntrega) {
-          setInformacionPedido(prev => ({...prev, idDomicilioEntrega: domiciliosData[0].id }));
+          setInformacionPedido((prev) => ({ ...prev, idDomicilioEntrega: domiciliosData[0].id }));
         }
       } else {
         setDomicilios([]);
-        setInformacionPedido(prev => ({...prev, idDomicilioEntrega: null }));
+        setInformacionPedido((prev) => ({ ...prev, idDomicilioEntrega: null }));
       }
     } catch (err) {
       console.error('Error al obtener domicilios:', err);
@@ -118,19 +115,21 @@ export const CarritoView = () => {
       const itemsCompletos: CartArticuloManufacturado[] = [];
 
       // Separar promociones, descuentos y productos normales
-      const promociones = cart.filter(item => 
+      const promociones = cart.filter((item) =>
         String(item.idArticuloManufacturado).startsWith('promo-')
       );
-      
-          const descuentos = cart.filter(item =>
-      String(item.idArticuloManufacturado).startsWith('descuento-promo-') ||
-      String(item.idArticuloManufacturado).startsWith('descuento-')
-    );
-      
-      const productosNormales = cart.filter(item => 
-        !String(item.idArticuloManufacturado).startsWith('promo-') &&
-        !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
-        !String(item.idArticuloManufacturado).startsWith('descuento-')
+
+      const descuentos = cart.filter(
+        (item) =>
+          String(item.idArticuloManufacturado).startsWith('descuento-promo-') ||
+          String(item.idArticuloManufacturado).startsWith('descuento-')
+      );
+
+      const productosNormales = cart.filter(
+        (item) =>
+          !String(item.idArticuloManufacturado).startsWith('promo-') &&
+          !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
+          !String(item.idArticuloManufacturado).startsWith('descuento-')
       );
 
       console.log('🎉 Promociones encontradas:', promociones.length);
@@ -138,7 +137,7 @@ export const CarritoView = () => {
       console.log('📦 Productos normales encontrados:', productosNormales.length);
 
       // Procesar promociones
-      promociones.forEach(promocionItem => {
+      promociones.forEach((promocionItem) => {
         const promocionData = (promocionItem as any).promocion;
         if (promocionData) {
           const itemPromocion: CartArticuloManufacturado = {
@@ -159,7 +158,7 @@ export const CarritoView = () => {
             activo: true,
             categoria: null,
             detalles: [],
-            imagenes: []
+            imagenes: [],
           };
           itemsCompletos.push(itemPromocion);
           console.log('✅ Promoción procesada:', itemPromocion.denominacion);
@@ -167,7 +166,7 @@ export const CarritoView = () => {
       });
 
       // Procesar descuentos
-      descuentos.forEach(descuentoItem => {
+      descuentos.forEach((descuentoItem) => {
         const descuentoData = (descuentoItem as any).producto;
         if (descuentoData) {
           const itemDescuento: CartArticuloManufacturado = {
@@ -188,7 +187,7 @@ export const CarritoView = () => {
             activo: true,
             categoria: null,
             detalles: [],
-            imagenes: []
+            imagenes: [],
           };
           itemsCompletos.push(itemDescuento);
           console.log('✅ Descuento procesado:', itemDescuento.denominacion);
@@ -198,24 +197,23 @@ export const CarritoView = () => {
       // Procesar productos normales
       if (productosNormales.length > 0) {
         // Verificar si ya tienen información completa
-        const productosCompletos = productosNormales.every(item => 
-          item.producto && 
-          item.producto.denominacion && 
-          item.producto.precioVenta !== undefined
+        const productosCompletos = productosNormales.every(
+          (item) =>
+            item.producto && item.producto.denominacion && item.producto.precioVenta !== undefined
         );
 
         if (productosCompletos) {
           // Usar datos del localStorage
-          productosNormales.forEach(detalleCarrito => {
+          productosNormales.forEach((detalleCarrito) => {
             if (detalleCarrito.producto) {
               const itemProducto: CartArticuloManufacturado = {
                 ...(detalleCarrito.producto as ArticuloManufacturado),
                 idArticuloManufacturado: String(detalleCarrito.idArticuloManufacturado),
                 cantidad: detalleCarrito.cantidad,
-                urlImagen: detalleCarrito.producto?.urlImagen?.includes('placeholder.com') 
-                  ? '/placeholder-food.jpg' 
+                urlImagen: detalleCarrito.producto?.urlImagen?.includes('placeholder.com')
+                  ? '/placeholder-food.jpg'
                   : detalleCarrito.producto?.urlImagen,
-                esPromocion: false
+                esPromocion: false,
               };
               itemsCompletos.push(itemProducto);
               console.log('✅ Producto desde localStorage:', itemProducto.denominacion);
@@ -224,27 +222,29 @@ export const CarritoView = () => {
         } else if (user?.sub) {
           // Obtener del backend solo productos normales
           const idsProductos = productosNormales
-            .map(item => item.idArticuloManufacturado)
-            .filter(id => id !== null && id !== undefined);
+            .map((item) => item.idArticuloManufacturado)
+            .filter((id) => id !== null && id !== undefined);
 
           if (idsProductos.length > 0) {
             const articulosManufacturadoService = ArticuloManufacturadoService.getInstance();
-            const productosData = await articulosManufacturadoService.getArticulosCarrito(idsProductos);
+            const productosData = await articulosManufacturadoService.getArticulosCarrito(
+              idsProductos
+            );
 
-            productosData.forEach(productoApi => {
-              const itemEnCarrito = productosNormales.find(c => 
-                String(c.idArticuloManufacturado) === String(productoApi.id)
+            productosData.forEach((productoApi) => {
+              const itemEnCarrito = productosNormales.find(
+                (c) => String(c.idArticuloManufacturado) === String(productoApi.id)
               );
-              
+
               if (itemEnCarrito && itemEnCarrito.cantidad > 0) {
                 const itemProducto: CartArticuloManufacturado = {
                   ...productoApi,
                   idArticuloManufacturado: String(productoApi.id),
                   cantidad: itemEnCarrito.cantidad,
-                  urlImagen: productoApi.urlImagen?.includes('placeholder.com') 
-                    ? '/placeholder-food.jpg' 
+                  urlImagen: productoApi.urlImagen?.includes('placeholder.com')
+                    ? '/placeholder-food.jpg'
                     : productoApi.urlImagen,
-                  esPromocion: false
+                  esPromocion: false,
                 };
                 itemsCompletos.push(itemProducto);
                 console.log('✅ Producto desde backend:', itemProducto.denominacion);
@@ -256,14 +256,13 @@ export const CarritoView = () => {
 
       console.log('🎯 Items totales procesados:', itemsCompletos.length);
       setCartItems(itemsCompletos);
-
     } catch (error) {
       console.error('❌ Error al obtener productos del carrito:', error);
       notify('Error al cargar los productos del carrito', 'error');
       setCartItems([]);
     }
   };
-  
+
   // Nueva validación de stock mejorada
   const validateStock = async () => {
     if (cart.length === 0) {
@@ -275,19 +274,20 @@ export const CarritoView = () => {
     try {
       // Convertir carrito a formato para validación - excluir descuentos
       const products = cart
-        .filter(item => 
-          item.idArticuloManufacturado != null &&
-          !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
-          !String(item.idArticuloManufacturado).startsWith('descuento-')
+        .filter(
+          (item) =>
+            item.idArticuloManufacturado != null &&
+            !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
+            !String(item.idArticuloManufacturado).startsWith('descuento-')
         )
-        .map(item => ({
+        .map((item) => ({
           idArticuloManufacturado: String(item.idArticuloManufacturado),
-          cantidad: item.cantidad
+          cantidad: item.cantidad,
         }));
 
       if (products.length === 0) {
-        console.error("validateStock: Items en carrito sin idArticuloManufacturado.");
-        notify("Error interno: Productos en carrito con información inválida.", "error");
+        console.error('validateStock: Items en carrito sin idArticuloManufacturado.');
+        notify('Error interno: Productos en carrito con información inválida.', 'error');
         setStockOk(false);
         return false;
       }
@@ -298,16 +298,16 @@ export const CarritoView = () => {
 
       // Procesar resultados
       const problematicos: string[] = [];
-      
+
       if (!validation.isValid) {
         // Productos sin stock suficiente
-        validation.errors.forEach(error => {
+        validation.errors.forEach((error) => {
           problematicos.push(error.productName);
-          
+
           // Mostrar detalles de ingredientes faltantes
           if (error.missingIngredients.length > 0) {
             const missingDetails = error.missingIngredients
-              .map(ing => `${ing.ingredientName}: falta ${ing.deficit} ${ing.unit}`)
+              .map((ing) => `${ing.ingredientName}: falta ${ing.deficit} ${ing.unit}`)
               .join(', ');
           }
         });
@@ -315,9 +315,9 @@ export const CarritoView = () => {
 
       // Mostrar advertencias de stock bajo
       if (validation.warnings.length > 0) {
-        validation.warnings.forEach(warning => {
+        validation.warnings.forEach((warning) => {
           const lowStockDetails = warning.lowStockIngredients
-            .map(ing => `${ing.ingredientName}`)
+            .map((ing) => `${ing.ingredientName}`)
             .join(', ');
           notify(`⚠️ Stock bajo para ${warning.productName}: ${lowStockDetails}`, 'info', 6000);
         });
@@ -332,8 +332,8 @@ export const CarritoView = () => {
 
       return validation.isValid;
     } catch (error) {
-      console.error("❌ Error al validar stock:", error);
-      notify("Error al verificar disponibilidad de productos.", "error");
+      console.error('❌ Error al validar stock:', error);
+      notify('Error al verificar disponibilidad de productos.', 'error');
       setStockOk(false);
       return false;
     }
@@ -342,18 +342,22 @@ export const CarritoView = () => {
   const sendUserData = async () => {
     if (isAuthenticated && user?.sub && user?.email) {
       try {
-        await UsuarioService.createUsuario({
-          auth0Id: user.sub,
-          username: user.name || user.nickname || user.email,
-          email: user.email,
-          role: 'cliente',
-        });
+        // Verificar si el usuario ya existe antes de intentar crear
+        const exists = await UsuarioService.verificarUsuarioExiste(user.sub);
+        if (!exists) {
+          await UsuarioService.createUsuario({
+            auth0Id: user.sub,
+            username: user.name || user.nickname || user.email,
+            email: user.email,
+            role: 'cliente',
+          });
+          console.log('✅ Usuario creado exitosamente');
+        } else {
+          console.log('ℹ️ Usuario ya existe, no se necesita crear');
+        }
       } catch (error) {
         console.error('Error al enviar datos de usuario:', error);
-        // UsuarioService ya maneja notificaciones de error, solo logear si es error 400 (usuario ya existe)
-        if (error instanceof Error && error.message.includes('400')) {
-          console.warn('Usuario posiblemente ya existe');
-        }
+        // No mostrar error al usuario para no interferir con el flujo del carrito
       }
     }
   };
@@ -374,15 +378,22 @@ export const CarritoView = () => {
       obtenerProductosDelCarrito();
     }
   }, [cart, user?.sub]);
-  
+
   useEffect(() => {
     if (initialLoadRef.current) {
       const pedidoGuardado = localStorage.getItem('informacionPedido');
       if (pedidoGuardado) {
         try {
           const pedidoParseado = JSON.parse(pedidoGuardado);
-          setInformacionPedido(prev => ({ ...base_pedido, ...prev, ...pedidoParseado, auth0Id: user?.sub || pedidoParseado.auth0Id }));
-        } catch (e) { console.error("Error al parsear pedido de localStorage", e); }
+          setInformacionPedido((prev) => ({
+            ...base_pedido,
+            ...prev,
+            ...pedidoParseado,
+            auth0Id: user?.sub || pedidoParseado.auth0Id,
+          }));
+        } catch (e) {
+          console.error('Error al parsear pedido de localStorage', e);
+        }
       }
       initialLoadRef.current = false;
     }
@@ -397,34 +408,33 @@ export const CarritoView = () => {
     const pedidoParaGuardar: Pedido = {
       ...informacionPedido,
       auth0Id: informacionPedido.auth0Id || user?.sub,
-      productos: cart.map(detalle => ({ 
+      productos: cart.map((detalle) => ({
         idArticuloManufacturado: String(detalle.idArticuloManufacturado),
-        cantidad: detalle.cantidad
+        cantidad: detalle.cantidad,
       })),
-      total: calcularSubtotal(cartItems, cart), 
+      total: calcularSubtotal(cartItems, cart),
       tiempoEstimadoFinalizacion: calcularTiempoEspera(cartItems),
     };
     localStorage.setItem('informacionPedido', JSON.stringify(pedidoParaGuardar));
-
   }, [informacionPedido, cart, cartItems, user?.sub]);
 
   const handleRemoveFromCart = (id: number | string) => {
     removeFromCart({ idArticuloManufacturado: String(id), cantidad: 0 });
   };
-  
+
   const handleReduceAmountFromCart = (id: number | string) => {
     reduceAmountFromCart({ idArticuloManufacturado: String(id), cantidad: 1 });
   };
 
   const handleAddToCart = (item: CartArticuloManufacturado) => {
     if (!item.idArticuloManufacturado) {
-      notify("Error: ID de producto no encontrado.", "error");
+      notify('Error: ID de producto no encontrado.', 'error');
       return;
     }
     addToCart({
       idArticuloManufacturado: String(item.idArticuloManufacturado),
       cantidad: 1,
-      producto: item 
+      producto: item,
     });
   };
 
@@ -441,7 +451,7 @@ export const CarritoView = () => {
       return;
     }
 
-          // 1. Validar horarios de negocio
+    // 1. Validar horarios de negocio
     const businessHoursValidation = BusinessHoursValidator.canPlaceOrder();
     if (!businessHoursValidation.isOpen) {
       notify(businessHoursValidation.message, 'warning', 8000);
@@ -469,19 +479,26 @@ export const CarritoView = () => {
     // 3. Validar que todos los productos tengan ingredientes - excluir descuentos
     console.log('🧄 Validando ingredientes de productos...');
     const stockValidationService = StockValidationService.getInstance();
-    const productosParaValidacion = cart.filter(item => 
-      !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
-      !String(item.idArticuloManufacturado).startsWith('descuento-')
+    const productosParaValidacion = cart.filter(
+      (item) =>
+        !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
+        !String(item.idArticuloManufacturado).startsWith('descuento-')
     );
-    
+
     for (const item of productosParaValidacion) {
       const productValidation = await stockValidationService.validateProductHasIngredients(
         String(item.idArticuloManufacturado)
       );
-      
+
       if (!productValidation.isValid) {
-        const product = cartItems.find(p => String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado));
-        notify(`${product?.denominacion || 'Producto'}: ${productValidation.message}`, 'error', 8000);
+        const product = cartItems.find(
+          (p) => String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado)
+        );
+        notify(
+          `${product?.denominacion || 'Producto'}: ${productValidation.message}`,
+          'error',
+          8000
+        );
         return;
       }
     }
@@ -490,11 +507,13 @@ export const CarritoView = () => {
     // 4. Calcular tiempo estimado de entrega usando datos reales del backend
     console.log('⏱️ Calculando tiempo estimado de entrega con datos reales...');
     const deliveryCalculator = DeliveryTimeCalculator.getInstance();
-    const orderItems = cartItems.map(item => ({
+    const orderItems = cartItems.map((item) => ({
       product: item,
-      quantity: cart.find(c => String(c.idArticuloManufacturado) === String(item.idArticuloManufacturado))?.cantidad || 1
+      quantity:
+        cart.find((c) => String(c.idArticuloManufacturado) === String(item.idArticuloManufacturado))
+          ?.cantidad || 1,
     }));
-    
+
     // Intentar usar pronóstico del backend primero
     let deliveryEstimate;
     try {
@@ -510,15 +529,18 @@ export const CarritoView = () => {
         informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'delivery' : 'pickup'
       );
     }
-    
-    console.log('✅ Tiempo estimado calculado:', {
+
+    console.log('��� Tiempo estimado calculado:', {
       minutos: deliveryEstimate.estimatedMinutes,
       hora_estimada: deliveryEstimate.estimatedTime,
       complejidad: deliveryEstimate.complexity,
-      factores: deliveryEstimate.factors.length
+      factores: deliveryEstimate.factors.length,
     });
 
-    if (informacionPedido.tipoEnvio === CartConstants.DELIVERY && !informacionPedido.idDomicilioEntrega) {
+    if (
+      informacionPedido.tipoEnvio === CartConstants.DELIVERY &&
+      !informacionPedido.idDomicilioEntrega
+    ) {
       notify('Por favor, selecciona un domicilio de entrega.', 'warning');
       setMostrarFormulario(true);
       return;
@@ -528,57 +550,68 @@ export const CarritoView = () => {
 
     // Crear pedido - El stock NO se descuenta aquí, solo se valida
     // El cajero lo confirmará y ahí se descontará el stock una sola vez
-    
+
     // Estructura correcta según el backend AltaPedidoDto
     const pedidoDto = {
       auth0Id: user?.sub || '',
       tipoEnvio: informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'DELIVERY' : 'TAKE_AWAY',
-      idDomicilioEntrega: informacionPedido.tipoEnvio === CartConstants.DELIVERY ? informacionPedido.idDomicilioEntrega : null,
+      idDomicilioEntrega:
+        informacionPedido.tipoEnvio === CartConstants.DELIVERY
+          ? informacionPedido.idDomicilioEntrega
+          : null,
       tiempoEstimadoFinalizacion: deliveryEstimate.estimatedMinutes,
       factura: {
-        formaPago: 'EFECTIVO'
+        formaPago: 'EFECTIVO',
       },
       productos: cart
-        .filter(item => 
-          !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
-          !String(item.idArticuloManufacturado).startsWith('descuento-')
+        .filter(
+          (item) =>
+            !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
+            !String(item.idArticuloManufacturado).startsWith('descuento-')
         )
-        .map(item => ({
+        .map((item) => ({
           idArticuloManufacturado: String(item.idArticuloManufacturado),
-          cantidad: item.cantidad
-        }))
+          cantidad: item.cantidad,
+        })),
     };
 
-          // Enviando pedido al backend
+    // Enviando pedido al backend
 
     try {
-      const nuevoPedidoResponse = await PedidoService.createPedidoCompleto(pedidoDto); 
-      
+      const nuevoPedidoResponse = await PedidoService.createPedidoCompleto(pedidoDto);
+
       // Notificación de éxito con información detallada
       notify('¡Pedido creado exitosamente!', 'success', 6000);
-      notify(`Tiempo estimado: ${deliveryEstimate.estimatedTime} (${deliveryEstimate.estimatedMinutes} min)`, 'info', 8000);
-      
+      notify(
+        `Tiempo estimado: ${deliveryEstimate.estimatedTime} (${deliveryEstimate.estimatedMinutes} min)`,
+        'info',
+        8000
+      );
+
       // Mostrar factores de tiempo si están disponibles
       if (deliveryEstimate.factors.length > 0) {
         const timeFactors = deliveryEstimate.factors
-          .map(f => `${f.name}: ${f.impact > 0 ? '+' : ''}${Math.round(f.impact)} min`)
+          .map((f) => `${f.name}: ${f.impact > 0 ? '+' : ''}${Math.round(f.impact)} min`)
           .join(' | ');
         console.log('📊 Factores de tiempo aplicados:', timeFactors);
       }
-      
+
       resetCart(); // Limpiar carrito
-      
+
       // Guardar información del pedido para la siguiente vista
-      if (nuevoPedidoResponse && nuevoPedidoResponse.id) { 
+      if (nuevoPedidoResponse && nuevoPedidoResponse.id) {
         localStorage.setItem('ultimoPedidoId', nuevoPedidoResponse.id);
-        localStorage.setItem('ultimoPedidoTiempo', JSON.stringify({
-          minutos: deliveryEstimate.estimatedMinutes,
-          hora: deliveryEstimate.estimatedTime,
-          fecha: deliveryEstimate.estimatedDateTime.toISOString(),
-          complejidad: deliveryEstimate.complexity
-        }));
+        localStorage.setItem(
+          'ultimoPedidoTiempo',
+          JSON.stringify({
+            minutos: deliveryEstimate.estimatedMinutes,
+            hora: deliveryEstimate.estimatedTime,
+            fecha: deliveryEstimate.estimatedDateTime.toISOString(),
+            complejidad: deliveryEstimate.complexity,
+          })
+        );
       }
-      
+
       navigate('/TuPedido');
     } catch (error) {
       console.error('❌ Error al crear el pedido:', error);
@@ -621,7 +654,10 @@ export const CarritoView = () => {
     const stockValido = await validateStock();
     if (!stockValido) return;
 
-    if (informacionPedido.tipoEnvio === CartConstants.DELIVERY && !informacionPedido.idDomicilioEntrega) {
+    if (
+      informacionPedido.tipoEnvio === CartConstants.DELIVERY &&
+      !informacionPedido.idDomicilioEntrega
+    ) {
       notify('Selecciona o agrega un domicilio para el envío', 'warning');
       return;
     }
@@ -629,16 +665,20 @@ export const CarritoView = () => {
     try {
       const pedidoDtoParaMP = {
         auth0Id: user?.sub,
-        idDomicilioEntrega: informacionPedido.tipoEnvio === CartConstants.DELIVERY ? informacionPedido.idDomicilioEntrega : null,
+        idDomicilioEntrega:
+          informacionPedido.tipoEnvio === CartConstants.DELIVERY
+            ? informacionPedido.idDomicilioEntrega
+            : null,
         tipoEnvio: informacionPedido.tipoEnvio,
         formaPago: CartConstants.MERCADO_PAGO,
         medioDePago: CartConstants.MERCADO_PAGO,
         productos: cart
-          .filter(item => 
-            !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
-            !String(item.idArticuloManufacturado).startsWith('descuento-')
+          .filter(
+            (item) =>
+              !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
+              !String(item.idArticuloManufacturado).startsWith('descuento-')
           )
-          .map(item => ({
+          .map((item) => ({
             idArticuloManufacturado: String(item.idArticuloManufacturado),
             cantidad: item.cantidad,
           })),
@@ -652,7 +692,7 @@ export const CarritoView = () => {
       );
       if (response.data.preferenceId) {
         setPreferenceId(response.data.preferenceId);
-        setInformacionPedido(prev => ({...prev, medioDePago: CartConstants.MERCADO_PAGO}));
+        setInformacionPedido((prev) => ({ ...prev, medioDePago: CartConstants.MERCADO_PAGO }));
       } else {
         notify('No se pudo obtener la preferencia de MP', 'error');
       }
@@ -669,21 +709,25 @@ export const CarritoView = () => {
 
   if (cart.length > 0 && cartItems.length === 0 && !initialRender.current) {
     return (
-      <div className="bg-dark-primary min-h-screen flex flex-col items-center justify-center text-center p-8">
-        <div className="animate-pulse flex flex-col items-center">
-          <FontAwesomeIcon icon={faShoppingCart} className="text-accent-cyan text-6xl mb-6" />
-          <p className="text-text-dark-secondary text-xl">Actualizando tu nave de compras...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-dark-primary p-8 text-center">
+        <div className="flex animate-pulse flex-col items-center">
+          <FontAwesomeIcon icon={faShoppingCart} className="mb-6 text-6xl text-accent-cyan" />
+          <p className="text-xl text-text-dark-secondary">Actualizando tu nave de compras...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className={`bg-dark-primary min-h-screen py-8 px-4 md:px-6 lg:px-8 font-body text-text-dark-primary ${isDarkMode ? 'dark' : ''}`}>
+    <div
+      className={`font-body min-h-screen bg-dark-primary px-4 py-8 text-text-dark-primary md:px-6 lg:px-8 ${
+        isDarkMode ? 'dark' : ''
+      }`}
+    >
       <div className="container mx-auto max-w-6xl">
         <ToastAlert />
         <header className="mb-10 text-center">
-          <h1 className="text-4xl md:text-5xl font-display text-accent-cyan mb-3 flex items-center justify-center">
+          <h1 className="mb-3 flex items-center justify-center font-display text-4xl text-accent-cyan md:text-5xl">
             <FontAwesomeIcon icon={faShoppingCart} className="mr-4" />
             Tu Carrito CyberChic
           </h1>
@@ -692,143 +736,302 @@ export const CarritoView = () => {
           </p>
         </header>
 
-
         {cart.length === 0 ? (
-          <div className="bg-dark-surface rounded-xl shadow-card-dark p-12 text-center flex flex-col items-center">
-            <FontAwesomeIcon icon={faFaceSadCry} className="text-6xl text-accent-magenta mb-6" />
-            <h2 className="text-3xl font-display text-text-dark-primary mb-3">Tu Carrito está Vacío</h2>
-            <p className="text-text-dark-secondary mb-8 max-w-md">
-              Parece que aún no has agregado ningún manjar futurista a tu pedido. 
-              ¡Explora nuestro menú y añade algo delicioso!
+          <div className="flex flex-col items-center rounded-xl bg-dark-surface p-12 text-center shadow-card-dark">
+            <FontAwesomeIcon icon={faFaceSadCry} className="mb-6 text-6xl text-accent-magenta" />
+            <h2 className="mb-3 font-display text-3xl text-text-dark-primary">
+              Tu Carrito está Vacío
+            </h2>
+            <p className="mb-8 max-w-md text-text-dark-secondary">
+              Parece que aún no has agregado ningún manjar futurista a tu pedido. ¡Explora nuestro
+              menú y añade algo delicioso!
             </p>
             <Button
               type="button"
               content="Explorar Menú Intergaláctico"
               callback={() => navigate('/productos')}
-              className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-3 px-6 rounded-lg transition-all text-lg"
+              className="rounded-lg bg-accent-cyan px-6 py-3 text-lg font-semibold text-dark-primary transition-all hover:bg-accent-cyan-hover"
               title="Ver productos"
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-6">
-              <div className="flex justify-between items-center mb-4 pb-2 border-b border-border-dark-subtle">
-                <h2 className="text-2xl font-display text-accent-magenta">Artículos en tu Pedido</h2>
-                <Button 
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+              <div className="mb-4 flex items-center justify-between border-b border-border-dark-subtle pb-2">
+                <h2 className="font-display text-2xl text-accent-magenta">
+                  Artículos en tu Pedido
+                </h2>
+                <Button
                   type="button"
-                  content={<><FontAwesomeIcon icon={faTrashCan} className="mr-2"/>Limpiar Carrito</>}
+                  content={
+                    <>
+                      <FontAwesomeIcon icon={faTrashCan} className="mr-2" />
+                      Limpiar Carrito
+                    </>
+                  }
                   callback={() => {
                     resetCart();
                     setProductosSinStock([]);
                     setStockOk(true);
                   }}
-                  className="text-sm text-white bg-red-600 hover:bg-red-700 hover:text-white font-semibold py-2 px-4 rounded-md hover:border-red-600 transition-colors"
+                  className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:border-red-600 hover:bg-red-700 hover:text-white"
                   title="Vaciar todo el carrito"
                 />
               </div>
+              {/* Renderizar productos normales */}
               {cartItems.map((item) => (
                 <div
                   key={String(item.idArticuloManufacturado)}
-                  className="flex items-center bg-dark-surface p-4 rounded-xl shadow-md hover:shadow-card-dark transition-shadow duration-300"
+                  className="flex items-center rounded-xl bg-dark-surface p-4 shadow-md transition-shadow duration-300 hover:shadow-card-dark"
                 >
                   <img
-                    src={item.urlImagen || "/burga.jpg"}
+                    src={item.urlImagen || '/burga.jpg'}
                     alt={item.denominacion || 'Imagen de producto'}
-                    className="w-24 h-24 md:w-28 md:h-28 object-cover rounded-lg mr-4 border-2 border-accent-cyan/50"
+                    className="mr-4 h-24 w-24 rounded-lg border-2 border-accent-cyan/50 object-cover md:h-28 md:w-28"
                     onError={(e) => (e.currentTarget.src = '/burga.jpg')}
                   />
                   <div className="flex-grow">
-                    <h3 className="text-lg md:text-xl font-semibold text-text-dark-primary mb-1">{item.denominacion}</h3>
-                    <p className="text-sm text-text-dark-secondary mb-2">
+                    <h3 className="mb-1 text-lg font-semibold text-text-dark-primary md:text-xl">
+                      {item.denominacion}
+                    </h3>
+                    <p className="mb-2 text-sm text-text-dark-secondary">
                       Tiempo estimado: {item.tiempoEstimadoCocina || 'N/A'} min.
                     </p>
-                    <div className="flex items-center space-x-3 my-2">
+                    <div className="my-2 flex items-center space-x-3">
                       <Button
                         type="button"
                         callback={() => handleReduceAmountFromCart(item.idArticuloManufacturado!)}
                         content={<FontAwesomeIcon icon={faMinus} />}
-                        className="bg-red-600 hover:bg-red-700 text-white p-2 rounded-md aspect-square disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="aspect-square rounded-md bg-red-600 p-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                         title={`Quitar uno de ${item.denominacion}`}
-                        disabled={(cart.find(p => String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado))?.cantidad || 0) <= 1}
+                        disabled={
+                          (cart.find(
+                            (p) =>
+                              String(p.idArticuloManufacturado) ===
+                              String(item.idArticuloManufacturado)
+                          )?.cantidad || 0) <= 1
+                        }
                       />
-                      <span className="text-lg font-semibold text-accent-cyan w-8 text-center">
-                        {cart.find(p => String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado))?.cantidad || 0}
+                      <span className="w-8 text-center text-lg font-semibold text-accent-cyan">
+                        {cart.find(
+                          (p) =>
+                            String(p.idArticuloManufacturado) ===
+                            String(item.idArticuloManufacturado)
+                        )?.cantidad || 0}
                       </span>
                       <Button
                         type="button"
                         callback={() => handleAddToCart(item)}
                         content={<FontAwesomeIcon icon={faPlus} />}
-                        className="bg-green-600 hover:bg-green-700 text-white p-2 rounded-md aspect-square"
+                        className="aspect-square rounded-md bg-green-600 p-2 text-white hover:bg-green-700"
                         title={`Agregar uno de ${item.denominacion}`}
                       />
                     </div>
                   </div>
-                  <div className="text-right ml-4 flex flex-col items-end justify-between h-full">
-                    <p className="text-xl md:text-2xl font-bold text-accent-cyan">
-                      ${((item.precioVenta || 0) * (cart.find(p => String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado))?.cantidad || 0)).toFixed(2)}
+                  <div className="ml-4 flex h-full flex-col items-end justify-between text-right">
+                    <p className="text-xl font-bold text-accent-cyan md:text-2xl">
+                      $
+                      {(
+                        (item.precioVenta || 0) *
+                        (cart.find(
+                          (p) =>
+                            String(p.idArticuloManufacturado) ===
+                            String(item.idArticuloManufacturado)
+                        )?.cantidad || 0)
+                      ).toFixed(2)}
                     </p>
                     <Button
                       type="button"
                       callback={() => handleRemoveFromCart(item.idArticuloManufacturado!)}
                       content={<FontAwesomeIcon icon={faTrashCan} className="text-sm" />}
-                      className="text-white hover:text-red-400 bg-gray-700 hover:bg-red-600 p-1.5 rounded-md transition-colors"
+                      className="rounded-md bg-gray-700 p-1.5 text-white transition-colors hover:bg-red-600 hover:text-red-400"
                       title={`Eliminar ${item.denominacion} del carrito`}
                     />
                   </div>
                 </div>
               ))}
+
+              {/* Renderizar promociones */}
+              {cart
+                .filter((item) => item.esPromocion && item.idPromocion)
+                .map((promocionItem) => (
+                  <div
+                    key={promocionItem.idPromocion}
+                    className="flex items-center rounded-xl border border-green-500/30 bg-gradient-to-r from-green-500/10 to-emerald-500/10 p-4 shadow-md transition-shadow duration-300 hover:shadow-card-dark"
+                  >
+                    <div className="relative mr-4 h-24 w-24 md:h-28 md:w-28">
+                      <img
+                        src={promocionItem.promocion?.urlImagen || '/burga.jpg'}
+                        alt={promocionItem.promocion?.denominacion || 'Promoción'}
+                        className="h-full w-full rounded-lg border-2 border-green-500/50 object-cover"
+                        onError={(e) => (e.currentTarget.src = '/burga.jpg')}
+                      />
+                      <div className="absolute -right-2 -top-2 rounded-full bg-green-500 px-2 py-1 text-xs font-bold text-white">
+                        🎉 PROMO
+                      </div>
+                    </div>
+                    <div className="flex-grow">
+                      <h3 className="mb-1 flex items-center text-lg font-semibold text-text-dark-primary md:text-xl">
+                        <FontAwesomeIcon icon={faTag} className="mr-2 text-green-400" />
+                        {promocionItem.promocion?.denominacion || 'Promoción'}
+                      </h3>
+                      {promocionItem.descuentoInfo?.mensaje && (
+                        <p className="mb-1 text-sm font-medium text-green-400">
+                          {promocionItem.descuentoInfo.mensaje}
+                        </p>
+                      )}
+                      {promocionItem.promocion?.detalles && (
+                        <p className="mb-2 text-xs text-text-dark-secondary">
+                          Incluye:{' '}
+                          {promocionItem.promocion.detalles
+                            .map((d) => `${d.cantidad}x ${d.articulo}`)
+                            .join(', ')}
+                        </p>
+                      )}
+                      <div className="my-2 flex items-center space-x-3">
+                        <Button
+                          type="button"
+                          callback={() =>
+                            reduceAmountFromCart({
+                              tipo: 'PROMOCION',
+                              idPromocion: promocionItem.idPromocion,
+                              cantidad: 1,
+                            } as any)
+                          }
+                          content={<FontAwesomeIcon icon={faMinus} />}
+                          className="aspect-square rounded-md bg-red-600 p-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          title={`Quitar una promoción ${promocionItem.promocion?.denominacion}`}
+                          disabled={(promocionItem.cantidad || 0) <= 1}
+                        />
+                        <span className="w-8 text-center text-lg font-semibold text-green-400">
+                          {promocionItem.cantidad || 0}
+                        </span>
+                        <Button
+                          type="button"
+                          callback={() =>
+                            addToCart({
+                              tipo: 'PROMOCION',
+                              idPromocion: promocionItem.idPromocion,
+                              cantidad: 1,
+                              esPromocion: true,
+                              promocion: promocionItem.promocion,
+                              precioUnitario: promocionItem.precioUnitario,
+                            } as any)
+                          }
+                          content={<FontAwesomeIcon icon={faPlus} />}
+                          className="aspect-square rounded-md bg-green-600 p-2 text-white hover:bg-green-700"
+                          title={`Agregar otra promoción ${promocionItem.promocion?.denominacion}`}
+                        />
+                      </div>
+                    </div>
+                    <div className="ml-4 flex h-full flex-col items-end justify-between text-right">
+                      <div className="text-right">
+                        <p className="text-xl font-bold text-green-400 md:text-2xl">
+                          $
+                          {(
+                            (promocionItem.precioUnitario || promocionItem.promocion?.precio || 0) *
+                            (promocionItem.cantidad || 0)
+                          ).toFixed(2)}
+                        </p>
+                        {promocionItem.descuentoInfo?.ahorro &&
+                          promocionItem.descuentoInfo.ahorro > 0 && (
+                            <p className="text-sm text-green-400">
+                              Ahorras: $
+                              {(
+                                promocionItem.descuentoInfo.ahorro * (promocionItem.cantidad || 0)
+                              ).toFixed(2)}
+                            </p>
+                          )}
+                      </div>
+                      <Button
+                        type="button"
+                        callback={() =>
+                          removeFromCart({
+                            tipo: 'PROMOCION',
+                            idPromocion: promocionItem.idPromocion,
+                            cantidad: 0,
+                          } as any)
+                        }
+                        content={<FontAwesomeIcon icon={faTrashCan} className="text-sm" />}
+                        className="rounded-md bg-gray-700 p-1.5 text-white transition-colors hover:bg-red-600 hover:text-red-400"
+                        title={`Eliminar promoción ${promocionItem.promocion?.denominacion} del carrito`}
+                      />
+                    </div>
+                  </div>
+                ))}
             </div>
 
             <div className="lg:col-span-1">
-              <div className="sticky top-8 bg-dark-surface p-6 rounded-xl shadow-card-dark">
-                <h2 className="text-2xl font-display text-accent-cyan border-b border-border-dark-subtle pb-3 mb-5 flex items-center">
+              <div className="sticky top-8 rounded-xl bg-dark-surface p-6 shadow-card-dark">
+                <h2 className="mb-5 flex items-center border-b border-border-dark-subtle pb-3 font-display text-2xl text-accent-cyan">
                   <FontAwesomeIcon icon={faListCheck} className="mr-3" />
                   Resumen Cyber-Pedido
                 </h2>
-                <div className="space-y-3 text-md mb-6">
+                <div className="text-md mb-6 space-y-3">
                   <div className="flex justify-between">
                     <span className="text-text-dark-secondary">Subtotal:</span>
-                    <span className="font-semibold text-text-dark-primary">${calcularSubtotal(cartItems, cart).toFixed(2)}</span>
+                    <span className="font-semibold text-text-dark-primary">
+                      ${calcularSubtotal(cartItems, cart).toFixed(2)}
+                    </span>
                   </div>
-                  <div className="flex justify-between text-lg border-t border-border-dark-subtle pt-3">
-                    <span className="text-text-dark-secondary font-semibold">Total:</span>
-                    <span className="font-bold text-accent-magenta text-xl">${totalCalculado.toFixed(2)}</span>
+                  <div className="flex justify-between border-t border-border-dark-subtle pt-3 text-lg">
+                    <span className="font-semibold text-text-dark-secondary">Total:</span>
+                    <span className="text-xl font-bold text-accent-magenta">
+                      ${totalCalculado.toFixed(2)}
+                    </span>
                   </div>
                 </div>
-                
+
                 {!stockOk && productosSinStock.length > 0 && (
-                  <div className="mb-4 p-3 bg-accent-magenta/10 border border-accent-magenta/30 rounded-lg text-sm text-accent-magenta">
-                    <p className="font-semibold mb-1 flex items-center"><FontAwesomeIcon icon={faInfoCircle} className="mr-2"/>¡Atención!</p>
-                    <ul className="list-disc list-inside pl-5 text-xs">
-                      {productosSinStock.map(nombre => <li key={nombre}>{nombre} sin stock</li>)}
+                  <div className="mb-4 rounded-lg border border-accent-magenta/30 bg-accent-magenta/10 p-3 text-sm text-accent-magenta">
+                    <p className="mb-1 flex items-center font-semibold">
+                      <FontAwesomeIcon icon={faInfoCircle} className="mr-2" />
+                      ¡Atención!
+                    </p>
+                    <ul className="list-inside list-disc pl-5 text-xs">
+                      {productosSinStock.map((nombre) => (
+                        <li key={nombre}>{nombre} sin stock</li>
+                      ))}
                     </ul>
                     <p className="mt-2 text-xs">Ajusta tu pedido o consulta disponibilidad.</p>
                   </div>
                 )}
 
                 <div className="mb-6">
-                  <h3 className="text-lg font-semibold text-text-dark-primary mb-2.5">Modo de Entrega</h3>
+                  <h3 className="mb-2.5 text-lg font-semibold text-text-dark-primary">
+                    Modo de Entrega
+                  </h3>
                   <div className="flex space-x-3">
                     <Button
                       type="button"
                       content={
                         <div className="flex items-center justify-center">
-                          <FontAwesomeIcon 
-                            icon={faMotorcycle} 
+                          <FontAwesomeIcon
+                            icon={faMotorcycle}
                             className={`mr-2 transition-all duration-300 ${
-                              informacionPedido.tipoEnvio === 'DELIVERY' ? 'text-blue-600' : 'text-gray-500'
-                            }`} 
+                              informacionPedido.tipoEnvio === 'DELIVERY'
+                                ? 'text-blue-600'
+                                : 'text-gray-500'
+                            }`}
                           />
-                          <span className={`font-medium ${informacionPedido.tipoEnvio === 'DELIVERY' ? 'text-blue-600' : 'text-gray-500'}`}>
+                          <span
+                            className={`font-medium ${
+                              informacionPedido.tipoEnvio === 'DELIVERY'
+                                ? 'text-blue-600'
+                                : 'text-gray-500'
+                            }`}
+                          >
                             Delivery
                           </span>
                         </div>
                       }
-                      callback={() => setInformacionPedido(prev => ({ ...prev, tipoEnvio: 'DELIVERY' }))}
-                      className={`w-full py-3 px-4 rounded-lg font-medium transition-all duration-300 ${
-                        informacionPedido.tipoEnvio === 'DELIVERY' 
-                          ? 'bg-gray-900 text-white border border-gray-700' 
-                          : 'bg-white text-blue-600 border border-gray-300 hover:bg-gray-50'
+                      callback={() =>
+                        setInformacionPedido((prev) => ({ ...prev, tipoEnvio: 'DELIVERY' }))
+                      }
+                      className={`w-full rounded-lg px-4 py-3 font-medium transition-all duration-300 ${
+                        informacionPedido.tipoEnvio === 'DELIVERY'
+                          ? 'border border-gray-700 bg-gray-900 text-white'
+                          : 'border border-gray-300 bg-white text-blue-600 hover:bg-gray-50'
                       }`}
                       title="Envío a domicilio"
                     />
@@ -836,22 +1039,36 @@ export const CarritoView = () => {
                       type="button"
                       content={
                         <div className="flex items-center justify-center">
-                          <FontAwesomeIcon 
-                            icon={faMapMarkerAlt} 
+                          <FontAwesomeIcon
+                            icon={faMapMarkerAlt}
                             className={`mr-2 transition-all duration-300 ${
-                              informacionPedido.tipoEnvio === 'TAKE_AWAY' ?  'text-blue-600' :'text-gray-500'
-                            }`} 
+                              informacionPedido.tipoEnvio === 'TAKE_AWAY'
+                                ? 'text-blue-600'
+                                : 'text-gray-500'
+                            }`}
                           />
-                          <span className={`font-medium ${informacionPedido.tipoEnvio === 'TAKE_AWAY' ? 'text-blue-600' : 'text-gray-500'}`}>
+                          <span
+                            className={`font-medium ${
+                              informacionPedido.tipoEnvio === 'TAKE_AWAY'
+                                ? 'text-blue-600'
+                                : 'text-gray-500'
+                            }`}
+                          >
                             Retiro
                           </span>
                         </div>
                       }
-                      callback={() => setInformacionPedido(prev => ({ ...prev, tipoEnvio: 'TAKE_AWAY', idDomicilioEntrega: null }))}
-                      className={`w-full py-3 px-4 rounded-lg font-medium transition-all duration-300 ${
-                        informacionPedido.tipoEnvio === 'TAKE_AWAY' 
-                          ? 'bg-gray-900 text-white border border-gray-700' 
-                          : 'bg-white text-blue-600 border border-gray-300 hover:bg-gray-50'
+                      callback={() =>
+                        setInformacionPedido((prev) => ({
+                          ...prev,
+                          tipoEnvio: 'TAKE_AWAY',
+                          idDomicilioEntrega: null,
+                        }))
+                      }
+                      className={`w-full rounded-lg px-4 py-3 font-medium transition-all duration-300 ${
+                        informacionPedido.tipoEnvio === 'TAKE_AWAY'
+                          ? 'border border-gray-700 bg-gray-900 text-white'
+                          : 'border border-gray-300 bg-white text-blue-600 hover:bg-gray-50'
                       }`}
                       title="Retiro en local"
                     />
@@ -860,38 +1077,70 @@ export const CarritoView = () => {
 
                 {informacionPedido.tipoEnvio === CartConstants.DELIVERY && (
                   <div className="mb-6">
-                    <h3 className="text-lg font-semibold text-text-dark-primary mb-2.5">Destino de Entrega Quantum</h3>
+                    <h3 className="mb-2.5 text-lg font-semibold text-text-dark-primary">
+                      Destino de Entrega Quantum
+                    </h3>
                     {isAuthenticated ? (
                       <>
                         {domicilios.length > 0 && !mostrarFormulario && (
                           <select
-                            value={informacionPedido.idDomicilioEntrega != null ? String(informacionPedido.idDomicilioEntrega) : ''} 
+                            value={
+                              informacionPedido.idDomicilioEntrega != null
+                                ? String(informacionPedido.idDomicilioEntrega)
+                                : ''
+                            }
                             onChange={(e) => {
                               const selectedId = e.target.value;
-                              setInformacionPedido(prev => ({...prev, idDomicilioEntrega: selectedId === "nuevo" ? null : Number(selectedId) }));
-                              if (selectedId === "nuevo") setMostrarFormulario(true);
+                              setInformacionPedido((prev) => ({
+                                ...prev,
+                                idDomicilioEntrega:
+                                  selectedId === 'nuevo' ? null : Number(selectedId),
+                              }));
+                              if (selectedId === 'nuevo') setMostrarFormulario(true);
                               else setMostrarFormulario(false);
                             }}
-                            className="w-full px-4 py-3 bg-gray-800 text-white border-2 border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300 shadow-md appearance-none pr-8 bg-no-repeat bg-right hover:bg-gray-700"
-                            style={{ backgroundImage: `url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23FFFFFF%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.4-12.8z%22/%3E%3C/svg%3E')`, backgroundSize: '0.8em', backgroundPosition: 'right 0.75rem center'}}
+                            className="w-full appearance-none rounded-lg border-2 border-gray-600 bg-gray-800 bg-right bg-no-repeat px-4 py-3 pr-8 text-white shadow-md transition-colors duration-300 hover:bg-gray-700 focus:border-accent-cyan focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                            style={{
+                              backgroundImage: `url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23FFFFFF%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.4-12.8z%22/%3E%3C/svg%3E')`,
+                              backgroundSize: '0.8em',
+                              backgroundPosition: 'right 0.75rem center',
+                            }}
                           >
-                            <option value="" disabled className="text-gray-400 bg-gray-800">Selecciona tu base...</option>
+                            <option value="" disabled className="bg-gray-800 text-gray-400">
+                              Selecciona tu base...
+                            </option>
                             {domicilios.map((dom) => (
-                              <option key={dom.id} value={dom.id!.toString()} className="text-white bg-gray-800">
+                              <option
+                                key={dom.id}
+                                value={dom.id!.toString()}
+                                className="bg-gray-800 text-white"
+                              >
                                 {`${dom.calle} ${dom.numero}, ${dom.localidad}`}
                               </option>
                             ))}
-                            <option value="nuevo" className="font-semibold text-accent-cyan bg-gray-800">
+                            <option
+                              value="nuevo"
+                              className="bg-gray-800 font-semibold text-accent-cyan"
+                            >
                               + Agregar nueva dirección CyberPunk
                             </option>
                           </select>
                         )}
                         {(domicilios.length === 0 || mostrarFormulario) && (
-                          <div className={`mt-3 ${domicilios.length > 0 && mostrarFormulario ? 'border-t border-border-dark-subtle pt-4' : ''}`}>
+                          <div
+                            className={`mt-3 ${
+                              domicilios.length > 0 && mostrarFormulario
+                                ? 'border-t border-border-dark-subtle pt-4'
+                                : ''
+                            }`}
+                          >
                             <DomicilioSimpleForm
                               onSuccess={(nuevoDomicilio: Domicilio) => {
-                                setDomicilios(prev => [...prev, nuevoDomicilio]);
-                                setInformacionPedido(prev => ({ ...prev, idDomicilioEntrega: nuevoDomicilio.id }));
+                                setDomicilios((prev) => [...prev, nuevoDomicilio]);
+                                setInformacionPedido((prev) => ({
+                                  ...prev,
+                                  idDomicilioEntrega: nuevoDomicilio.id,
+                                }));
                                 setMostrarFormulario(false);
                               }}
                               onCancel={() => setMostrarFormulario(false)}
@@ -900,62 +1149,110 @@ export const CarritoView = () => {
                         )}
                       </>
                     ) : (
-                      <div className="mt-3 p-4 bg-dark-input/30 rounded-lg text-center">
-                        <p className="text-text-dark-secondary mb-3 text-sm">
-                          <FontAwesomeIcon icon={faUserCircle} className="mr-2 text-accent-cyan"/>
+                      <div className="bg-dark-input/30 mt-3 rounded-lg p-4 text-center">
+                        <p className="mb-3 text-sm text-text-dark-secondary">
+                          <FontAwesomeIcon icon={faUserCircle} className="mr-2 text-accent-cyan" />
                           Inicia sesión o regístrate para gestionar tus direcciones.
                         </p>
-                        <Button 
+                        <Button
                           type="button"
                           content="Iniciar Sesión / Registrarse"
                           callback={() => loginWithRedirect({ appState: { returnTo: '/Carrito' } })}
-                          className="bg-accent-magenta hover:bg-accent-magenta-hover text-white font-semibold py-2 px-4 rounded-lg text-sm"
+                          className="rounded-lg bg-accent-magenta px-4 py-2 text-sm font-semibold text-white hover:bg-accent-magenta-hover"
                         />
                       </div>
                     )}
                   </div>
                 )}
-                
+
                 <div className="mt-8 space-y-4">
                   {preferenceId ? (
-                     <div className="bg-dark-input p-4 rounded-lg shadow-inner">
-                        <p className="text-center text-text-dark-secondary mb-3 text-sm">
-                            Tu pago con Mercado Pago está listo. Haz clic abajo para completar.
-                        </p>
-                        <Wallet initialization={{ preferenceId: preferenceId, redirectMode: 'self' }} customization={{ texts:{ valueProp: 'smart_option'}}} />
-                        <Button
-                            type="button"
-                            content="Cancelar Pago MP y Volver"
-                            callback={() => setPreferenceId(null)}
-                            className="w-full mt-3 bg-dark-hover hover:bg-dark-input text-text-dark-secondary font-medium py-2.5 px-4 rounded-lg transition-colors"
-                        />
+                    <div className="bg-dark-input rounded-lg p-4 shadow-inner">
+                      <p className="mb-3 text-center text-sm text-text-dark-secondary">
+                        Tu pago con Mercado Pago está listo. Haz clic abajo para completar.
+                      </p>
+                      <Wallet
+                        initialization={{ preferenceId: preferenceId, redirectMode: 'self' }}
+                        customization={{ texts: { valueProp: 'smart_option' } }}
+                      />
+                      <Button
+                        type="button"
+                        content="Cancelar Pago MP y Volver"
+                        callback={() => setPreferenceId(null)}
+                        className="bg-dark-hover hover:bg-dark-input mt-3 w-full rounded-lg px-4 py-2.5 font-medium text-text-dark-secondary transition-colors"
+                      />
                     </div>
                   ) : (
                     <>
                       <Button
                         type="button"
-                        content={isLoadingMP ? <span className="flex items-center justify-center"><FontAwesomeIcon icon={faSpinner} className="animate-spin mr-2" /> Conectando...</span> : 'Pagar con Mercado Pago'}
+                        content={
+                          isLoadingMP ? (
+                            <span className="flex items-center justify-center">
+                              <FontAwesomeIcon icon={faSpinner} className="mr-2 animate-spin" />{' '}
+                              Conectando...
+                            </span>
+                          ) : (
+                            'Pagar con Mercado Pago'
+                          )
+                        }
                         callback={handleMercadoPago}
-                        className="w-full bg-sky-500 hover:bg-sky-600 disabled:bg-sky-500/50 text-white font-bold py-3 px-6 rounded-lg transition-all text-lg flex items-center justify-center disabled:cursor-not-allowed"
+                        className="flex w-full items-center justify-center rounded-lg bg-sky-500 px-6 py-3 text-lg font-bold text-white transition-all hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-sky-500/50"
                         title="Pagar usando Mercado Pago"
-                        disabled={isLoadingMP || isSubmittingOrder || !stockOk || cartItems.length === 0}
+                        disabled={
+                          isLoadingMP || isSubmittingOrder || !stockOk || cartItems.length === 0
+                        }
                       />
                       <Button
                         type="button"
-                        content={isSubmittingOrder ? <span className="flex items-center justify-center"><FontAwesomeIcon icon={faSpinner} className="animate-spin mr-2" /> Procesando...</span> : 'Confirmar Pedido (Efectivo)'}
+                        content={
+                          isSubmittingOrder ? (
+                            <span className="flex items-center justify-center">
+                              <FontAwesomeIcon icon={faSpinner} className="mr-2 animate-spin" />{' '}
+                              Procesando...
+                            </span>
+                          ) : (
+                            'Confirmar Pedido (Efectivo)'
+                          )
+                        }
                         callback={handleCrearPedido}
-                        className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-600 disabled:hover:bg-gray-600 disabled:opacity-60 disabled:text-gray-300 text-white font-bold py-3 px-6 rounded-lg transition-all duration-300 text-lg flex items-center justify-center disabled:cursor-not-allowed disabled:shadow-none"
+                        className="flex w-full items-center justify-center rounded-lg bg-emerald-500 px-6 py-3 text-lg font-bold text-white transition-all duration-300 hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-gray-600 disabled:text-gray-300 disabled:opacity-60 disabled:shadow-none disabled:hover:bg-gray-600"
                         title="Confirmar el pedido y pagar en efectivo"
-                        disabled={isLoadingMP || isSubmittingOrder || !stockOk || cartItems.length === 0 || informacionPedido.tipoEnvio === "DELIVERY"}
+                        disabled={
+                          isLoadingMP ||
+                          isSubmittingOrder ||
+                          !stockOk ||
+                          cartItems.length === 0 ||
+                          informacionPedido.tipoEnvio === 'DELIVERY'
+                        }
                       />
                     </>
                   )}
                 </div>
                 {!isAuthenticated && cart.length > 0 && (
-                    <p className="mt-6 text-xs text-center text-text-dark-tertiary">
-                        <FontAwesomeIcon icon={faUserCircle} className="mr-1 text-accent-cyan"/>
-                        Para completar tu pedido, <button onClick={() => loginWithRedirect({ appState: { returnTo: '/Carrito' } })} className="underline hover:text-accent-cyan">inicia sesión</button> o <button onClick={() => loginWithRedirect({ authorizationParams: { screen_hint: 'signup'} as any, appState: { returnTo: '/Carrito' }})} className="underline hover:text-accent-cyan">regístrate</button>.
-                    </p>
+                  <p className="text-text-dark-tertiary mt-6 text-center text-xs">
+                    <FontAwesomeIcon icon={faUserCircle} className="mr-1 text-accent-cyan" />
+                    Para completar tu pedido,{' '}
+                    <button
+                      onClick={() => loginWithRedirect({ appState: { returnTo: '/Carrito' } })}
+                      className="underline hover:text-accent-cyan"
+                    >
+                      inicia sesión
+                    </button>{' '}
+                    o{' '}
+                    <button
+                      onClick={() =>
+                        loginWithRedirect({
+                          authorizationParams: { screen_hint: 'signup' } as any,
+                          appState: { returnTo: '/Carrito' },
+                        })
+                      }
+                      className="underline hover:text-accent-cyan"
+                    >
+                      regístrate
+                    </button>
+                    .
+                  </p>
                 )}
               </div>
             </div>

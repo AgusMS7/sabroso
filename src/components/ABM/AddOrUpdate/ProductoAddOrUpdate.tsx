@@ -33,21 +33,23 @@ export const ProductoAddOrUpdate = () => {
 
   useEffect(() => {
     // Obtener categorías desde /categorias
-    getAll({ endpoint: 'categorias' }).then((data) => {
-      // data puede ser un array o un objeto con data: []
-      let categoriasArray = [];
-      if (Array.isArray(data)) {
-        categoriasArray = data;
-      } else if (data && typeof data === 'object' && Array.isArray(data.data)) {
-        categoriasArray = data.data;
-      }
-      setCategorias(categoriasArray);
-      console.log('Categorías cargadas:', categoriasArray);
-    }).catch((error) => {
-      console.error('Error al cargar categorías:', error);
-      notify('Error al cargar categorías', 'error');
-      setCategorias([]);
-    });
+    getAll({ endpoint: 'categorias' })
+      .then((data) => {
+        // data puede ser un array o un objeto con data: []
+        let categoriasArray = [];
+        if (Array.isArray(data)) {
+          categoriasArray = data;
+        } else if (data && typeof data === 'object' && Array.isArray(data.data)) {
+          categoriasArray = data.data;
+        }
+        setCategorias(categoriasArray);
+        console.log('Categorías cargadas:', categoriasArray);
+      })
+      .catch((error) => {
+        console.error('Error al cargar categorías:', error);
+        notify('Error al cargar categorías', 'error');
+        setCategorias([]);
+      });
   }, []);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -76,7 +78,7 @@ export const ProductoAddOrUpdate = () => {
       // Construir array de insumos para el backend
       console.log('=== PROCESANDO DETALLES PARA INSUMOS ===');
       console.log('Detalles originales:', detalle);
-      
+
       const insumos = detalle
         .filter((d) => {
           const hasId = d.idArticuloInsumo || d.articuloInsumo?.id;
@@ -86,8 +88,10 @@ export const ProductoAddOrUpdate = () => {
         })
         .map((d) => {
           const insumo = {
-            insumoId: d.idArticuloInsumo ? String(d.idArticuloInsumo) : String(d.articuloInsumo?.id),
-            cantidad: Number(d.cantidad)
+            insumoId: d.idArticuloInsumo
+              ? String(d.idArticuloInsumo)
+              : String(d.articuloInsumo?.id),
+            cantidad: Number(d.cantidad),
           };
           console.log('Insumo procesado:', insumo);
           return insumo;
@@ -109,7 +113,7 @@ export const ProductoAddOrUpdate = () => {
           precioVenta: Number(producto.precioVenta),
           categoriaId: producto.categoriaId,
           costo,
-          insumos
+          insumos,
         };
         result = await ArticulosManufacturadosService.updateCompleto(id, data, imagen || undefined);
         if (!result || !result.data || !result.data.id) {
@@ -127,7 +131,7 @@ export const ProductoAddOrUpdate = () => {
           precioVenta: Number(producto.precioVenta),
           categoriaId: producto.categoriaId,
           costo,
-          insumos
+          insumos,
         };
         result = await ArticulosManufacturadosService.createCompleto(data, imagen || undefined);
         if (!result || !result.data || !result.data.id) {
@@ -177,27 +181,26 @@ export const ProductoAddOrUpdate = () => {
     console.log('Confirmando ingrediente:', { ingrediente, cantidad });
 
     // Verificar si el ingrediente ya existe en la lista
-    const ingredienteExistente = detalle.find(d => 
-      (d.idArticuloInsumo === ingrediente.id) || 
-      (d.articuloInsumo?.id === ingrediente.id)
+    const ingredienteExistente = detalle.find(
+      (d) => d.idArticuloInsumo === ingrediente.id || d.articuloInsumo?.id === ingrediente.id
     );
 
     if (ingredienteExistente) {
       // Si el ingrediente ya existe, actualizar su cantidad
-      const nuevosDetalles = detalle.map(d => {
-        if ((d.idArticuloInsumo === ingrediente.id) || (d.articuloInsumo?.id === ingrediente.id)) {
+      const nuevosDetalles = detalle.map((d) => {
+        if (d.idArticuloInsumo === ingrediente.id || d.articuloInsumo?.id === ingrediente.id) {
           // Convertir explícitamente a número para asegurar una suma numérica
           const cantidadActual = parseFloat(d.cantidad?.toString() || '0');
           const cantidadNueva = parseFloat(cantidad?.toString() || '0');
-          
+
           return {
             ...d,
-            cantidad: cantidadActual + cantidadNueva
+            cantidad: cantidadActual + cantidadNueva,
           };
         }
         return d;
       });
-      
+
       setDetalle(nuevosDetalles);
       notify('Se actualizó la cantidad del ingrediente existente', 'success');
     } else {
@@ -209,12 +212,12 @@ export const ProductoAddOrUpdate = () => {
         articuloInsumo: ingrediente,
         unidadMedida: ingrediente.unidadMedida,
       };
-      
+
       console.log('Nuevo detalle a agregar:', nuevoDetalle);
       setDetalle([...detalle, nuevoDetalle]);
       notify('Se agregó el ingrediente', 'success');
     }
-    
+
     // Resetear los campos
     setCantidad(0);
     setIngrediente(base_ingredient);
@@ -226,15 +229,15 @@ export const ProductoAddOrUpdate = () => {
       if (!id) {
         throw new Error('ID de producto no proporcionado');
       }
-      
+
       console.log('Cargando producto con ID:', id);
-      
+
       // Usar el nuevo endpoint que devuelve el producto con sus detalles completos
       const response = await ArticulosManufacturadosService.detailCompletoV2(id);
       const productoCompletoData = response.data;
-      
+
       console.log('Datos completos del producto recibidos:', productoCompletoData);
-      
+
       // Extraer los datos del producto
       const productoData = {
         id: productoCompletoData.id,
@@ -248,27 +251,32 @@ export const ProductoAddOrUpdate = () => {
         categoria: productoCompletoData.categoria,
         fechaAlta: productoCompletoData.createdAt,
         fechaModificacion: productoCompletoData.updatedAt,
-        fechaBaja: productoCompletoData.deletedAt
+        fechaBaja: productoCompletoData.deletedAt,
       };
-      
+
       // Verificar y limpiar la URL de imagen si es necesario
       if (productoData && productoData.urlImagen) {
         // Asegurarnos de que sea una string
         productoData.urlImagen = String(productoData.urlImagen);
-        
+
         // Verificar si necesita URL completa
-        if (!productoData.urlImagen.startsWith('http') && !productoData.urlImagen.startsWith('data:image')) {
+        if (
+          !productoData.urlImagen.startsWith('http') &&
+          !productoData.urlImagen.startsWith('data:image')
+        ) {
           // Si la URL es relativa, convertirla a absoluta
-          const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
-          productoData.urlImagen = `${baseUrl}${productoData.urlImagen.startsWith('/') ? '' : '/'}${productoData.urlImagen}`;
+          const baseUrl = import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000/api';
+          productoData.urlImagen = `${baseUrl}${productoData.urlImagen.startsWith('/') ? '' : '/'}${
+            productoData.urlImagen
+          }`;
         }
       }
-      
+
       // Procesar los detalles que vienen del nuevo endpoint
       let detalleData: DetalleProducto[] = [];
       if (productoCompletoData.detalles && productoCompletoData.detalles.length > 0) {
         console.log('Procesando detalles del producto:', productoCompletoData.detalles);
-        
+
         // Convertir la estructura del backend a la estructura que espera el frontend
         detalleData = productoCompletoData.detalles.map((detalle: any) => ({
           id: detalle.id,
@@ -280,28 +288,27 @@ export const ProductoAddOrUpdate = () => {
             id: detalle.articuloInsumo?.id,
             denominacion: detalle.articuloInsumo?.denominacion,
             precioCompra: parseFloat(detalle.articuloInsumo?.precioCompra) || 0,
-            unidadMedida: detalle.articuloInsumo?.unidadMedida
+            unidadMedida: detalle.articuloInsumo?.unidadMedida,
           },
-          unidadMedida: detalle.articuloInsumo?.unidadMedida
+          unidadMedida: detalle.articuloInsumo?.unidadMedida,
         }));
-        
+
         console.log('Detalles procesados para el frontend:', detalleData);
       } else {
         console.log('No se encontraron detalles para este producto');
         detalleData = [];
       }
-      
+
       // Actualizar los estados
       setProducto(productoData);
       setDetalle(detalleData);
-      
+
       console.log('Producto y detalles cargados exitosamente');
-      
     } catch (err) {
       console.error('Error al cargar el producto:', err);
       const error = err as AxiosError;
-      
-      // Si el nuevo endpoint falla, intentar con el método anterior como fallback
+
+      // Si el nuevo endpoint falla, intentar con el m��todo anterior como fallback
       if (error.response?.status === 404) {
         console.log('Endpoint /details no encontrado, intentando con método anterior...');
         try {
@@ -310,18 +317,23 @@ export const ProductoAddOrUpdate = () => {
             id: id,
             endpoint: 'articulos-manufacturados',
           });
-          
+
           console.log('Datos del producto recibidos (fallback):', productoData);
-          
+
           // Verificar y limpiar la URL de imagen si es necesario
           if (productoData && productoData.urlImagen) {
             productoData.urlImagen = String(productoData.urlImagen);
-            if (!productoData.urlImagen.startsWith('http') && !productoData.urlImagen.startsWith('data:image')) {
-              const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
-              productoData.urlImagen = `${baseUrl}${productoData.urlImagen.startsWith('/') ? '' : '/'}${productoData.urlImagen}`;
+            if (
+              !productoData.urlImagen.startsWith('http') &&
+              !productoData.urlImagen.startsWith('data:image')
+            ) {
+              const baseUrl = import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000/api';
+              productoData.urlImagen = `${baseUrl}${
+                productoData.urlImagen.startsWith('/') ? '' : '/'
+              }${productoData.urlImagen}`;
             }
           }
-          
+
           // Obtener detalles por separado
           let detalleData: DetalleProducto[] = [];
           try {
@@ -332,7 +344,7 @@ export const ProductoAddOrUpdate = () => {
             notify('No se pudieron cargar los ingredientes del producto', 'warning');
             detalleData = [];
           }
-          
+
           // Para cada detalle, asegurarse de que tenga toda la información necesaria
           if (detalleData && detalleData.length > 0) {
             const detallesCompletos = await Promise.all(
@@ -342,17 +354,17 @@ export const ProductoAddOrUpdate = () => {
                     const articuloId = detalle.idArticuloInsumo || detalle.articuloInsumo?.id;
                     if (articuloId) {
                       console.log(`Obteniendo información completa del artículo ${articuloId}`);
-                      
+
                       const articuloCompleto = await getOne({
                         id: articuloId,
                         endpoint: 'articulos-insumo',
                       });
-                      
+
                       console.log('Artículo completo obtenido:', articuloCompleto);
                       return {
                         ...detalle,
                         articuloInsumo: articuloCompleto,
-                        denominacion: articuloCompleto.denominacion || detalle.denominacion
+                        denominacion: articuloCompleto.denominacion || detalle.denominacion,
                       };
                     }
                   } catch (error) {
@@ -362,13 +374,13 @@ export const ProductoAddOrUpdate = () => {
                 return detalle;
               })
             );
-            
+
             console.log('Detalles completos con información de artículos:', detallesCompletos);
             setDetalle(detallesCompletos.filter(Boolean));
           } else {
             setDetalle([]);
           }
-          
+
           setProducto(productoData);
         } catch (fallbackError) {
           console.error('Error en fallback:', fallbackError);
@@ -389,12 +401,12 @@ export const ProductoAddOrUpdate = () => {
   }, [id]);
 
   return (
-    <div className="bg-dark-primary min-h-screen py-8 sm:py-12 lg:py-16 font-body">
+    <div className="font-body min-h-screen bg-dark-primary py-8 sm:py-12 lg:py-16">
       {/* Botón de volver */}
-      <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20 mb-6">
+      <div className="mx-auto mb-6 max-w-screen-xl px-4 md:px-8 lg:px-20">
         <button
           type="button"
-          className="flex items-center gap-2 rounded-lg bg-dark-surface text-accent-cyan hover:bg-dark-hover hover:text-accent-cyan-hover px-4 py-2 transition-all shadow-card-dark border border-border-dark-subtle"
+          className="hover:bg-dark-hover flex items-center gap-2 rounded-lg border border-border-dark-subtle bg-dark-surface px-4 py-2 text-accent-cyan shadow-card-dark transition-all hover:text-accent-cyan-hover"
           onClick={() => navigate('/employee/ABM/Productos')}
         >
           <span className="text-lg">←</span> Volver
@@ -403,9 +415,10 @@ export const ProductoAddOrUpdate = () => {
 
       {/* Mostrar advertencia si no hay categorías */}
       {categorias.length === 0 && (
-        <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20 mb-4">
-          <div className="rounded-lg bg-red-900/30 border border-red-500/50 p-4 text-center text-red-300">
-            No hay categorías disponibles. No puedes crear productos hasta que exista al menos una categoría.
+        <div className="mx-auto mb-4 max-w-screen-xl px-4 md:px-8 lg:px-20">
+          <div className="rounded-lg border border-red-500/50 bg-red-900/30 p-4 text-center text-red-300">
+            No hay categorías disponibles. No puedes crear productos hasta que exista al menos una
+            categoría.
           </div>
         </div>
       )}
@@ -414,10 +427,10 @@ export const ProductoAddOrUpdate = () => {
         <Loader texto="Cargando registros" closeLoading={setLoading} />
       ) : (
         <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20">
-          <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
-            <div className="mb-6 md:mb-8 flex w-full items-center justify-between">
+          <div className="rounded-xl bg-dark-surface p-6 shadow-card-dark md:p-8">
+            <div className="mb-6 flex w-full items-center justify-between md:mb-8">
               <div className="flex flex-col">
-                <h2 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+                <h2 className="font-display text-2xl font-bold text-text-dark-primary lg:text-3xl">
                   {id === undefined ? (
                     <>
                       <span className="block">Nuevo Producto </span>
@@ -428,7 +441,7 @@ export const ProductoAddOrUpdate = () => {
                     </>
                   )}
                 </h2>
-                <h3 className="text-md text-accent-cyan font-medium">
+                <h3 className="text-md font-medium text-accent-cyan">
                   Artículo Manufacturado CyberChic
                 </h3>
               </div>
@@ -439,74 +452,89 @@ export const ProductoAddOrUpdate = () => {
 
             <form
               encType="multipart/form-data"
-              className="grid grid-cols-1 sm:grid-cols-6 gap-x-6 gap-y-5 items-center text-text-dark-secondary"
+              className="grid grid-cols-1 items-center gap-x-6 gap-y-5 text-text-dark-secondary sm:grid-cols-6"
               onSubmit={(e) => handleSubmit(e)}
             >
-              <label htmlFor="denominacion" className="sm:col-span-2 sm:text-right text-sm font-medium">
+              <label
+                htmlFor="denominacion"
+                className="text-sm font-medium sm:col-span-2 sm:text-right"
+              >
                 Denominación
               </label>
               <input
                 name={'denominacion'}
                 id={'denominacion'}
                 type="text"
-                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
                 onChange={(e) => handleChange(e, producto, setProducto)}
                 placeholder="Denominación del producto..."
                 value={producto.denominacion || ''}
                 required
               />
 
-              <label htmlFor="descripcion" className="sm:col-span-2 sm:text-right text-sm font-medium">
+              <label
+                htmlFor="descripcion"
+                className="text-sm font-medium sm:col-span-2 sm:text-right"
+              >
                 Descripción
               </label>
               <input
                 name={'descripcion'}
                 id={'descripcion'}
                 type="text"
-                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
                 onChange={(e) => handleChange(e, producto, setProducto)}
                 value={producto.descripcion || ''}
                 placeholder="Descripción del producto..."
                 required
               />
 
-              <label htmlFor="tiempoEstimadoCocina" className="sm:col-span-2 sm:text-right text-sm font-medium">
+              <label
+                htmlFor="tiempoEstimadoCocina"
+                className="text-sm font-medium sm:col-span-2 sm:text-right"
+              >
                 Tiempo estimado (Min)
               </label>
               <input
                 name={'tiempoEstimadoCocina'}
                 id={'tiempoEstimadoCocina'}
                 type="number"
-                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
                 onChange={(e) => handleChange(e, producto, setProducto)}
                 placeholder="Tiempo estimado en minutos..."
                 value={producto.tiempoEstimadoCocina || ''}
                 required
               />
 
-              <label htmlFor="precioVenta" className="sm:col-span-2 sm:text-right text-sm font-medium">
+              <label
+                htmlFor="precioVenta"
+                className="text-sm font-medium sm:col-span-2 sm:text-right"
+              >
                 Precio de Venta
               </label>
               <input
                 name={'precioVenta'}
                 id={'precioVenta'}
                 type="number"
-                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
                 onChange={(e) => handleChange(e, producto, setProducto)}
                 placeholder="Precio de venta..."
                 value={producto.precioVenta || ''}
                 required
               />
 
-              <label htmlFor="urlImagen" className="sm:col-span-2 sm:text-right text-sm font-medium self-start pt-2">
+              <label
+                htmlFor="urlImagen"
+                className="self-start pt-2 text-sm font-medium sm:col-span-2 sm:text-right"
+              >
                 Imagen del producto
               </label>
-              <div className="sm:col-span-4 flex flex-col gap-3">
+              <div className="flex flex-col gap-3 sm:col-span-4">
                 {id && producto.urlImagen && (
                   <img
                     src={producto.urlImagen || '/burga.jpg'}
                     alt={producto.denominacion || 'Imagen del producto'}
-                    className="w-full max-w-xs h-auto rounded-lg border-2 border-border-dark-subtle object-cover shadow-md"
+                    className="h-auto w-full max-w-xs rounded-lg border-2 border-border-dark-subtle object-cover shadow-md"
                     onError={(e) => {
                       console.error('Error al cargar la imagen');
                       e.currentTarget.src = '/burga.jpg';
@@ -518,51 +546,63 @@ export const ProductoAddOrUpdate = () => {
                   id="imagen"
                   type="file"
                   accept="image/*"
-                  className="file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-accent-cyan file:text-dark-primary hover:file:bg-accent-cyan-hover w-full text-sm text-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan rounded-lg border border-border-dark-subtle bg-dark-primary cursor-pointer"
+                  className="w-full cursor-pointer rounded-lg border border-border-dark-subtle bg-dark-primary text-sm text-text-dark-secondary file:mr-4 file:rounded-lg file:border-0 file:bg-accent-cyan file:px-4 file:py-2 file:text-sm file:font-semibold file:text-dark-primary hover:file:bg-accent-cyan-hover focus:border-accent-cyan focus:outline-none focus:ring-2 focus:ring-accent-cyan"
                   onChange={(e) => handleImageChange(e, imagen, setImagen)}
                   {...(producto.id === null ? { required: true } : {})}
                 />
                 <small className="text-xs text-text-dark-secondary/80">
-                  {id ? "Sube una nueva imagen solo si deseas cambiar la actual." : "Selecciona una imagen para el producto."}
+                  {id
+                    ? 'Sube una nueva imagen solo si deseas cambiar la actual.'
+                    : 'Selecciona una imagen para el producto.'}
                 </small>
               </div>
 
-              <label htmlFor="categoriaId" className="sm:col-span-2 sm:text-right text-sm font-medium">
+              <label
+                htmlFor="categoriaId"
+                className="text-sm font-medium sm:col-span-2 sm:text-right"
+              >
                 Categoría
               </label>
               <select
                 id="categoriaId"
                 name="categoriaId"
-                className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
                 value={producto.categoriaId || ''}
-                onChange={e => setProducto({ ...producto, categoriaId: e.target.value })}
+                onChange={(e) => setProducto({ ...producto, categoriaId: e.target.value })}
                 required
                 disabled={categorias.length === 0}
               >
-                <option value="" disabled>Selecciona una categoría</option>
-                {categorias.map(cat => (
-                  <option key={cat.id} value={cat.id}>{cat.denominacion}</option>
+                <option value="" disabled>
+                  Selecciona una categoría
+                </option>
+                {categorias.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.denominacion}
+                  </option>
                 ))}
               </select>
 
-              <label htmlFor="idRubroArticulo" className="sm:col-span-2 sm:text-right text-sm font-medium">
+              <label
+                htmlFor="idRubroArticulo"
+                className="text-sm font-medium sm:col-span-2 sm:text-right"
+              >
                 Agregar Ingrediente
               </label>
-              <div className="sm:col-span-4 flex items-center gap-3">
-                {(!ingrediente.id || ingrediente.id === null) && <IngredienteModal setInsumo={setIngrediente} />}
-                {(ingrediente.id && ingrediente.id !== null) && (
+              <div className="flex items-center gap-3 sm:col-span-4">
+                {(!ingrediente.id || ingrediente.id === null) && (
+                  <IngredienteModal setInsumo={setIngrediente} />
+                )}
+                {ingrediente.id && ingrediente.id !== null && (
                   <div className="flex w-full flex-col gap-3">
-                    <div className="flex w-full gap-3 flex-wrap">
-                      <span
-                        className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary"
-                      >
+                    <div className="flex w-full flex-wrap gap-3">
+                      <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary">
                         {ingrediente.denominacion || 'Ingrediente seleccionado'}
                       </span>
                       <input
                         name={'cantidad'}
                         id={'cantidad'}
                         type="number"
-                        className="w-32 rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                        className="w-32 rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan"
                         onChange={(e) => {
                           const nuevaCantidad = Number(e.target.value);
                           console.log('Cantidad ingresada:', nuevaCantidad);
@@ -583,7 +623,7 @@ export const ProductoAddOrUpdate = () => {
                       value={ingrediente?.id || 0}
                       required
                     />
-                    {(ingrediente.id && ingrediente.id !== null && cantidad > 0) && (
+                    {ingrediente.id && ingrediente.id !== null && cantidad > 0 && (
                       <div className="flex w-full gap-3">
                         <Button
                           callback={() => {
@@ -592,7 +632,7 @@ export const ProductoAddOrUpdate = () => {
                           }}
                           type="button"
                           content="Confirmar Ingrediente"
-                          className="flex-grow bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg transition-colors font-medium"
+                          className="flex-grow rounded-lg bg-accent-cyan px-4 py-2 font-medium text-dark-primary transition-colors hover:bg-accent-cyan-hover"
                         />
                         <Button
                           callback={() => {
@@ -602,7 +642,7 @@ export const ProductoAddOrUpdate = () => {
                           }}
                           type="button"
                           content="✕"
-                          className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-lg transition-colors"
+                          className="rounded-lg bg-accent-magenta px-4 py-2 text-dark-primary transition-colors hover:bg-accent-magenta-hover"
                         />
                       </div>
                     )}
@@ -610,28 +650,28 @@ export const ProductoAddOrUpdate = () => {
                 )}
               </div>
 
-              <div className="sm:col-span-6 flex justify-end mt-6 pt-6 border-t border-border-dark-subtle mb-8">
-                <Button 
-                  type="submit" 
-                  content={loading ? 
-                    <span className="flex items-center gap-2">
-                      <ClipLoader size={20} color="#10141D" />
-                      <span>Guardando...</span>
-                    </span> : 
-                    'Confirmar y agregar registro'
-                  } 
+              <div className="mb-8 mt-6 flex justify-end border-t border-border-dark-subtle pt-6 sm:col-span-6">
+                <Button
+                  type="submit"
+                  content={
+                    loading ? (
+                      <span className="flex items-center gap-2">
+                        <ClipLoader size={20} color="#10141D" />
+                        <span>Guardando...</span>
+                      </span>
+                    ) : (
+                      'Confirmar y agregar registro'
+                    )
+                  }
                   disabled={categorias.length === 0 || loading}
-                  className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface font-semibold px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center"
+                  className="flex items-center justify-center rounded-lg bg-accent-cyan px-6 py-2.5 font-semibold text-dark-primary shadow-md transition-all duration-150 hover:bg-accent-cyan-hover hover:shadow-lg focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface"
                 />
               </div>
             </form>
-            
+
             {/* Separación clara entre el formulario y la tabla de ingredientes */}
             <div className="mt-12">
-              <TablaIngredientes 
-                detalles={detalle} 
-                setDetalle={setDetalle} 
-              />
+              <TablaIngredientes detalles={detalle} setDetalle={setDetalle} />
             </div>
             <ToastAlert />
           </div>

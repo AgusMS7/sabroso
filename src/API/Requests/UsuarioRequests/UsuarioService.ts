@@ -6,11 +6,11 @@ import {
   CreateUsuarioDto,
   UpdateUsuarioDto,
   GetUsuariosQueryDto,
-  PaginatedUsuariosResponse
+  PaginatedUsuariosResponse,
 } from '../../../Interfaces/ABM/Usuario';
 
 export class UsuarioService {
-  private static baseUrl = `${backend_url}/v1/usuarios`; // Endpoint base para usuarios
+  private static baseUrl = `${backend_url}/usuarios`; // Endpoint base para usuarios
 
   // Crear un nuevo usuario
   static async createUsuario(usuarioData: CreateUsuarioDto): Promise<UsuarioDto> {
@@ -32,11 +32,14 @@ export class UsuarioService {
   // Obtener todos los usuarios con filtros y paginación
   static async getUsuarios(filters?: GetUsuariosQueryDto): Promise<PaginatedUsuariosResponse> {
     try {
-      const response = await axios.get<PaginatedUsuariosResponse>(this.baseUrl, { params: filters });
+      const response = await axios.get<PaginatedUsuariosResponse>(this.baseUrl, {
+        params: filters,
+      });
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg = error.response?.data?.message || error.message || 'Error al obtener usuarios';
+      const errorMsg =
+        error.response?.data?.message || error.message || 'Error al obtener usuarios';
       console.error('Error al obtener usuarios:', error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
@@ -67,7 +70,8 @@ export class UsuarioService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg = error.response?.data?.message || error.message || 'Error al actualizar usuario';
+      const errorMsg =
+        error.response?.data?.message || error.message || 'Error al actualizar usuario';
       console.error(`Error al actualizar usuario ${id}:`, error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
@@ -77,11 +81,12 @@ export class UsuarioService {
   // Desactivar (soft delete) un usuario
   static async deactivateUsuario(id: string): Promise<void> {
     try {
-      await axios.delete(`${this.baseUrl}/${id}`); 
+      await axios.delete(`${this.baseUrl}/${id}`);
       notify('Usuario desactivado correctamente', 'success');
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg = error.response?.data?.message || error.message || 'Error al desactivar usuario';
+      const errorMsg =
+        error.response?.data?.message || error.message || 'Error al desactivar usuario';
       console.error(`Error al desactivar usuario ${id}:`, error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
@@ -101,7 +106,7 @@ export class UsuarioService {
       throw error;
     }
   }
-  
+
   // Eliminar usuario permanentemente (si es necesario y el backend lo soporta)
   // static async deleteUsuarioHard(id: string): Promise<void> {
   //   try {
@@ -116,4 +121,4 @@ export class UsuarioService {
   // }
 }
 
-export default UsuarioService; 
+export default UsuarioService;

@@ -29,12 +29,12 @@ class ApiService {
     if (!backend_url) {
       throw new Error('VITE_API_SERVER_URL no está configurado en el archivo .env');
     }
-    
+
     // Si ya incluye /api, usarlo tal como está
     if (backend_url.endsWith('/api')) {
       return backend_url;
     }
-    
+
     // Si no, agregar /api al final
     return backend_url.endsWith('/') ? `${backend_url}api` : `${backend_url}/api`;
   }
@@ -67,16 +67,17 @@ class ApiService {
     const message = error.message;
     const responseData = error.response?.data as Record<string, any>;
     const errorMessage = responseData?.message || message;
-    
-    console.error(`[API] Error ${status}:`, {
+
+    console.error(`[API] Error ${status}: ${errorMessage}`, {
       url: error.config?.url,
       method: error.config?.method,
       status,
       message: errorMessage,
-      data: error.response?.data
+      data: error.response?.data,
+      fullError: error,
     });
 
-    // No mostrar notificaciones automáticas aquí, 
+    // No mostrar notificaciones automáticas aquí,
     // dejar que cada servicio maneje sus propios errores
   }
 
@@ -94,8 +95,8 @@ class ApiService {
       timeout: options?.timeout || this.defaultTimeout,
       headers: {
         'Content-Type': 'application/json',
-        ...options?.headers
-      }
+        ...options?.headers,
+      },
     };
 
     if (options?.token) {
@@ -107,14 +108,14 @@ class ApiService {
 
   private buildQueryString(params?: QueryParams): string {
     if (!params) return '';
-    
+
     const searchParams = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null) {
         searchParams.append(key, String(value));
       }
     });
-    
+
     const queryString = searchParams.toString();
     return queryString ? `?${queryString}` : '';
   }
@@ -128,7 +129,7 @@ class ApiService {
     try {
       const url = this.buildUrl(endpoint) + this.buildQueryString(params);
       const config = this.buildConfig(options);
-      
+
       const response: AxiosResponse<T> = await axios.get(url, config);
       return response.data;
     } catch (error) {
@@ -146,7 +147,7 @@ class ApiService {
     try {
       const url = this.buildUrl(endpoint);
       const config = this.buildConfig(options);
-      
+
       const response: AxiosResponse<T> = await axios.post(url, data, config);
       return response.data;
     } catch (error) {
@@ -162,16 +163,16 @@ class ApiService {
       const url = this.buildUrl(endpoint);
       const config = this.buildConfig({
         ...options,
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-      
+
       const response: AxiosResponse<T> = await axios.post(url, formData, config);
       return response.data;
     } catch (error) {
       throw error;
     }
   }
-  
+
   // Alias de postFormData para compatibilidad con código existente
   async postFile<T = any>(
     endpoint: string,
@@ -191,13 +192,14 @@ class ApiService {
     try {
       const url = this.buildUrl(endpoint);
       const config = this.buildConfig(options);
-      
+
       const response: AxiosResponse<T> = await axios.put(url, data, config);
       return response.data;
     } catch (error) {
       throw error;
     }
-  }  async putFormData<T = any>(
+  }
+  async putFormData<T = any>(
     endpoint: string,
     formData: FormData,
     options?: { token?: string; timeout?: number }
@@ -206,16 +208,16 @@ class ApiService {
       const url = this.buildUrl(endpoint);
       const config = this.buildConfig({
         ...options,
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-      
+
       const response: AxiosResponse<T> = await axios.put(url, formData, config);
       return response.data;
     } catch (error) {
       throw error;
     }
   }
-  
+
   // Alias de putFormData para compatibilidad con código existente
   async putFile<T = any>(
     endpoint: string,
@@ -235,7 +237,7 @@ class ApiService {
     try {
       const url = this.buildUrl(endpoint);
       const config = this.buildConfig(options);
-      
+
       const response: AxiosResponse<T> = await axios.patch(url, data, config);
       return response.data;
     } catch (error) {
@@ -252,7 +254,7 @@ class ApiService {
     try {
       const url = this.buildUrl(endpoint);
       const config = this.buildConfig(options);
-      
+
       const response: AxiosResponse<T> = await axios.delete(url, config);
       return response.data;
     } catch (error) {
@@ -281,7 +283,7 @@ class ApiService {
   getConfig() {
     return {
       baseURL: this.baseURL,
-      timeout: this.defaultTimeout
+      timeout: this.defaultTimeout,
     };
   }
 }

@@ -8,39 +8,42 @@
  * @param opciones - Opciones de formato (por defecto incluye fecha y hora)
  * @returns Fecha formateada o '-' si no hay fecha
  */
-export const formatearFecha = (fecha: string | null, opciones: Intl.DateTimeFormatOptions | null = null): string => {
+export const formatearFecha = (
+  fecha: string | null,
+  opciones: Intl.DateTimeFormatOptions | null = null
+): string => {
   if (!fecha) return '-';
-  
+
   // Si la fecha es un string vacío o tiene formato inválido
-  if (fecha === "" || fecha === "null" || fecha === "undefined") {
+  if (fecha === '' || fecha === 'null' || fecha === 'undefined') {
     return '-';
   }
-  
+
   try {
     // Opciones por defecto para mostrar fecha y hora
-    const opcionesDefault: Intl.DateTimeFormatOptions = opciones || { 
+    const opcionesDefault: Intl.DateTimeFormatOptions = opciones || {
       year: 'numeric',
-      month: '2-digit', 
+      month: '2-digit',
       day: '2-digit',
-      hour: '2-digit', 
-      minute: '2-digit'
+      hour: '2-digit',
+      minute: '2-digit',
     };
-    
+
     // Normalizar la fecha para varios formatos posibles
     let fechaNormalizada = fecha;
-    
+
     // Para formato SQL (YYYY-MM-DD HH:MM:SS)
     if (fecha.includes(' ') && fecha.includes('-') && fecha.includes(':')) {
       fechaNormalizada = fecha.replace(' ', 'T');
     }
-    
+
     // Crear objeto Date (funciona con formato ISO y con nuestra fecha normalizada)
     const dateObj = new Date(fechaNormalizada);
-    
+
     // Verificar si la fecha es válida
     if (isNaN(dateObj.getTime())) {
       console.warn('Advertencia: Fecha inválida después de conversión estándar:', fecha);
-      
+
       // Intentar con formatos adicionales si la conversión normal falló
       if (!isNaN(Number(fecha))) {
         // Es un timestamp numérico
@@ -49,30 +52,30 @@ export const formatearFecha = (fecha: string | null, opciones: Intl.DateTimeForm
           return timestampDate.toLocaleString('es-AR', opcionesDefault);
         }
       }
-      
+
       // Si todo falla, intentamos analizarlo como un formato personalizado
       const partes = fecha.split(/[- :T]/);
       if (partes.length >= 6) {
         // Asumimos formato YYYY-MM-DD HH:MM:SS
         const [year, month, day, hour, minute, second] = partes;
         const fechaManual = new Date(
-          parseInt(year), 
+          parseInt(year),
           parseInt(month) - 1, // JS months are 0-based
           parseInt(day),
           parseInt(hour),
           parseInt(minute),
           parseInt(second)
         );
-        
+
         if (!isNaN(fechaManual.getTime())) {
           return fechaManual.toLocaleString('es-AR', opcionesDefault);
         }
       }
-      
+
       // Si ninguno funciona, devolvemos la fecha original
       return fecha;
     }
-    
+
     // Formatear según las opciones si la fecha es válida
     return dateObj.toLocaleString('es-AR', opcionesDefault);
   } catch (error) {
@@ -88,32 +91,32 @@ export const formatearFecha = (fecha: string | null, opciones: Intl.DateTimeForm
  */
 export const formatearHora = (fecha: string | null): string => {
   if (!fecha) return '-';
-  
+
   // Si la fecha es un string vacío o tiene formato inválido
-  if (fecha === "" || fecha === "null" || fecha === "undefined") {
+  if (fecha === '' || fecha === 'null' || fecha === 'undefined') {
     return '-';
   }
-  
+
   try {
     let fechaNormalizada = fecha;
-    
+
     // Para formato SQL (YYYY-MM-DD HH:MM:SS)
     if (fecha.includes(' ') && fecha.includes('-') && fecha.includes(':')) {
       fechaNormalizada = fecha.replace(' ', 'T');
     }
-    
+
     // Crear objeto Date
     const dateObj = new Date(fechaNormalizada);
-    
+
     // Verificar si la fecha es válida
     if (isNaN(dateObj.getTime())) {
       console.warn('Advertencia: Fecha inválida al formatear hora:', fecha);
       return fecha;
     }
-    
-    return dateObj.toLocaleTimeString('es-AR', { 
-      hour: '2-digit', 
-      minute: '2-digit' 
+
+    return dateObj.toLocaleTimeString('es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
     });
   } catch (error) {
     console.error('Error al formatear hora:', error, fecha);
@@ -128,27 +131,27 @@ export const formatearHora = (fecha: string | null): string => {
  */
 export const formatearSoloFecha = (fecha: string | null): string => {
   if (!fecha) return '-';
-  
+
   // Si la fecha es un string vacío o tiene formato inválido
-  if (fecha === "" || fecha === "null" || fecha === "undefined") {
+  if (fecha === '' || fecha === 'null' || fecha === 'undefined') {
     return '-';
   }
-  
+
   try {
     let fechaNormalizada = fecha;
-    
+
     // Para formato SQL (YYYY-MM-DD HH:MM:SS)
     if (fecha.includes(' ') && fecha.includes('-') && fecha.includes(':')) {
       fechaNormalizada = fecha.replace(' ', 'T');
     }
-    
+
     // Crear objeto Date
     const dateObj = new Date(fechaNormalizada);
-    
+
     // Verificar si la fecha es válida
     if (isNaN(dateObj.getTime())) {
       console.warn('Advertencia: Fecha inválida al formatear solo fecha:', fecha);
-      
+
       // Intentar parsear manualmente si el formato es YYYY-MM-DD
       if (fecha.includes('-')) {
         const partes = fecha.split('-');
@@ -156,22 +159,22 @@ export const formatearSoloFecha = (fecha: string | null): string => {
           const [year, month, day] = partes;
           const fechaManual = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
           if (!isNaN(fechaManual.getTime())) {
-            return fechaManual.toLocaleDateString('es-AR', { 
+            return fechaManual.toLocaleDateString('es-AR', {
               year: 'numeric',
-              month: '2-digit', 
-              day: '2-digit'
+              month: '2-digit',
+              day: '2-digit',
             });
           }
         }
       }
-      
+
       return fecha;
     }
-    
-    return dateObj.toLocaleDateString('es-AR', { 
+
+    return dateObj.toLocaleDateString('es-AR', {
       year: 'numeric',
-      month: '2-digit', 
-      day: '2-digit'
+      month: '2-digit',
+      day: '2-digit',
     });
   } catch (error) {
     console.error('Error al formatear solo fecha:', error, fecha);
@@ -186,7 +189,7 @@ export const formatearSoloFecha = (fecha: string | null): string => {
  */
 export const formatDateToInputTypeDate = (fecha: Date | string | null | undefined): string => {
   if (!fecha) return '';
-  
+
   let dateObj: Date;
   if (typeof fecha === 'string') {
     // Intentar normalizar formatos comunes antes de crear el objeto Date
@@ -199,32 +202,57 @@ export const formatDateToInputTypeDate = (fecha: Date | string | null | undefine
     // Podrías añadir más lógica de normalización aquí para otros formatos
 
     dateObj = new Date(normalizedDateStr);
-
   } else {
     dateObj = fecha; // Asumimos que es un objeto Date
   }
 
   // Verificar si la fecha es válida después de la conversión
   if (isNaN(dateObj.getTime())) {
-    console.warn('Advertencia: Fecha inválida proporcionada a formatDateToInputTypeDate después de la normalización:', fecha);
+    console.warn(
+      'Advertencia: Fecha inválida proporcionada a formatDateToInputTypeDate después de la normalización:',
+      fecha
+    );
     // Si la fecha original era un string y falló la normalización/parsing, intentar un último parseo directo
     if (typeof fecha === 'string') {
-        const directParseDate = new Date(fecha);
-        if (!isNaN(directParseDate.getTime())) {
-            dateObj = directParseDate;
-        } else {
-            return ''; // Retornar string vacío para input inválido
-        }
+      const directParseDate = new Date(fecha);
+      if (!isNaN(directParseDate.getTime())) {
+        dateObj = directParseDate;
+      } else {
+        return ''; // Retornar string vacío para input inválido
+      }
     } else {
-        return ''; // Si no es string y es inválida, retornar vacío.
+      return ''; // Si no es string y es inválida, retornar vacío.
     }
   }
 
   const year = dateObj.getFullYear();
   const month = ('0' + (dateObj.getMonth() + 1)).slice(-2); // Meses son 0-indexados
   const day = ('0' + dateObj.getDate()).slice(-2);
-  
+
   return `${year}-${month}-${day}`;
+};
+
+/**
+ * Convierte una fecha del input HTML (YYYY-MM-DD) al formato que espera el backend
+ * Asegura que la fecha se envíe en el timezone correcto
+ * @param fechaInput - Fecha en formato YYYY-MM-DD del input HTML
+ * @returns Fecha en formato ISO para el backend
+ */
+export const formatDateForBackend = (fechaInput: string): string => {
+  if (!fechaInput) return '';
+
+  try {
+    // Crear la fecha usando el timezone local para evitar problemas de offset
+    const [year, month, day] = fechaInput.split('-').map(Number);
+    const date = new Date(year, month - 1, day, 12, 0, 0); // Usar mediodía para evitar problemas de timezone
+
+    // Convertir a formato ISO para el backend (YYYY-MM-DD)
+    const isoString = date.toISOString();
+    return isoString.split('T')[0]; // Solo la fecha, sin hora
+  } catch (error) {
+    console.error('Error al formatear fecha para backend:', error, fechaInput);
+    return fechaInput; // Retornar el valor original si hay error
+  }
 };
 
 /**
@@ -234,22 +262,22 @@ export const formatDateToInputTypeDate = (fecha: Date | string | null | undefine
  */
 export const formatearHoraSimple = (hora: string | null): string => {
   if (!hora) return '-';
-  
+
   // Si la hora es un string vacío o tiene formato inválido
-  if (hora === "" || hora === "null" || hora === "undefined") {
+  if (hora === '' || hora === 'null' || hora === 'undefined') {
     return '-';
   }
-  
+
   try {
     // Si ya es una hora simple (HH:MM o HH:MM:SS), formatearlo
     const horaRegex = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
     const match = hora.match(horaRegex);
-    
+
     if (match) {
       const [, horas, minutos] = match;
       const horasNum = parseInt(horas);
       const minutosNum = parseInt(minutos);
-      
+
       // Validar que las horas y minutos sean válidos
       if (horasNum >= 0 && horasNum <= 23 && minutosNum >= 0 && minutosNum <= 59) {
         const horasFormatted = horasNum.toString().padStart(2, '0');
@@ -257,7 +285,7 @@ export const formatearHoraSimple = (hora: string | null): string => {
         return `${horasFormatted}:${minutosFormatted}`;
       }
     }
-    
+
     // Si no es una hora simple, usar la función formatearHora existente
     return formatearHora(hora);
   } catch (error) {

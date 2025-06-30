@@ -1,6 +1,6 @@
 import { PedidoCompleto } from '../API/Types/pedido.types';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const API_BASE_URL = import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000/api';
 
 export interface ValidacionConfirmacion {
   esValido: boolean;
@@ -82,10 +82,7 @@ export class CajeroService {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
-        throw new Error(
-          errorData?.message || 
-          `Error ${response.status}: ${response.statusText}`
-        );
+        throw new Error(errorData?.message || `Error ${response.status}: ${response.statusText}`);
       }
 
       const data = await response.json();
@@ -98,4 +95,4 @@ export class CajeroService {
 }
 
 // Instancia singleton del servicio
-export const cajeroService = new CajeroService(); 
+export const cajeroService = new CajeroService();

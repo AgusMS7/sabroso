@@ -7,23 +7,19 @@ import {
   CreateUsuarioDto,
   UsuarioDto,
   GetUsuariosQueryDto,
-  UpdateUsuarioDto
+  UpdateUsuarioDto,
 } from '../Types/usuario.types';
 import { notify } from '../../components/Toast/ToastAlert';
 
 class UsuarioService {
-  private endpoint = 'v1/usuarios';
+  private endpoint = 'usuarios';
 
   /**
    * Crear un nuevo usuario
    */
   async createUsuario(userData: CreateUsuarioDto, token?: string): Promise<UsuarioDto> {
     try {
-      const response = await apiService.post<UsuarioDto>(
-        this.endpoint,
-        userData,
-        { token }
-      );
+      const response = await apiService.post<UsuarioDto>(this.endpoint, userData, { token });
       return response;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al crear usuario';
@@ -37,11 +33,7 @@ class UsuarioService {
    */
   async getUsuarios(filters?: GetUsuariosQueryDto, token?: string): Promise<UsuarioDto[]> {
     try {
-      return await apiService.get<UsuarioDto[]>(
-        this.endpoint,
-        filters,
-        { token }
-      );
+      return await apiService.get<UsuarioDto[]>(this.endpoint, filters, { token });
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener usuarios';
       notify(message, 'error');
@@ -54,11 +46,9 @@ class UsuarioService {
    */
   async getUsuarioByAuth0Id(auth0Id: string, token?: string): Promise<UsuarioDto> {
     try {
-      return await apiService.get<UsuarioDto>(
-        `${this.endpoint}/auth0/${auth0Id}`,
-        undefined,
-        { token }
-      );
+      return await apiService.get<UsuarioDto>(`${this.endpoint}/auth0/${auth0Id}`, undefined, {
+        token,
+      });
     } catch (error: any) {
       const message = error.response?.data?.message || 'Usuario no encontrado';
       notify(message, 'error');
@@ -71,11 +61,7 @@ class UsuarioService {
    */
   async getUsuarioById(id: string, token?: string): Promise<UsuarioDto> {
     try {
-      return await apiService.get<UsuarioDto>(
-        `${this.endpoint}/${id}`,
-        undefined,
-        { token }
-      );
+      return await apiService.get<UsuarioDto>(`${this.endpoint}/${id}`, undefined, { token });
     } catch (error: any) {
       const message = error.response?.data?.message || 'Usuario no encontrado';
       notify(message, 'error');
@@ -86,17 +72,11 @@ class UsuarioService {
   /**
    * Actualizar usuario
    */
-  async updateUsuario(
-    id: string,
-    userData: UpdateUsuarioDto,
-    token?: string
-  ): Promise<UsuarioDto> {
+  async updateUsuario(id: string, userData: UpdateUsuarioDto, token?: string): Promise<UsuarioDto> {
     try {
-      const response = await apiService.put<UsuarioDto>(
-        `${this.endpoint}/${id}`,
-        userData,
-        { token }
-      );
+      const response = await apiService.put<UsuarioDto>(`${this.endpoint}/${id}`, userData, {
+        token,
+      });
       notify('Usuario actualizado exitosamente', 'success');
       return response;
     } catch (error: any) {
@@ -111,10 +91,7 @@ class UsuarioService {
    */
   async deleteUsuario(id: string, token?: string): Promise<void> {
     try {
-      await apiService.delete<void>(
-        `${this.endpoint}/${id}`,
-        { token }
-      );
+      await apiService.delete<void>(`${this.endpoint}/${id}`, { token });
       notify('Usuario eliminado exitosamente', 'success');
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al eliminar usuario';
@@ -138,13 +115,14 @@ class UsuarioService {
   /**
    * Crear usuario local (sin Auth0)
    */
-  async createUsuarioLocal(userData: Omit<CreateUsuarioDto, 'auth0Id'>, token?: string): Promise<UsuarioDto> {
+  async createUsuarioLocal(
+    userData: Omit<CreateUsuarioDto, 'auth0Id'>,
+    token?: string
+  ): Promise<UsuarioDto> {
     try {
-      const response = await apiService.post<UsuarioDto>(
-        `${this.endpoint}/local`,
-        userData,
-        { token }
-      );
+      const response = await apiService.post<UsuarioDto>(`${this.endpoint}/local`, userData, {
+        token,
+      });
       notify('Usuario local creado exitosamente', 'success');
       return response;
     } catch (error: any) {

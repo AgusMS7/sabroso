@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturado';
+import '../../utils/ViteFix';
 import { ProductCard } from '../../components/ProductCard/ProductCard';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -16,7 +17,12 @@ import { PromocionService, PromocionDto } from '../../API/Services/PromocionServ
 import { useCart } from '../../context/CarritoProvider';
 import { useAuth0 } from '@auth0/auth0-react';
 import { ShoppingCartIcon } from '@heroicons/react/24/outline';
-import { InsumosVendiblesService, InsumoVendibleParaProducto } from '../../API/Services/InsumosVendiblesService';
+import {
+  InsumosVendiblesService,
+  InsumoVendibleParaProducto,
+} from '../../API/Services/InsumosVendiblesService';
+import { SeccionPromociones } from '../../components/Promociones/SeccionPromociones';
+import { ItemCarrito } from '../../Interfaces/ClientSide/CarritoItem';
 
 // Interfaz extendida para manejar promociones en el carrito
 interface DetallePedidoPromocion {
@@ -76,22 +82,23 @@ export const ProductsView = () => {
   const [inputValue, setInputValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingCategorias, setLoadingCategorias] = useState(false);
-  
+  const [error, setError] = useState<string | null>(null);
+
   // Estados de paginación
   const [currentPage, setCurrentPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-  
+
   // Estados de filtros
   const [filtros, setFiltros] = useState<{ [key: string]: string[] }>({});
   const [precioMin, setPrecioMin] = useState('');
   const [precioMax, setPrecioMax] = useState('');
   const [orden, setOrden] = useState('mas-vendidos');
-  
+
   // Estados para promociones
   const [promociones, setPromociones] = useState<PromocionDto[]>([]);
   const [loadingPromociones, setLoadingPromociones] = useState(false);
-  
+
   const location = useLocation();
   const queryParams = new URLSearchParams(location.search);
   const filtro = queryParams.get('filtro');
@@ -106,18 +113,21 @@ export const ProductsView = () => {
   const { isAuthenticated } = useAuth0();
 
   // Filtros dinámicos basados en categorías del backend
-  const filtrosGenericos = useMemo(() => [
-    {
-      nombre: 'Categoría',
-      key: 'categoria',
-      opciones: categorias.map(cat => cat.denominacion),
-    },
-    {
-      nombre: 'Precio',
-      key: 'precio',
-      opciones: [], // Usado para inputs
-    },
-  ], [categorias]);
+  const filtrosGenericos = useMemo(
+    () => [
+      {
+        nombre: 'Categoría',
+        key: 'categoria',
+        opciones: categorias.map((cat) => cat.denominacion),
+      },
+      {
+        nombre: 'Precio',
+        key: 'precio',
+        opciones: [], // Usado para inputs
+      },
+    ],
+    [categorias]
+  );
 
   // Función para cargar categorías desde el backend
   const getCategorias = async () => {
@@ -127,7 +137,7 @@ export const ProductsView = () => {
     try {
       const res = await axios.get(`${backend_url}/categorias`);
       console.log('📋 Respuesta de categorías:', res.data);
-      
+
       let categoriasArray = [];
       if (Array.isArray(res.data)) {
         categoriasArray = res.data;
@@ -136,17 +146,17 @@ export const ProductsView = () => {
         const foundArray = dataSources.find(Array.isArray);
         categoriasArray = foundArray || [];
       }
-      
+
       console.log('✅ Categorías procesadas:', categoriasArray.length);
       setCategorias(categoriasArray);
     } catch (err) {
       const error = err as AxiosError;
       console.error('❌ Error al cargar categorías:', error);
-      notify('Error al cargar categorías', 'error');
+      // Don't show notification for categories error, just log it
+      console.warn('Las categorías no se pudieron cargar, continuando sin filtros de categoría');
       setCategorias([]);
     } finally {
       setLoadingCategorias(false);
-      console.log('🏁 Carga de categorías finalizada');
     }
   };
 
@@ -166,7 +176,7 @@ export const ProductsView = () => {
           console.error('❌ Error en observable de promociones:', error);
           setPromociones([]);
           setLoadingPromociones(false);
-        }
+        },
       });
     } catch (error) {
       console.error('❌ Error general al cargar promociones:', error);
@@ -188,7 +198,7 @@ export const ProductsView = () => {
         error: (error) => {
           console.error('❌ Error en observable de insumos vendibles:', error);
           setTodosLosInsumos([]);
-        }
+        },
       });
     } catch (error) {
       console.error('❌ Error general al cargar insumos vendibles:', error);
@@ -199,41 +209,50 @@ export const ProductsView = () => {
   // Función para obtener productos (fallback a método básico)
   const cargarProductosConCapacidad = async () => {
     setLoading(true);
-    
+    setError(null);
+
     try {
       console.log('🔄 Iniciando carga de productos...');
-      
+
       // Intentar primero con el servicio de producción avanzado
       try {
         console.log('📊 Intentando servicio de producción avanzado...');
         const productosConCapacidad = await productionService.getAllWithProductionCapacity();
-        
+
         if (productosConCapacidad && productosConCapacidad.length > 0) {
-          console.log('✅ Productos cargados con capacidad de producción:', productosConCapacidad.length);
+          console.log(
+            '✅ Productos cargados con capacidad de producción:',
+            productosConCapacidad.length
+          );
           setTodosLosProductos(productosConCapacidad);
           return;
         }
       } catch (prodError) {
         console.warn('⚠️ Error con servicio de producción, usando método alternativo:', prodError);
       }
-      
+
       console.log('📦 Cargando productos desde API básica...');
       console.log('🌐 URL del backend:', `${backend_url}/articulos-manufacturados`);
       const response = await axios.get(`${backend_url}/articulos-manufacturados`);
-      
+
       let productos = [];
       if (Array.isArray(response.data)) {
         productos = response.data;
       } else if (response.data && typeof response.data === 'object') {
-        const dataSources = [response.data.data, response.data.content, response.data.items, response.data.results];
+        const dataSources = [
+          response.data.data,
+          response.data.content,
+          response.data.items,
+          response.data.results,
+        ];
         const foundArray = dataSources.find(Array.isArray);
         productos = foundArray || [];
       }
-      
+
       console.log('📋 Productos obtenidos de la API:', productos.length);
-      
+
       // Convertir a formato con capacidad de producción mock
-      const productosConCapacidadMock = productos.map(producto => ({
+      const productosConCapacidadMock = productos.map((producto) => ({
         ...producto,
         capacidadProduccion: {
           articuloManufacturadoId: String(producto.id),
@@ -242,15 +261,17 @@ export const ProductsView = () => {
           puedeSerFabricado: true, // Mock: siempre fabricable
           insumos: [],
           insumosLimitantes: [],
-          mensaje: 'Disponible'
-        }
+          mensaje: 'Disponible',
+        },
       }));
-      
+
       setTodosLosProductos(productosConCapacidadMock);
       console.log('✅ Productos procesados y guardados exitosamente');
-      
     } catch (error) {
       console.error('❌ Error al cargar productos:', error);
+      const errorMessage =
+        error instanceof Error ? error.message : 'Error desconocido al cargar productos';
+      setError(errorMessage);
       notify('Error al cargar productos', 'error');
       setTodosLosProductos([]);
     } finally {
@@ -259,17 +280,24 @@ export const ProductsView = () => {
     }
   };
 
-  // Función para aplicar todos los filtros y paginación
+  // Funci��n para aplicar todos los filtros y paginación
   const aplicarFiltrosYPaginacion = () => {
-    console.log('🔍 Aplicando filtros y paginación. Productos totales:', todosLosProductos.length, 'Insumos vendibles:', todosLosInsumos.length);
-    
+    console.log(
+      '🔍 Aplicando filtros y paginación. Productos totales:',
+      todosLosProductos.length,
+      'Insumos vendibles:',
+      todosLosInsumos.length
+    );
+
     // Combinar productos manufacturados e insumos vendibles
     let filtrados: ProductoUnificado[] = [];
-    
+
     // Agregar productos manufacturados que se pueden fabricar
-    const productosDisponibles = todosLosProductos.filter(p => p.capacidadProduccion.puedeSerFabricado);
+    const productosDisponibles = todosLosProductos.filter(
+      (p) => p.capacidadProduccion.puedeSerFabricado
+    );
     filtrados = [...productosDisponibles];
-    
+
     // Agregar insumos vendibles (siempre disponibles para venta)
     filtrados = [...filtrados, ...todosLosInsumos];
 
@@ -282,10 +310,11 @@ export const ProductsView = () => {
 
     // Filtro por categoría
     if (filtros.categoria && filtros.categoria.length > 0) {
-      filtrados = filtrados.filter(p => 
-        p.categoria && 
-        p.categoria.denominacion && 
-        filtros.categoria.includes(p.categoria.denominacion)
+      filtrados = filtrados.filter(
+        (p) =>
+          p.categoria &&
+          p.categoria.denominacion &&
+          filtros.categoria.includes(p.categoria.denominacion)
       );
     }
 
@@ -320,55 +349,59 @@ export const ProductsView = () => {
         filtrados = filtrados.sort((a, b) => Number(b.precioVenta) - Number(a.precioVenta));
         break;
       case 'nombre-az':
-        filtrados = filtrados.sort((a, b) => (a.denominacion || '').localeCompare(b.denominacion || ''));
+        filtrados = filtrados.sort((a, b) => a.denominacion.localeCompare(b.denominacion));
         break;
       case 'nombre-za':
-        filtrados = filtrados.sort((a, b) => (b.denominacion || '').localeCompare(a.denominacion || ''));
-        break;
-      default:
+        filtrados = filtrados.sort((a, b) => b.denominacion.localeCompare(a.denominacion));
         break;
     }
 
-    // Calcular paginación
-    const totalFiltrados = filtrados.length;
-    const totalPaginasCalculadas = Math.ceil(totalFiltrados / ITEMS_PER_PAGE);
+    // Calcular totales
+    setTotalItems(filtrados.length);
+    const totalPagesCalc = Math.ceil(filtrados.length / ITEMS_PER_PAGE);
+    setTotalPages(totalPagesCalc);
+
+    // Asegurar que la página actual sea válida
+    if (currentPage > totalPagesCalc && totalPagesCalc > 0) {
+      setCurrentPage(1);
+      return; // Esto triggereará otro useEffect con currentPage actualizado
+    }
+
+    // Aplicar paginación
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
     const endIndex = startIndex + ITEMS_PER_PAGE;
-    const productosPaginados = filtrados.slice(startIndex, endIndex);
+    const paginados = filtrados.slice(startIndex, endIndex);
 
-    setProductosVisibles(productosPaginados);
-    setTotalItems(totalFiltrados);
-    setTotalPages(totalPaginasCalculadas);
-    
-    console.log('📊 Resultado de filtros:', {
-      totalFiltrados,
-      totalPaginasCalculadas,
-      productosPaginados: productosPaginados.length,
-      currentPage
-    });
+    setProductosVisibles(paginados);
+    console.log(
+      `📄 Paginación aplicada: Página ${currentPage}/${totalPagesCalc}, mostrando ${paginados.length} de ${filtrados.length} productos`
+    );
   };
 
+  // Handlers para filtros
   const toggleFiltro = (key: string, value: string) => {
     setFiltros((prev) => {
-      const arr = prev[key] || [];
-      if (arr.includes(value)) {
-        return { ...prev, [key]: arr.filter((v) => v !== value) };
-      } else {
-        return { ...prev, [key]: [...arr, value] };
-      }
+      const currentValues = prev[key] || [];
+      const newValues = currentValues.includes(value)
+        ? currentValues.filter((v) => v !== value)
+        : [...currentValues, value];
+
+      return { ...prev, [key]: newValues };
     });
-    setCurrentPage(1); // Resetear a primera página al cambiar filtros
+    setCurrentPage(1); // Resetear a primera página al filtrar
   };
 
   const limpiarFiltros = () => {
     setFiltros({});
     setPrecioMin('');
     setPrecioMax('');
+    setInputValue('');
     setCurrentPage(1);
   };
 
-  const handlePageChange = (newPage: number) => {
-    setCurrentPage(newPage);
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -392,9 +425,9 @@ export const ProductsView = () => {
 
   useEffect(() => {
     if (filtro && categorias.length > 0) {
-      const categoriaEncontrada = categorias.find(cat => cat.denominacion === filtro);
+      const categoriaEncontrada = categorias.find((cat) => cat.denominacion === filtro);
       if (categoriaEncontrada) {
-        setFiltros(prev => ({ ...prev, categoria: [filtro] }));
+        setFiltros((prev) => ({ ...prev, categoria: [filtro] }));
       }
     }
   }, [filtro, categorias]);
@@ -402,9 +435,57 @@ export const ProductsView = () => {
   // Aplicar filtros y paginación cuando cambien las dependencias
   useEffect(() => {
     aplicarFiltrosYPaginacion();
-  }, [todosLosProductos, todosLosInsumos, currentPage, inputValue, filtros, precioMin, precioMax, orden]);
+  }, [
+    todosLosProductos,
+    todosLosInsumos,
+    currentPage,
+    inputValue,
+    filtros,
+    precioMin,
+    precioMax,
+    orden,
+  ]);
 
-  // Función para agregar promoción al carrito
+  // Función para agregar item unificado al carrito
+  const handleAgregarItemAlCarrito = (item: ItemCarrito) => {
+    if (!isAuthenticated) {
+      notify('Debes iniciar sesión para agregar productos al carrito', 'warning');
+      return;
+    }
+
+    try {
+      // Convertir ItemCarrito a DetallePedido extendido para compatibilidad
+      if (item.tipo === 'PROMOCION') {
+        // Para promociones
+        const detallePedido = {
+          tipo: 'PROMOCION' as const,
+          idPromocion: item.id,
+          cantidad: item.cantidad,
+          esPromocion: true,
+          promocion: item.promocion,
+          precioUnitario: item.precio,
+          descuentoInfo: item.descuentoInfo,
+        };
+        addToCart(detallePedido as any);
+        notify(`Promoción "${item.denominacion}" agregada al carrito`, 'success');
+      } else {
+        // Para productos normales
+        const detallePedido = {
+          tipo: 'ARTICULO' as const,
+          idArticuloManufacturado: item.idArticuloManufacturado,
+          cantidad: item.cantidad,
+          producto: item.producto,
+        };
+        addToCart(detallePedido as any);
+        notify(`"${item.denominacion}" agregado al carrito`, 'success');
+      }
+    } catch (error) {
+      console.error('Error al agregar item al carrito:', error);
+      notify('Error al agregar el item al carrito', 'error');
+    }
+  };
+
+  // Función para agregar promoción al carrito (retrocompatibilidad)
   const handleAgregarPromocionAlCarrito = (promocion: PromocionDto) => {
     if (!isAuthenticated) {
       notify('Debes iniciar sesión para agregar promociones al carrito', 'warning');
@@ -416,248 +497,163 @@ export const ProductsView = () => {
       return;
     }
 
-    // Verificar que la promoción tenga productos definidos (priorizar detalles sobre articulos)
-    const productosPromocion = promocion.detalles && promocion.detalles.length > 0 
-      ? promocion.detalles 
-      : promocion.articulos;
-
-    if (!productosPromocion || productosPromocion.length === 0) {
-      console.error('❌ Promoción sin productos válidos:', { detalles: promocion.detalles, articulos: promocion.articulos });
-      notify('Esta promoción no tiene productos definidos', 'error');
-      return;
-    }
-
     try {
-      console.log('🛒 Agregando promoción expandida al carrito:', promocion);
-      console.log('📦 Productos en promoción:', productosPromocion);
-      console.log('🔍 Estructura COMPLETA de promoción:', JSON.stringify(promocion, null, 2));
-      console.log('🔍 Estructura de detalles:', promocion.detalles);
-      console.log('🔍 Estructura de articulos:', promocion.articulos);
-      
-      // Calcular precio total si se compraran los productos por separado
-      let precioTotalIndividual = 0;
-      
-      if (promocion.detalles && promocion.detalles.length > 0) {
-        // Usar detalles con cantidades específicas
-        precioTotalIndividual = promocion.detalles.reduce((total: number, detalle: any) => {
-          // El backend envía 'articuloManufacturado' en lugar de 'articulo'
-          const articulo = detalle.articuloManufacturado || detalle.articulo;
-          
-          // Validar estructura del detalle
-          if (!detalle || !articulo) {
-            console.warn('⚠️ Detalle sin artículo válido en cálculo de precio:', detalle);
-            return total;
-          }
-          const precioUnitario = articulo.precioVenta || 0;
-          const cantidad = detalle.cantidad || 1;
-          console.log(`💰 Precio cálculo - Artículo: ${articulo.denominacion}, Precio: ${precioUnitario}, Cantidad: ${cantidad}`);
-          return total + (precioUnitario * cantidad);
-        }, 0);
-      } else if (promocion.articulos && promocion.articulos.length > 0) {
-        // Fallback a estructura retrocompatible
-        precioTotalIndividual = promocion.articulos.reduce((total, articulo) => {
-          // Validar estructura del artículo
-          if (!articulo) {
-            console.warn('⚠️ Artículo inválido en cálculo de precio:', articulo);
-            return total;
-          }
-          return total + (articulo.precioVenta || 0);
-        }, 0);
-      }
-      
-      const precioPromocional = promocion.precioPromocional || 0;
-      const descuento = precioTotalIndividual - precioPromocional;
-      
-      console.log('💰 Cálculo de promoción:', {
-        precioIndividual: precioTotalIndividual,
-        precioPromocional: precioPromocional,
-        descuento: descuento,
-        tieneDetalles: !!(promocion.detalles && promocion.detalles.length > 0)
-      });
+      // Simplificar la lógica - usar la nueva función
+      const itemCarrito: ItemCarrito = {
+        id: String(promocion.id),
+        tipo: 'PROMOCION',
+        denominacion: promocion.denominacion,
+        precio: promocion.precioPromocional || 0,
+        cantidad: 1,
+        promocion: promocion,
+        descuentoInfo: {
+          esDescuento: true,
+          montoDescuento: 0, // Se calculará internamente
+        },
+      };
 
-      // 1. Primero agregar todos los productos individuales de la promoción
-      let productosAgregadosExitosamente = 0;
-      
-      console.log('🔄 INICIANDO PROCESO DE AGREGAR PRODUCTOS INDIVIDUALES...');
-      console.log('📊 ¿Tiene detalles?', !!(promocion.detalles && promocion.detalles.length > 0));
-      console.log('📊 ¿Tiene articulos?', !!(promocion.articulos && promocion.articulos.length > 0));
-      
-      if (promocion.detalles && promocion.detalles.length > 0) {
-        console.log(`📦 PROCESANDO ${promocion.detalles.length} DETALLES...`);
-        // Usar detalles con cantidades específicas
-        promocion.detalles.forEach((detalle, index) => {
-          console.log(`🔍 DETALLE ${index + 1}:`, JSON.stringify(detalle, null, 2));
-          // El backend envía 'articuloManufacturado' en lugar de 'articulo'
-          const articulo = detalle.articuloManufacturado || detalle.articulo;
-          console.log(`🔍 ARTÍCULO EXTRAÍDO:`, JSON.stringify(articulo, null, 2));
-          
-          // Validar que el detalle tenga la estructura esperada
-          // Revisar si el artículo tiene id directamente o si está anidado
-          const articuloId = articulo?.id || (articulo as any)?.articuloManufacturado?.id;
-          console.log(`🔍 ID DEL ARTÍCULO:`, articuloId);
-          
-          if (!articulo || !articuloId) {
-            console.error('❌ Detalle sin artículo válido:', detalle);
-            console.error('❌ Estructura del artículo:', articulo);
-            return;
-          }
-          
-          const detallePedidoProducto = {
-            idArticuloManufacturado: String(articuloId),
-            cantidad: detalle.cantidad || 1, // Usar cantidad específica del detalle
-            producto: articulo as any
-          };
-          
-          console.log(`📤 ENVIANDO A CARRITO:`, JSON.stringify(detallePedidoProducto, null, 2));
-          addToCart(detallePedidoProducto);
-          productosAgregadosExitosamente++;
-          console.log(`✅ Producto agregado: ${articulo.denominacion} (cantidad: ${detalle.cantidad}, precio: $${articulo.precioVenta})`);
-        });
-      } else if (promocion.articulos) {
-        console.log(`📦 PROCESANDO ${promocion.articulos.length} ARTÍCULOS (RETROCOMPATIBLE)...`);
-        // Fallback a estructura retrocompatible
-        promocion.articulos.forEach((articulo, index) => {
-          console.log(`🔍 ARTÍCULO ${index + 1}:`, JSON.stringify(articulo, null, 2));
-          // Validar que el artículo tenga la estructura esperada
-          if (!articulo || !articulo.id) {
-            console.error('❌ Artículo sin ID válido:', articulo);
-            return;
-          }
-          
-          const detallePedidoProducto = {
-            idArticuloManufacturado: String(articulo.id),
-            cantidad: 1, // Cantidad por defecto para retrocompatibilidad
-            producto: articulo as any
-          };
-          
-          console.log(`📤 ENVIANDO A CARRITO (retrocompatible):`, JSON.stringify(detallePedidoProducto, null, 2));
-          addToCart(detallePedidoProducto);
-          productosAgregadosExitosamente++;
-          console.log(`✅ Producto agregado (retrocompatible): ${articulo.denominacion} (cantidad: 1, precio: $${articulo.precioVenta})`);
-        });
-      } else {
-        console.log('❌ NO HAY NI DETALLES NI ARTÍCULOS EN LA PROMOCIÓN');
-      }
-
-      // 2. Verificar que al menos se agregó un producto
-      console.log(`📊 RESUMEN: ${productosAgregadosExitosamente} productos agregados exitosamente`);
-      if (productosAgregadosExitosamente === 0) {
-        notify('No se pudieron agregar productos de esta promoción. Verifica la información.', 'error');
-        return;
-      }
-
-      // 3. Agregar UN SOLO descuento total al final (no uno por producto)
-      if (descuento > 0) {
-        const detalleDescuento = {
-          idArticuloManufacturado: `descuento-promo-${promocion.id}`,
-          cantidad: 1,
-          esDescuentoPromocion: true,
-          promocion: promocion,
-          precioUnitario: -descuento, // Precio negativo para el descuento total
-          producto: {
-            id: `descuento-promo-${promocion.id}`,
-            denominacion: `🎉 Descuento: ${promocion.denominacion}`,
-            descripcion: `Ahorro total por promoción`,
-            precioVenta: -descuento,
-            urlImagen: '/discount-icon.png',
-            // Propiedades requeridas pero no relevantes para descuentos
-            fechaAlta: '',
-            fechaBaja: '',
-            activo: true,
-            categoria: null,
-            detalles: [],
-            imagenes: [],
-            tiempoEstimadoCocina: 0
-          }
-        };
-        
-        addToCart(detalleDescuento as any);
-        console.log(`💸 Descuento total agregado: -$${descuento} (${precioTotalIndividual} - ${precioPromocional})`);
-      }
-      
-      notify(`¡Promoción "${promocion.denominacion}" agregada! Ahorro: $${descuento.toFixed(2)}`, 'success');
-      console.log('✅ Promoción expandida agregada exitosamente al carrito');
-      
+      handleAgregarItemAlCarrito(itemCarrito);
     } catch (error) {
       console.error('❌ Error al agregar promoción:', error);
       notify('Error al agregar promoción al carrito', 'error');
     }
   };
 
-  return loading ? (
-    <div className="flex justify-center items-center min-h-[calc(100vh-200px)] bg-dark-primary">
-      <MoonLoader size={100} color="#00E0FF" />
-    </div>
-  ) : (
-    <div className="page-container bg-dark-primary pb-6 font-body">
-      <div className="mx-auto max-w-screen-2xl overflow-hidden md:px-8 flex flex-col lg:flex-row gap-6">
-        <aside className="w-full lg:w-72 lg:min-w-[250px] lg:max-w-xs bg-dark-surface rounded-xl shadow-card-dark p-6 mt-8 h-fit self-start">
-          <h3 className="text-2xl font-display font-bold mb-5 text-text-dark-primary border-b border-border-dark-subtle pb-3">Filtros</h3>
-          
+  if (loading) {
+    return (
+      <div className="flex min-h-[calc(100vh-200px)] items-center justify-center bg-dark-primary">
+        <div className="text-center">
+          <MoonLoader size={100} color="#00E0FF" />
+          <p className="mt-4 text-text-dark-secondary">Cargando productos...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-[calc(100vh-200px)] items-center justify-center bg-dark-primary">
+        <div className="max-w-md text-center">
+          <h2 className="mb-4 text-2xl font-bold text-text-dark-primary">
+            Error al cargar productos
+          </h2>
+          <p className="mb-6 text-text-dark-secondary">{error}</p>
+          <button
+            onClick={() => {
+              setError(null);
+              cargarProductosConCapacidad();
+              getCategorias();
+              cargarPromociones();
+              cargarInsumosVendibles();
+            }}
+            className="rounded-lg bg-accent-cyan px-6 py-2 text-dark-primary transition-colors hover:bg-accent-cyan-hover"
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-container font-body bg-dark-primary pb-6">
+      <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 overflow-hidden md:px-8 lg:flex-row">
+        <aside className="mt-8 h-fit w-full self-start rounded-xl bg-dark-surface p-6 shadow-card-dark lg:w-72 lg:min-w-[250px] lg:max-w-xs">
+          <h3 className="mb-5 border-b border-border-dark-subtle pb-3 font-display text-2xl font-bold text-text-dark-primary">
+            Filtros
+          </h3>
+
           {/* Filtros activos */}
-          {(Object.values(filtros).some(arr => arr.length > 0) || precioMin || precioMax) && (
+          {(Object.values(filtros).some((arr) => arr.length > 0) || precioMin || precioMax) && (
             <div className="mb-4 border-b border-border-dark-subtle pb-4">
-              <h4 className="text-sm font-semibold text-text-dark-secondary mb-2">Activos:</h4>
+              <h4 className="mb-2 text-sm font-semibold text-text-dark-secondary">Activos:</h4>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(filtros).flatMap(([key, values]) =>
                   values.map((val) => (
-                    <span key={key+val} className="inline-flex items-center gap-1.5 bg-accent-cyan/20 text-accent-cyan px-2.5 py-1 rounded-full text-xs font-semibold">
+                    <span
+                      key={key + val}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-accent-cyan/20 px-2.5 py-1 text-xs font-semibold text-accent-cyan"
+                    >
                       {val}
-                      <button onClick={() => toggleFiltro(key, val)} className="hover:text-accent-cyan-hover"><XMarkIcon className="w-4 h-4" /></button>
+                      <button
+                        onClick={() => toggleFiltro(key, val)}
+                        className="hover:text-accent-cyan-hover"
+                      >
+                        <XMarkIcon className="h-4 w-4" />
+                      </button>
                     </span>
                   ))
                 )}
                 {(precioMin || precioMax) && (
-                  <span className="inline-flex items-center gap-1.5 bg-accent-magenta/20 text-accent-magenta px-2.5 py-1 rounded-full text-xs font-semibold">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-magenta/20 px-2.5 py-1 text-xs font-semibold text-accent-magenta">
                     Precio: {precioMin && `$${precioMin}`} {precioMax && `- $${precioMax}`}
-                    <button onClick={() => { setPrecioMin(''); setPrecioMax(''); }} className="hover:text-accent-magenta-hover"><XMarkIcon className="w-4 h-4" /></button>
+                    <button
+                      onClick={() => {
+                        setPrecioMin('');
+                        setPrecioMax('');
+                      }}
+                      className="hover:text-accent-magenta-hover"
+                    >
+                      <XMarkIcon className="h-4 w-4" />
+                    </button>
                   </span>
                 )}
-                <button className="ml-auto text-xs text-accent-magenta hover:text-accent-magenta-hover underline font-semibold" onClick={limpiarFiltros}>Limpiar Filtros</button>
+                <button
+                  className="ml-auto text-xs font-semibold text-accent-magenta underline hover:text-accent-magenta-hover"
+                  onClick={limpiarFiltros}
+                >
+                  Limpiar Filtros
+                </button>
               </div>
             </div>
           )}
-          
+
           <div className="space-y-4">
             {filtrosGenericos.map((filtroItem) => (
               <Disclosure key={filtroItem.key} defaultOpen>
                 {({ open }) => (
                   <div className="border-b border-border-dark-subtle pb-3 last:border-b-0">
-                    <Disclosure.Button className="flex w-full justify-between items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-text-dark-primary hover:bg-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 transition-colors">
+                    <Disclosure.Button className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-text-dark-primary transition-colors hover:bg-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70">
                       <span>{filtroItem.nombre}</span>
-                      <ChevronUpIcon className={`h-5 w-5 text-text-dark-secondary transition-transform duration-200 ${open ? '' : 'rotate-180'}`} />
+                      <ChevronUpIcon
+                        className={`h-5 w-5 text-text-dark-secondary transition-transform duration-200 ${
+                          open ? '' : 'rotate-180'
+                        }`}
+                      />
                     </Disclosure.Button>
-                    <Disclosure.Panel className="px-3 pt-3 pb-1 text-sm text-text-dark-secondary">
+                    <Disclosure.Panel className="px-3 pb-1 pt-3 text-sm text-text-dark-secondary">
                       {filtroItem.key === 'precio' ? (
-                        <div className="flex gap-2 items-center">
+                        <div className="flex items-center gap-2">
                           <input
                             type="number"
                             placeholder="Mín"
-                            className="w-full rounded-md border border-border-dark-subtle bg-dark-primary px-2.5 py-1.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/70 focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors"
+                            className="w-full rounded-md border border-border-dark-subtle bg-dark-primary px-2.5 py-1.5 text-sm text-text-dark-primary outline-none transition-colors placeholder:text-text-dark-secondary/70 focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan"
                             value={precioMin}
-                            onChange={e => setPrecioMin(e.target.value)}
+                            onChange={(e) => setPrecioMin(e.target.value)}
                           />
                           <span className="text-text-dark-secondary">-</span>
                           <input
                             type="number"
                             placeholder="Máx"
-                            className="w-full rounded-md border border-border-dark-subtle bg-dark-primary px-2.5 py-1.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/70 focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors"
+                            className="w-full rounded-md border border-border-dark-subtle bg-dark-primary px-2.5 py-1.5 text-sm text-text-dark-primary outline-none transition-colors placeholder:text-text-dark-secondary/70 focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan"
                             value={precioMax}
-                            onChange={e => setPrecioMax(e.target.value)}
+                            onChange={(e) => setPrecioMax(e.target.value)}
                           />
                         </div>
                       ) : (
                         <ul className="flex flex-col gap-2.5">
                           {filtroItem.opciones.map((op) => (
                             <li key={op}>
-                              <label className="flex items-center gap-2.5 cursor-pointer group">
+                              <label className="group flex cursor-pointer items-center gap-2.5">
                                 <input
                                   type="checkbox"
                                   checked={filtros[filtroItem.key]?.includes(op) || false}
                                   onChange={() => toggleFiltro(filtroItem.key, op)}
-                                  className="h-4 w-4 rounded border-border-dark-subtle text-accent-cyan bg-dark-primary focus:ring-accent-cyan focus:ring-offset-dark-surface transition-colors"
+                                  className="h-4 w-4 rounded border-border-dark-subtle bg-dark-primary text-accent-cyan transition-colors focus:ring-accent-cyan focus:ring-offset-dark-surface"
                                 />
-                                <span className="group-hover:text-accent-cyan transition-colors">{op}</span>
+                                <span className="transition-colors group-hover:text-accent-cyan">
+                                  {op}
+                                </span>
                               </label>
                             </li>
                           ))}
@@ -670,36 +666,40 @@ export const ProductsView = () => {
             ))}
           </div>
         </aside>
-        
-        <div className="flex-1 flex flex-col p-3 mt-0 lg:mt-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center mb-6 pb-4 border-b border-border-dark-subtle">
+
+        <div className="mt-0 flex flex-1 flex-col p-3 lg:mt-8">
+          <div className="mb-6 flex flex-col justify-between gap-4 border-b border-border-dark-subtle pb-4 sm:flex-row sm:items-center">
             <div>
-              <h2 className="text-3xl lg:text-4xl font-display font-bold text-text-dark-primary">
+              <h2 className="font-display text-3xl font-bold text-text-dark-primary lg:text-4xl">
                 Nuestra Selección CyberChic
               </h2>
-              <p className="text-text-dark-secondary mt-1">
-                {totalItems} productos disponibles ({todosLosProductos.filter(p => p.capacidadProduccion.puedeSerFabricado).length} manufacturados + {todosLosInsumos.length} productos directos)
+              <p className="mt-1 text-text-dark-secondary">
+                {totalItems} productos disponibles (
+                {todosLosProductos.filter((p) => p.capacidadProduccion.puedeSerFabricado).length}{' '}
+                manufacturados + {todosLosInsumos.length} productos directos)
               </p>
             </div>
-            <div className="flex gap-3 items-center flex-wrap">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="relative flex-grow sm:flex-grow-0">
                 <input
                   type="text"
-                  className="w-full rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 pl-10 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/70 focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors sm:w-auto"
+                  className="w-full rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 pl-10 text-sm text-text-dark-primary outline-none transition-colors placeholder:text-text-dark-secondary/70 focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan sm:w-auto"
                   placeholder="Buscar delicias..."
                   value={inputValue}
                   onChange={handleSearchChange}
                 />
                 <FontAwesomeIcon
                   icon={faSearch}
-                  className="absolute top-1/2 left-3 transform -translate-y-1/2 text-text-dark-secondary/70 h-4 w-4"
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-text-dark-secondary/70"
                 />
               </div>
               <div className="relative flex-grow sm:flex-grow-0">
-                <label htmlFor="sortOrder" className="sr-only">Ordenar por:</label>
+                <label htmlFor="sortOrder" className="sr-only">
+                  Ordenar por:
+                </label>
                 <select
                   id="sortOrder"
-                  className="w-full appearance-none rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 text-sm text-text-dark-primary focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan outline-none transition-colors pr-8"
+                  className="w-full appearance-none rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 pr-8 text-sm text-text-dark-primary outline-none transition-colors focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan"
                   value={orden}
                   onChange={handleOrderChange}
                 >
@@ -709,85 +709,18 @@ export const ProductsView = () => {
                   <option value="nombre-az">Nombre: A-Z</option>
                   <option value="nombre-za">Nombre: Z-A</option>
                 </select>
-                <ChevronUpIcon className="h-5 w-5 text-text-dark-secondary absolute right-2 top-1/2 transform -translate-y-1/2 pointer-events-none rotate-180" />
+                <ChevronUpIcon className="pointer-events-none absolute right-2 top-1/2 h-5 w-5 -translate-y-1/2 rotate-180 transform text-text-dark-secondary" />
               </div>
             </div>
           </div>
 
-          {/* Sección de Promociones */}
-          {!loadingPromociones && promociones.length > 0 && (
-            <div className="mb-8">
-              <h3 className="text-2xl font-bold text-text-dark-primary mb-4">
-                🎉 Promociones Especiales
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                {promociones.slice(0, 6).map((promocion) => (
-                  <div
-                    key={promocion.id}
-                    className="bg-gradient-to-br from-green-500/20 to-emerald-500/20 border border-green-500/30 rounded-xl p-4 transition-all duration-300 hover:shadow-lg"
-                  >
-                    <h4 className="text-lg font-bold text-text-dark-primary mb-2">
-                      {promocion.denominacion}
-                    </h4>
-                    {promocion.descripcion && (
-                      <p className="text-sm text-text-dark-secondary mb-3">
-                        {promocion.descripcion}
-                      </p>
-                    )}
-                    {promocion.precioPromocional && (
-                      <div className="flex items-center gap-2 mb-3">
-                        <span className="text-xl font-bold text-green-400">
-                          ${promocion.precioPromocional.toFixed(2)}
-                        </span>
-                        <span className="bg-green-500/20 text-green-400 px-2 py-1 rounded text-xs font-semibold">
-                          Oferta Especial
-                        </span>
-                      </div>
-                    )}
-                    {promocion.articulos && promocion.articulos.length > 0 && (
-                      <div className="text-xs text-text-dark-secondary">
-                        <span className="font-medium">Incluye: </span>
-                        {promocion.articulos.slice(0, 2).map((articulo, index) => (
-                          <span key={index}>
-                            {articulo.denominacion}
-                            {index < Math.min(promocion.articulos?.length || 0, 2) - 1 ? ', ' : ''}
-                          </span>
-                        ))}
-                        {(promocion.articulos?.length || 0) > 2 && (
-                          <span> y más...</span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Botón agregar al carrito */}
-                    <button
-                      onClick={() => handleAgregarPromocionAlCarrito(promocion)}
-                      disabled={!isAuthenticated}
-                      className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-semibold text-sm transition-all duration-300 mt-4 ${
-                        isAuthenticated
-                          ? 'bg-gradient-to-r from-green-500 to-emerald-500 text-white hover:from-green-600 hover:to-emerald-600 shadow-lg hover:shadow-xl hover:shadow-green-200/50 transform hover:-translate-y-1 active:scale-95'
-                          : 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
-                      }`}
-                    >
-                      <ShoppingCartIcon className="h-4 w-4" />
-                      <span>
-                        {isAuthenticated ? 'Agregar promoción' : 'Inicia sesión'}
-                      </span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {loadingPromociones && (
-            <div className="mb-8">
-              <div className="flex items-center justify-center p-6 bg-dark-surface rounded-xl">
-                <MoonLoader color="#00d4ff" size={30} />
-                <span className="ml-3 text-text-dark-secondary">Cargando promociones...</span>
-              </div>
-            </div>
-          )}
+          {/* Sección de Promociones - Nueva implementación */}
+          <SeccionPromociones
+            sucursalId={undefined} // Se puede pasar un sucursalId específico si se necesita
+            onAgregarCarrito={handleAgregarItemAlCarrito}
+            className="mb-8"
+            limit={6}
+          />
 
           {productosVisibles.length > 0 ? (
             <>
@@ -796,7 +729,7 @@ export const ProductsView = () => {
                   <ProductCard key={producto.id} producto={producto as any} />
                 ))}
               </div>
-              
+
               {/* Controles de paginación */}
               {totalPages > 1 && (
                 <PaginationControls
@@ -808,14 +741,19 @@ export const ProductsView = () => {
                 />
               )}
             </>
-           ) : (
-            <div className="text-center py-12">
-              <img src="/no-results.svg" alt="No hay productos" className="mx-auto mb-6 h-40 w-40 opacity-70" />
-              <h3 className="text-2xl font-display text-text-dark-primary mb-2">
+          ) : (
+            <div className="py-12 text-center">
+              <img
+                src="/no-results.svg"
+                alt="No hay productos"
+                className="mx-auto mb-6 h-40 w-40 opacity-70"
+              />
+              <h3 className="mb-2 font-display text-2xl text-text-dark-primary">
                 Sin Delicias CyberChic por Aquí
               </h3>
-              <p className="text-text-dark-secondary max-w-md mx-auto">
-                Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!
+              <p className="mx-auto max-w-md text-text-dark-secondary">
+                Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con
+                los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!
               </p>
             </div>
           )}

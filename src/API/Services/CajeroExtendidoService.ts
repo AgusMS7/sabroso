@@ -1,7 +1,7 @@
 import { notify } from '../../components/Toast/ToastAlert';
 import { PedidoCompleto } from '../Types/pedido.types';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const API_BASE_URL = import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000/api';
 
 export class CajeroExtendidoService {
   private static async makeRequest<T>(
@@ -91,4 +91,4 @@ export class CajeroExtendidoService {
       throw error;
     }
   }
-} 
+}
