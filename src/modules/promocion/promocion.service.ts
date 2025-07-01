@@ -19,6 +19,7 @@ import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 import { SucursalService } from '../sucursal/sucursal.service';
 import { ArticuloManufacturadoService } from '../articulo-manufacturado/articulo-manufacturado.service';
 import { ImagenService } from 'src/common/services/imagen.service';
+import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
 @Injectable()
 export class PromocionService extends BaseService<
@@ -177,6 +178,45 @@ export class PromocionService extends BaseService<
 
     // Validar que los artículos existen si se proporcionan
     if (dto.articulosIds?.length) {
+      for (const articuloId of dto.articulosIds) {
+        await this.articuloManufacturadoService.findOne(articuloId);
+      }
+    }
+  }
+
+  private async validateUpdatePromocion(
+    dto: UpdatePromocionDto,
+    promocionExistente: Promocion,
+  ): Promise<void> {
+    // Validar fechas
+    if (dto.fechaDesde || dto.fechaHasta) {
+      this.validateFechas({
+        fechaDesde: dto.fechaDesde || promocionExistente.fechaDesde,
+        fechaHasta: dto.fechaHasta || promocionExistente.fechaHasta,
+      });
+    }
+
+    // Validar horas
+    if (dto.horaDesde || dto.horaHasta) {
+      this.validateHoras({
+        horaDesde: dto.horaDesde || promocionExistente.horaDesde,
+        horaHasta: dto.horaHasta || promocionExistente.horaHasta,
+        fechaDesde: dto.fechaDesde || promocionExistente.fechaDesde,
+        fechaHasta: dto.fechaHasta || promocionExistente.fechaHasta,
+      });
+    }
+
+    // Validar que la sucursal existe si se está cambiando
+    if (dto.sucursalId && dto.sucursalId !== promocionExistente.sucursal?.id) {
+      await this.sucursalService.findOne(dto.sucursalId);
+    }
+
+    // Validar que los artículos existen si se proporcionan
+    if (dto.detalles?.length) {
+      for (const detalle of dto.detalles) {
+        await this.articuloManufacturadoService.findOne(detalle.articuloManufacturadoId);
+      }
+    } else if (dto.articulosIds?.length) {
       for (const articuloId of dto.articulosIds) {
         await this.articuloManufacturadoService.findOne(articuloId);
       }
@@ -510,6 +550,209 @@ export class PromocionService extends BaseService<
     );
   }
 
+  // Método unificado para actualización con transacción
+  async updateUnificado(
+    id: string,
+    dto: UpdatePromocionDto,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerPromocionDto> {
+    // Usar transacción para asegurar consistencia
+    return await this.promocionRepository.manager.transaction(
+      async (transactionalEntityManager) => {
+        try {
+          console.log(
+            '🚀 updateUnificado - DTO recibido:',
+            JSON.stringify(dto, null, 2),
+          );
+          console.log('🔍 updateUnificado - detalles:', dto.detalles);
+          console.log('🔍 updateUnificado - articulosIds:', dto.articulosIds);
+
+          // Buscar promoción existente
+          const promocionExistente = await transactionalEntityManager.findOne(
+            Promocion,
+            {
+              where: { id },
+              relations: ['detalles', 'sucursal'],
+            },
+          );
+
+          if (!promocionExistente) {
+            throw new NotFoundException(`Promoción con ID ${id} no encontrada`);
+          }
+
+          // Validaciones
+          await this.validateUpdatePromocion(dto, promocionExistente);
+
+          // Actualizar datos básicos de la promoción
+          const promocionActualizada = {
+            ...promocionExistente,
+            denominacion: dto.denominacion ?? promocionExistente.denominacion,
+            fechaDesde: dto.fechaDesde ?? promocionExistente.fechaDesde,
+            fechaHasta: dto.fechaHasta ?? promocionExistente.fechaHasta,
+            horaDesde: dto.horaDesde ?? promocionExistente.horaDesde,
+            horaHasta: dto.horaHasta ?? promocionExistente.horaHasta,
+            descripcion: dto.descripcion ?? promocionExistente.descripcion,
+            precioPromocional: dto.precioPromocional ?? promocionExistente.precioPromocional,
+            tipoPromocion: dto.tipoPromocion ?? promocionExistente.tipoPromocion,
+            sucursal: dto.sucursalId 
+              ? { id: dto.sucursalId } as any 
+              : promocionExistente.sucursal,
+          };
+
+          // Procesar imagen si se proporciona
+          const finalImageUrl = await this.handleImageUpload(
+            promocionExistente,
+            imagen,
+            imageUrl,
+          );
+          if (finalImageUrl) {
+            promocionActualizada.urlImagen = finalImageUrl;
+          } else if (dto.urlImagen !== undefined) {
+            // Si se envía explícitamente null o string vacío, actualizar
+            promocionActualizada.urlImagen = dto.urlImagen || null;
+          }
+
+          // Guardar promoción actualizada
+          const savedPromocion = await transactionalEntityManager.save(
+            Promocion,
+            promocionActualizada,
+          );
+          console.log('✅ Promoción actualizada con ID:', savedPromocion.id);
+
+          // Manejar actualización de detalles
+          const hayNuevosDetalles = dto.detalles?.length || dto.articulosIds?.length;
+
+          if (hayNuevosDetalles) {
+            // Eliminar detalles existentes
+            if (promocionExistente.detalles?.length) {
+              console.log('🗑 Eliminando detalles existentes...');
+              await transactionalEntityManager.delete(PromocionDetalle, {
+                promocion: { id: savedPromocion.id },
+              });
+              console.log(`✅ Eliminados ${promocionExistente.detalles.length} detalles existentes`);
+            }
+
+            // Preparar nuevos artículos para detalles
+            const articulosParaDetalles: {
+              articuloId: string;
+              cantidad: number;
+            }[] = [];
+
+            // Procesar detalles (nuevo formato con cantidades)
+            if (dto.detalles?.length) {
+              console.log('🔗 Procesando detalles con cantidades:', dto.detalles);
+              for (const detalle of dto.detalles) {
+                articulosParaDetalles.push({
+                  articuloId: detalle.articuloManufacturadoId,
+                  cantidad: detalle.cantidad,
+                });
+              }
+            }
+            // Retrocompatibilidad: manejar articulosIds (formato legacy)
+            else if (dto.articulosIds?.length) {
+              console.log(
+                '🔗 Procesando articulosIds (legacy):',
+                dto.articulosIds,
+              );
+              for (const articuloId of dto.articulosIds) {
+                articulosParaDetalles.push({
+                  articuloId: articuloId,
+                  cantidad: 1,
+                });
+              }
+            }
+
+            // Crear los nuevos detalles
+            for (const item of articulosParaDetalles) {
+              console.log(
+                `🔍 Creando nuevo detalle para artículo: ${item.articuloId} x${item.cantidad}`,
+              );
+
+              // Verificar que el artículo existe
+              const articulo = await this.articuloManufacturadoService.findOne(
+                item.articuloId,
+              );
+              console.log(`📋 Artículo encontrado: ${articulo.denominacion}`);
+
+              // Crear detalle de promoción
+              const promocionDetalle = transactionalEntityManager.create(
+                PromocionDetalle,
+                {
+                  cantidad: item.cantidad,
+                  promocion: savedPromocion,
+                  articuloManufacturado: articulo,
+                },
+              );
+
+              await transactionalEntityManager.save(
+                PromocionDetalle,
+                promocionDetalle,
+              );
+              console.log(
+                `✅ Nuevo detalle creado: ${articulo.denominacion} x${item.cantidad}`,
+              );
+            }
+          }
+
+          // Cargar promoción con todas las relaciones
+          const promocionCompleta = await transactionalEntityManager.findOne(
+            Promocion,
+            {
+              where: { id: savedPromocion.id },
+              relations: [
+                'sucursal',
+                'detalles',
+                'detalles.articuloManufacturado',
+              ],
+            },
+          );
+
+          if (!promocionCompleta) {
+            throw new BadRequestException(
+              'Error al recuperar la promoción actualizada',
+            );
+          }
+
+          console.log(
+            '🎉 Promoción actualizada exitosamente con',
+            promocionCompleta.detalles?.length || 0,
+            'detalles',
+          );
+
+          // Debug: Ver los datos antes de la transformación
+          console.log('🔍 Datos de promoción actualizada antes de toDto:', {
+            id: promocionCompleta.id,
+            denominacion: promocionCompleta.denominacion,
+            detalles: promocionCompleta.detalles?.map((d) => ({
+              id: d.id,
+              cantidad: d.cantidad,
+              articuloManufacturado: {
+                id: d.articuloManufacturado?.id,
+                denominacion: d.articuloManufacturado?.denominacion,
+                precioVenta: d.articuloManufacturado?.precioVenta,
+              },
+            })),
+          });
+
+          // Mapear detalles a articulos para retrocompatibilidad
+          const promocionConArticulos = {
+            ...promocionCompleta,
+            articulos:
+              promocionCompleta.detalles
+                ?.map((detalle) => detalle.articuloManufacturado)
+                .filter(Boolean) || [],
+          };
+
+          return toDto(SerializerPromocionDto, promocionConArticulos);
+        } catch (error) {
+          console.error('❌ Error en updateUnificado:', error);
+          throw error;
+        }
+      },
+    );
+  }
+
   // Obtener todas las promociones con relaciones
   async findAllWithRelations(): Promise<SerializerPromocionDto[]> {
     const promociones = await this.promocionRepository.find({
@@ -580,125 +823,6 @@ export class PromocionService extends BaseService<
     }
 
     return toDto(SerializerPromocionDto, promocion);
-  }
-
-  // Método unificado para actualización
-  async updateUnificado(
-    id: string,
-    dto: UpdatePromocionDto,
-    imagen?: Express.Multer.File,
-    imageUrl?: string,
-  ): Promise<SerializerPromocionDto> {
-    try {
-      // Buscar promoción existente
-      const promocion = await this.findOne(id);
-
-      // Validaciones si se cambian fechas o horas
-      if (dto.fechaDesde || dto.fechaHasta) {
-        this.validateFechas({
-          fechaDesde: dto.fechaDesde || promocion.fechaDesde,
-          fechaHasta: dto.fechaHasta || promocion.fechaHasta,
-        });
-      }
-
-      if (dto.horaDesde || dto.horaHasta) {
-        this.validateHoras({
-          horaDesde: dto.horaDesde || promocion.horaDesde,
-          horaHasta: dto.horaHasta || promocion.horaHasta,
-          fechaDesde: dto.fechaDesde || promocion.fechaDesde,
-          fechaHasta: dto.fechaHasta || promocion.fechaHasta,
-        });
-      }
-
-      // Validar sucursal si se cambia
-      if (dto.sucursalId && dto.sucursalId !== promocion.sucursal?.id) {
-        await this.sucursalService.findOne(dto.sucursalId);
-      }
-
-      // Actualizar datos básicos
-      const updatedData = {
-        ...promocion,
-        ...dto,
-        sucursal: dto.sucursalId ? { id: dto.sucursalId } : promocion.sucursal,
-      };
-
-      let savedPromocion = await this.promocionRepository.save(updatedData);
-
-      // Procesar imagen si existe
-      const finalImageUrl = await this.handleImageUpload(
-        savedPromocion,
-        imagen,
-        imageUrl,
-      );
-      if (finalImageUrl !== null) {
-        savedPromocion.urlImagen = finalImageUrl;
-        savedPromocion = await this.promocionRepository.save(savedPromocion);
-      }
-
-      // Actualizar detalles de artículos si se proporcionan
-      if (dto.detalles !== undefined) {
-        // Eliminar detalles existentes
-        await this.promocionDetalleRepository.delete({
-          promocion: { id: savedPromocion.id },
-        });
-
-        if (dto.detalles.length > 0) {
-          for (const detalle of dto.detalles) {
-            const articulo = await this.articuloManufacturadoService.findOne(
-              detalle.articuloManufacturadoId,
-            );
-
-            const promocionDetalle = this.promocionDetalleRepository.create({
-              cantidad: detalle.cantidad,
-            });
-
-            // Asignar las relaciones usando las entidades completas
-            promocionDetalle.promocion = savedPromocion;
-            promocionDetalle.articuloManufacturado = articulo;
-
-            await this.promocionDetalleRepository.save(promocionDetalle);
-          }
-        }
-      }
-      // Retrocompatibilidad: manejar articulosIds (formato legacy)
-      else if (dto.articulosIds !== undefined) {
-        // Eliminar detalles existentes
-        await this.promocionDetalleRepository.delete({
-          promocion: { id: savedPromocion.id },
-        });
-
-        if (dto.articulosIds.length > 0) {
-          for (const articuloId of dto.articulosIds) {
-            const articulo =
-              await this.articuloManufacturadoService.findOne(articuloId);
-
-            const promocionDetalle = this.promocionDetalleRepository.create({
-              cantidad: 1,
-            });
-
-            // Asignar las relaciones usando las entidades completas
-            promocionDetalle.promocion = savedPromocion;
-            promocionDetalle.articuloManufacturado = articulo;
-
-            await this.promocionDetalleRepository.save(promocionDetalle);
-          }
-        }
-      }
-
-      // Cargar relaciones actualizadas
-      const promocionWithRelations = await this.promocionRepository.findOne({
-        where: { id: savedPromocion.id },
-        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-      });
-
-      if (!promocionWithRelations) {
-        throw new BadRequestException('Error al actualizar la promoción');
-      }
-
-      return toDto(SerializerPromocionDto, promocionWithRelations);
-    } catch (error) {
-      throw error;
-    }
   }
 
   // Soft delete promoción

@@ -14,7 +14,7 @@ export class Empresa extends Base {
   @Column({ length: 255, nullable: false })
   razonSocial: string;
 
-  @Column({ length: 13, nullable: false, unique: true })
+  @Column({ length: 13, nullable: true, unique: true })
   cuil: string;
 
   @Column({ length: 255, nullable: true })

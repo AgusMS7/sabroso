@@ -32,14 +32,14 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
             console.log('✅ Interceptor - detalles parseado exitosamente:', parsed);
           } else {
             request.body.detalles = [parsed];
-            console.log('⚠️ Interceptor - detalles no era array, convertido a:', [parsed]);
+            console.log('⚠ Interceptor - detalles no era array, convertido a:', [parsed]);
           }
         } catch (error) {
-          console.log('⚠️ Interceptor - error parseando detalles JSON:', error);
+          console.log('⚠ Interceptor - error parseando detalles JSON:', error);
           request.body.detalles = [];
         }
       } else if (!Array.isArray(detalles)) {
-        console.log('⚠️ Interceptor - detalles no es string ni array, convirtiendo:', [detalles]);
+        console.log('⚠ Interceptor - detalles no es string ni array, convirtiendo:', [detalles]);
         request.body.detalles = [detalles];
       }
       
@@ -59,14 +59,14 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
             console.log('✅ Interceptor - articulosIds parseado exitosamente:', parsed);
           } else {
             request.body.articulosIds = [parsed];
-            console.log('⚠️ Interceptor - articulosIds no era array, convertido a:', [parsed]);
+            console.log('⚠ Interceptor - articulosIds no era array, convertido a:', [parsed]);
           }
         } catch (error) {
-          console.log('⚠️ Interceptor - error parseando JSON, convirtiendo a array:', [articulosIds]);
+          console.log('⚠ Interceptor - error parseando JSON, convirtiendo a array:', [articulosIds]);
           request.body.articulosIds = [articulosIds];
         }
       } else if (!Array.isArray(articulosIds)) {
-        console.log('⚠️ Interceptor - articulosIds no es string ni array, convirtiendo:', [articulosIds]);
+        console.log('⚠ Interceptor - articulosIds no es string ni array, convirtiendo:', [articulosIds]);
         request.body.articulosIds = [articulosIds];
       }
       
@@ -139,7 +139,7 @@ export class PromocionController {
     @UploadedFile() imagen?: Express.Multer.File
   ): Promise<SerializerPromocionDto> {
     console.log('🎯 Controller create - DTO recibido:', JSON.stringify(createDto, null, 2));
-    console.log('🖼️ Controller create - imagen recibida:', imagen ? 'SÍ' : 'NO');
+    console.log('🖼 Controller create - imagen recibida:', imagen ? 'SÍ' : 'NO');
     
     try {
       return await this.service.createUnificado(createDto, imagen, createDto.urlImagen);
@@ -206,7 +206,16 @@ export class PromocionController {
     @Body() updateDto: UpdatePromocionDto,
     @UploadedFile() imagen?: Express.Multer.File
   ): Promise<SerializerPromocionDto> {
-    return this.service.updateUnificado(id, updateDto, imagen, updateDto.urlImagen);
+    console.log('🎯 Controller update - DTO recibido:', JSON.stringify(updateDto, null, 2));
+    console.log('🔍 Controller update - detalles:', updateDto.detalles);
+    console.log('🔍 Controller update - articulosIds:', updateDto.articulosIds);
+    
+    try {
+      return await this.service.updateUnificado(id, updateDto, imagen, updateDto.urlImagen);
+    } catch (error) {
+      console.error('❌ Error en controller update:', error);
+      throw error;
+    }
   }
 
   @Get('activas')
@@ -310,5 +319,5 @@ export class PromocionController {
   @ApiResponse({ status: 200, description: 'Promoción eliminada permanentemente' })
   async hardDelete(@Param('id') id: string): Promise<void> {
     return this.service.hardDeleteWithImage(id);
-  }
+  }
 }

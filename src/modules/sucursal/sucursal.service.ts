@@ -92,5 +92,5 @@ export class SucursalService extends BaseService<Sucursal, CreateSucursalDto, Up
     });
 
     return toDtoList(SerializerSucursalDto, sucursales);
-  }
+  }
 }
