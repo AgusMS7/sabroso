@@ -80,20 +80,20 @@ export class DeliveryTimeCalculator {
     availableCooks: 2,
     basePreparationTime: 15, // 15 minutos base por producto
     experienceMultiplier: 1.0,
-    kitchenEfficiency: 0.85
+    kitchenEfficiency: 0.85,
   };
 
   // Complejidad de productos según ingredientes
   private static readonly COMPLEXITY_THRESHOLDS = {
     low: { maxIngredients: 3, timeMultiplier: 0.8 },
     medium: { maxIngredients: 6, timeMultiplier: 1.0 },
-    high: { maxIngredients: 999, timeMultiplier: 1.5 }
+    high: { maxIngredients: 999, timeMultiplier: 1.5 },
   };
 
   // Horarios de mayor demanda (más tiempo)
   private static readonly PEAK_HOURS = [
     { start: 12, end: 14 }, // Almuerzo
-    { start: 20, end: 22 }  // Cena
+    { start: 20, end: 22 }, // Cena
   ];
 
   private constructor() {
@@ -124,7 +124,7 @@ export class DeliveryTimeCalculator {
       factors.push({
         name: 'Tiempo base de preparación',
         impact: baseTime,
-        description: `${items.length} producto(s) con tiempo base de ${config.basePreparationTime} min`
+        description: `${items.length} producto(s) con tiempo base de ${config.basePreparationTime} min`,
       });
 
       // 2. Factor de complejidad
@@ -133,7 +133,7 @@ export class DeliveryTimeCalculator {
       factors.push({
         name: `Complejidad ${complexityFactor.level}`,
         impact: complexityTime,
-        description: complexityFactor.description
+        description: complexityFactor.description,
       });
 
       // 3. Cola de pedidos actuales
@@ -141,7 +141,7 @@ export class DeliveryTimeCalculator {
       factors.push({
         name: 'Cola de pedidos',
         impact: queueFactor,
-        description: `${await this.getActiveOrdersCount()} pedidos en cola`
+        description: `${await this.getActiveOrdersCount()} pedidos en cola`,
       });
 
       // 4. Factor de horario pico
@@ -150,7 +150,7 @@ export class DeliveryTimeCalculator {
         factors.push({
           name: 'Horario pico',
           impact: peakTimeFactor,
-          description: 'Mayor demanda en este horario'
+          description: 'Mayor demanda en este horario',
         });
       }
 
@@ -160,17 +160,17 @@ export class DeliveryTimeCalculator {
       factors.push({
         name: 'Eficiencia de cocina',
         impact: -efficiencyReduction,
-        description: `Factor de eficiencia: ${Math.round(config.kitchenEfficiency * 100)}%`
+        description: `Factor de eficiencia: ${Math.round(config.kitchenEfficiency * 100)}%`,
       });
 
       // 6. Tiempo de entrega adicional
       let deliveryTime = 0;
       if (orderType === 'delivery') {
-        deliveryTime = this.calculateDeliveryTime();
+        deliveryTime = this.calculateBaseDeliveryTime();
         factors.push({
           name: 'Tiempo de entrega',
           impact: deliveryTime,
-          description: 'Tiempo estimado de transporte'
+          description: 'Tiempo estimado de transporte',
         });
       }
 
@@ -188,13 +188,13 @@ export class DeliveryTimeCalculator {
         estimatedTime: this.formatTime(estimatedDateTime),
         estimatedDateTime,
         factors,
-        complexity: complexityFactor.level
+        complexity: complexityFactor.level,
       };
 
       return result;
     } catch (error) {
       console.error('❌ Error calculando tiempo de entrega:', error);
-      
+
       // Tiempo por defecto en caso de error
       const fallbackTime = 30;
       const estimatedDateTime = new Date();
@@ -204,12 +204,14 @@ export class DeliveryTimeCalculator {
         estimatedMinutes: fallbackTime,
         estimatedTime: this.formatTime(estimatedDateTime),
         estimatedDateTime,
-        factors: [{
-          name: 'Tiempo estimado (por defecto)',
-          impact: fallbackTime,
-          description: 'Error en cálculo, usando tiempo estándar'
-        }],
-        complexity: 'medium'
+        factors: [
+          {
+            name: 'Tiempo estimado (por defecto)',
+            impact: fallbackTime,
+            description: 'Error en cálculo, usando tiempo estándar',
+          },
+        ],
+        complexity: 'medium',
       };
     }
   }
@@ -219,7 +221,7 @@ export class DeliveryTimeCalculator {
    */
   private calculateBasePreparationTime(items: OrderItem[], config: KitchenConfig): number {
     let totalTime = 0;
-    
+
     for (const item of items) {
       const itemTime = config.basePreparationTime * item.quantity * config.experienceMultiplier;
       totalTime += itemTime;
@@ -227,7 +229,7 @@ export class DeliveryTimeCalculator {
 
     // Ajustar por número de cocineros disponibles
     const adjustedTime = totalTime / Math.max(config.availableCooks, 1);
-    
+
     return Math.round(adjustedTime);
   }
 
@@ -248,18 +250,22 @@ export class DeliveryTimeCalculator {
 
       if (ingredientCount <= DeliveryTimeCalculator.COMPLEXITY_THRESHOLDS.low.maxIngredients) {
         productComplexity = 'low';
-      } else if (ingredientCount <= DeliveryTimeCalculator.COMPLEXITY_THRESHOLDS.medium.maxIngredients) {
+      } else if (
+        ingredientCount <= DeliveryTimeCalculator.COMPLEXITY_THRESHOLDS.medium.maxIngredients
+      ) {
         productComplexity = 'medium';
       } else {
         productComplexity = 'high';
       }
 
-      totalComplexity += DeliveryTimeCalculator.COMPLEXITY_THRESHOLDS[productComplexity].timeMultiplier * item.quantity;
+      totalComplexity +=
+        DeliveryTimeCalculator.COMPLEXITY_THRESHOLDS[productComplexity].timeMultiplier *
+        item.quantity;
       totalProducts += item.quantity;
     }
 
     const averageComplexity = totalComplexity / totalProducts;
-    
+
     let level: 'low' | 'medium' | 'high';
     if (averageComplexity <= 0.9) {
       level = 'low';
@@ -272,7 +278,9 @@ export class DeliveryTimeCalculator {
     return {
       level,
       multiplier: averageComplexity,
-      description: `Promedio de ${totalProducts} producto(s) con ${level === 'low' ? 'baja' : level === 'medium' ? 'media' : 'alta'} complejidad`
+      description: `Promedio de ${totalProducts} producto(s) con ${
+        level === 'low' ? 'baja' : level === 'medium' ? 'media' : 'alta'
+      } complejidad`,
     };
   }
 
@@ -283,7 +291,7 @@ export class DeliveryTimeCalculator {
     try {
       const response = await axios.get<QueueStatsResponse>(`${backend_url}/pedidos/queue/stats`);
       const stats = response.data;
-      
+
       // Usar el tiempo estimado de espera calculado en el backend
       return stats.tiempoEstimadoEspera;
     } catch (error) {
@@ -311,20 +319,20 @@ export class DeliveryTimeCalculator {
   private async calculatePeakTimeFactor(): Promise<number> {
     try {
       const response = await axios.get<QueueStatsResponse>(`${backend_url}/pedidos/queue/stats`);
-      
+
       if (response.data.esPeriodoPico) {
         return 10; // 10 minutos adicionales en horario pico
       }
-      
+
       return 0;
     } catch (error) {
       console.warn('⚠️ Error verificando horario pico, usando cálculo local:', error);
       const currentHour = new Date().getHours();
-      
+
       if (this.isPeakTime(currentHour)) {
         return 10; // 10 minutos adicionales en horario pico
       }
-      
+
       return 0;
     }
   }
@@ -333,19 +341,17 @@ export class DeliveryTimeCalculator {
    * Verifica si es horario pico
    */
   private isPeakTime(hour: number): boolean {
-    return DeliveryTimeCalculator.PEAK_HOURS.some(
-      peak => hour >= peak.start && hour < peak.end
-    );
+    return DeliveryTimeCalculator.PEAK_HOURS.some((peak) => hour >= peak.start && hour < peak.end);
   }
 
   /**
    * Calcula tiempo de entrega a domicilio
    */
-  private calculateDeliveryTime(): number {
+  private calculateBaseDeliveryTime(): number {
     // Tiempo base de entrega (podría ser más sofisticado con distancias reales)
     const baseDeliveryTime = 15; // 15 minutos base
     const variabilityRange = 10; // ±10 minutos de variabilidad
-    
+
     return baseDeliveryTime + Math.floor(Math.random() * variabilityRange);
   }
 
@@ -359,12 +365,16 @@ export class DeliveryTimeCalculator {
   /**
    * Obtiene estimación rápida para un producto
    */
-  public getQuickEstimate(productCount: number, complexity: 'low' | 'medium' | 'high' = 'medium'): number {
+  public getQuickEstimate(
+    productCount: number,
+    complexity: 'low' | 'medium' | 'high' = 'medium'
+  ): number {
     const baseTime = 15; // minutos base
-    const complexityMultiplier = DeliveryTimeCalculator.COMPLEXITY_THRESHOLDS[complexity].timeMultiplier;
+    const complexityMultiplier =
+      DeliveryTimeCalculator.COMPLEXITY_THRESHOLDS[complexity].timeMultiplier;
     const averageQueue = 5; // minutos promedio de cola
-    
-    return Math.round((baseTime * productCount * complexityMultiplier) + averageQueue);
+
+    return Math.round(baseTime * productCount * complexityMultiplier + averageQueue);
   }
 
   /**
@@ -387,17 +397,17 @@ export class DeliveryTimeCalculator {
     try {
       const [queueResponse, capacityResponse] = await Promise.all([
         axios.get<QueueStatsResponse>(`${backend_url}/pedidos/queue/stats`),
-        axios.get<KitchenCapacityResponse>(`${backend_url}/pedidos/kitchen/capacity`)
+        axios.get<KitchenCapacityResponse>(`${backend_url}/pedidos/kitchen/capacity`),
       ]);
-      
+
       const queueStats = queueResponse.data;
       const capacityStats = capacityResponse.data;
-      
+
       return {
         averageTime: queueStats.tiempoPromedioPreparacion,
         currentQueue: queueStats.totalActivePedidos,
         peakTime: queueStats.esPeriodoPico,
-        efficiency: capacityStats.eficienciaPromedio
+        efficiency: capacityStats.eficienciaPromedio,
       };
     } catch (error) {
       console.error('❌ Error obteniendo estadísticas desde backend:', error);
@@ -405,7 +415,7 @@ export class DeliveryTimeCalculator {
         averageTime: 30,
         currentQueue: 2,
         peakTime: false,
-        efficiency: 0.85
+        efficiency: 0.85,
       };
     }
   }
@@ -420,35 +430,38 @@ export class DeliveryTimeCalculator {
     try {
       const totalProductos = items.reduce((sum, item) => sum + item.quantity, 0);
       const tipoEnvio = orderType === 'delivery' ? 'DELIVERY' : 'TAKE_AWAY';
-      
-      const response = await axios.get<DeliveryForecastResponse>(`${backend_url}/pedidos/forecast`, {
-        params: {
-          productos: totalProductos,
-          tipoEnvio
+
+      const response = await axios.get<DeliveryForecastResponse>(
+        `${backend_url}/pedidos/forecast`,
+        {
+          params: {
+            productos: totalProductos,
+            tipoEnvio,
+          },
         }
-      });
-      
+      );
+
       const forecast = response.data;
-      
+
       // Crear factores basados en la respuesta del backend
       const factors: DeliveryTimeFactor[] = [
         {
           name: 'Tiempo base de preparación',
           impact: forecast.tiempoBase,
-          description: `${totalProductos} producto(s) con tiempo base`
+          description: `${totalProductos} producto(s) con tiempo base`,
         },
         {
           name: 'Cola de pedidos',
           impact: forecast.factorCola,
-          description: 'Tiempo adicional por pedidos en cola'
-        }
+          description: 'Tiempo adicional por pedidos en cola',
+        },
       ];
 
       if (forecast.factorHorarioPico > 0) {
         factors.push({
           name: 'Horario pico',
           impact: forecast.factorHorarioPico,
-          description: 'Mayor demanda en este horario'
+          description: 'Mayor demanda en este horario',
         });
       }
 
@@ -456,7 +469,7 @@ export class DeliveryTimeCalculator {
         factors.push({
           name: 'Complejidad del pedido',
           impact: forecast.factorComplejidad,
-          description: 'Tiempo adicional por complejidad de productos'
+          description: 'Tiempo adicional por complejidad de productos',
         });
       }
 
@@ -464,7 +477,7 @@ export class DeliveryTimeCalculator {
         factors.push({
           name: 'Capacidad de cocina',
           impact: forecast.factorCapacidad,
-          description: 'Ajuste por utilización de cocina'
+          description: 'Ajuste por utilización de cocina',
         });
       }
 
@@ -476,9 +489,8 @@ export class DeliveryTimeCalculator {
         estimatedTime: this.formatTime(new Date(forecast.horaEstimadaFinalizacion)),
         estimatedDateTime: new Date(forecast.horaEstimadaFinalizacion),
         factors,
-        complexity
+        complexity,
       };
-      
     } catch (error) {
       console.error('❌ Error obteniendo pronóstico del backend:', error);
       // Fallback al método local
@@ -489,4 +501,4 @@ export class DeliveryTimeCalculator {
 
 // Mantener compatibilidad con código existente
 export const deliveryTimeCalculator = DeliveryTimeCalculator.getInstance();
-export default deliveryTimeCalculator; 
+export default deliveryTimeCalculator;

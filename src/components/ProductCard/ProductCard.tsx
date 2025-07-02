@@ -7,7 +7,10 @@ import { ShoppingCartIcon, HeartIcon } from '@heroicons/react/24/outline';
 import { StarIcon } from '@heroicons/react/24/solid';
 
 interface ProductCardProps {
-  producto: ArticuloManufacturado;
+  producto: ArticuloManufacturado & {
+    esPromocion?: boolean;
+    promocion?: any;
+  };
 }
 
 export const ProductCard = ({ producto }: ProductCardProps) => {
@@ -19,30 +22,49 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
     return null;
   }
 
+  const esPromocion = producto.esPromocion || String(producto.id).startsWith('promo-');
+
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
 
-    const idProducto = String(producto.id);
-    
-    addToCart({ 
-      idArticuloManufacturado: idProducto, 
-      cantidad: 1,
-      producto: producto 
-    });
-    notify(`${producto.denominacion} añadido al carrito!`, 'success');
+    if (esPromocion && producto.promocion) {
+      // Manejar promociones
+      addToCart({
+        tipo: 'PROMOCION',
+        idPromocion: producto.promocion.id,
+        cantidad: 1,
+        esPromocion: true,
+        promocion: producto.promocion,
+        precioUnitario: producto.precioVenta,
+      } as any);
+      notify(`Promoción "${producto.denominacion}" añadida al carrito!`, 'success');
+    } else {
+      // Manejar productos normales
+      const idProducto = String(producto.id);
+
+      addToCart({
+        idArticuloManufacturado: idProducto,
+        cantidad: 1,
+        producto: producto,
+      });
+      notify(`${producto.denominacion} añadido al carrito!`, 'success');
+    }
   };
 
   return (
-    <div className="group relative bg-white/95 backdrop-blur-sm rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden transition-all duration-500 hover:shadow-xl hover:shadow-amber-100/20 hover:border-amber-200/30 hover:-translate-y-1 flex flex-col h-full">
-      
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gray-100/50 bg-white/95 shadow-sm backdrop-blur-sm transition-all duration-500 hover:-translate-y-1 hover:border-amber-200/30 hover:shadow-xl hover:shadow-amber-100/20">
       <Link
-        to={`/Productos/Detalle/${producto.id}`}
+        to={
+          esPromocion && producto.promocion
+            ? `/Promociones/Detalle/${producto.promocion.id}`
+            : `/Productos/Detalle/${producto.id}`
+        }
         className="relative block aspect-[5/4] overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100"
         aria-label={`Ver detalles de ${producto.denominacion || 'producto'}`}
       >
         <img
-          src={producto.urlImagen || "/burga.jpg"}
+          src={producto.urlImagen || '/burga.jpg'}
           loading="lazy"
           alt={producto.denominacion || 'Imagen de producto'}
           className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
@@ -50,41 +72,62 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
             e.currentTarget.src = '/burga.jpg';
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"></div>
+
+        {/* Indicador de promoción */}
+        {esPromocion && (
+          <div className="absolute right-2 top-2 rounded-full bg-gradient-to-r from-red-500 to-pink-500 px-2 py-1 text-xs font-bold text-white shadow-lg">
+            PROMO
+          </div>
+        )}
       </Link>
 
-      <div className="p-4 flex flex-col flex-grow">
-
-        <h3 className="font-semibold text-base text-gray-900 mb-1 truncate group-hover:text-amber-700 transition-colors duration-300" title={producto.denominacion || 'Producto Gourmet'}>
+      <div className="flex flex-grow flex-col p-4">
+        <h3
+          className="mb-1 truncate text-base font-semibold text-gray-900 transition-colors duration-300 group-hover:text-amber-700"
+          title={producto.denominacion || 'Producto Gourmet'}
+        >
           {producto.denominacion || 'Producto Gourmet'}
         </h3>
-        
-        <p className="text-xs text-gray-600 mb-3 line-clamp-2 leading-relaxed">
-          {producto.descripcion || 'Exquisita creación culinaria preparada con ingredientes frescos.'}
+
+        <p className="mb-3 line-clamp-2 text-xs leading-relaxed text-gray-600">
+          {producto.descripcion ||
+            'Exquisita creación culinaria preparada con ingredientes frescos.'}
         </p>
-        
+
         {/* Tiempo de preparación y precio en una línea */}
-        <div className="flex items-center justify-between mb-3">
+        <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-1 text-xs text-gray-500">
             <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
             </svg>
             <span>{producto.tiempoEstimadoCocina || 15} min</span>
           </div>
-          
+
           <span className="text-lg font-bold text-gray-900">
-            ${producto.precioVenta?.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) || '--'}
+            $
+            {producto.precioVenta?.toLocaleString('es-AR', {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            }) || '--'}
           </span>
         </div>
-        
+
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={!isAuthenticated} 
-          className={`w-full flex items-center justify-center gap-2 rounded-lg py-2 px-3 text-xs font-medium transition-all duration-300 
-                      ${isAuthenticated 
-                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 shadow-md hover:shadow-lg hover:shadow-amber-200/50 transform hover:-translate-y-0.5 active:scale-95' 
-                        : 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'}
+          disabled={!isAuthenticated}
+          className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-300
+                      ${
+                        isAuthenticated
+                          ? 'transform bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md hover:-translate-y-0.5 hover:from-amber-600 hover:to-orange-600 hover:shadow-lg hover:shadow-amber-200/50 active:scale-95'
+                          : 'cursor-not-allowed border border-gray-200 bg-gray-100 text-gray-400'
+                      }
                       focus:outline-none focus:ring-2 focus:ring-amber-300 focus:ring-offset-2`}
           aria-label="Agregar al carrito"
         >

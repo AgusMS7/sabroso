@@ -36,6 +36,8 @@ import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatDateToInputTypeDate, formatDateForBackend } from '../../../Utils/DateUtils';
+import { SucursalMultiSelector } from '../../Promociones/SucursalMultiSelector';
+import { PromocionSummaryPanel } from '../../Promociones/PromocionSummaryPanel';
 
 // Función auxiliar para convertir formato de hora de HH:mm:ss a HH:mm para inputs
 const formatHourForInput = (hora: string): string => {
@@ -59,9 +61,11 @@ const formatHourForBackend = (hora: string): string => {
   return hora + ':00';
 };
 
-interface FormData extends Omit<CreatePromocionDto, 'urlImagen'> {
+interface FormData extends Omit<CreatePromocionDto, 'urlImagen' | 'sucursalId'> {
   imagen?: File | null;
   urlImagen?: string;
+  selectedSucursales: string[]; // Cambio para manejar múltiples sucursales
+  sucursalId?: string; // Mantener para compatibilidad con backend
 }
 
 const initialFormData: FormData = {
@@ -73,7 +77,8 @@ const initialFormData: FormData = {
   descripcion: '',
   precioPromocional: undefined,
   tipoPromocion: 'PRECIO_FIJO',
-  sucursalId: undefined, // Opcional
+  selectedSucursales: [], // Nueva estructura para múltiples sucursales
+  sucursalId: undefined, // Mantener para retrocompatibilidad
   detalles: [],
   articulosIds: [], // Mantener para retrocompatibilidad
   imagen: null,
@@ -86,6 +91,7 @@ export const PromocionAddOrUpdate = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState<FormData>(initialFormData);
+  const [originalPromocion, setOriginalPromocion] = useState<PromocionDto | null>(null);
   const [sucursales, setSucursales] = useState<SucursalDto[]>([]);
   const [articulosManufacturados, setArticulosManufacturados] = useState<
     ArticuloManufacturadoDto[]
@@ -95,6 +101,9 @@ export const PromocionAddOrUpdate = () => {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [searchArticulos, setSearchArticulos] = useState('');
   const [showAllArticulos, setShowAllArticulos] = useState(false);
+
+  // Get today's date in YYYY-MM-DD format for min attribute
+  const today = new Date().toISOString().split('T')[0];
 
   // Cargar datos iniciales
   useEffect(() => {
@@ -147,6 +156,9 @@ export const PromocionAddOrUpdate = () => {
           console.log('🔍 Detalles de promoción:', promocion.detalles);
           console.log('🔍 Artículos de promoción:', promocion.articulos);
 
+          // Store original data for validation
+          setOriginalPromocion(promocion);
+
           // Mapear detalles correctamente - prioritize detalles over articulos
           let detallesFormateados = [];
           if (promocion.detalles && promocion.detalles.length > 0) {
@@ -172,6 +184,9 @@ export const PromocionAddOrUpdate = () => {
 
           console.log('🔍 Detalles formateados:', detallesFormateados);
 
+          // Determinar sucursales seleccionadas
+          const selectedSucursales = promocion.sucursal?.id ? [promocion.sucursal.id] : []; // Por ahora, convertir sucursal única a array
+
           setFormData({
             denominacion: promocion.denominacion || '',
             fechaDesde: formatDateToInputTypeDate(promocion.fechaDesde),
@@ -181,6 +196,7 @@ export const PromocionAddOrUpdate = () => {
             descripcion: promocion.descripcion || '',
             precioPromocional: promocion.precioPromocional,
             tipoPromocion: promocion.tipoPromocion || 'PRECIO_FIJO',
+            selectedSucursales,
             sucursalId: promocion.sucursal?.id || promocion.idSucursal || undefined,
             detalles: detallesFormateados,
             articulosIds: promocion.articulos ? promocion.articulos.map((a) => a.id) : [],
@@ -223,10 +239,23 @@ export const PromocionAddOrUpdate = () => {
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+
+    // Special handling for dates
+    if (name === 'fechaDesde') {
+      setFormData((prev) => {
+        // If changing fechaDesde and fechaHasta is before the new fechaDesde, update fechaHasta
+        const newData = { ...prev, [name]: value };
+        if (prev.fechaHasta && value && prev.fechaHasta < value) {
+          newData.fechaHasta = value; // Set fechaHasta to the same as fechaDesde
+        }
+        return newData;
+      });
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: value,
+      }));
+    }
   };
 
   const handlePrecioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -347,6 +376,15 @@ export const PromocionAddOrUpdate = () => {
     }
   };
 
+  const handleSucursalesChange = (selectedIds: string[]) => {
+    setFormData((prev) => ({
+      ...prev,
+      selectedSucursales: selectedIds,
+      // Actualizar sucursalId para compatibilidad (primera seleccionada o undefined si es general)
+      sucursalId: selectedIds.length === sucursales.length ? undefined : selectedIds[0],
+    }));
+  };
+
   const validateForm = (): boolean => {
     // Basic required fields validation
     if (!formData.denominacion?.trim()) {
@@ -381,9 +419,15 @@ export const PromocionAddOrUpdate = () => {
       return false;
     }
 
-    // Only validate future dates when creating (not editing)
-    if (!id && fechaDesde < hoy) {
-      notify('La fecha desde no puede ser anterior a hoy para nuevas promociones', 'error');
+    // Strict date validation - no past dates allowed
+    if (fechaDesde < hoy) {
+      notify('La fecha desde no puede ser anterior a hoy', 'error');
+      return false;
+    }
+
+    // Also check that end date is not in the past
+    if (fechaHasta < hoy) {
+      notify('La fecha hasta no puede ser anterior a hoy', 'error');
       return false;
     }
 
@@ -438,11 +482,24 @@ export const PromocionAddOrUpdate = () => {
         return;
       }
 
+      // Debug: verificar detalles antes de filtrar
+      console.log('🔍 formData.detalles antes de filtrar:', formData.detalles);
+      formData.detalles.forEach((detalle, index) => {
+        console.log(`🔍 Detalle ${index}:`, {
+          articuloManufacturadoId: detalle.articuloManufacturadoId,
+          cantidad: detalle.cantidad,
+          keys: Object.keys(detalle),
+          completo: detalle,
+        });
+      });
+
       // Filtrar detalles válidos
       const detallesValidos = formData.detalles.filter(
         (d) =>
           d.articuloManufacturadoId && d.articuloManufacturadoId.trim() !== '' && d.cantidad > 0
       );
+
+      console.log('✅ Detalles válidos después de filtrar:', detallesValidos);
 
       if (detallesValidos.length === 0) {
         notify('No hay productos válidos en la promoción', 'error');
@@ -474,31 +531,46 @@ export const PromocionAddOrUpdate = () => {
         submitData.urlImagen = formData.urlImagen.trim();
       }
 
-      // Handle sucursalId specially - only include if valid UUID
-      console.log('🔍 Evaluating sucursalId:', {
-        original: formData.sucursalId,
-        type: typeof formData.sucursalId,
-        trimmed: formData.sucursalId?.trim(),
-        isEmpty: !formData.sucursalId || formData.sucursalId.trim() === '',
-        isNull: formData.sucursalId === 'null',
-        isEmptyUuid: formData.sucursalId === '00000000-0000-0000-0000-000000000000',
+      // Handle sucursalId from selectedSucursales - Por ahora tomar la primera para mantener compatibilidad con backend
+      console.log('🔍 Evaluating selectedSucursales:', {
+        selectedSucursales: formData.selectedSucursales,
+        count: formData.selectedSucursales.length,
+        firstSelected: formData.selectedSucursales[0],
       });
 
+      // Validar que se haya seleccionado al menos una sucursal
+      if (!formData.selectedSucursales || formData.selectedSucursales.length === 0) {
+        notify('Debe seleccionar al menos una sucursal', 'error');
+        setIsLoading(false);
+        return;
+      }
+
+      // Tomar la primera sucursal seleccionada para enviar al backend (compatibilidad)
+      const firstSucursalId = formData.selectedSucursales[0];
       if (
-        formData.sucursalId &&
-        typeof formData.sucursalId === 'string' &&
-        formData.sucursalId.trim() !== '' &&
-        formData.sucursalId !== 'null' &&
-        formData.sucursalId !== '00000000-0000-0000-0000-000000000000' &&
-        formData.sucursalId.length === 36 && // Basic UUID length check
-        formData.sucursalId.includes('-') // Basic UUID format check
+        firstSucursalId &&
+        typeof firstSucursalId === 'string' &&
+        firstSucursalId.trim() !== '' &&
+        firstSucursalId !== 'null' &&
+        firstSucursalId !== '00000000-0000-0000-0000-000000000000' &&
+        firstSucursalId !== '11111111-1111-1111-1111-111111111111' &&
+        firstSucursalId.length === 36 &&
+        firstSucursalId.includes('-')
       ) {
-        const cleanId = formData.sucursalId.trim();
-        console.log('✅ Including sucursalId:', cleanId);
+        const cleanId = firstSucursalId.trim();
+        console.log('✅ Including sucursalId (from selectedSucursales):', cleanId);
         submitData.sucursalId = cleanId;
       } else {
-        console.log('❌ Excluding sucursalId completely - invalid or empty');
-        // Don't include sucursalId field at all
+        console.log('❌ No valid sucursal selected from selectedSucursales');
+        // Si hay múltiples sucursales seleccionadas (todas), enviar como promoción general
+        if (formData.selectedSucursales.length === sucursales.length) {
+          console.log('✅ All sucursales selected - sending as general promotion');
+          // No incluir sucursalId para promoción general
+        } else {
+          notify('Error: Sucursal seleccionada no válida', 'error');
+          setIsLoading(false);
+          return;
+        }
       }
 
       // Handle backward compatibility
@@ -559,30 +631,57 @@ export const PromocionAddOrUpdate = () => {
       }
 
       navigate('/employee/ABM/Promociones');
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Error al guardar promoción:', error);
       console.error('❌ Detalles del error:', {
         status: error?.response?.status,
         statusText: error?.response?.statusText,
         data: error?.response?.data,
         message: error?.message,
+        fullError: error,
       });
 
       // Extraer mensaje de error específico
       let errorMessage = 'Error desconocido al guardar promoción';
-      if (error?.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error?.response?.data) {
-        // Si data es un string o tiene otra estructura
+
+      if (error?.response?.status === 500) {
         errorMessage =
-          typeof error.response.data === 'string'
-            ? error.response.data
-            : JSON.stringify(error.response.data);
+          'Error interno del servidor. Verifique que todos los datos sean válidos y que los productos seleccionados existan.';
+      } else if (error?.response?.data) {
+        const errorData = error.response.data;
+
+        // Check different possible error formats
+        if (typeof errorData === 'string') {
+          errorMessage = errorData;
+        } else if (errorData.message) {
+          // Single message
+          if (errorData.message === 'Internal server error') {
+            errorMessage =
+              'Error interno del servidor. Verifique que todos los datos sean válidos.';
+          } else {
+            errorMessage = errorData.message;
+          }
+        } else if (errorData.error && typeof errorData.error === 'string') {
+          errorMessage = errorData.error;
+        } else if (Array.isArray(errorData.message)) {
+          // Multiple validation messages
+          errorMessage = errorData.message.join(', ');
+        } else if (errorData.errors && Array.isArray(errorData.errors)) {
+          // Array of error objects
+          errorMessage = errorData.errors.map((err: any) => err.message || err).join(', ');
+        } else {
+          // Fallback to stringify only as last resort
+          try {
+            errorMessage = JSON.stringify(errorData);
+          } catch {
+            errorMessage = 'Error de formato no reconocido';
+          }
+        }
       } else if (error?.message) {
         errorMessage = error.message;
       }
 
-      notify(`Error al guardar promoción: ${errorMessage}`, 'error');
+      notify(`Error: ${errorMessage}`, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -603,7 +702,7 @@ export const PromocionAddOrUpdate = () => {
 
   return (
     <div className="font-body min-h-screen bg-dark-primary py-8 sm:py-12 lg:py-16">
-      <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">
           <div>
@@ -668,10 +767,14 @@ export const PromocionAddOrUpdate = () => {
                   id="fechaDesde"
                   name="fechaDesde"
                   value={formData.fechaDesde}
+                  min={today}
                   onChange={handleInputChange}
                   className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                   required
                 />
+                <p className="mt-1 text-xs text-text-dark-secondary">
+                  No se pueden seleccionar fechas anteriores a hoy
+                </p>
               </div>
 
               {/* Fecha hasta */}
@@ -688,10 +791,14 @@ export const PromocionAddOrUpdate = () => {
                   id="fechaHasta"
                   name="fechaHasta"
                   value={formData.fechaHasta}
+                  min={formData.fechaDesde || today}
                   onChange={handleInputChange}
                   className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                   required
                 />
+                <p className="mt-1 text-xs text-text-dark-secondary">
+                  Debe ser igual o posterior a la fecha desde
+                </p>
               </div>
 
               {/* Hora desde */}
@@ -827,7 +934,7 @@ export const PromocionAddOrUpdate = () => {
                 className="mb-2 block text-sm font-medium text-text-dark-secondary"
               >
                 <FontAwesomeIcon icon={faInfoCircle} className="mr-2 text-accent-cyan" />
-                Descripción
+                Descripci��n
               </label>
               <textarea
                 id="descripcion"

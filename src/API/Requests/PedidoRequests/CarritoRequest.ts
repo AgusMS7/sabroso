@@ -17,8 +17,8 @@ export const getProductosDelCarrito = async (userid: string): Promise<ArticuloMa
   try {
     detalles = JSON.parse(storedCart);
     if (!Array.isArray(detalles)) {
-        console.warn('Carrito almacenado no es un array:', detalles);
-        return productos;
+      console.warn('Carrito almacenado no es un array:', detalles);
+      return productos;
     }
   } catch (error) {
     console.error('Error al parsear carrito desde localStorage:', error);
@@ -26,21 +26,24 @@ export const getProductosDelCarrito = async (userid: string): Promise<ArticuloMa
   }
 
   const promises = detalles
-    .filter(item => {
+    .filter((item) => {
       const id = item.idArticuloManufacturado;
-      return id != null && String(id).trim() !== '' && !isNaN(Number(id));
+      return id != null && String(id).trim() !== '';
     })
     .map(async (item) => {
       try {
-        const numericId = Number(String(item.idArticuloManufacturado));
+        const productId = String(item.idArticuloManufacturado);
         const response = await getOne({
           endpoint: '/articulos-manufacturados',
-          id: numericId,
+          id: productId,
         });
         if (response && typeof response === 'object' && response.id) {
-            productos.push(response as ArticuloManufacturado);
+          productos.push(response as ArticuloManufacturado);
         } else {
-            console.warn(`No se pudo obtener o la respuesta no es válida para el producto con ID: ${item.idArticuloManufacturado}. Respuesta:`, response);
+          console.warn(
+            `No se pudo obtener o la respuesta no es válida para el producto con ID: ${item.idArticuloManufacturado}. Respuesta:`,
+            response
+          );
         }
       } catch (error) {
         console.error(`Error al obtener producto con ID ${item.idArticuloManufacturado}:`, error);

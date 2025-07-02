@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { backend_url } from '../../../Utils/ConstUtils';
-import { Factura } from '../../../Interfaces/ClientSide/Factura';
+import { Factura } from '../../../Interfaces/ABM/Factura';
 
 export const getFacturas = async (userId: string) => {
   const response = await axios.get(`${backend_url}/factura/usuario/${userId}`);
@@ -25,4 +25,4 @@ export const updateFactura = async (id: string, factura: Factura) => {
 export const deleteFactura = async (id: string) => {
   const response = await axios.delete(`${backend_url}/facturas/${id}`);
   return response;
-}; 
+};

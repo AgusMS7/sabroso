@@ -18,6 +18,29 @@ export class PromocionService {
   // Fixed base URL to match backend documentation
   private static baseUrl = `${backend_url}/promocion`;
 
+  /**
+   * Helper function to extract error message from AxiosError response
+   */
+  private static extractErrorMessage(error: AxiosError, defaultMessage: string): string {
+    if (error.response?.data) {
+      const errorData = error.response.data as any;
+
+      if (typeof errorData === 'string') {
+        return errorData;
+      } else if (errorData.message) {
+        if (Array.isArray(errorData.message)) {
+          return errorData.message.join(', ');
+        } else {
+          return errorData.message;
+        }
+      } else if (errorData.error) {
+        return errorData.error;
+      }
+    }
+
+    return error.message || defaultMessage;
+  }
+
   // ================================
   // OPERACIONES CRUD BÁSICAS
   // ================================
@@ -53,18 +76,36 @@ export class PromocionService {
       });
 
       console.log('✅ Respuesta del backend CREATE:', response.data);
-      notify('Promoción creada correctamente', 'success');
+      notify('Promoci��n creada correctamente', 'success');
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al crear promoción';
-      console.error('��� Error al crear promoción:', {
+      // Extract error message properly
+      let errorMsg = 'Error al crear promoción';
+
+      if (error.response?.data) {
+        const errorData = error.response.data as any;
+
+        if (typeof errorData === 'string') {
+          errorMsg = errorData;
+        } else if (errorData.message) {
+          if (Array.isArray(errorData.message)) {
+            errorMsg = errorData.message.join(', ');
+          } else {
+            errorMsg = errorData.message;
+          }
+        } else if (errorData.error) {
+          errorMsg = errorData.error;
+        }
+      } else if (error.message) {
+        errorMsg = error.message;
+      }
+
+      console.error('❌ Error al crear promoción:', {
         status: error.response?.status,
         data: error.response?.data,
         message: error.message,
+        extractedMessage: errorMsg,
       });
       notify(errorMsg, 'error');
       throw error;
@@ -129,16 +170,35 @@ export class PromocionService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      console.error('❌ Error completo:', {
+
+      // Extract error message properly
+      let errorMsg = 'Error al crear promoción';
+
+      if (error.response?.data) {
+        const errorData = error.response.data as any;
+
+        if (typeof errorData === 'string') {
+          errorMsg = errorData;
+        } else if (errorData.message) {
+          if (Array.isArray(errorData.message)) {
+            errorMsg = errorData.message.join(', ');
+          } else {
+            errorMsg = errorData.message;
+          }
+        } else if (errorData.error) {
+          errorMsg = errorData.error;
+        }
+      } else if (error.message) {
+        errorMsg = error.message;
+      }
+
+      console.error('❌ Error completo al crear promoción:', {
         status: error.response?.status,
         data: error.response?.data,
         message: error.message,
+        extractedMessage: errorMsg,
       });
 
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al crear promoción';
       notify(errorMsg, 'error');
       throw error;
     }
@@ -161,14 +221,13 @@ export class PromocionService {
       };
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al obtener promociones';
+      const errorMsg = this.extractErrorMessage(error, 'Error al obtener promociones');
+
       console.error('❌ Error al obtener promociones:', {
         status: error.response?.status,
         data: error.response?.data,
         message: error.message,
+        extractedMessage: errorMsg,
       });
       notify(errorMsg, 'error');
       throw error;
@@ -213,14 +272,33 @@ export class PromocionService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al obtener promociones vigentes';
+
+      // Extract error message properly
+      let errorMsg = 'Error al obtener promociones vigentes';
+
+      if (error.response?.data) {
+        const errorData = error.response.data as any;
+
+        if (typeof errorData === 'string') {
+          errorMsg = errorData;
+        } else if (errorData.message) {
+          if (Array.isArray(errorData.message)) {
+            errorMsg = errorData.message.join(', ');
+          } else {
+            errorMsg = errorData.message;
+          }
+        } else if (errorData.error) {
+          errorMsg = errorData.error;
+        }
+      } else if (error.message) {
+        errorMsg = error.message;
+      }
+
       console.error('❌ Error al obtener promociones vigentes:', {
         status: error.response?.status,
         data: error.response?.data,
         message: error.message,
+        extractedMessage: errorMsg,
       });
       notify(errorMsg, 'error');
       throw error;
@@ -237,14 +315,33 @@ export class PromocionService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al obtener promoción';
+
+      // Extract error message properly
+      let errorMsg = 'Error al obtener promoción';
+
+      if (error.response?.data) {
+        const errorData = error.response.data as any;
+
+        if (typeof errorData === 'string') {
+          errorMsg = errorData;
+        } else if (errorData.message) {
+          if (Array.isArray(errorData.message)) {
+            errorMsg = errorData.message.join(', ');
+          } else {
+            errorMsg = errorData.message;
+          }
+        } else if (errorData.error) {
+          errorMsg = errorData.error;
+        }
+      } else if (error.message) {
+        errorMsg = error.message;
+      }
+
       console.error(`❌ Error al obtener promoción ${id}:`, {
         status: error.response?.status,
         data: error.response?.data,
         message: error.message,
+        extractedMessage: errorMsg,
       });
       notify(errorMsg, 'error');
       throw error;
@@ -259,6 +356,15 @@ export class PromocionService {
         detallesCount: data.detalles?.length || 0,
         articulosIdsCount: data.articulosIds?.length || 0,
         detallesCompletos: data.detalles,
+        dataTypes: Object.keys(data).reduce((acc, key) => {
+          acc[key] = typeof (data as any)[key];
+          return acc;
+        }, {} as any),
+        dataValues: Object.keys(data).reduce((acc, key) => {
+          const value = (data as any)[key];
+          acc[key] = Array.isArray(value) ? `Array(${value.length})` : value;
+          return acc;
+        }, {} as any),
       });
 
       // Clean data before sending - handle sucursalId specially
@@ -272,6 +378,7 @@ export class PromocionService {
             typeof value === 'string' &&
             value !== 'null' &&
             value !== '' &&
+            value !== '11111111-1111-1111-1111-111111111111' && // Skip dummy UUID
             value.length === 36 && // Basic UUID length check
             value.includes('-') // Basic UUID format check
           ) {
@@ -281,18 +388,31 @@ export class PromocionService {
             console.log('❌ Excluding sucursalId:', {
               value,
               type: typeof value,
-              reason: 'invalid format',
+              reason:
+                value === '11111111-1111-1111-1111-111111111111' ? 'dummy UUID' : 'invalid format',
             });
           }
-          // Skip if null, undefined, empty string, or invalid format
+          // Skip if null, undefined, empty string, dummy UUID, or invalid format
           return acc;
         }
 
-        if (value !== undefined && value !== null && value !== '') {
+        // Include field if it's defined, allowing empty strings for some fields that might need to be cleared
+        if (value !== undefined && value !== null) {
+          // Allow empty strings for description and urlImagen as they can be legitimately empty
+          if (value === '' && !['descripcion', 'urlImagen'].includes(key)) {
+            console.log(`❌ Excluding empty field ${key}`);
+            return acc;
+          }
           acc[key] = value;
         }
         return acc;
       }, {} as any);
+
+      console.log('🧹 Datos limpios que se enviarán al backend:', {
+        cleanedData,
+        jsonString: JSON.stringify(cleanedData, null, 2),
+        url: `${this.baseUrl}/${id}`,
+      });
 
       const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}`, cleanedData, {
         headers: { 'Content-Type': 'application/json' },
@@ -304,19 +424,29 @@ export class PromocionService {
     } catch (err) {
       const error = err as AxiosError;
 
-      // Better error message extraction
+      // Extract error message properly using the improved pattern
       let errorMsg = 'Error al actualizar promoción';
-      const responseData = error.response?.data;
 
-      if (typeof responseData === 'string') {
-        errorMsg = responseData;
-      } else if (responseData && typeof responseData === 'object') {
-        if ('message' in responseData) {
-          errorMsg = responseData.message as string;
-        } else if ('error' in responseData) {
-          errorMsg = responseData.error as string;
+      if (error.response?.data) {
+        const errorData = error.response.data as any;
+
+        if (typeof errorData === 'string') {
+          errorMsg = errorData;
+        } else if (errorData.message) {
+          if (Array.isArray(errorData.message)) {
+            errorMsg = errorData.message.join(', ');
+          } else {
+            errorMsg = errorData.message;
+          }
+        } else if (errorData.error) {
+          errorMsg = errorData.error;
         } else {
-          errorMsg = JSON.stringify(responseData);
+          // Only stringify as last resort and avoid [object Object]
+          try {
+            errorMsg = JSON.stringify(errorData);
+          } catch {
+            errorMsg = 'Error de formato no reconocido en la respuesta del servidor';
+          }
         }
       } else if (error.message) {
         errorMsg = error.message;
@@ -394,14 +524,33 @@ export class PromocionService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al actualizar promoción';
+
+      // Extract error message properly
+      let errorMsg = 'Error al actualizar promoción';
+
+      if (error.response?.data) {
+        const errorData = error.response.data as any;
+
+        if (typeof errorData === 'string') {
+          errorMsg = errorData;
+        } else if (errorData.message) {
+          if (Array.isArray(errorData.message)) {
+            errorMsg = errorData.message.join(', ');
+          } else {
+            errorMsg = errorData.message;
+          }
+        } else if (errorData.error) {
+          errorMsg = errorData.error;
+        }
+      } else if (error.message) {
+        errorMsg = error.message;
+      }
+
       console.error(`❌ Error al actualizar promoción ${id}:`, {
         status: error.response?.status,
         data: error.response?.data,
         message: error.message,
+        extractedMessage: errorMsg,
       });
       notify(errorMsg, 'error');
       throw error;
@@ -419,14 +568,13 @@ export class PromocionService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al activar promoción';
+      const errorMsg = this.extractErrorMessage(error, 'Error al activar promoción');
+
       console.error(`❌ Error al activar promoción ${id}:`, {
         status: error.response?.status,
         data: error.response?.data,
         message: error.message,
+        extractedMessage: errorMsg,
       });
       notify(errorMsg, 'error');
       throw error;
