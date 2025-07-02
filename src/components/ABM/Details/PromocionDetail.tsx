@@ -19,6 +19,7 @@ import {
   faTimesCircle,
   faEye,
   faList,
+  faCog,
 } from '@fortawesome/free-solid-svg-icons';
 
 import { PromocionDto } from '../../../Interfaces/ABM/Promocion';
@@ -28,6 +29,8 @@ import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatearSoloFecha, formatearHoraSimple } from '../../../Utils/DateUtils';
 import { formatearPrecio } from '../../../Utils/CalculosUtils';
+import EstadoProduccionPromocion from '../../Promociones/EstadoProduccionPromocion';
+import ModalActivacionPromocion from '../../Promociones/ModalActivacionPromocion';
 
 export const PromocionDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -37,6 +40,7 @@ export const PromocionDetail = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [modalActivacionOpen, setModalActivacionOpen] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -61,21 +65,32 @@ export const PromocionDetail = () => {
   const handleToggleActivar = async () => {
     if (!promocion) return;
 
-    setIsUpdating(true);
-    try {
-      if (promocion.activa) {
+    if (promocion.activa) {
+      // Desactivar directamente
+      setIsUpdating(true);
+      try {
         await PromocionService.deactivatePromocion(promocion.id);
-      } else {
-        await PromocionService.activatePromocion(promocion.id);
+        setPromocion((prev) => (prev ? { ...prev, activa: false } : null));
+        notify('Promoción desactivada exitosamente', 'success');
+      } catch (error) {
+        console.error('Error al desactivar promoción:', error);
+        notify('Error al desactivar promoción', 'error');
+      } finally {
+        setIsUpdating(false);
       }
-
-      // Actualizar estado local
-      setPromocion((prev) => (prev ? { ...prev, activa: !prev.activa } : null));
-    } catch (error) {
-      console.error('Error al cambiar estado de promoción:', error);
-    } finally {
-      setIsUpdating(false);
+    } else {
+      // Para activar, usar el modal con verificación
+      setModalActivacionOpen(true);
     }
+  };
+
+  const handleActivacionExitosa = () => {
+    setPromocion((prev) => (prev ? { ...prev, activa: true } : null));
+    fetchPromocion(promocion!.id); // Refrescar datos
+  };
+
+  const handleCloseModalActivacion = () => {
+    setModalActivacionOpen(false);
   };
 
   const handleEliminar = async () => {
@@ -318,6 +333,20 @@ export const PromocionDetail = () => {
               )}
             </div>
 
+            {/* Estado de Producción */}
+            <div className="rounded-lg bg-dark-surface p-6 shadow-card-dark">
+              <h2 className="mb-4 flex items-center text-xl font-semibold text-text-dark-primary">
+                <FontAwesomeIcon icon={faCog} className="mr-2 text-accent-cyan" />
+                Estado de Producción
+              </h2>
+
+              <EstadoProduccionPromocion
+                promocionId={promocion.id}
+                showDetailed={true}
+                className="w-full"
+              />
+            </div>
+
             {/* Vigencia */}
             <div className="rounded-lg bg-dark-surface p-6 shadow-card-dark">
               <h2 className="mb-4 flex items-center text-xl font-semibold text-text-dark-primary">
@@ -518,6 +547,15 @@ export const PromocionDetail = () => {
           </div>
         </div>
       </div>
+
+      {/* Modal de activación con verificación de producción */}
+      <ModalActivacionPromocion
+        isOpen={modalActivacionOpen}
+        onClose={handleCloseModalActivacion}
+        promocionId={promocion?.id || ''}
+        promocionNombre={promocion?.denominacion || ''}
+        onActivacionExitosa={handleActivacionExitosa}
+      />
     </div>
   );
 };

@@ -138,6 +138,20 @@ export const formatearSoloFecha = (fecha: string | null): string => {
   }
 
   try {
+    // Si ya está en formato YYYY-MM-DD, parsearlo directamente
+    const yyyymmddPattern = /^\d{4}-\d{2}-\d{2}$/;
+    if (yyyymmddPattern.test(fecha)) {
+      const [year, month, day] = fecha.split('-').map(Number);
+      const dateObj = new Date(year, month - 1, day);
+      if (!isNaN(dateObj.getTime())) {
+        return dateObj.toLocaleDateString('es-AR', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        });
+      }
+    }
+
     let fechaNormalizada = fecha;
 
     // Para formato SQL (YYYY-MM-DD HH:MM:SS)
@@ -151,23 +165,6 @@ export const formatearSoloFecha = (fecha: string | null): string => {
     // Verificar si la fecha es válida
     if (isNaN(dateObj.getTime())) {
       console.warn('Advertencia: Fecha inválida al formatear solo fecha:', fecha);
-
-      // Intentar parsear manualmente si el formato es YYYY-MM-DD
-      if (fecha.includes('-')) {
-        const partes = fecha.split('-');
-        if (partes.length >= 3) {
-          const [year, month, day] = partes;
-          const fechaManual = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-          if (!isNaN(fechaManual.getTime())) {
-            return fechaManual.toLocaleDateString('es-AR', {
-              year: 'numeric',
-              month: '2-digit',
-              day: '2-digit',
-            });
-          }
-        }
-      }
-
       return fecha;
     }
 
@@ -190,16 +187,46 @@ export const formatearSoloFecha = (fecha: string | null): string => {
 export const formatDateToInputTypeDate = (fecha: Date | string | null | undefined): string => {
   if (!fecha) return '';
 
+  // Si ya está en formato YYYY-MM-DD (formato del backend), devolverlo directamente
+  if (typeof fecha === 'string') {
+    const yyyymmddPattern = /^\d{4}-\d{2}-\d{2}$/;
+    if (yyyymmddPattern.test(fecha)) {
+      return fecha;
+    }
+
+    // Si está en formato ISO (YYYY-MM-DDTHH:mm:ss.sssZ), extraer solo la fecha
+    const isoPattern = /^(\d{4}-\d{2}-\d{2})T/;
+    const isoMatch = fecha.match(isoPattern);
+    if (isoMatch) {
+      return isoMatch[1];
+    }
+
+    // Si está en formato con timestamp (YYYY-MM-DD HH:mm:ss), extraer solo la fecha
+    const timestampPattern = /^(\d{4}-\d{2}-\d{2})\s/;
+    const timestampMatch = fecha.match(timestampPattern);
+    if (timestampMatch) {
+      return timestampMatch[1];
+    }
+  }
+
   let dateObj: Date;
   if (typeof fecha === 'string') {
     // Intentar normalizar formatos comunes antes de crear el objeto Date
     let normalizedDateStr = fecha;
+
     // Ejemplo: convertir DD/MM/YYYY a YYYY-MM-DD para el constructor de Date
     const ddmmyyyyMatch = fecha.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (ddmmyyyyMatch) {
-      normalizedDateStr = `${ddmmyyyyMatch[3]}-${ddmmyyyyMatch[2]}-${ddmmyyyyMatch[1]}`;
+      normalizedDateStr = `${ddmmyyyyMatch[3]}-${ddmmyyyyMatch[2].padStart(
+        2,
+        '0'
+      )}-${ddmmyyyyMatch[1].padStart(2, '0')}`;
     }
-    // Podrías añadir más lógica de normalización aquí para otros formatos
+
+    // Para formato SQL (YYYY-MM-DD HH:MM:SS) - añadir 'T' para hacer válido ISO
+    if (fecha.includes(' ') && fecha.includes('-') && fecha.includes(':')) {
+      normalizedDateStr = fecha.replace(' ', 'T');
+    }
 
     dateObj = new Date(normalizedDateStr);
   } else {
@@ -241,16 +268,50 @@ export const formatDateToInputTypeDate = (fecha: Date | string | null | undefine
 export const formatDateForBackend = (fechaInput: string): string => {
   if (!fechaInput) return '';
 
+  // Si ya está en formato YYYY-MM-DD, validar y devolver directamente
+  const yyyymmddPattern = /^\d{4}-\d{2}-\d{2}$/;
+  if (yyyymmddPattern.test(fechaInput)) {
+    return fechaInput;
+  }
+
   try {
+    // Validar que la entrada es del formato esperado
+    if (!fechaInput.includes('-') || fechaInput.split('-').length !== 3) {
+      return fechaInput; // Devolver tal como está si no es el formato esperado
+    }
+
     // Crear la fecha usando el timezone local para evitar problemas de offset
     const [year, month, day] = fechaInput.split('-').map(Number);
+
+    // Validar los valores
+    if (
+      isNaN(year) ||
+      isNaN(month) ||
+      isNaN(day) ||
+      year < 1000 ||
+      year > 9999 ||
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > 31
+    ) {
+      return fechaInput;
+    }
+
     const date = new Date(year, month - 1, day, 12, 0, 0); // Usar mediodía para evitar problemas de timezone
+
+    // Verificar que la fecha es válida
+    if (isNaN(date.getTime())) {
+      return fechaInput;
+    }
 
     // Convertir a formato ISO para el backend (YYYY-MM-DD)
     const isoString = date.toISOString();
-    return isoString.split('T')[0]; // Solo la fecha, sin hora
+    const result = isoString.split('T')[0]; // Solo la fecha, sin hora
+
+    return result;
   } catch (error) {
-    console.error('Error al formatear fecha para backend:', error, fechaInput);
+    console.error('❌ formatDateForBackend - Error:', error, fechaInput);
     return fechaInput; // Retornar el valor original si hay error
   }
 };

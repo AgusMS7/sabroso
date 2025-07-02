@@ -22,12 +22,19 @@ import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 
 interface FormData {
-  // Sucursal data only
+  // Sucursal data
   nombre: string;
   horarioApertura: string;
   horarioCierre: string;
   activa: boolean;
   empresaId: string;
+  // Domicilio data
+  calle: string;
+  numero: number | string;
+  codigoPostal: string;
+  localidad: string;
+  numeroDpto?: number | string;
+  pisoDpto?: number | string;
 }
 
 const initialFormData: FormData = {
@@ -36,6 +43,12 @@ const initialFormData: FormData = {
   horarioCierre: '22:00',
   activa: true,
   empresaId: '',
+  calle: '',
+  numero: '',
+  codigoPostal: '5500',
+  localidad: 'Mendoza',
+  numeroDpto: '',
+  pisoDpto: '',
 };
 
 const SucursalAddOrUpdate = () => {
@@ -75,6 +88,13 @@ const SucursalAddOrUpdate = () => {
             horarioCierre: sucursalData.horarioCierre?.substring(0, 5) || '22:00',
             activa: sucursalData.activa ?? true,
             empresaId: empresa.id,
+            // Datos del domicilio
+            calle: sucursalData.domicilio?.calle || '',
+            numero: sucursalData.domicilio?.numero || '',
+            codigoPostal: sucursalData.domicilio?.codigoPostal || '5500',
+            localidad: sucursalData.domicilio?.localidad || 'Mendoza',
+            numeroDpto: sucursalData.domicilio?.numeroDpto || '',
+            pisoDpto: sucursalData.domicilio?.pisoDpto || '',
           });
         }
       } catch (error: any) {
@@ -96,6 +116,10 @@ const SucursalAddOrUpdate = () => {
     if (type === 'checkbox') {
       const checked = (e.target as HTMLInputElement).checked;
       setFormData((prev) => ({ ...prev, [name]: checked }));
+    } else if (name === 'numero' || name === 'numeroDpto' || name === 'pisoDpto') {
+      // Manejar campos numéricos
+      const numericValue = value === '' ? '' : parseInt(value, 10);
+      setFormData((prev) => ({ ...prev, [name]: numericValue }));
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
@@ -120,6 +144,24 @@ const SucursalAddOrUpdate = () => {
       return false;
     }
 
+    // Validar campos de domicilio
+    if (!formData.calle.trim()) {
+      notify('La calle es requerida', 'error');
+      return false;
+    }
+    if (!formData.numero || formData.numero === '') {
+      notify('El número de la dirección es requerido', 'error');
+      return false;
+    }
+    if (!formData.codigoPostal.trim()) {
+      notify('El código postal es requerido', 'error');
+      return false;
+    }
+    if (!formData.localidad.trim()) {
+      notify('La localidad es requerida', 'error');
+      return false;
+    }
+
     return true;
   };
 
@@ -130,18 +172,26 @@ const SucursalAddOrUpdate = () => {
 
     setIsLoading(true);
     try {
-      // Preparar datos de sucursal - usar domicilio existente de la sucursal actual
-      // En un sistema real, esto se manejaría con un formulario de domicilio separado
-      let domicilioId: string;
-
-      if (id && sucursal?.domicilio?.id) {
-        // Si estamos editando y ya tiene domicilio, usar ese
-        domicilioId = sucursal.domicilio.id;
-      } else {
-        // Para nueva sucursal, usar un domicilio por defecto (esto es temporal)
-        // En un sistema real, aquí se crearía un nuevo domicilio
-        domicilioId = '84c9fee3-aeff-4803-b87d-b5f27bc1fb10'; // ID de domicilio existente en la BD
-      }
+      // Preparar datos del domicilio embebido
+      const domicilioData = {
+        calle: formData.calle.trim(),
+        numero:
+          typeof formData.numero === 'string' ? parseInt(formData.numero, 10) : formData.numero,
+        codigoPostal: formData.codigoPostal.trim(),
+        localidad: formData.localidad.trim(),
+        numeroDpto:
+          formData.numeroDpto && formData.numeroDpto !== ''
+            ? typeof formData.numeroDpto === 'string'
+              ? parseInt(formData.numeroDpto, 10)
+              : formData.numeroDpto
+            : undefined,
+        pisoDpto:
+          formData.pisoDpto && formData.pisoDpto !== ''
+            ? typeof formData.pisoDpto === 'string'
+              ? parseInt(formData.pisoDpto, 10)
+              : formData.pisoDpto
+            : undefined,
+      };
 
       const sucursalData: CreateSucursalDto | UpdateSucursalDto = {
         nombre: formData.nombre.trim(),
@@ -149,7 +199,7 @@ const SucursalAddOrUpdate = () => {
         horarioCierre: formData.horarioCierre + ':00', // Add seconds
         activa: formData.activa,
         empresaId: formData.empresaId,
-        domicilioId: domicilioId,
+        domicilio: domicilioData,
       };
 
       console.log('🚀 Datos preparados para envío:', {
@@ -167,7 +217,9 @@ const SucursalAddOrUpdate = () => {
         notify('Sucursal creada exitosamente', 'success');
       }
 
-      navigate('/employee/ABM/Sucursales');
+      navigate('/employee/ABM/Sucursales', {
+        state: { refresh: true, timestamp: Date.now() },
+      });
     } catch (error: any) {
       console.error('❌ Error al guardar sucursal:', error);
 
@@ -331,39 +383,141 @@ const SucursalAddOrUpdate = () => {
               </div>
             </div>
 
-            {/* Información sobre dirección */}
-            <div className="rounded-lg border border-blue-500/20 bg-blue-500/10 p-4">
-              <h3 className="mb-2 flex items-center text-sm font-medium text-blue-400">
-                <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2" />
+            {/* Dirección de la sucursal */}
+            <div>
+              <h2 className="mb-4 flex items-center text-xl font-semibold text-text-dark-primary">
+                <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
                 Dirección de la Sucursal
-              </h3>
+              </h2>
 
-              {id && sucursal?.domicilio ? (
-                <div className="text-xs text-blue-300">
-                  <p className="font-medium">Dirección actual:</p>
-                  <p>
-                    {sucursal.domicilio.calle} {sucursal.domicilio.numero}
-                    {sucursal.domicilio.numeroVivienda && ` - ${sucursal.domicilio.numeroVivienda}`}
-                    {sucursal.domicilio.pisoVivienda && ` Piso ${sucursal.domicilio.pisoVivienda}`}
-                  </p>
-                  <p>
-                    {sucursal.domicilio.localidad} (CP: {sucursal.domicilio.codigoPostal})
-                  </p>
-                  <p className="mt-2 text-yellow-300">
-                    ⚠️ La edición de direcciones estará disponible en una versión futura.
-                  </p>
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                {/* Calle */}
+                <div>
+                  <label
+                    htmlFor="calle"
+                    className="mb-2 block text-sm font-medium text-text-dark-secondary"
+                  >
+                    <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
+                    Calle *
+                  </label>
+                  <input
+                    type="text"
+                    id="calle"
+                    name="calle"
+                    value={formData.calle}
+                    onChange={handleInputChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
+                    placeholder="Ej: Av. San Martín"
+                    required
+                  />
                 </div>
-              ) : (
-                <div className="text-xs text-blue-300">
-                  <p>
-                    📍 Para nuevas sucursales se asignará automáticamente una dirección por defecto.
-                  </p>
-                  <p className="mt-2">
-                    La gestión completa de direcciones estará disponible en una versión futura del
-                    sistema.
-                  </p>
+
+                {/* Número */}
+                <div>
+                  <label
+                    htmlFor="numero"
+                    className="mb-2 block text-sm font-medium text-text-dark-secondary"
+                  >
+                    <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
+                    Número *
+                  </label>
+                  <input
+                    type="number"
+                    id="numero"
+                    name="numero"
+                    value={formData.numero}
+                    onChange={handleInputChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
+                    placeholder="1234"
+                    required
+                    min="1"
+                  />
                 </div>
-              )}
+
+                {/* Código Postal */}
+                <div>
+                  <label
+                    htmlFor="codigoPostal"
+                    className="mb-2 block text-sm font-medium text-text-dark-secondary"
+                  >
+                    <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
+                    Código Postal *
+                  </label>
+                  <input
+                    type="text"
+                    id="codigoPostal"
+                    name="codigoPostal"
+                    value={formData.codigoPostal}
+                    onChange={handleInputChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
+                    placeholder="5500"
+                    required
+                  />
+                </div>
+
+                {/* Localidad */}
+                <div>
+                  <label
+                    htmlFor="localidad"
+                    className="mb-2 block text-sm font-medium text-text-dark-secondary"
+                  >
+                    <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
+                    Localidad *
+                  </label>
+                  <input
+                    type="text"
+                    id="localidad"
+                    name="localidad"
+                    value={formData.localidad}
+                    onChange={handleInputChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
+                    placeholder="Mendoza"
+                    required
+                  />
+                </div>
+
+                {/* Piso (opcional) */}
+                <div>
+                  <label
+                    htmlFor="pisoDpto"
+                    className="mb-2 block text-sm font-medium text-text-dark-secondary"
+                  >
+                    <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
+                    Piso (opcional)
+                  </label>
+                  <input
+                    type="number"
+                    id="pisoDpto"
+                    name="pisoDpto"
+                    value={formData.pisoDpto}
+                    onChange={handleInputChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
+                    placeholder="1"
+                    min="1"
+                  />
+                </div>
+
+                {/* Departamento (opcional) */}
+                <div>
+                  <label
+                    htmlFor="numeroDpto"
+                    className="mb-2 block text-sm font-medium text-text-dark-secondary"
+                  >
+                    <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
+                    Departamento (opcional)
+                  </label>
+                  <input
+                    type="number"
+                    id="numeroDpto"
+                    name="numeroDpto"
+                    value={formData.numeroDpto}
+                    onChange={handleInputChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
+                    placeholder="A"
+                    min="1"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Botones */}

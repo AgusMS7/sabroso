@@ -12,7 +12,7 @@ import {
   faSpinner,
   faExclamationCircle,
   faInfoCircle,
-  faStar
+  faStar,
 } from '@fortawesome/free-solid-svg-icons';
 
 import { PromocionDto, PromocionVigenteDto } from '../../Interfaces/ABM/Promocion';
@@ -32,7 +32,7 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
   sucursalId,
   limit = 6,
   showOnlyVigentes = true,
-  className = ''
+  className = '',
 }) => {
   const [promociones, setPromociones] = useState<PromocionDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,10 +42,10 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
     const fetchPromociones = async () => {
       setIsLoading(true);
       setError(null);
-      
+
       try {
         let data: PromocionDto[] = [];
-        
+
         if (showOnlyVigentes) {
           // Obtener promociones vigentes (activas y dentro del rango de fecha/hora)
           const filters = sucursalId ? { sucursalId, limit } : { limit };
@@ -55,7 +55,7 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
           const filters = sucursalId ? { sucursalId, limit } : { limit };
           data = await PromocionService.getPromocionesActivas(filters);
         }
-        
+
         setPromociones(data);
       } catch (err) {
         console.error('Error al cargar promociones:', err);
@@ -72,30 +72,30 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
     const now = new Date();
     const fechaDesde = new Date(promocion.fechaDesde);
     const fechaHasta = new Date(promocion.fechaHasta);
-    
+
     // Verificar rango de fechas
     const fechaActual = new Date();
     fechaActual.setHours(0, 0, 0, 0);
     fechaDesde.setHours(0, 0, 0, 0);
     fechaHasta.setHours(23, 59, 59, 999);
-    
+
     const enRangoFecha = fechaActual >= fechaDesde && fechaActual <= fechaHasta;
-    
+
     // Verificar rango de horas
     const horaActual = now.getHours() * 60 + now.getMinutes();
     const [horasDesde, minutosDesde] = promocion.horaDesde.split(':').map(Number);
     const [horasHasta, minutosHasta] = promocion.horaHasta.split(':').map(Number);
-    const minutosDesde = horasDesde * 60 + minutosDesde;
-    const minutosHasta = horasHasta * 60 + minutosHasta;
-    
-    const enRangoHora = horaActual >= minutosDesde && horaActual <= minutosHasta;
-    
+    const minutosDesdeTotal = horasDesde * 60 + minutosDesde;
+    const minutosHastaTotal = horasHasta * 60 + minutosHasta;
+
+    const enRangoHora = horaActual >= minutosDesdeTotal && horaActual <= minutosHastaTotal;
+
     return enRangoFecha && enRangoHora;
   };
 
   const calcularAhorro = (promocion: PromocionDto): number | null => {
     if (!promocion.precioPromocional || !promocion.articulos?.length) return null;
-    
+
     const precioOriginal = promocion.articulos.reduce((sum, art) => sum + art.precioVenta, 0);
     return precioOriginal - promocion.precioPromocional;
   };
@@ -111,8 +111,10 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
 
   if (error) {
     return (
-      <div className={`bg-red-500/10 border border-red-500/20 rounded-lg p-6 text-center ${className}`}>
-        <FontAwesomeIcon icon={faExclamationCircle} className="text-red-400 text-2xl mb-2" />
+      <div
+        className={`rounded-lg border border-red-500/20 bg-red-500/10 p-6 text-center ${className}`}
+      >
+        <FontAwesomeIcon icon={faExclamationCircle} className="mb-2 text-2xl text-red-400" />
         <p className="text-red-400">{error}</p>
       </div>
     );
@@ -120,16 +122,15 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
 
   if (promociones.length === 0) {
     return (
-      <div className={`bg-dark-surface rounded-lg p-8 text-center ${className}`}>
-        <FontAwesomeIcon icon={faInfoCircle} className="text-text-dark-secondary text-3xl mb-3" />
-        <h3 className="text-lg font-semibold text-text-dark-primary mb-2">
+      <div className={`rounded-lg bg-dark-surface p-8 text-center ${className}`}>
+        <FontAwesomeIcon icon={faInfoCircle} className="mb-3 text-3xl text-text-dark-secondary" />
+        <h3 className="mb-2 text-lg font-semibold text-text-dark-primary">
           No hay promociones disponibles
         </h3>
         <p className="text-text-dark-secondary">
-          {showOnlyVigentes 
-            ? 'No hay promociones vigentes en este momento' 
-            : 'No hay promociones activas disponibles'
-          }
+          {showOnlyVigentes
+            ? 'No hay promociones vigentes en este momento'
+            : 'No hay promociones activas disponibles'}
         </p>
       </div>
     );
@@ -138,27 +139,26 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
   return (
     <div className={className}>
       <div className="mb-6">
-        <h2 className="text-2xl font-bold text-text-dark-primary flex items-center">
+        <h2 className="flex items-center text-2xl font-bold text-text-dark-primary">
           <FontAwesomeIcon icon={faTag} className="mr-3 text-accent-cyan" />
           {showOnlyVigentes ? 'Promociones Vigentes' : 'Promociones Activas'}
         </h2>
-        <p className="text-text-dark-secondary mt-1">
-          {showOnlyVigentes 
+        <p className="mt-1 text-text-dark-secondary">
+          {showOnlyVigentes
             ? 'Aprovecha estas ofertas especiales disponibles ahora'
-            : `${promociones.length} promociones disponibles`
-          }
+            : `${promociones.length} promociones disponibles`}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {promociones.map((promocion) => {
           const vigente = isVigente(promocion);
           const ahorro = calcularAhorro(promocion);
-          
+
           return (
             <div
               key={promocion.id}
-              className={`bg-dark-surface rounded-xl shadow-card-dark overflow-hidden transition-all duration-300 hover:shadow-xl hover:transform hover:scale-105 ${
+              className={`overflow-hidden rounded-xl bg-dark-surface shadow-card-dark transition-all duration-300 hover:scale-105 hover:transform hover:shadow-xl ${
                 !vigente ? 'opacity-75' : ''
               }`}
             >
@@ -168,25 +168,25 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
                   <img
                     src={promocion.urlImagen}
                     alt={promocion.denominacion}
-                    className="w-full h-full object-cover"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center">
+                  <div className="flex h-full w-full items-center justify-center">
                     <FontAwesomeIcon icon={faImage} className="text-4xl text-text-dark-secondary" />
                   </div>
                 )}
-                
+
                 {/* Badge de tipo de promoción */}
-                <div className="absolute top-3 right-3">
-                  <span className="bg-accent-cyan text-dark-primary px-3 py-1 rounded-full text-sm font-semibold">
+                <div className="absolute right-3 top-3">
+                  <span className="rounded-full bg-accent-cyan px-3 py-1 text-sm font-semibold text-dark-primary">
                     {promocion.tipoPromocion === 'PRECIO_FIJO' ? 'Precio Fijo' : 'Descuento'}
                   </span>
                 </div>
 
                 {/* Badge de vigencia */}
                 {vigente && (
-                  <div className="absolute top-3 left-3">
-                    <span className="bg-green-500 text-white px-3 py-1 rounded-full text-sm font-semibold flex items-center">
+                  <div className="absolute left-3 top-3">
+                    <span className="flex items-center rounded-full bg-green-500 px-3 py-1 text-sm font-semibold text-white">
                       <FontAwesomeIcon icon={faStar} className="mr-1" />
                       Vigente
                     </span>
@@ -196,32 +196,32 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
 
               {/* Contenido de la promoción */}
               <div className="p-6">
-                <h3 className="text-xl font-bold text-text-dark-primary mb-2">
+                <h3 className="mb-2 text-xl font-bold text-text-dark-primary">
                   {promocion.denominacion}
                 </h3>
-                
+
                 {promocion.descripcion && (
-                  <p className="text-text-dark-secondary mb-4 line-clamp-2">
+                  <p className="mb-4 line-clamp-2 text-text-dark-secondary">
                     {promocion.descripcion}
                   </p>
                 )}
 
                 {/* Precio promocional */}
                 {promocion.precioPromocional && (
-                  <div className="bg-dark-primary rounded-lg p-4 mb-4">
+                  <div className="mb-4 rounded-lg bg-dark-primary p-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-text-dark-secondary text-sm">Precio Promocional</span>
-                        <div className="text-2xl font-bold text-accent-cyan flex items-center">
+                        <span className="text-sm text-text-dark-secondary">Precio Promocional</span>
+                        <div className="flex items-center text-2xl font-bold text-accent-cyan">
                           <FontAwesomeIcon icon={faDollarSign} className="mr-1" />
                           {formatearPrecio(promocion.precioPromocional)}
                         </div>
                       </div>
                       {ahorro && ahorro > 0 && (
                         <div className="text-right">
-                          <span className="text-green-400 text-sm">Ahorras</span>
+                          <span className="text-sm text-green-400">Ahorras</span>
                           <div className="text-lg font-semibold text-green-400">
-                            ${ahorro.toFixed(2)}
+                            ${Number(ahorro || 0).toFixed(2)}
                           </div>
                         </div>
                       )}
@@ -232,7 +232,7 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
                 {/* Artículos incluidos */}
                 {promocion.articulos && promocion.articulos.length > 0 && (
                   <div className="mb-4">
-                    <h4 className="text-sm font-semibold text-text-dark-secondary mb-2 flex items-center">
+                    <h4 className="mb-2 flex items-center text-sm font-semibold text-text-dark-secondary">
                       <FontAwesomeIcon icon={faUtensils} className="mr-2" />
                       Incluye ({promocion.articulos.length} productos)
                     </h4>
@@ -241,7 +241,7 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
                         <div key={articulo.id} className="flex justify-between text-sm">
                           <span className="text-text-dark-primary">{articulo.denominacion}</span>
                           <span className="text-text-dark-secondary">
-                            ${articulo.precioVenta.toFixed(2)}
+                            ${Number(articulo.precioVenta || 0).toFixed(2)}
                           </span>
                         </div>
                       ))}
@@ -259,26 +259,32 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
                   <div className="flex items-center">
                     <FontAwesomeIcon icon={faCalendarAlt} className="mr-2 text-accent-cyan" />
                     <span>
-                      {formatearSoloFecha(promocion.fechaDesde)} - {formatearSoloFecha(promocion.fechaHasta)}
+                      {formatearSoloFecha(promocion.fechaDesde)} -{' '}
+                      {formatearSoloFecha(promocion.fechaHasta)}
                     </span>
                   </div>
                   <div className="flex items-center">
                     <FontAwesomeIcon icon={faClock} className="mr-2 text-accent-cyan" />
                     <span>
-                      {formatearHoraSimple(promocion.horaDesde)} - {formatearHoraSimple(promocion.horaHasta)}
+                      {formatearHoraSimple(promocion.horaDesde)} -{' '}
+                      {formatearHoraSimple(promocion.horaHasta)}
                     </span>
                   </div>
-                  <div className="flex items-center">
-                    <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
-                    <span>{promocion.sucursal.nombre}</span>
-                  </div>
+                  {promocion.sucursal?.nombre && (
+                    <div className="flex items-center">
+                      <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
+                      <span>{promocion.sucursal.nombre}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Estado de vigencia */}
-                <div className="mt-4 pt-4 border-t border-border-dark-subtle">
-                  <div className={`text-center text-sm font-medium ${
-                    vigente ? 'text-green-400' : 'text-yellow-400'
-                  }`}>
+                <div className="mt-4 border-t border-border-dark-subtle pt-4">
+                  <div
+                    className={`text-center text-sm font-medium ${
+                      vigente ? 'text-green-400' : 'text-yellow-400'
+                    }`}
+                  >
                     {vigente ? (
                       <>
                         <FontAwesomeIcon icon={faStar} className="mr-1" />
@@ -299,4 +305,4 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
       </div>
     </div>
   );
-}; 
+};

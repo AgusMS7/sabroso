@@ -65,8 +65,27 @@ class ApiService {
   private handleApiError(error: AxiosError): void {
     const status = error.response?.status;
     const message = error.message;
-    const responseData = error.response?.data as Record<string, any>;
-    const errorMessage = responseData?.message || message;
+    const responseData = error.response?.data as any;
+
+    // Extract error message properly
+    let errorMessage = message;
+
+    if (responseData) {
+      if (typeof responseData === 'string') {
+        errorMessage = responseData;
+      } else if (responseData.message) {
+        if (Array.isArray(responseData.message)) {
+          errorMessage = responseData.message.join(', ');
+        } else {
+          errorMessage = responseData.message;
+        }
+      } else if (responseData.error) {
+        errorMessage = responseData.error;
+      } else {
+        // Avoid [object Object] by not stringifying complex objects in the main message
+        errorMessage = `${message} (Response format: ${typeof responseData})`;
+      }
+    }
 
     console.error(`[API] Error ${status}: ${errorMessage}`, {
       url: error.config?.url,

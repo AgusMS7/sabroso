@@ -10,7 +10,7 @@ import {
   GetPedidosQueryDto,
   EstadoPedido,
   UpdatePedidoDto,
-  DetallePedidoDto
+  DetallePedidoDto,
 } from '../Types/pedido.types';
 import { notify } from '../../components/Toast/ToastAlert';
 
@@ -34,11 +34,7 @@ export class PedidoService {
    */
   async createPedido(pedidoData: CreatePedidoDto, token?: string): Promise<PedidoDto> {
     try {
-      const response = await apiService.post<PedidoDto>(
-        this.endpoint,
-        pedidoData,
-        { token }
-      );
+      const response = await apiService.post<PedidoDto>(this.endpoint, pedidoData, { token });
       notify('Pedido creado exitosamente', 'success');
       return response;
     } catch (error: any) {
@@ -53,11 +49,9 @@ export class PedidoService {
    */
   async createPedidoCompleto(pedidoData: AltaPedidoDto, token?: string): Promise<PedidoDto> {
     try {
-      const response = await apiService.post<PedidoDto>(
-        `${this.endpoint}/alta`,
-        pedidoData,
-        { token }
-      );
+      const response = await apiService.post<PedidoDto>(`${this.endpoint}/alta`, pedidoData, {
+        token,
+      });
       notify('Pedido creado exitosamente', 'success');
       return response;
     } catch (error: any) {
@@ -68,28 +62,46 @@ export class PedidoService {
   }
 
   /**
-   * Obtener todos los pedidos
+   * Obtener todos los pedidos con paginación
    */
-  async getPedidos(filters?: GetPedidosQueryDto, token?: string): Promise<PedidoDto[]> {
+  async getPedidos(
+    filters?: GetPedidosQueryDto,
+    token?: string
+  ): Promise<{ data: PedidoDto[]; meta: any }> {
     try {
-      const response = await apiService.get<any>(
-        this.endpoint,
-        filters,
-        { token }
-      );
-      
-      // El API devuelve { data: [...], meta: {...} }, extraer el array de datos
-      if (response && response.data && Array.isArray(response.data)) {
-        return response.data;
+      const response = await apiService.get<any>(this.endpoint, filters, { token });
+
+      // El API devuelve { data: [...], meta: {...} }
+      if (response && response.data && Array.isArray(response.data) && response.meta) {
+        return {
+          data: response.data,
+          meta: response.meta,
+        };
       }
-      
-      // Fallback: si la respuesta es directamente un array
+
+      // Fallback: si la respuesta es directamente un array (sin paginación)
       if (Array.isArray(response)) {
-        return response;
+        return {
+          data: response,
+          meta: {
+            totalItems: response.length,
+            itemsPerPage: response.length,
+            currentPage: 1,
+            totalPages: 1,
+          },
+        };
       }
-      
-      // Si no hay datos válidos, devolver array vacío
-      return [];
+
+      // Si no hay datos válidos, devolver estructura vacía
+      return {
+        data: [],
+        meta: {
+          totalItems: 0,
+          itemsPerPage: 0,
+          currentPage: 1,
+          totalPages: 0,
+        },
+      };
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener pedidos';
       notify(message, 'error');
@@ -102,9 +114,11 @@ export class PedidoService {
    */
   async getPedidosByEstado(estado: EstadoPedido, token?: string): Promise<PedidoDto[]> {
     try {
-      return await this.getPedidos({ estado }, token);
+      const response = await this.getPedidos({ estado }, token);
+      return response.data;
     } catch (error: any) {
-      const message = error.response?.data?.message || `Error al obtener pedidos con estado ${estado}`;
+      const message =
+        error.response?.data?.message || `Error al obtener pedidos con estado ${estado}`;
       notify(message, 'error');
       throw error;
     }
@@ -115,11 +129,9 @@ export class PedidoService {
    */
   async getPedidosByUsuario(auth0Id: string, token?: string): Promise<PedidoDto[]> {
     try {
-      return await apiService.get<PedidoDto[]>(
-        `${this.endpoint}/usuario/${auth0Id}`,
-        undefined,
-        { token }
-      );
+      return await apiService.get<PedidoDto[]>(`${this.endpoint}/usuario/${auth0Id}`, undefined, {
+        token,
+      });
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener pedidos del usuario';
       notify(message, 'error');
@@ -132,11 +144,9 @@ export class PedidoService {
    */
   async getPedidosByCliente(clienteId: string, token?: string): Promise<PedidoDto[]> {
     try {
-      return await apiService.get<PedidoDto[]>(
-        `${this.endpoint}/cliente/${clienteId}`,
-        undefined,
-        { token }
-      );
+      return await apiService.get<PedidoDto[]>(`${this.endpoint}/cliente/${clienteId}`, undefined, {
+        token,
+      });
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener pedidos del cliente';
       notify(message, 'error');
@@ -149,11 +159,7 @@ export class PedidoService {
    */
   async getPedidoById(id: string, token?: string): Promise<PedidoDto> {
     try {
-      return await apiService.get<PedidoDto>(
-        `${this.endpoint}/${id}`,
-        undefined,
-        { token }
-      );
+      return await apiService.get<PedidoDto>(`${this.endpoint}/${id}`, undefined, { token });
     } catch (error: any) {
       const message = error.response?.data?.message || 'Pedido no encontrado';
       notify(message, 'error');
@@ -166,11 +172,9 @@ export class PedidoService {
    */
   async getPedidoCompleto(id: string, token?: string): Promise<PedidoDto> {
     try {
-      return await apiService.get<PedidoDto>(
-        `${this.endpoint}/${id}/completo`,
-        undefined,
-        { token }
-      );
+      return await apiService.get<PedidoDto>(`${this.endpoint}/${id}/completo`, undefined, {
+        token,
+      });
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener pedido completo';
       notify(message, 'error');
@@ -222,28 +226,18 @@ export class PedidoService {
   /**
    * Alias para cambiarEstadoPedido - mantiene compatibilidad
    */
-  async cambiarEstado(
-    id: string,
-    nuevoEstado: EstadoPedido,
-    token?: string
-  ): Promise<PedidoDto> {
+  async cambiarEstado(id: string, nuevoEstado: EstadoPedido, token?: string): Promise<PedidoDto> {
     return this.cambiarEstadoPedido(id, nuevoEstado, token);
   }
 
   /**
    * Actualizar pedido
    */
-  async updatePedido(
-    id: string,
-    pedidoData: UpdatePedidoDto,
-    token?: string
-  ): Promise<PedidoDto> {
+  async updatePedido(id: string, pedidoData: UpdatePedidoDto, token?: string): Promise<PedidoDto> {
     try {
-      const response = await apiService.put<PedidoDto>(
-        `${this.endpoint}/${id}`,
-        pedidoData,
-        { token }
-      );
+      const response = await apiService.put<PedidoDto>(`${this.endpoint}/${id}`, pedidoData, {
+        token,
+      });
       notify('Pedido actualizado exitosamente', 'success');
       return response;
     } catch (error: any) {
@@ -258,10 +252,7 @@ export class PedidoService {
    */
   async deletePedido(id: string, token?: string): Promise<void> {
     try {
-      await apiService.delete<void>(
-        `${this.endpoint}/${id}`,
-        { token }
-      );
+      await apiService.delete<void>(`${this.endpoint}/${id}`, { token });
       notify('Pedido eliminado exitosamente', 'success');
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al eliminar pedido';
@@ -303,13 +294,16 @@ export class PedidoService {
    */
   async getPedidosDelivery(token?: string): Promise<PedidoDto[]> {
     try {
-      const pendientesEntrega = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_ENTREGA, token);
+      const pendientesEntrega = await this.getPedidosByEstado(
+        EstadoPedido.PENDIENTE_ENTREGA,
+        token
+      );
       const enCamino = await this.getPedidosByEstado(EstadoPedido.EN_CAMINO, token);
-      
+
       // Validar que todas las respuestas son arrays
       const pendientesEntregaArray = Array.isArray(pendientesEntrega) ? pendientesEntrega : [];
       const enCaminoArray = Array.isArray(enCamino) ? enCamino : [];
-      
+
       return [...pendientesEntregaArray, ...enCaminoArray];
     } catch (error) {
       notify('Error al obtener pedidos para delivery', 'error');
@@ -324,13 +318,16 @@ export class PedidoService {
     try {
       const pagados = await this.getPedidosByEstado(EstadoPedido.PAGADO, token);
       const pendientesPago = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_PAGO, token);
-      const pendientesEntrega = await this.getPedidosByEstado(EstadoPedido.PENDIENTE_ENTREGA, token);
-      
+      const pendientesEntrega = await this.getPedidosByEstado(
+        EstadoPedido.PENDIENTE_ENTREGA,
+        token
+      );
+
       // Validar que todas las respuestas son arrays
       const pagadosArray = Array.isArray(pagados) ? pagados : [];
       const pendientesPagoArray = Array.isArray(pendientesPago) ? pendientesPago : [];
       const pendientesEntregaArray = Array.isArray(pendientesEntrega) ? pendientesEntrega : [];
-      
+
       return [...pendientesPagoArray, ...pagadosArray, ...pendientesEntregaArray];
     } catch (error) {
       notify('Error al obtener pedidos para cajero', 'error');
@@ -345,10 +342,10 @@ export class PedidoService {
     try {
       // Solo traer pedidos que están en PREPARACION
       const enPreparacion = await this.getPedidosByEstado(EstadoPedido.PREPARACION, token);
-      
+
       // Validar que la respuesta es un array
       const enPreparacionArray = Array.isArray(enPreparacion) ? enPreparacion : [];
-      
+
       return enPreparacionArray;
     } catch (error) {
       notify('Error al obtener pedidos para cocinero', 'error');

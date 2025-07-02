@@ -79,14 +79,14 @@ export class ArticulosManufacturadosService {
   // 5. Crear artículo simple (multipart/form-data)
   static async create(data: CreateArticuloData, imageFile?: File) {
     const formData = new FormData();
-    
+
     // Agregar campos básicos
     formData.append('denominacion', data.denominacion);
     if (data.descripcion) formData.append('descripcion', data.descripcion);
     formData.append('tiempoEstimadoCocina', data.tiempoEstimadoCocina.toString());
     formData.append('precioVenta', data.precioVenta.toString());
     formData.append('categoriaId', data.categoriaId);
-    
+
     // Agregar imagen si existe
     if (imageFile) {
       formData.append('imagen', imageFile);
@@ -147,14 +147,15 @@ export class ArticulosManufacturadosService {
   // 9. Actualizar artículo (multipart/form-data)
   static async update(id: string, data: Partial<CreateArticuloData>, imageFile?: File) {
     const formData = new FormData();
-    
+
     // Solo agregar campos que existen
     if (data.denominacion) formData.append('denominacion', data.denominacion);
     if (data.descripcion) formData.append('descripcion', data.descripcion);
-    if (data.tiempoEstimadoCocina) formData.append('tiempoEstimadoCocina', data.tiempoEstimadoCocina.toString());
+    if (data.tiempoEstimadoCocina)
+      formData.append('tiempoEstimadoCocina', data.tiempoEstimadoCocina.toString());
     if (data.precioVenta) formData.append('precioVenta', data.precioVenta.toString());
     if (data.categoriaId) formData.append('categoriaId', data.categoriaId);
-    
+
     // Agregar imagen si existe
     if (imageFile) {
       formData.append('imagen', imageFile);
@@ -182,35 +183,90 @@ export class ArticulosManufacturadosService {
     console.log('ID del producto:', id);
     console.log('Datos recibidos:', data);
     console.log('Archivo de imagen:', imageFile);
-    
+
+    // Validaciones previas
+    if (!id || !id.trim()) {
+      throw new Error('ID del producto es requerido para la actualización');
+    }
+
     const formData = new FormData();
-    
-    // Convertir y agregar campos básicos
-    if (data.denominacion) formData.append('denominacion', data.denominacion);
-    if (data.descripcion) formData.append('descripcion', data.descripcion);
-    if (data.tiempoEstimadoCocina !== undefined && data.tiempoEstimadoCocina !== null)
-      formData.append('tiempoEstimadoCocina', String(data.tiempoEstimadoCocina));
-    if (data.precioVenta !== undefined && data.precioVenta !== null)
-      formData.append('precioVenta', String(data.precioVenta));
-    if (data.costo !== undefined && data.costo !== null)
-      formData.append('costo', String(data.costo));
-    if (data.categoriaId) formData.append('categoriaId', data.categoriaId);
-    
+
+    // Convertir y agregar campos básicos con validación
+    if (data.denominacion?.trim()) {
+      formData.append('denominacion', data.denominacion.trim());
+    }
+    if (data.descripcion !== undefined) {
+      formData.append('descripcion', (data.descripcion || '').trim());
+    }
+    if (data.tiempoEstimadoCocina !== undefined && data.tiempoEstimadoCocina !== null) {
+      const tiempo = Number(data.tiempoEstimadoCocina);
+      if (isNaN(tiempo) || tiempo < 0) {
+        throw new Error('El tiempo estimado de cocina debe ser un número válido');
+      }
+      formData.append('tiempoEstimadoCocina', String(tiempo));
+    }
+    if (data.precioVenta !== undefined && data.precioVenta !== null) {
+      const precio = Number(data.precioVenta);
+      if (isNaN(precio) || precio <= 0) {
+        throw new Error('El precio de venta debe ser un número mayor a 0');
+      }
+      formData.append('precioVenta', String(precio));
+    }
+    if (data.costo !== undefined && data.costo !== null) {
+      const costo = Number(data.costo);
+      if (isNaN(costo) || costo < 0) {
+        throw new Error('El costo debe ser un número mayor o igual a 0');
+      }
+      formData.append('costo', String(costo));
+    }
+    if (data.categoriaId?.trim()) {
+      formData.append('categoriaId', data.categoriaId.trim());
+    }
+
     // Agregar insumos como JSON si existen
-    if (data.insumos && data.insumos.length > 0) {
-      console.log('Insumos a enviar:', data.insumos);
-      formData.append('insumos', JSON.stringify(data.insumos));
+    if (data.insumos && Array.isArray(data.insumos) && data.insumos.length > 0) {
+      console.log('Validando insumos antes del envío:', data.insumos);
+
+      // Validar cada insumo antes del envío
+      const insumosValidos = data.insumos
+        .filter((insumo, index) => {
+          if (!insumo || typeof insumo !== 'object') {
+            console.warn(`Insumo ${index + 1} no es un objeto válido:`, insumo);
+            return false;
+          }
+          if (!insumo.insumoId || typeof insumo.insumoId !== 'string' || !insumo.insumoId.trim()) {
+            console.warn(`Insumo ${index + 1} no tiene insumoId válido:`, insumo);
+            return false;
+          }
+          const cantidad = Number(insumo.cantidad);
+          if (isNaN(cantidad) || cantidad <= 0) {
+            console.warn(`Insumo ${index + 1} no tiene cantidad válida:`, insumo);
+            return false;
+          }
+          return true;
+        })
+        .map((insumo) => ({
+          insumoId: insumo.insumoId.trim(),
+          cantidad: Number(insumo.cantidad),
+        }));
+
+      if (insumosValidos.length > 0) {
+        console.log('Insumos válidos a enviar:', insumosValidos);
+        formData.append('insumos', JSON.stringify(insumosValidos));
+      } else {
+        console.log('No hay insumos válidos después de la validación');
+      }
     } else {
       console.log('NO se enviaron insumos - array vacío o undefined');
     }
-    
+
     // Agregar imagen si existe
     if (imageFile) {
       formData.append('imagen', imageFile);
     }
 
     console.log('FormData preparado. Haciendo PUT a:', `${this.baseUrl}/${id}`);
-    
+
     // Log del contenido del FormData
     for (let [key, value] of formData.entries()) {
       console.log(`FormData - ${key}:`, value);
@@ -237,11 +293,15 @@ export class ArticulosManufacturadosService {
 
   // 12. Actualizar solo imagen (URL)
   static async updateImageUrl(id: string, urlImagen: string) {
-    return axios.put(`${this.baseUrl}/upload-url/${id}`, { urlImagen }, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
+    return axios.put(
+      `${this.baseUrl}/upload-url/${id}`,
+      { urlImagen },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      }
+    );
   }
 
   // 13. Eliminar artículo (soft delete)
@@ -257,36 +317,42 @@ export class ArticulosManufacturadosService {
   // 15. Restaurar artículo eliminado
   static async restore(id: string) {
     return axios.patch(`${this.baseUrl}/${id}/restore`);
-  }  // 16. Ranking de productos más vendidos
+  } // 16. Ranking de productos más vendidos
   static async ranking(params: RankingParams) {
     const queryParams = new URLSearchParams();
-    
+
     // Usar fechaDesde/fechaHasta como valores principales, con fechaInicio/fechaFin y desde/hasta como fallback
     if (params.fechaDesde || params.fechaInicio || params.desde) {
-      queryParams.append('desde', (params.fechaDesde || params.fechaInicio || params.desde || '').toString());
+      queryParams.append(
+        'desde',
+        (params.fechaDesde || params.fechaInicio || params.desde || '').toString()
+      );
     }
-    
+
     if (params.fechaHasta || params.fechaFin || params.hasta) {
-      queryParams.append('hasta', (params.fechaHasta || params.fechaFin || params.hasta || '').toString());
+      queryParams.append(
+        'hasta',
+        (params.fechaHasta || params.fechaFin || params.hasta || '').toString()
+      );
     }
-    
+
     // Añadir el resto de parámetros disponibles
     if (params.limit || params.top) {
       queryParams.append('top', (params.limit || params.top || 10).toString());
     }
-    
+
     if (params.categoria) {
       queryParams.append('categoria', params.categoria);
     }
-    
+
     if (params.incluirInactivos !== undefined) {
       queryParams.append('incluirInactivos', params.incluirInactivos.toString());
     }
-    
+
     if (params.orderBy) {
       queryParams.append('orderBy', params.orderBy);
     }
-    
+
     if (params.orderDirection) {
       queryParams.append('orderDirection', params.orderDirection);
     }
@@ -312,13 +378,16 @@ export class ArticulosManufacturadosService {
     categoriaId: string,
     imageFile: File
   ) {
-    return this.create({
-      denominacion,
-      descripcion,
-      tiempoEstimadoCocina,
-      precioVenta,
-      categoriaId
-    }, imageFile);
+    return this.create(
+      {
+        denominacion,
+        descripcion,
+        tiempoEstimadoCocina,
+        precioVenta,
+        categoriaId,
+      },
+      imageFile
+    );
   }
 
   // 19. Crear artículo completo con archivo (alias para createCompleto)
@@ -331,15 +400,18 @@ export class ArticulosManufacturadosService {
     imageFile: File,
     insumos: Array<{ insumoId: string; cantidad: number }>
   ) {
-    return this.createCompleto({
-      denominacion,
-      descripcion,
-      tiempoEstimadoCocina,
-      precioVenta,
-      categoriaId,
-      insumos
-    }, imageFile);
-  }  // 20. Obtener detalle completo (alias para compatibilidad)
+    return this.createCompleto(
+      {
+        denominacion,
+        descripcion,
+        tiempoEstimadoCocina,
+        precioVenta,
+        categoriaId,
+        insumos,
+      },
+      imageFile
+    );
+  } // 20. Obtener detalle completo (alias para compatibilidad)
   static async getCompleteDetail(id: string) {
     return this.detailCompleto(id);
   }

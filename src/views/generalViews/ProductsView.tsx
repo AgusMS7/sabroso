@@ -13,7 +13,8 @@ import { PaginationControls } from '../../components/Pagination/PaginationContro
 import { ProductionCalculatorService } from '../../API/Services/ProductionCalculatorService';
 import axios, { AxiosError } from 'axios';
 import { backend_url } from '../../Utils/ConstUtils';
-import { PromocionService, PromocionDto } from '../../API/Services/PromocionService';
+import { PromocionDto } from '../../API/Services/PromocionService';
+import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
 import { useCart } from '../../context/CarritoProvider';
 import { useAuth0 } from '@auth0/auth0-react';
 import { ShoppingCartIcon } from '@heroicons/react/24/outline';
@@ -105,7 +106,6 @@ export const ProductsView = () => {
 
   // Instancia del servicio
   const productionService = ProductionCalculatorService.getInstance();
-  const promocionService = PromocionService.getInstance();
   const insumosVendiblesService = InsumosVendiblesService.getInstance();
 
   // Hooks para carrito y autenticación
@@ -136,7 +136,7 @@ export const ProductsView = () => {
     setLoadingCategorias(true);
     try {
       const res = await axios.get(`${backend_url}/categorias`);
-      console.log('📋 Respuesta de categorías:', res.data);
+      console.log('���� Respuesta de categorías:', res.data);
 
       let categoriasArray = [];
       if (Array.isArray(res.data)) {
@@ -165,21 +165,60 @@ export const ProductsView = () => {
     console.log('🎉 Iniciando carga de promociones...');
     setLoadingPromociones(true);
     try {
-      console.log('📞 Llamando al servicio de promociones...');
-      promocionService.getPromocionesParaProductos().subscribe({
-        next: (promocionesData) => {
-          console.log('✅ Promociones cargadas exitosamente:', promocionesData.length);
-          setPromociones(promocionesData);
-          setLoadingPromociones(false);
+      // Usar el servicio estándar de promociones vigentes
+      const promocionesData = await PromocionService.getPromocionesVigentes();
+
+      // Convertir promociones a formato ProductoPromocion
+      const promocionesComoProductos = promocionesData.map((promocion) => ({
+        id: promocion.id,
+        tipo: 'PROMOCION' as const,
+        denominacion: promocion.denominacion,
+        descripcion: promocion.descripcion || '',
+        precio: promocion.precioPromocional || 0,
+        precioOriginal: 0, // Se calculará si es necesario
+        urlImagen: promocion.urlImagen || '/burga.jpg',
+        descuento: {
+          porcentaje: 0, // Se calculará si es necesario
+          mensaje: 'Promoción especial',
+          ahorro: 0,
+          precioOriginal: 0,
+          precioPromocional: promocion.precioPromocional || 0,
         },
-        error: (error) => {
-          console.error('❌ Error en observable de promociones:', error);
-          setPromociones([]);
-          setLoadingPromociones(false);
+        stock: {
+          disponible: promocion.activa,
+          cantidad: 100, // Mock
+          articulosSinStock: [],
         },
-      });
+        detalles:
+          promocion.detalles?.map((detalle) => ({
+            articulo: detalle.articuloManufacturado?.denominacion || '',
+            articuloId: detalle.articuloManufacturado?.id || '',
+            cantidad: detalle.cantidad,
+            precioUnitario: detalle.articuloManufacturado?.precioVenta || 0,
+            subtotal: (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad,
+          })) || [],
+        vigencia: {
+          fechaDesde: promocion.fechaDesde,
+          fechaHasta: promocion.fechaHasta,
+          horaDesde: promocion.horaDesde,
+          horaHasta: promocion.horaHasta,
+          vigente: promocion.activa,
+          enHorario: true, // Mock
+          diasRestantes: 0, // Mock
+        },
+        sucursal: promocion.sucursal
+          ? {
+              id: promocion.sucursal.id,
+              nombre: promocion.sucursal.nombre,
+            }
+          : undefined,
+      }));
+
+      console.log('✅ Promociones cargadas exitosamente:', promocionesComoProductos.length);
+      setPromociones(promocionesComoProductos);
+      setLoadingPromociones(false);
     } catch (error) {
-      console.error('❌ Error general al cargar promociones:', error);
+      console.error('❌ Error al cargar promociones:', error);
       setPromociones([]);
       setLoadingPromociones(false);
     }
@@ -280,16 +319,45 @@ export const ProductsView = () => {
     }
   };
 
-  // Funci��n para aplicar todos los filtros y paginación
+  // Función para convertir promociones a formato de producto
+  const convertirPromocionesAProductos = () => {
+    return promociones.map((promocion) => ({
+      id: `promo-${promocion.id}`,
+      denominacion: promocion.denominacion,
+      descripcion: promocion.descripcion || '',
+      precioVenta: promocion.precio,
+      urlImagen: promocion.urlImagen || '/burga.jpg',
+      tiempoEstimadoCocina: 15,
+      categoria: null,
+      activo: true,
+      fechaAlta: '',
+      fechaBaja: '',
+      detalles: [],
+      imagenes: [],
+      esPromocion: true,
+      promocion: promocion,
+      capacidadProduccion: {
+        articuloManufacturadoId: `promo-${promocion.id}`,
+        nombre: promocion.denominacion,
+        maxProduccion: 100,
+        puedeSerFabricado: true,
+        insumos: [],
+        insumosLimitantes: [],
+        mensaje: 'Promoción disponible',
+      },
+    }));
+  };
+
+  // Función para aplicar todos los filtros y paginación
   const aplicarFiltrosYPaginacion = () => {
     console.log(
       '🔍 Aplicando filtros y paginación. Productos totales:',
       todosLosProductos.length,
-      'Insumos vendibles:',
-      todosLosInsumos.length
+      'Promociones:',
+      promociones.length
     );
 
-    // Combinar productos manufacturados e insumos vendibles
+    // Combinar productos manufacturados y promociones (NO insumos)
     let filtrados: ProductoUnificado[] = [];
 
     // Agregar productos manufacturados que se pueden fabricar
@@ -298,8 +366,11 @@ export const ProductsView = () => {
     );
     filtrados = [...productosDisponibles];
 
-    // Agregar insumos vendibles (siempre disponibles para venta)
-    filtrados = [...filtrados, ...todosLosInsumos];
+    // NO agregar insumos vendibles - solo productos manufacturados
+
+    // Agregar promociones convertidas a productos
+    const promocionesComoProductos = convertirPromocionesAProductos();
+    filtrados = [...filtrados, ...(promocionesComoProductos as any)];
 
     // Filtro por búsqueda de texto
     if (inputValue) {
@@ -418,7 +489,6 @@ export const ProductsView = () => {
   useEffect(() => {
     console.log('🚀 ProductsView montado, iniciando carga de datos...');
     cargarProductosConCapacidad();
-    cargarInsumosVendibles(); // Cargar insumos vendibles
     getCategorias(); // Cargar categorías al montar el componente
     cargarPromociones(); // Cargar promociones al montar el componente
   }, []);
@@ -437,7 +507,7 @@ export const ProductsView = () => {
     aplicarFiltrosYPaginacion();
   }, [
     todosLosProductos,
-    todosLosInsumos,
+    promociones,
     currentPage,
     inputValue,
     filtros,
@@ -676,7 +746,7 @@ export const ProductsView = () => {
               <p className="mt-1 text-text-dark-secondary">
                 {totalItems} productos disponibles (
                 {todosLosProductos.filter((p) => p.capacidadProduccion.puedeSerFabricado).length}{' '}
-                manufacturados + {todosLosInsumos.length} productos directos)
+                manufacturados + {promociones.length} promociones)
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -713,14 +783,6 @@ export const ProductsView = () => {
               </div>
             </div>
           </div>
-
-          {/* Sección de Promociones - Nueva implementación */}
-          <SeccionPromociones
-            sucursalId={undefined} // Se puede pasar un sucursalId específico si se necesita
-            onAgregarCarrito={handleAgregarItemAlCarrito}
-            className="mb-8"
-            limit={6}
-          />
 
           {productosVisibles.length > 0 ? (
             <>

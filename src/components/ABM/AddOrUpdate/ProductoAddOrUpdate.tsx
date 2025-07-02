@@ -13,7 +13,7 @@ import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
 import { Button } from '../../Botones/Button';
 import { ClipLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
-import { AxiosError } from 'axios';
+import axios, { AxiosError } from 'axios';
 import { HardDeleteButton } from '../../Botones/HardDeleteButton';
 import { getOne, getAll } from '../../../API/Requests/BaseRequests';
 import { Loader } from '../../Loader/Loader';
@@ -64,13 +64,31 @@ export const ProductoAddOrUpdate = () => {
       console.log('ID del producto (modo edición):', id);
 
       // Validar que tengamos datos básicos
-      if (!producto.denominacion || !producto.precioVenta) {
-        notify('Debe completar los campos básicos del producto', 'error');
+      if (!producto.denominacion?.trim()) {
+        notify('La denominación del producto es requerida', 'error');
         setLoading(false);
         return;
       }
-      if (!producto.categoriaId) {
+      if (
+        !producto.precioVenta ||
+        isNaN(Number(producto.precioVenta)) ||
+        Number(producto.precioVenta) <= 0
+      ) {
+        notify('El precio de venta debe ser un número mayor a 0', 'error');
+        setLoading(false);
+        return;
+      }
+      if (!producto.categoriaId?.trim()) {
         notify('Debe seleccionar una categoría para el producto', 'error');
+        setLoading(false);
+        return;
+      }
+      if (
+        !producto.tiempoEstimadoCocina ||
+        isNaN(Number(producto.tiempoEstimadoCocina)) ||
+        Number(producto.tiempoEstimadoCocina) < 0
+      ) {
+        notify('El tiempo estimado de cocina debe ser un número mayor o igual a 0', 'error');
         setLoading(false);
         return;
       }
@@ -82,16 +100,29 @@ export const ProductoAddOrUpdate = () => {
       const insumos = detalle
         .filter((d) => {
           const hasId = d.idArticuloInsumo || d.articuloInsumo?.id;
-          const hasQuantity = d.cantidad && d.cantidad > 0;
-          console.log(`Detalle ${d.denominacion}: hasId=${hasId}, hasQuantity=${hasQuantity}`);
-          return hasId && hasQuantity;
+          const cantidad = Number(d.cantidad);
+          const hasValidQuantity = !isNaN(cantidad) && cantidad > 0;
+          console.log(
+            `Detalle ${
+              d.denominacion
+            }: hasId=${!!hasId}, cantidad=${cantidad}, hasValidQuantity=${hasValidQuantity}`
+          );
+          return hasId && hasValidQuantity;
         })
         .map((d) => {
+          const insumoId = d.idArticuloInsumo || d.articuloInsumo?.id;
+          const cantidad = Number(d.cantidad);
+
+          if (!insumoId) {
+            throw new Error(`Insumo ${d.denominacion} no tiene ID válido`);
+          }
+          if (isNaN(cantidad) || cantidad <= 0) {
+            throw new Error(`Insumo ${d.denominacion} no tiene cantidad válida`);
+          }
+
           const insumo = {
-            insumoId: d.idArticuloInsumo
-              ? String(d.idArticuloInsumo)
-              : String(d.articuloInsumo?.id),
-            cantidad: Number(d.cantidad),
+            insumoId: String(insumoId),
+            cantidad: cantidad,
           };
           console.log('Insumo procesado:', insumo);
           return insumo;
@@ -149,11 +180,36 @@ export const ProductoAddOrUpdate = () => {
       console.error('=== ERROR EN ENVÍO DE FORMULARIO ===');
       console.error('Error completo:', err);
       const error = err as AxiosError;
+
+      let errorMessage = 'Error desconocido al procesar el producto';
+
       if (error.response) {
         console.error('Respuesta del servidor:', error.response.data);
         console.error('Status del error:', error.response.status);
+
+        if (error.response.status === 400) {
+          errorMessage =
+            'Error en los datos enviados. Verifique que todos los campos sean válidos.';
+        } else if (error.response.status === 404) {
+          errorMessage = 'El producto o algún recurso relacionado no fue encontrado.';
+        } else if (error.response.status === 500) {
+          errorMessage = 'Error interno del servidor. Intente nuevamente en unos momentos.';
+        } else {
+          errorMessage = `Error del servidor: ${error.response.status}`;
+        }
+
+        // Si hay un mensaje específico del servidor, usarlo
+        if (error.response.data && typeof error.response.data === 'object') {
+          const serverData = error.response.data as any;
+          if (serverData.message) {
+            errorMessage = `${errorMessage} - ${serverData.message}`;
+          }
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
       }
-      notify(`Error: ${error.message}`, 'error');
+
+      notify(errorMessage, 'error');
     } finally {
       setLoading(false);
     }
@@ -232,8 +288,28 @@ export const ProductoAddOrUpdate = () => {
 
       console.log('Cargando producto con ID:', id);
 
-      // Usar el nuevo endpoint que devuelve el producto con sus detalles completos
-      const response = await ArticulosManufacturadosService.detailCompletoV2(id);
+      // Intentar primero con el nuevo endpoint que devuelve el producto con sus detalles completos
+      let response;
+      let fallbackUsed = false;
+
+      try {
+        console.log('🔄 Intentando con endpoint /details...');
+        response = await ArticulosManufacturadosService.detailCompletoV2(id);
+        console.log('✅ Endpoint /details funciona correctamente');
+      } catch (detailsError) {
+        console.log('❌ Endpoint /details falló, usando fallback inmediatamente');
+        fallbackUsed = true;
+
+        // Fallback directo al método anterior
+        const productoData = await getOne({
+          id: id,
+          endpoint: 'articulos-manufacturados',
+        });
+
+        // Simular la estructura de respuesta esperada
+        response = { data: productoData };
+      }
+
       const productoCompletoData = response.data;
 
       console.log('Datos completos del producto recibidos:', productoCompletoData);
@@ -272,9 +348,14 @@ export const ProductoAddOrUpdate = () => {
         }
       }
 
-      // Procesar los detalles que vienen del nuevo endpoint
+      // Procesar los detalles según el método usado
       let detalleData: DetalleProducto[] = [];
-      if (productoCompletoData.detalles && productoCompletoData.detalles.length > 0) {
+
+      if (
+        !fallbackUsed &&
+        productoCompletoData.detalles &&
+        productoCompletoData.detalles.length > 0
+      ) {
         console.log('Procesando detalles del producto:', productoCompletoData.detalles);
 
         // Convertir la estructura del backend a la estructura que espera el frontend
@@ -294,6 +375,15 @@ export const ProductoAddOrUpdate = () => {
         }));
 
         console.log('Detalles procesados para el frontend:', detalleData);
+      } else if (fallbackUsed) {
+        console.log('Usando fallback - obteniendo detalles por separado...');
+        try {
+          detalleData = await getDetalles({ id });
+          console.log('Detalles obtenidos con fallback:', detalleData);
+        } catch (detallesError) {
+          console.error('Error al obtener detalles con fallback:', detallesError);
+          detalleData = [];
+        }
       } else {
         console.log('No se encontraron detalles para este producto');
         detalleData = [];
@@ -308,9 +398,27 @@ export const ProductoAddOrUpdate = () => {
       console.error('Error al cargar el producto:', err);
       const error = err as AxiosError;
 
-      // Si el nuevo endpoint falla, intentar con el m��todo anterior como fallback
+      // Si el nuevo endpoint falla, intentar con el método anterior como fallback
       if (error.response?.status === 404) {
-        console.log('Endpoint /details no encontrado, intentando con método anterior...');
+        console.log('❌ Error 404 en endpoint /details');
+        console.log('📊 Información del error:');
+        console.log('  - URL que falló:', error.config?.url);
+        console.log('  - ID del producto:', id);
+        console.log('  - Status:', error.response?.status);
+        console.log('  - Response data:', error.response?.data);
+
+        // Probar endpoint de diagnóstico primero
+        try {
+          console.log('🔧 Probando endpoint de diagnóstico...');
+          const testResponse = await axios.get(
+            `http://localhost:3000/api/articulos-manufacturados/test-details/${id}`
+          );
+          console.log('✅ Endpoint de diagnóstico funciona:', testResponse.data);
+        } catch (testError) {
+          console.log('❌ Endpoint de diagnóstico también falla:', testError);
+        }
+
+        console.log('🔄 Intentando con método anterior como fallback...');
         try {
           // Fallback al método anterior
           const productoData = await getOne({

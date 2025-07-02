@@ -11,32 +11,39 @@ import DashboardPedidosPendientes from './DashboardPedidosPendientes';
 import DashboardClientesNuevos from './DashboardClientesNuevos';
 import DashboardSucursalesActivas from './DashboardSucursalesActivas';
 import DashboardAlertas from './DashboardAlertas';
+import DashboardEmpresaInfo from './DashboardEmpresaInfo';
 
 export const Dashboard: React.FC = () => {
   return (
-    <section className="w-full max-w-7xl mx-auto py-12 px-4 md:px-8 font-body">
+    <section className="font-body mx-auto w-full max-w-7xl px-4 py-12 md:px-8">
       <header className="mb-10 text-center">
-        <span className="inline-block rounded-full bg-accent-cyan/20 px-4 py-1.5 text-sm font-medium text-accent-cyan mb-2">
+        <span className="mb-2 inline-block rounded-full bg-accent-cyan/20 px-4 py-1.5 text-sm font-medium text-accent-cyan">
           Panel CyberChic
         </span>
-        <h1 className="text-4xl md:text-5xl font-bold font-display text-text-dark-primary mb-4">
+        <h1 className="mb-4 font-display text-4xl font-bold text-text-dark-primary md:text-5xl">
           Centro de Control Sabroso
         </h1>
-        <p className="text-lg text-text-dark-secondary max-w-2xl mx-auto">
+        <p className="mx-auto max-w-2xl text-lg text-text-dark-secondary">
           Visualiza y gestiona la operativa futurista de tu restaurante desde esta consola central.
-        </p>      </header>
+        </p>{' '}
+      </header>
 
-      {/* Sección de accesos rápidos a ABM - Movida al principio */}
+      {/* Panel de empresa - destacado */}
+      <div className="mb-12">
+        <DashboardEmpresaInfo />
+      </div>
+
+      {/* Sección de accesos rápidos a ABM */}
       <DashboardABMSection />
 
       {/* KPIs de pedidos y ventas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+      <div className="mb-12 grid grid-cols-1 gap-8 md:grid-cols-2">
         <DashboardPedidosHoyAdmin />
         <DashboardVentasHoy />
       </div>
 
       {/* Paneles principales */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 mb-12">
+      <div className="mb-12 grid grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
         <DashboardRankingProductos />
         <DashboardStockCritico />
         <DashboardFacturasRecientes />

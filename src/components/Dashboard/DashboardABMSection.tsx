@@ -24,6 +24,14 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 // Mapeo de nombres de ruta a iconos y rutas específicas
 const routeMap: { [key: string]: { icon: any; path: string } } = {
+  'Gestión de Empresas | Empresas': {
+    icon: faIndustry,
+    path: 'employee/ABM/Empresas',
+  },
+  'Gestión de Sucursales | Sucursales': {
+    icon: faBuilding,
+    path: 'employee/ABM/Sucursales',
+  },
   'Rubro de los Artículos | Categorías': {
     icon: faCogs,
     path: 'employee/ABM/RubroArticulos',
@@ -47,10 +55,6 @@ const routeMap: { [key: string]: { icon: any; path: string } } = {
   'Gestión de Usuarios | Usuarios': {
     icon: faUsersCog,
     path: 'employee/ABM/Usuarios',
-  },
-  'Gestión de Sucursales | Sucursales': {
-    icon: faBuilding,
-    path: 'employee/ABM/Sucursales',
   },
   'Gestión de Promociones | Promociones': {
     icon: faPercent,

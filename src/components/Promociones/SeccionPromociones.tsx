@@ -94,15 +94,7 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
   }
 
   if (promociones.length === 0) {
-    return (
-      <div className={`rounded-lg bg-dark-surface p-8 text-center ${className}`}>
-        <FontAwesomeIcon icon={faInfoCircle} className="mb-3 text-3xl text-text-dark-secondary" />
-        <h3 className="mb-2 text-lg font-semibold text-text-dark-primary">
-          No hay promociones disponibles
-        </h3>
-        <p className="text-text-dark-secondary">No hay promociones vigentes en este momento</p>
-      </div>
-    );
+    return null; // No mostrar nada si no hay promociones
   }
 
   return (

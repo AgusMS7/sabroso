@@ -27,6 +27,8 @@ import {
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
 import { formatearSoloFecha, formatDateToInputTypeDate } from '../../../Utils/DateUtils';
+import EstadoProduccionPromocion from '../../Promociones/EstadoProduccionPromocion';
+import ModalActivacionPromocion from '../../Promociones/ModalActivacionPromocion';
 
 const ITEMS_PER_PAGE_PROMOCIONES = 10;
 
@@ -63,6 +65,10 @@ export const ABMPromociones = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
+
+  // Estados para modal de activación
+  const [modalActivacionOpen, setModalActivacionOpen] = useState(false);
+  const [promocionParaActivar, setPromocionParaActivar] = useState<PromocionDto | null>(null);
 
   const fetchSucursalesParaFiltro = useCallback(async () => {
     try {
@@ -167,13 +173,27 @@ export const ABMPromociones = () => {
   const handleToggleActiva = async (promo: PromocionDto) => {
     try {
       if (promo.activa) {
+        // Desactivar directamente
         await PromocionService.deactivatePromocion(promo.id);
         notify(`Promoción ${promo.denominacion} desactivada`, 'success');
+        fetchPromociones(activeFilters, currentPage);
       } else {
-        await PromocionService.activatePromocion(promo.id);
-        notify(`Promoción ${promo.denominacion} activada`, 'success');
+        // Verificar si la promoción está vencida antes de intentar activar
+        const hoy = new Date();
+        const fechaHasta = new Date(promo.fechaHasta);
+
+        if (fechaHasta < hoy) {
+          notify(
+            `No se puede activar la promoción "${promo.denominacion}" porque ya venció`,
+            'error'
+          );
+          return;
+        }
+
+        // Para activar, usar el modal con verificación de producción
+        setPromocionParaActivar(promo);
+        setModalActivacionOpen(true);
       }
-      fetchPromociones(activeFilters, currentPage);
     } catch (error) {
       const axiosError = error as AxiosError;
       notify(
@@ -185,9 +205,22 @@ export const ABMPromociones = () => {
     }
   };
 
-  const handleEditPromocion = (id: string) => navigate(`/employee/ABM/Promociones/edit/${id}`);
+  const handleActivacionExitosa = () => {
+    if (promocionParaActivar) {
+      notify(`Promoción ${promocionParaActivar.denominacion} activada exitosamente`, 'success');
+    }
+    fetchPromociones(activeFilters, currentPage);
+  };
+
+  const handleCloseModalActivacion = () => {
+    setModalActivacionOpen(false);
+    setPromocionParaActivar(null);
+  };
+
+  const handleEditPromocion = (id: string) =>
+    navigate(`/employee/ABM/Promociones/AddOrUpdate/${id}`);
   const handleViewPromocion = (id: string) => navigate(`/employee/ABM/Promociones/detail/${id}`);
-  const handleAddPromocion = () => navigate('/employee/ABM/Promociones/newRegister');
+  const handleAddPromocion = () => navigate('/employee/ABM/Promociones/AddOrUpdate');
 
   const handleDeletePromocion = async (promo: PromocionDto) => {
     if (
@@ -445,6 +478,7 @@ export const ABMPromociones = () => {
                     <th className="px-4 py-3 text-right">Precio</th>
                     <th className="px-4 py-3">Sucursal</th>
                     <th className="px-4 py-3 text-center">Estado</th>
+                    <th className="px-4 py-3 text-center">Producción</th>
                     <th className="px-4 py-3 text-center">Acciones</th>
                   </tr>
                 </thead>
@@ -525,15 +559,34 @@ export const ABMPromociones = () => {
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <span
-                          className={`rounded-full px-2 py-1 text-xs font-semibold ${
-                            promo.activa
-                              ? 'bg-green-500/20 text-green-300'
-                              : 'bg-red-500/20 text-red-300'
-                          }`}
-                        >
-                          {promo.activa ? 'Activa' : 'Inactiva'}
-                        </span>
+                        {(() => {
+                          const hoy = new Date();
+                          const fechaHasta = new Date(promo.fechaHasta);
+                          const estaVencida = fechaHasta < hoy;
+
+                          if (estaVencida) {
+                            return (
+                              <span className="rounded-full bg-orange-500/20 px-2 py-1 text-xs font-semibold text-orange-300">
+                                Vencida
+                              </span>
+                            );
+                          }
+
+                          return (
+                            <span
+                              className={`rounded-full px-2 py-1 text-xs font-semibold ${
+                                promo.activa
+                                  ? 'bg-green-500/20 text-green-300'
+                                  : 'bg-red-500/20 text-red-300'
+                              }`}
+                            >
+                              {promo.activa ? 'Activa' : 'Inactiva'}
+                            </span>
+                          );
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <EstadoProduccionPromocion promocionId={promo.id} showDetailed={false} />
                       </td>
                       <td className="px-4 py-3 text-center">
                         <div className="flex items-center justify-center gap-1">
@@ -551,19 +604,37 @@ export const ABMPromociones = () => {
                             className="rounded-md p-1.5 text-accent-cyan transition-colors hover:bg-dark-primary/50 hover:text-accent-cyan-hover"
                             title="Editar"
                           />
-                          <Button
-                            type="button"
-                            callback={() => handleToggleActiva(promo)}
-                            content={
-                              <FontAwesomeIcon icon={promo.activa ? faToggleOff : faToggleOn} />
-                            }
-                            className={`${
-                              promo.activa
-                                ? 'text-red-400 hover:text-red-300'
-                                : 'text-green-400 hover:text-green-300'
-                            } rounded-md p-1.5 transition-colors hover:bg-dark-primary/50`}
-                            title={promo.activa ? 'Desactivar' : 'Activar'}
-                          />
+                          {(() => {
+                            const hoy = new Date();
+                            const fechaHasta = new Date(promo.fechaHasta);
+                            const estaVencida = fechaHasta < hoy;
+
+                            return (
+                              <Button
+                                type="button"
+                                callback={() => !estaVencida && handleToggleActiva(promo)}
+                                content={
+                                  <FontAwesomeIcon icon={promo.activa ? faToggleOff : faToggleOn} />
+                                }
+                                className={`${
+                                  estaVencida
+                                    ? 'cursor-not-allowed text-gray-500'
+                                    : promo.activa
+                                    ? 'text-red-400 hover:text-red-300'
+                                    : 'text-green-400 hover:text-green-300'
+                                } rounded-md p-1.5 transition-colors ${
+                                  !estaVencida ? 'hover:bg-dark-primary/50' : ''
+                                }`}
+                                title={
+                                  estaVencida
+                                    ? 'Promoción vencida - No se puede activar'
+                                    : promo.activa
+                                    ? 'Desactivar'
+                                    : 'Activar'
+                                }
+                              />
+                            );
+                          })()}
                           <Button
                             type="button"
                             callback={() => handleDeletePromocion(promo)}
@@ -590,6 +661,15 @@ export const ABMPromociones = () => {
           </div>
         )}
       </div>
+
+      {/* Modal de activación con verificación de producción */}
+      <ModalActivacionPromocion
+        isOpen={modalActivacionOpen}
+        onClose={handleCloseModalActivacion}
+        promocionId={promocionParaActivar?.id || ''}
+        promocionNombre={promocionParaActivar?.denominacion || ''}
+        onActivacionExitosa={handleActivacionExitosa}
+      />
     </div>
   );
 };

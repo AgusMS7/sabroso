@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import SucursalService from '../../../API/Requests/SucursalRequests/SucursalService';
 import { SucursalDto, GetSucursalesQueryDto } from '../../../Interfaces/ABM/Sucursal';
 import { AxiosError } from 'axios';
@@ -20,6 +20,7 @@ import {
   faMapMarkerAlt,
   faTrash,
   faEye,
+  faSync,
 } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
@@ -39,6 +40,7 @@ const initialSucursalFilters: SucursalFiltersState = {
 
 const ABMSucursales = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [sucursales, setSucursales] = useState<SucursalDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +114,17 @@ const ABMSucursales = () => {
     fetchSucursales(activeFilters, currentPage);
   }, [activeFilters, currentPage, fetchSucursales]);
 
+  // Refresh cuando se vuelve de editar/crear
+  useEffect(() => {
+    // Si venimos con estado de refresh, recargar los datos
+    if (location.state?.refresh) {
+      console.log('🔄 Refrescando tabla de sucursales...');
+      fetchSucursales(activeFilters, currentPage);
+      // Limpiar el estado para evitar recargas innecesarias
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state, activeFilters, currentPage, fetchSucursales]);
+
   const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFilters((prev) => ({ ...prev, [name]: value === '' ? undefined : value }));
@@ -156,6 +169,10 @@ const ABMSucursales = () => {
   const handleEditSucursal = (id: string) => navigate(`/employee/ABM/Sucursales/edit/${id}`);
   const handleViewSucursal = (id: string) => navigate(`/employee/ABM/Sucursales/detail/${id}`);
   const handleAddSucursal = () => navigate('/employee/ABM/Sucursales/newRegister');
+  const handleRefresh = () => {
+    console.log('🔄 Refresh manual de sucursales');
+    fetchSucursales(activeFilters, currentPage);
+  };
 
   const handleDeleteSucursal = async (sucursal: SucursalDto) => {
     // Show more detailed confirmation message
@@ -305,17 +322,30 @@ const ABMSucursales = () => {
             <FontAwesomeIcon icon={faBuilding} className="mr-3 text-accent-cyan" /> Gestión de
             Sucursales
           </h1>
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faPlus} className="mr-2" />
-                Nueva Sucursal
-              </>
-            }
-            callback={handleAddSucursal}
-            className="bg-accent-green hover:bg-accent-green-hover rounded-lg px-4 py-2 text-dark-primary shadow-sm"
-          />
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              content={
+                <>
+                  <FontAwesomeIcon icon={faSync} className="mr-2" />
+                  Actualizar
+                </>
+              }
+              callback={handleRefresh}
+              className="rounded-lg bg-accent-cyan px-4 py-2 text-dark-primary shadow-sm hover:bg-accent-cyan-hover"
+            />
+            <Button
+              type="button"
+              content={
+                <>
+                  <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                  Nueva Sucursal
+                </>
+              }
+              callback={handleAddSucursal}
+              className="bg-accent-green hover:bg-accent-green-hover rounded-lg px-4 py-2 text-dark-primary shadow-sm"
+            />
+          </div>
         </div>
 
         {renderFilters()}
@@ -403,15 +433,20 @@ const ABMSucursales = () => {
                               <>
                                 <div className="text-sm">
                                   {sucursal.domicilio.calle} {sucursal.domicilio.numero}
-                                  {sucursal.domicilio.numeroVivienda &&
-                                    ` - ${sucursal.domicilio.numeroVivienda}`}
-                                  {sucursal.domicilio.pisoVivienda &&
-                                    ` Piso ${sucursal.domicilio.pisoVivienda}`}
+                                  {sucursal.domicilio.numeroDpto &&
+                                    ` - Dpto ${sucursal.domicilio.numeroDpto}`}
+                                  {sucursal.domicilio.pisoDpto &&
+                                    ` Piso ${sucursal.domicilio.pisoDpto}`}
                                 </div>
                                 <div className="text-xs text-text-dark-secondary">
                                   {sucursal.domicilio.localidad} (CP:{' '}
                                   {sucursal.domicilio.codigoPostal})
                                 </div>
+                                {sucursal.domicilio.direccionCompleta && (
+                                  <div className="text-xs italic text-text-dark-secondary/80">
+                                    {sucursal.domicilio.direccionCompleta}
+                                  </div>
+                                )}
                               </>
                             ) : (
                               <span className="text-text-dark-secondary">Sin dirección</span>

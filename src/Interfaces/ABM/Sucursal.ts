@@ -1,27 +1,28 @@
 // ================================
-// DOMICILIO INTERFACES
+// DOMICILIO SUCURSAL INTERFACES
 // ================================
 
-export interface DomicilioDto {
+export interface DomicilioSucursalDto {
   id?: string;
   calle: string;
   numero: number;
   codigoPostal: string;
   localidad: string;
-  numeroVivienda?: number;
-  pisoVivienda?: number;
+  numeroDpto?: number;
+  pisoDpto?: number;
+  direccionCompleta?: string;
   createdAt?: string;
   updatedAt?: string;
   deletedAt?: string | null;
 }
 
-export interface CreateDomicilioDto {
+export interface CreateDomicilioSucursalDto {
   calle: string;
   numero: number;
   codigoPostal: string;
   localidad: string;
-  numeroVivienda?: number;
-  pisoVivienda?: number;
+  numeroDpto?: number;
+  pisoDpto?: number;
 }
 
 // ================================
@@ -48,8 +49,7 @@ export interface SucursalDto {
   activa: boolean;
   empresa?: EmpresaDto;
   empresaId?: string;
-  domicilio?: DomicilioDto;
-  domicilioId?: string;
+  domicilio?: DomicilioSucursalDto;
   promociones?: any[]; // Array of promotions (can be detailed later)
   createdAt: string;
   updatedAt: string;
@@ -62,7 +62,7 @@ export interface CreateSucursalDto {
   horarioCierre: string; // Time format HH:mm:ss
   activa?: boolean; // Default true
   empresaId: string; // Required - reference to empresa
-  domicilioId: string; // Required - reference to existing domicilio
+  domicilio: CreateDomicilioSucursalDto; // Required - embedded domicilio data
 }
 
 export interface UpdateSucursalDto extends Partial<CreateSucursalDto> {
@@ -159,8 +159,8 @@ export type {
   SucursalDto as Sucursal,
   CreateSucursalDto as CreateSucursal,
   UpdateSucursalDto as UpdateSucursal,
-  DomicilioDto as Domicilio,
-  CreateDomicilioDto as CreateDomicilio,
+  DomicilioSucursalDto as DomicilioSucursal,
+  CreateDomicilioSucursalDto as CreateDomicilioSucursal,
   EmpresaDto as Empresa,
   // Query interfaces
   GetSucursalesQueryDto as GetSucursalesQuery,
