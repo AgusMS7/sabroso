@@ -1,15 +1,22 @@
-import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { BaseService } from "src/common/bases/base.service";
-import { CreateArticuloManufacturadoDto, UpdateArticuloManufacturadoDto } from "src/domain/dtos/articulo-manufacturado/articulo-manufacturado.dto";
-import { ArticuloManufacturado } from "src/domain/entities";
-import { Categoria } from "src/domain/entities/categoria.entity";
-import { Repository, IsNull, Like } from "typeorm";
-import { DetalleArticuloManufacturado } from "src/domain/entities/detalle-articulo-manufacturado.entity";
-import { ErrorManager } from "src/common/exception/error.manager";
-import { SerializerArticuloManufacturadoDto } from "src/domain/dtos/articulo-manufacturado/serializer-articulo-manufacturado.dto";
-import { ImagenService } from "src/common/services/imagen.service";
-import { PaginationDto } from "src/common/dtos/pagination-common.dto";
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { BaseService } from 'src/common/bases/base.service';
+import {
+  CreateArticuloManufacturadoDto,
+  UpdateArticuloManufacturadoDto,
+} from 'src/domain/dtos/articulo-manufacturado/articulo-manufacturado.dto';
+import { ArticuloManufacturado } from 'src/domain/entities';
+import { Categoria } from 'src/domain/entities/categoria.entity';
+import { Repository, IsNull, Like } from 'typeorm';
+import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
+import { ErrorManager } from 'src/common/exception/error.manager';
+import { SerializerArticuloManufacturadoDto } from 'src/domain/dtos/articulo-manufacturado/serializer-articulo-manufacturado.dto';
+import { ImagenService } from 'src/common/services/imagen.service';
+import { PaginationDto } from 'src/common/dtos/pagination-common.dto';
 import { CreateArticuloManufacturadoCompletoDto } from 'src/domain/dtos/articulo-manufacturado/create-articulo-manufacturado-completo.dto';
 import { UpdateArticuloManufacturadoCompletoDto } from 'src/domain/dtos/articulo-manufacturado/update-articulo-manufacturado-completo.dto';
 import { DetalleArticuloManufacturadoService } from '../detalle-articulo-manufacturado/detalle-articulo-manufacturado.service';
@@ -63,29 +70,36 @@ export interface SimulacionProduccion {
 }
 
 @Injectable()
-export class ArticuloManufacturadoService extends BaseService<ArticuloManufacturado, CreateArticuloManufacturadoDto, UpdateArticuloManufacturadoDto> {
+export class ArticuloManufacturadoService extends BaseService<
+  ArticuloManufacturado,
+  CreateArticuloManufacturadoDto,
+  UpdateArticuloManufacturadoDto
+> {
   private readonly CLOUDINARY_FOLDER = 'articulos-manufacturados';
 
   constructor(
-    @InjectRepository(ArticuloManufacturado) 
+    @InjectRepository(ArticuloManufacturado)
     private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
-    
+
     @InjectRepository(DetalleArticuloManufacturado)
     private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
-    
+
     @InjectRepository(Categoria)
     private readonly categoriaRepository: Repository<Categoria>,
 
     @InjectRepository(ArticuloInsumo) // Inyectar ArticuloInsumoRepository
     private readonly articuloInsumoRepository: Repository<ArticuloInsumo>,
-    
+
     private readonly imagenService: ImagenService,
-    private readonly detalleArticuloManufacturadoService: DetalleArticuloManufacturadoService
+    private readonly detalleArticuloManufacturadoService: DetalleArticuloManufacturadoService,
   ) {
     super(articuloManufacturadoRepository);
   }
 
-  public mapEntityToDto(entity: ArticuloManufacturado, detalles: any[] = []): SerializerArticuloManufacturadoDto {
+  public mapEntityToDto(
+    entity: ArticuloManufacturado,
+    detalles: any[] = [],
+  ): SerializerArticuloManufacturadoDto {
     const dto = new SerializerArticuloManufacturadoDto();
     Object.assign(dto, entity);
     dto.categoriaId = entity.categoria?.id || '';
@@ -93,7 +107,10 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
     return dto;
   }
 
-  async findAllActive(nombre?: string, paginationDto?: PaginationDto): Promise<{ data: any[], total: number, page: number, limit: number }> {
+  async findAllActive(
+    nombre?: string,
+    paginationDto?: PaginationDto,
+  ): Promise<{ data: any[]; total: number; page: number; limit: number }> {
     try {
       const { page = 1, limit = 10 } = paginationDto || {};
       const skip = (page - 1) * limit;
@@ -101,24 +118,28 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
       if (nombre) {
         where.denominacion = Like(`%${nombre}%`);
       }
-      const [data, total] = await this.articuloManufacturadoRepository.findAndCount({ 
-        where,
-        relations: ['categoria'],
-        skip,
-        take: limit,
-        order: { createdAt: 'DESC' }
-      });
+      const [data, total] =
+        await this.articuloManufacturadoRepository.findAndCount({
+          where,
+          relations: ['categoria'],
+          skip,
+          take: limit,
+          order: { createdAt: 'DESC' },
+        });
       const dataWithInsumos = await Promise.all(
         data.map(async (item) => {
-          const detalles = await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(item.id);
+          const detalles =
+            await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(
+              item.id,
+            );
           return this.mapEntityToDto(item, detalles);
-        })
+        }),
       );
       return {
         data: dataWithInsumos,
         total,
         page,
-        limit
+        limit,
       };
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -128,35 +149,51 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
   async getWithInsumos(id: string) {
     try {
       // Cargar el artículo manufacturado con la relación 'categoria'
-      const articuloManufacturado = await this.articuloManufacturadoRepository.findOne({
-        where: { id },
-        relations: ['categoria']
-      });
+      const articuloManufacturado =
+        await this.articuloManufacturadoRepository.findOne({
+          where: { id },
+          relations: ['categoria'],
+        });
       if (!articuloManufacturado) {
         throw new NotFoundException('Artículo manufacturado no encontrado');
       }
-      const detalles = await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(id);
+      const detalles =
+        await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(
+          id,
+        );
       return this.mapEntityToDto(articuloManufacturado, detalles);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
-  }  // Método helper privado para validar y obtener categoría
-  private async validateAndGetCategoria(categoriaId: string): Promise<Categoria> {
-    const categoria = await this.categoriaRepository.findOne({ 
-      where: { id: categoriaId }
+  } // Método helper privado para validar y obtener categoría
+  private async validateAndGetCategoria(
+    categoriaId: string,
+  ): Promise<Categoria> {
+    const categoria = await this.categoriaRepository.findOne({
+      where: { id: categoriaId },
     });
-    
+
     if (!categoria) {
-      throw new NotFoundException(`Categoría con ID ${categoriaId} no encontrada`);
+      throw new NotFoundException(
+        `Categoría con ID ${categoriaId} no encontrada`,
+      );
     }
-    
+
     return categoria;
   }
 
   // Método helper privado para manejar imágenes (archivo o URL)
-  private async handleImageUpload(entity: ArticuloManufacturado, imagen?: Express.Multer.File, imageUrl?: string): Promise<string | null> {
+  private async handleImageUpload(
+    entity: ArticuloManufacturado,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<string | null> {
     if (imagen) {
-      const cloudinaryResponse = await this.imagenService.uploadImage(imagen, entity.id, this.CLOUDINARY_FOLDER);
+      const cloudinaryResponse = await this.imagenService.uploadImage(
+        imagen,
+        entity.id,
+        this.CLOUDINARY_FOLDER,
+      );
       return cloudinaryResponse.url;
     } else if (imageUrl && imageUrl.trim() !== '') {
       return imageUrl;
@@ -165,64 +202,88 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
   }
 
   // Método helper privado para manejar insumos
-  private async handleInsumos(articuloManufacturado: ArticuloManufacturado, insumos?: any[]): Promise<void> {
+  private async handleInsumos(
+    articuloManufacturado: ArticuloManufacturado,
+    insumos?: any[],
+  ): Promise<void> {
     if (insumos && insumos.length >= 0) {
       // Eliminar relaciones existentes
-      await this.detalleArticuloManufacturadoRepository.delete({ 
-        articuloManufacturado: { id: articuloManufacturado.id } 
+      await this.detalleArticuloManufacturadoRepository.delete({
+        articuloManufacturado: { id: articuloManufacturado.id },
       });
-      
+
       // Crear nuevas relaciones
       for (const insumoData of insumos) {
-        const articuloInsumo = await this.articuloInsumoRepository.findOne({ 
-          where: { id: insumoData.insumoId } 
+        const articuloInsumo = await this.articuloInsumoRepository.findOne({
+          where: { id: insumoData.insumoId },
         });
         if (!articuloInsumo) {
-          throw new NotFoundException(`Insumo con ID ${insumoData.insumoId} no encontrado.`);
+          throw new NotFoundException(
+            `Insumo con ID ${insumoData.insumoId} no encontrado.`,
+          );
         }
-        const nuevoDetalle = this.detalleArticuloManufacturadoRepository.create({
-          articuloManufacturado: articuloManufacturado,
-          articuloInsumo: articuloInsumo,
-          cantidad: insumoData.cantidad
-        });
+        const nuevoDetalle = this.detalleArticuloManufacturadoRepository.create(
+          {
+            articuloManufacturado: articuloManufacturado,
+            articuloInsumo: articuloInsumo,
+            cantidad: insumoData.cantidad,
+          },
+        );
         await this.detalleArticuloManufacturadoRepository.save(nuevoDetalle);
       }
     }
   }
 
   // Método para crear artículo manufacturado completo (única vía de creación)
-  async createCompleto(dto: CreateArticuloManufacturadoCompletoDto, imagen?: Express.Multer.File, imageUrl?: string): Promise<SerializerArticuloManufacturadoDto> {
+  async createCompleto(
+    dto: CreateArticuloManufacturadoCompletoDto,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerArticuloManufacturadoDto> {
     try {
       // Validar y obtener la categoría
       const categoria = await this.validateAndGetCategoria(dto.categoriaId);
       // Crear el artículo manufacturado
-      const articuloManufacturado = this.articuloManufacturadoRepository.create({
-        denominacion: dto.denominacion,
-        descripcion: dto.descripcion,
-        tiempoEstimadoCocina: dto.tiempoEstimadoCocina,
-        costo: dto.costo || 0,
-        precioVenta: dto.precioVenta,
-        categoria,
-        urlImagen: null
-      });
-      let savedEntity = await this.articuloManufacturadoRepository.save(articuloManufacturado);
+      const articuloManufacturado = this.articuloManufacturadoRepository.create(
+        {
+          denominacion: dto.denominacion,
+          descripcion: dto.descripcion,
+          tiempoEstimadoCocina: dto.tiempoEstimadoCocina,
+          costo: dto.costo || 0,
+          precioVenta: dto.precioVenta,
+          categoria,
+          urlImagen: null,
+        },
+      );
+      let savedEntity = await this.articuloManufacturadoRepository.save(
+        articuloManufacturado,
+      );
       // Subir imagen a Cloudinary y guardar la URL
-      const finalImageUrl = await this.handleImageUpload(savedEntity, imagen, imageUrl);
+      const finalImageUrl = await this.handleImageUpload(
+        savedEntity,
+        imagen,
+        imageUrl,
+      );
       if (finalImageUrl) {
         savedEntity.urlImagen = finalImageUrl;
-        savedEntity = await this.articuloManufacturadoRepository.save(savedEntity);
+        savedEntity =
+          await this.articuloManufacturadoRepository.save(savedEntity);
       }
       // Crear detalles de insumos
       if (dto.insumos && Array.isArray(dto.insumos) && dto.insumos.length > 0) {
         for (const insumo of dto.insumos) {
-          const articuloInsumo = await this.articuloInsumoRepository.findOne({ where: { id: insumo.insumoId } });
+          const articuloInsumo = await this.articuloInsumoRepository.findOne({
+            where: { id: insumo.insumoId },
+          });
           if (!articuloInsumo) {
-            throw new NotFoundException(`Insumo con ID ${insumo.insumoId} no encontrado.`);
+            throw new NotFoundException(
+              `Insumo con ID ${insumo.insumoId} no encontrado.`,
+            );
           }
           const detalle = this.detalleArticuloManufacturadoRepository.create({
             articuloManufacturado: savedEntity,
             articuloInsumo,
-            cantidad: insumo.cantidad
+            cantidad: insumo.cantidad,
           });
           await this.detalleArticuloManufacturadoRepository.save(detalle);
         }
@@ -230,13 +291,18 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
       // Retornar el DTO serializado, asegurando que el artículo existe
       const finalEntity = await this.articuloManufacturadoRepository.findOne({
         where: { id: savedEntity.id },
-        relations: ['categoria']
+        relations: ['categoria'],
       });
       if (!finalEntity) {
-        throw new NotFoundException('No se pudo cargar el artículo manufacturado recién creado');
+        throw new NotFoundException(
+          'No se pudo cargar el artículo manufacturado recién creado',
+        );
       }
       // Obtener detalles/insumos para el artículo recién creado
-      const detalles = await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(finalEntity.id);
+      const detalles =
+        await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(
+          finalEntity.id,
+        );
       return { ...this.mapEntityToDto(finalEntity), detalles };
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -244,22 +310,30 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
   }
 
   // Método unificado para actualización desde el endpoint base
-  async updateUnificado(id: string, dto: UpdateArticuloManufacturadoDto, imagen?: Express.Multer.File, imageUrl?: string): Promise<SerializerArticuloManufacturadoDto> {
+  async updateUnificado(
+    id: string,
+    dto: UpdateArticuloManufacturadoDto,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerArticuloManufacturadoDto> {
     console.log('=== UPDATE UNIFICADO - BACKEND ===');
     console.log('ID recibido:', id);
     console.log('DTO recibido:', dto);
     console.log('Tipo de dto.insumos:', typeof dto.insumos);
     console.log('dto.insumos valor:', dto.insumos);
-    
+
     // Asegurar que insumos sea un array válido aunque llegue como string
     let insumos: any[] = [];
     if (dto.insumos) {
       if (typeof dto.insumos === 'string') {
         try {
-          insumos = JSON.parse(dto.insumos);
-          console.log('Insumos parseados desde string:', insumos);
-        } catch {
-          console.log('Error al parsear insumos desde string');
+          const parsed = JSON.parse(dto.insumos);
+          if (Array.isArray(parsed)) {
+            insumos = parsed;
+            console.log('Insumos parseados desde string:', insumos);
+          }
+        } catch (error) {
+          console.log('Error al parsear insumos desde string:', error);
           insumos = [];
         }
       } else if (Array.isArray(dto.insumos)) {
@@ -267,20 +341,44 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         console.log('Insumos ya eran array:', insumos);
       }
     }
-    
+
     console.log('Insumos finales procesados:', insumos);
     console.log('Cantidad de insumos:', insumos.length);
-    
+
     if (insumos.length > 0) {
-      // Llama a updateCompleto con insumos bien formateados
-      return this.updateCompleto(id, { ...dto, insumos } as any, imagen, imageUrl);
+      // Validar estructura de insumos antes de pasar a updateCompleto
+      const insumosValidos = insumos.filter(
+        (insumo) =>
+          insumo &&
+          typeof insumo === 'object' &&
+          insumo.insumoId &&
+          typeof insumo.cantidad === 'number' &&
+          insumo.cantidad > 0,
+      );
+
+      if (insumosValidos.length > 0) {
+        console.log(
+          'Enviando a updateCompleto con insumos válidos:',
+          insumosValidos,
+        );
+        return this.updateCompleto(
+          id,
+          { ...dto, insumos: insumosValidos } as any,
+          imagen,
+          imageUrl,
+        );
+      } else {
+        console.log(
+          'No hay insumos válidos, continuando con actualización simple',
+        );
+      }
     }
-    
+
     // Si no hay insumos, usar actualización simple usando el método base
     try {
       // Verificar que el artículo existe
       const articuloExistente = await this.findOne(id);
-      
+
       // Validar y obtener la categoría si se proporciona
       let categoria = articuloExistente.categoria;
       if (dto.categoriaId) {
@@ -292,39 +390,63 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         ...articuloExistente,
         ...(dto.denominacion && { denominacion: dto.denominacion }),
         ...(dto.descripcion !== undefined && { descripcion: dto.descripcion }),
-        ...(dto.tiempoEstimadoCocina !== undefined && { tiempoEstimadoCocina: dto.tiempoEstimadoCocina }),
+        ...(dto.tiempoEstimadoCocina !== undefined && {
+          tiempoEstimadoCocina: dto.tiempoEstimadoCocina,
+        }),
         ...(dto.precioVenta !== undefined && { precioVenta: dto.precioVenta }),
         ...(dto.costo !== undefined && { costo: dto.costo }),
-        categoria
+        categoria,
       };
 
       // Actualizar artículo manufacturado
       await this.articuloManufacturadoRepository.update(id, datosActualizacion);
 
       // Manejar imagen si se proporciona
-      const finalImageUrl = await this.handleImageUpload(articuloExistente, imagen, imageUrl);
+      const finalImageUrl = await this.handleImageUpload(
+        articuloExistente,
+        imagen,
+        imageUrl,
+      );
       if (finalImageUrl) {
-        await this.articuloManufacturadoRepository.update(id, { urlImagen: finalImageUrl });
+        await this.articuloManufacturadoRepository.update(id, {
+          urlImagen: finalImageUrl,
+        });
       }
 
       // Obtener el artículo actualizado con sus relaciones
-      const articuloActualizado = await this.articuloManufacturadoRepository.findOne({
-        where: { id },
-        relations: ['categoria']
-      });
+      const articuloActualizado =
+        await this.articuloManufacturadoRepository.findOne({
+          where: { id },
+          relations: ['categoria'],
+        });
 
       if (!articuloActualizado) {
-        throw new NotFoundException('No se pudo cargar el artículo manufacturado actualizado');
+        throw new NotFoundException(
+          'No se pudo cargar el artículo manufacturado actualizado',
+        );
       }
 
       return this.mapEntityToDto(articuloActualizado);
     } catch (error) {
-      throw ErrorManager.createSignatureError((error as Error).message);
+      console.error('Error en updateUnificado:', error);
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+      throw ErrorManager.createSignatureError(
+        `Error al actualizar artículo manufacturado: ${(error as Error).message}`,
+      );
     }
   }
 
   // Método unificado para creación desde el endpoint base
-  async createUnificado(dto: CreateArticuloManufacturadoDto, imagen?: Express.Multer.File, imageUrl?: string): Promise<SerializerArticuloManufacturadoDto> {
+  async createUnificado(
+    dto: CreateArticuloManufacturadoDto,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerArticuloManufacturadoDto> {
     // Asegurar que insumos sea un array válido aunque llegue como string
     let insumos: any[] = [];
     if (dto.insumos) {
@@ -344,27 +466,38 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
     }
     try {
       const categoria = await this.validateAndGetCategoria(dto.categoriaId);
-      const articuloManufacturado = this.articuloManufacturadoRepository.create({
-        denominacion: dto.denominacion,
-        descripcion: dto.descripcion,
-        tiempoEstimadoCocina: dto.tiempoEstimadoCocina,
-        costo: dto.costo || 0,
-        precioVenta: dto.precioVenta,
-        categoria,
-        urlImagen: null
-      });
-      let savedEntity = await this.articuloManufacturadoRepository.save(articuloManufacturado);
-      const finalImageUrl = await this.handleImageUpload(savedEntity, imagen, imageUrl);
+      const articuloManufacturado = this.articuloManufacturadoRepository.create(
+        {
+          denominacion: dto.denominacion,
+          descripcion: dto.descripcion,
+          tiempoEstimadoCocina: dto.tiempoEstimadoCocina,
+          costo: dto.costo || 0,
+          precioVenta: dto.precioVenta,
+          categoria,
+          urlImagen: null,
+        },
+      );
+      let savedEntity = await this.articuloManufacturadoRepository.save(
+        articuloManufacturado,
+      );
+      const finalImageUrl = await this.handleImageUpload(
+        savedEntity,
+        imagen,
+        imageUrl,
+      );
       if (finalImageUrl) {
         savedEntity.urlImagen = finalImageUrl;
-        savedEntity = await this.articuloManufacturadoRepository.save(savedEntity);
+        savedEntity =
+          await this.articuloManufacturadoRepository.save(savedEntity);
       }
       const finalEntity = await this.articuloManufacturadoRepository.findOne({
         where: { id: savedEntity.id },
-        relations: ['categoria']
+        relations: ['categoria'],
       });
       if (!finalEntity) {
-        throw new NotFoundException('No se pudo cargar el artículo manufacturado recién creado');
+        throw new NotFoundException(
+          'No se pudo cargar el artículo manufacturado recién creado',
+        );
       }
       return this.mapEntityToDto(finalEntity);
     } catch (error) {
@@ -373,11 +506,16 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
   }
 
   // Método para actualizar artículo manufacturado completo (incluyendo insumos)
-  async updateCompleto(id: string, dto: UpdateArticuloManufacturadoCompletoDto, imagen?: Express.Multer.File, imageUrl?: string): Promise<SerializerArticuloManufacturadoDto> {
+  async updateCompleto(
+    id: string,
+    dto: UpdateArticuloManufacturadoCompletoDto,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerArticuloManufacturadoDto> {
     try {
       // Verificar que el artículo existe
       const articuloExistente = await this.findOne(id);
-      
+
       // Validar y obtener la categoría si se proporciona
       let categoria = articuloExistente.categoria;
       if (dto.categoriaId) {
@@ -389,64 +527,120 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         ...articuloExistente,
         ...(dto.denominacion && { denominacion: dto.denominacion }),
         ...(dto.descripcion !== undefined && { descripcion: dto.descripcion }),
-        ...(dto.tiempoEstimadoCocina !== undefined && { tiempoEstimadoCocina: dto.tiempoEstimadoCocina }),
+        ...(dto.tiempoEstimadoCocina !== undefined && {
+          tiempoEstimadoCocina: dto.tiempoEstimadoCocina,
+        }),
         ...(dto.precioVenta !== undefined && { precioVenta: dto.precioVenta }),
         ...(dto.costo !== undefined && { costo: dto.costo }),
-        categoria
+        categoria,
       };
 
       // Actualizar artículo manufacturado
       await this.articuloManufacturadoRepository.update(id, datosActualizacion);
 
       // Manejar imagen si se proporciona
-      const finalImageUrl = await this.handleImageUpload(articuloExistente, imagen, imageUrl);
+      const finalImageUrl = await this.handleImageUpload(
+        articuloExistente,
+        imagen,
+        imageUrl,
+      );
       if (finalImageUrl) {
-        await this.articuloManufacturadoRepository.update(id, { urlImagen: finalImageUrl });
+        await this.articuloManufacturadoRepository.update(id, {
+          urlImagen: finalImageUrl,
+        });
       }
 
       // Manejar insumos si se proporcionan
-      if (dto.insumos && Array.isArray(dto.insumos)) {
-        // Eliminar todos los detalles existentes para este artículo
-        await this.detalleArticuloManufacturadoRepository.delete({
-          articuloManufacturado: { id }
-        });
+      if (dto.insumos && Array.isArray(dto.insumos) && dto.insumos.length > 0) {
+        console.log('Procesando insumos en updateCompleto:', dto.insumos);
 
-        // Crear nuevos detalles
-        for (const insumo of dto.insumos) {
-          const articuloInsumo = await this.articuloInsumoRepository.findOne({ 
-            where: { id: insumo.insumoId } 
-          });
-          
-          if (!articuloInsumo) {
-            throw new NotFoundException(`Insumo con ID ${insumo.insumoId} no encontrado.`);
-          }
+        // Usar transacción para asegurar consistencia
+        await this.articuloManufacturadoRepository.manager.transaction(
+          async (transactionalEntityManager) => {
+            // Eliminar todos los detalles existentes para este artículo
+            await transactionalEntityManager.delete(
+              DetalleArticuloManufacturado,
+              {
+                articuloManufacturado: { id },
+              },
+            );
 
-          const detalle = this.detalleArticuloManufacturadoRepository.create({
-            articuloManufacturado: { id } as any,
-            articuloInsumo,
-            cantidad: insumo.cantidad
-          });
+            // Crear nuevos detalles
+            if (dto.insumos && dto.insumos.length > 0) {
+              for (let i = 0; i < dto.insumos.length; i++) {
+                const insumo = dto.insumos[i];
+                console.log(`Procesando insumo ${i + 1}:`, insumo);
 
-          await this.detalleArticuloManufacturadoRepository.save(detalle);
-        }
+                // Validar que el insumo tenga los datos necesarios
+                if (
+                  !insumo.insumoId ||
+                  !insumo.cantidad ||
+                  insumo.cantidad <= 0
+                ) {
+                  throw new BadRequestException(
+                    `El insumo ${i + 1} no tiene datos válidos`,
+                  );
+                }
+
+                // Verificar que el artículo insumo existe
+                const articuloInsumo = await transactionalEntityManager.findOne(
+                  ArticuloInsumo,
+                  {
+                    where: { id: insumo.insumoId },
+                  },
+                );
+
+                if (!articuloInsumo) {
+                  throw new NotFoundException(
+                    `Insumo con ID ${insumo.insumoId} no encontrado.`,
+                  );
+                }
+
+                // Usar SQL directo para insertar el detalle para evitar problemas de mapping
+                await transactionalEntityManager.query(
+                  `INSERT INTO detalle_articulo_manufacturado (cantidad, id_articulo_manufacturado, id_articulo_insumo)
+               VALUES ($1, $2, $3)`,
+                  [insumo.cantidad, id, insumo.insumoId],
+                );
+
+                console.log(`✅ Insumo ${i + 1} procesado correctamente`);
+              }
+            }
+          },
+        );
       }
 
       // Obtener el artículo actualizado con sus relaciones
-      const articuloActualizado = await this.articuloManufacturadoRepository.findOne({
-        where: { id },
-        relations: ['categoria']
-      });
+      const articuloActualizado =
+        await this.articuloManufacturadoRepository.findOne({
+          where: { id },
+          relations: ['categoria'],
+        });
 
       if (!articuloActualizado) {
-        throw new NotFoundException('No se pudo cargar el artículo manufacturado actualizado');
+        throw new NotFoundException(
+          'No se pudo cargar el artículo manufacturado actualizado',
+        );
       }
 
       // Obtener detalles actualizados
-      const detalles = await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(id);
-      
+      const detalles =
+        await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(
+          id,
+        );
+
       return { ...this.mapEntityToDto(articuloActualizado), detalles };
     } catch (error) {
-      throw ErrorManager.createSignatureError((error as Error).message);
+      console.error('Error en updateCompleto:', error);
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+      throw ErrorManager.createSignatureError(
+        `Error al actualizar artículo manufacturado: ${(error as Error).message}`,
+      );
     }
   }
 
@@ -459,20 +653,24 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
     }
   }
 
-  async ranking(desde?: Date, hasta?: Date): Promise<ArticuloManufacturadoRankingDto[]> {
+  async ranking(
+    desde?: Date,
+    hasta?: Date,
+  ): Promise<ArticuloManufacturadoRankingDto[]> {
     try {
       desde = desde || new Date(0); // 1970-01-01
       hasta = hasta || new Date(); // Fecha actual
-      
+
       // Convertir a inicios/fin de día
       const desdeInicio = new Date(desde);
       desdeInicio.setHours(0, 0, 0, 0);
-      
+
       const hastaFin = new Date(hasta);
       hastaFin.setHours(23, 59, 59, 999);
-      
+
       // Consulta mejorada para obtener ranking con más datos
-      const result = await this.articuloManufacturadoRepository.createQueryBuilder('am')
+      const result = await this.articuloManufacturadoRepository
+        .createQueryBuilder('am')
         .select('am.id', 'id')
         .addSelect('am.denominacion', 'denominacion')
         .addSelect('am.precioVenta', 'precioVenta')
@@ -481,46 +679,58 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         .addSelect('SUM(dp.subtotal)', 'ventaTotal')
         .addSelect('SUM(dp.subtotalCosto)', 'costoTotal')
         .addSelect('SUM(dp.subtotal) - SUM(dp.subtotalCosto)', 'utilidadTotal')
-        .innerJoin('detalle_pedido', 'dp', 'dp.id_articulo_manufacturado = am.id')
+        .innerJoin(
+          'detalle_pedido',
+          'dp',
+          'dp.id_articulo_manufacturado = am.id',
+        )
         .innerJoin('pedido', 'p', 'p.id = dp.id_pedido')
-        .where('p.created_at BETWEEN :desde AND :hasta', { desde: desdeInicio, hasta: hastaFin })
+        .where('p.created_at BETWEEN :desde AND :hasta', {
+          desde: desdeInicio,
+          hasta: hastaFin,
+        })
         .andWhere('am.deleted_at IS NULL') // Solo artículos manufacturados no eliminados
         .andWhere('dp.deleted_at IS NULL') // Solo detalles no eliminados
-        .andWhere('p.deleted_at IS NULL')  // Solo pedidos no eliminados
+        .andWhere('p.deleted_at IS NULL') // Solo pedidos no eliminados
         .groupBy('am.id, am.denominacion, am.precioVenta, am.costo')
         .orderBy('"cantidadVendida"', 'DESC') // Usar comillas para case-sensitive
         .getRawMany();
-      
+
       // Si no hay datos reales, generar datos de demostración
       if (result.length === 0) {
-        console.log('No se encontraron datos de ventas reales, generando datos de demostración...');
-        
-        const articulosManufacturados = await this.articuloManufacturadoRepository.find({
-          where: { deletedAt: IsNull() },
-          take: 5, // Tomar solo los primeros 5 artículos
-          relations: ['categoria']
-        });
+        console.log(
+          'No se encontraron datos de ventas reales, generando datos de demostración...',
+        );
 
-        return articulosManufacturados.map((articulo, index) => {
-          const cantidadDemo = Math.floor(Math.random() * 20) + 5; // Entre 5 y 25 unidades
-          const ventaTotal = cantidadDemo * (articulo.precioVenta || 25);
-          const costoTotal = cantidadDemo * (articulo.costo || 10);
-          
-          return {
-            id: articulo.id,
-            denominacion: articulo.denominacion,
-            cantidadVendida: cantidadDemo,
-            precioVenta: articulo.precioVenta || 25,
-            costo: articulo.costo || 10,
-            ventaTotal: ventaTotal,
-            costoTotal: costoTotal,
-            utilidadTotal: ventaTotal - costoTotal
-          };
-        }).sort((a, b) => b.cantidadVendida - a.cantidadVendida);
+        const articulosManufacturados =
+          await this.articuloManufacturadoRepository.find({
+            where: { deletedAt: IsNull() },
+            take: 5, // Tomar solo los primeros 5 artículos
+            relations: ['categoria'],
+          });
+
+        return articulosManufacturados
+          .map((articulo, index) => {
+            const cantidadDemo = Math.floor(Math.random() * 20) + 5; // Entre 5 y 25 unidades
+            const ventaTotal = cantidadDemo * (articulo.precioVenta || 25);
+            const costoTotal = cantidadDemo * (articulo.costo || 10);
+
+            return {
+              id: articulo.id,
+              denominacion: articulo.denominacion,
+              cantidadVendida: cantidadDemo,
+              precioVenta: articulo.precioVenta || 25,
+              costo: articulo.costo || 10,
+              ventaTotal: ventaTotal,
+              costoTotal: costoTotal,
+              utilidadTotal: ventaTotal - costoTotal,
+            };
+          })
+          .sort((a, b) => b.cantidadVendida - a.cantidadVendida);
       }
-      
+
       // Mapear el resultado al DTO con datos completos
-      return result.map(item => ({
+      return result.map((item) => ({
         id: item.id,
         denominacion: item.denominacion,
         cantidadVendida: Number(item.cantidadVendida || 0),
@@ -528,25 +738,38 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         costo: Number(item.costo || 0),
         ventaTotal: Number(item.ventaTotal || 0),
         costoTotal: Number(item.costoTotal || 0),
-        utilidadTotal: Number(item.utilidadTotal || 0)
+        utilidadTotal: Number(item.utilidadTotal || 0),
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
-  }  // Método consolidado para actualizar solo la imagen
-  async updateImage(id: string, imagen?: Express.Multer.File, imageUrl?: string): Promise<SerializerArticuloManufacturadoDto> {
+  } // Método consolidado para actualizar solo la imagen
+  async updateImage(
+    id: string,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerArticuloManufacturadoDto> {
     try {
       const articuloManufacturado = await this.findOne(id);
-      
+
       if (imagen) {
         if (articuloManufacturado.urlImagen) {
           try {
-            await this.imagenService.deleteImage(articuloManufacturado.id, this.CLOUDINARY_FOLDER);
+            await this.imagenService.deleteImage(
+              articuloManufacturado.id,
+              this.CLOUDINARY_FOLDER,
+            );
           } catch (error) {
-            console.warn(`No se pudo eliminar la imagen anterior de Cloudinary: ${(error as Error).message}`);
+            console.warn(
+              `No se pudo eliminar la imagen anterior de Cloudinary: ${(error as Error).message}`,
+            );
           }
         }
-        const cloudinaryResponse = await this.imagenService.uploadImage(imagen, articuloManufacturado.id, this.CLOUDINARY_FOLDER);
+        const cloudinaryResponse = await this.imagenService.uploadImage(
+          imagen,
+          articuloManufacturado.id,
+          this.CLOUDINARY_FOLDER,
+        );
         articuloManufacturado.urlImagen = cloudinaryResponse.url;
       } else if (imageUrl !== undefined) {
         if (imageUrl && imageUrl.trim() !== '') {
@@ -555,42 +778,55 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
           articuloManufacturado.urlImagen = null;
         }
       }
-      
+
       await this.articuloManufacturadoRepository.save(articuloManufacturado);
-      
+
       return this.mapEntityToDto(articuloManufacturado);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
 
-  async hardDelete(id: string): Promise<void> { // Renombrado desde hardDelete y consolidado
+  async hardDelete(id: string): Promise<void> {
+    // Renombrado desde hardDelete y consolidado
     try {
-      const articuloManufacturado = await this.findOne(id); // Verifica existencia      
-      
-      const hasPedidos = await this.articuloManufacturadoRepository.createQueryBuilder('am')
-        .innerJoin('detalle_pedido', 'dp', 'dp.id_articulo_manufacturado = am.id')
+      const articuloManufacturado = await this.findOne(id); // Verifica existencia
+
+      const hasPedidos = await this.articuloManufacturadoRepository
+        .createQueryBuilder('am')
+        .innerJoin(
+          'detalle_pedido',
+          'dp',
+          'dp.id_articulo_manufacturado = am.id',
+        )
         .where('am.id = :id', { id })
         .getCount();
-      
+
       if (hasPedidos > 0) {
-        throw new BadRequestException('El artículo manufacturado no se puede eliminar definitivamente porque está asociado a pedidos.');
+        throw new BadRequestException(
+          'El artículo manufacturado no se puede eliminar definitivamente porque está asociado a pedidos.',
+        );
       }
-      
+
       await this.detalleArticuloManufacturadoRepository.delete({
-        articuloManufacturado: { id: articuloManufacturado.id }
+        articuloManufacturado: { id: articuloManufacturado.id },
       });
-      
+
       if (articuloManufacturado.urlImagen) {
         try {
-            // Asumimos que deleteImage usa el ID de la entidad para encontrar/borrar la imagen en Cloudinary
-            await this.imagenService.deleteImage(articuloManufacturado.id, this.CLOUDINARY_FOLDER);
+          // Asumimos que deleteImage usa el ID de la entidad para encontrar/borrar la imagen en Cloudinary
+          await this.imagenService.deleteImage(
+            articuloManufacturado.id,
+            this.CLOUDINARY_FOLDER,
+          );
         } catch (error) {
-            console.warn(`No se pudo eliminar la imagen de Cloudinary para ${id}: ${(error as Error).message}`);
-            // Continuar con la eliminación de la base de datos incluso si falla la eliminación de Cloudinary
+          console.warn(
+            `No se pudo eliminar la imagen de Cloudinary para ${id}: ${(error as Error).message}`,
+          );
+          // Continuar con la eliminación de la base de datos incluso si falla la eliminación de Cloudinary
         }
       }
-      
+
       await this.articuloManufacturadoRepository.remove(articuloManufacturado); // Usar remove para cascadas/listeners
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -603,22 +839,27 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
    * Calcula cuántas unidades de un producto manufacturado se pueden fabricar
    * basándose en el stock actual de sus insumos
    */
-  async calculateProductionCapacity(articuloManufacturadoId: string): Promise<CapacidadProduccion> {
+  async calculateProductionCapacity(
+    articuloManufacturadoId: string,
+  ): Promise<CapacidadProduccion> {
     try {
       // Obtener el artículo manufacturado
-      const articuloManufacturado = await this.articuloManufacturadoRepository.findOne({
-        where: { id: articuloManufacturadoId },
-        relations: ['categoria']
-      });
+      const articuloManufacturado =
+        await this.articuloManufacturadoRepository.findOne({
+          where: { id: articuloManufacturadoId },
+          relations: ['categoria'],
+        });
 
       if (!articuloManufacturado) {
-        throw new NotFoundException(`Artículo manufacturado con ID ${articuloManufacturadoId} no encontrado`);
+        throw new NotFoundException(
+          `Artículo manufacturado con ID ${articuloManufacturadoId} no encontrado`,
+        );
       }
 
       // Obtener los detalles (insumos requeridos)
       const detalles = await this.detalleArticuloManufacturadoRepository.find({
         where: { articuloManufacturado: { id: articuloManufacturadoId } },
-        relations: ['articuloInsumo', 'articuloInsumo.unidadMedida']
+        relations: ['articuloInsumo', 'articuloInsumo.unidadMedida'],
       });
 
       if (detalles.length === 0) {
@@ -629,7 +870,7 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
           puedeSerFabricado: false,
           insumos: [],
           insumosLimitantes: [],
-          mensaje: 'No tiene insumos definidos'
+          mensaje: 'No tiene insumos definidos',
         };
       }
 
@@ -643,9 +884,10 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         const cantidadDisponible = insumo.stockActual || 0;
 
         // Calcular cuántas unidades se pueden hacer con este insumo
-        const maxProduccionPorInsumo = cantidadRequerida > 0 
-          ? Math.floor(cantidadDisponible / cantidadRequerida) 
-          : 0;
+        const maxProduccionPorInsumo =
+          cantidadRequerida > 0
+            ? Math.floor(cantidadDisponible / cantidadRequerida)
+            : 0;
 
         // El insumo más limitante determina la producción máxima
         if (maxProduccionPorInsumo < maxProduccionTotal) {
@@ -659,13 +901,14 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
           cantidadDisponible,
           unidadMedida: insumo.unidadMedida?.denominacion || 'unidad',
           maxProduccionPorInsumo,
-          esLimitante: false // Se calculará después
+          esLimitante: false, // Se calculará después
         });
       }
 
       // Marcar los insumos limitantes
-      const insumosLimitantes = insumos.filter(insumo => {
-        const esLimitante = insumo.maxProduccionPorInsumo === maxProduccionTotal;
+      const insumosLimitantes = insumos.filter((insumo) => {
+        const esLimitante =
+          insumo.maxProduccionPorInsumo === maxProduccionTotal;
         insumo.esLimitante = esLimitante;
         return esLimitante;
       });
@@ -676,9 +919,8 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         maxProduccion: maxProduccionTotal,
         puedeSerFabricado: maxProduccionTotal > 0,
         insumos,
-        insumosLimitantes
+        insumosLimitantes,
       };
-
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -696,7 +938,7 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
       for (const id of articulosManufacturadosIds) {
         const calculo = await this.calculateProductionCapacity(id);
         productos.push(calculo);
-        
+
         if (calculo.puedeSerFabricado) {
           productosProducibles++;
           totalUnidadesProducibles += calculo.maxProduccion;
@@ -708,11 +950,11 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         resumen: {
           totalProductos: articulosManufacturadosIds.length,
           productosProducibles,
-          productosNoProducibles: articulosManufacturadosIds.length - productosProducibles,
-          totalUnidadesProducibles
-        }
+          productosNoProducibles:
+            articulosManufacturadosIds.length - productosProducibles,
+          totalUnidadesProducibles,
+        },
       };
-
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -726,24 +968,29 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
       // Obtener todos los productos activos
       const productos = await this.articuloManufacturadoRepository.find({
         where: { deletedAt: IsNull() },
-        relations: ['categoria']
+        relations: ['categoria'],
       });
 
-      const productosConCapacidad: (ArticuloManufacturado & { capacidadProduccion: CapacidadProduccion })[] = [];
+      const productosConCapacidad: (ArticuloManufacturado & {
+        capacidadProduccion: CapacidadProduccion;
+      })[] = [];
 
       for (const producto of productos) {
         const capacidad = await this.calculateProductionCapacity(producto.id);
         productosConCapacidad.push({
           ...producto,
-          capacidadProduccion: capacidad
+          capacidadProduccion: capacidad,
         });
       }
 
       // Ordenar por capacidad de producción (mayor a menor)
-      productosConCapacidad.sort((a, b) => b.capacidadProduccion.maxProduccion - a.capacidadProduccion.maxProduccion);
+      productosConCapacidad.sort(
+        (a, b) =>
+          b.capacidadProduccion.maxProduccion -
+          a.capacidadProduccion.maxProduccion,
+      );
 
       return productosConCapacidad;
-
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -752,13 +999,15 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
   /**
    * Simula la producción de un lote y calcula el stock resultante
    */
-  async simulateProduction(productionPlan: { articuloManufacturadoId: string; cantidad: number }[]) {
+  async simulateProduction(
+    productionPlan: { articuloManufacturadoId: string; cantidad: number }[],
+  ) {
     try {
       const simulationResult: SimulacionProduccion = {
         viable: true,
         conflictos: [],
         stockResultante: new Map<string, StockResultante>(),
-        productosProducidos: productionPlan.length
+        productosProducidos: productionPlan.length,
       };
 
       // Crear un mapa de consumo de insumos total
@@ -766,17 +1015,24 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
 
       // Calcular el consumo total de cada insumo
       for (const plan of productionPlan) {
-        const detalles = await this.detalleArticuloManufacturadoRepository.find({
-          where: { articuloManufacturado: { id: plan.articuloManufacturadoId } },
-          relations: ['articuloInsumo']
-        });
+        const detalles = await this.detalleArticuloManufacturadoRepository.find(
+          {
+            where: {
+              articuloManufacturado: { id: plan.articuloManufacturadoId },
+            },
+            relations: ['articuloInsumo'],
+          },
+        );
 
         for (const detalle of detalles) {
           const insumoId = detalle.articuloInsumo.id;
           const consumoTotal = detalle.cantidad * plan.cantidad;
-          
+
           if (totalConsumo.has(insumoId)) {
-            totalConsumo.set(insumoId, (totalConsumo.get(insumoId) || 0) + consumoTotal);
+            totalConsumo.set(
+              insumoId,
+              (totalConsumo.get(insumoId) || 0) + consumoTotal,
+            );
           } else {
             totalConsumo.set(insumoId, consumoTotal);
           }
@@ -786,7 +1042,7 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
       // Verificar disponibilidad y calcular stock resultante
       for (const [insumoId, consumo] of totalConsumo) {
         const insumo = await this.articuloInsumoRepository.findOne({
-          where: { id: insumoId }
+          where: { id: insumoId },
         });
 
         if (!insumo) {
@@ -800,7 +1056,7 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
 
         if (stockResultante < 0) {
           simulationResult.conflictos.push(
-            `${insumo.denominacion}: Stock insuficiente. Disponible: ${stockActual}, Requerido: ${consumo}`
+            `${insumo.denominacion}: Stock insuficiente. Disponible: ${stockActual}, Requerido: ${consumo}`,
           );
           simulationResult.viable = false;
         }
@@ -809,7 +1065,7 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
           nombre: insumo.denominacion,
           stockActual,
           consumo,
-          stockResultante: Math.max(0, stockResultante)
+          stockResultante: Math.max(0, stockResultante),
         });
       }
 
@@ -817,9 +1073,8 @@ export class ArticuloManufacturadoService extends BaseService<ArticuloManufactur
         viable: simulationResult.viable,
         conflictos: simulationResult.conflictos,
         stockResultante: Array.from(simulationResult.stockResultante.values()),
-        productosProducidos: simulationResult.productosProducidos
+        productosProducidos: simulationResult.productosProducidos,
       };
-
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }

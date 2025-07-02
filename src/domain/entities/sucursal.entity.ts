@@ -1,8 +1,15 @@
-import { Entity, Column, ManyToOne, OneToMany, JoinColumn, OneToOne } from 'typeorm';
+import {
+  Entity,
+  Column,
+  ManyToOne,
+  OneToMany,
+  JoinColumn,
+  OneToOne,
+} from 'typeorm';
 import { Base } from 'src/common/bases/base.entity';
 import { Empresa } from './empresa.entity';
 import { Promocion } from './promocion.entity';
-import { Domicilio } from './domicilio.entity';
+import { DomicilioSucursal } from './domicilio-sucursal.entity';
 
 @Entity('sucursal')
 export class Sucursal extends Base {
@@ -18,13 +25,15 @@ export class Sucursal extends Base {
   @Column({ default: true })
   activa: boolean;
 
-  @ManyToOne(() => Empresa, (empresa) => empresa.sucursales, { nullable: false })
+  @ManyToOne(() => Empresa, (empresa) => empresa.sucursales, {
+    nullable: false,
+  })
   @JoinColumn({ name: 'id_empresa' })
   empresa: Empresa;
 
-  @OneToOne(() => Domicilio, { nullable: false })
-  @JoinColumn({ name: 'id_domicilio' })
-  domicilio: Domicilio;
+  @OneToOne(() => DomicilioSucursal, { nullable: false, cascade: true })
+  @JoinColumn({ name: 'id_domicilio_sucursal' })
+  domicilio: DomicilioSucursal;
 
   @OneToMany(() => Promocion, (promocion) => promocion.sucursal)
   promociones: Promocion[];

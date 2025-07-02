@@ -9,11 +9,11 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
 
-  // Global validation pipe for automatic DTO validation
+  // Global validation pipe for automatic DTO validation (relaxed for debug)
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
+      whitelist: false,
+      forbidNonWhitelisted: false,
       transform: true,
       transformOptions: {
         enableImplicitConversion: true,

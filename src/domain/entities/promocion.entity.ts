@@ -24,7 +24,11 @@ export class Promocion extends Base {
   @Column({ type: 'text', nullable: true })
   descripcion: string;
 
-  @Column({ type: 'double precision', name: 'precio_promocional', nullable: true })
+  @Column({
+    type: 'double precision',
+    name: 'precio_promocional',
+    nullable: true,
+  })
   precioPromocional: number;
 
   @Column({ type: 'enum', enum: TipoPromocion, nullable: false })
@@ -36,10 +40,15 @@ export class Promocion extends Base {
   @Column({ name: 'url_imagen', type: 'text', nullable: true })
   urlImagen: string | null;
 
-  @ManyToOne(() => Sucursal, (sucursal) => sucursal.promociones, { nullable: false })
+  @ManyToOne(() => Sucursal, (sucursal) => sucursal.promociones, {
+    nullable: true,
+  })
   @JoinColumn({ name: 'id_sucursal' })
-  sucursal: Sucursal;
+  sucursal?: Sucursal;
 
-  @OneToMany(() => PromocionDetalle, (detalle) => detalle.promocion, { cascade: true })
+  @OneToMany(() => PromocionDetalle, (detalle) => detalle.promocion, {
+    cascade: true,
+    eager: false,
+  })
   detalles: PromocionDetalle[];
 }

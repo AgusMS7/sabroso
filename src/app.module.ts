@@ -19,7 +19,7 @@ import { envConfig } from './config/envs';
         password: envConfig.DB_PASSWORD,
         database: envConfig.DB_NAME,
         // Desactiva autoLoadEntities si vas a declarar manualmente entities
-        synchronize: true,
+        synchronize: false,
         autoLoadEntities: false,
         entities: [
           __dirname + '/**/*.entity{.ts,.js}', // carga todas tus entidades

@@ -1,6 +1,14 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsBoolean, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsBoolean,
+  IsOptional,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { FullBaseDto } from 'src/common/dtos/base-full.dto';
+import { DomicilioSucursalSimpleDto } from '../domicilio-sucursal/domicilio-sucursal-simple.dto';
 
 export class CreateSucursalDto {
   @ApiProperty({ description: 'Nombre de la sucursal.', maxLength: 255 })
@@ -8,12 +16,18 @@ export class CreateSucursalDto {
   @IsNotEmpty()
   nombre: string;
 
-  @ApiProperty({ description: 'Horario de apertura en formato HH:mm:ss.', example: '09:00:00' })
+  @ApiProperty({
+    description: 'Horario de apertura en formato HH:mm:ss.',
+    example: '09:00:00',
+  })
   @IsString()
   @IsNotEmpty()
   horarioApertura: string;
 
-  @ApiProperty({ description: 'Horario de cierre en formato HH:mm:ss.', example: '18:00:00' })
+  @ApiProperty({
+    description: 'Horario de cierre en formato HH:mm:ss.',
+    example: '18:00:00',
+  })
   @IsString()
   @IsNotEmpty()
   horarioCierre: string;
@@ -23,10 +37,10 @@ export class CreateSucursalDto {
   @IsNotEmpty()
   empresaId: string;
 
-  @ApiProperty({ description: 'ID del domicilio.' })
-  @IsString()
-  @IsNotEmpty()
-  domicilioId: string;
+  @ApiProperty({ description: 'Datos del domicilio de la sucursal.' })
+  @ValidateNested()
+  @Type(() => DomicilioSucursalSimpleDto)
+  domicilio: DomicilioSucursalSimpleDto;
 
   @ApiProperty({ description: 'Estado de la sucursal.', default: true })
   @IsOptional()

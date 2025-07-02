@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Expose } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
+import { SerializerDomicilioSucursalDto } from '../domicilio-sucursal/serializer-domicilio-sucursal.dto';
+import { SerializerEmpresaDto } from '../empresa/serializer-empresa.dto';
 
 export class SerializerSucursalDto {
   @ApiProperty({ description: 'Identificador único de la sucursal.' })
@@ -24,20 +26,13 @@ export class SerializerSucursalDto {
 
   @ApiProperty({ description: 'Información de la empresa.' })
   @Expose()
-  empresa: {
-    id: string;
-    nombre: string;
-  };
+  @Type(() => SerializerEmpresaDto)
+  empresa: SerializerEmpresaDto;
 
-  @ApiProperty({ description: 'Información del domicilio.' })
+  @ApiProperty({ description: 'Información del domicilio de la sucursal.' })
   @Expose()
-  domicilio: {
-    id: string;
-    calle: string;
-    numero: string;
-    localidad: string;
-    provincia: string;
-  };
+  @Type(() => SerializerDomicilioSucursalDto)
+  domicilio: SerializerDomicilioSucursalDto;
 
   @ApiPropertyOptional({ description: 'Listado de promociones activas.' })
   @Expose()
