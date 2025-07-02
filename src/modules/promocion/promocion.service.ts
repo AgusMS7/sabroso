@@ -308,10 +308,14 @@ export class PromocionService extends BaseService<
     sucursalId?: string,
   ): Promise<SerializerPromocionDto[]> {
     const ahora = new Date();
+
+    // Ajuste a GMT-3 (Argentina)
+    ahora.setHours(ahora.getHours() - 3);
+    
     const hoyString = ahora.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
     const horaActual = ahora.toTimeString().split(' ')[0]; // HH:mm:ss
 
-    console.log('🔍 Buscando promociones para productos:', {
+    console.log('🔍 Buscando promociones para productos (GMT-3):', {
       fecha: hoyString,
       hora: horaActual,
       sucursalId,
