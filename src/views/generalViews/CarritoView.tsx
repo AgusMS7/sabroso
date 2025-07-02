@@ -9,6 +9,7 @@ import {
   faTrashCan,
   faInfoCircle,
   faUserCircle,
+  faTag,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useState, useRef } from 'react';
@@ -104,102 +105,21 @@ export const CarritoView = () => {
   };
 
   const obtenerProductosDelCarrito = async () => {
-    if (cart.length === 0) {
-      setCartItems([]);
-      return;
-    }
-
-    console.log('🛒 Procesando carrito:', cart);
-
     try {
       const itemsCompletos: CartArticuloManufacturado[] = [];
 
-      // Separar promociones, descuentos y productos normales
-      const promociones = cart.filter((item) =>
-        String(item.idArticuloManufacturado).startsWith('promo-')
-      );
-
-      const descuentos = cart.filter(
-        (item) =>
-          String(item.idArticuloManufacturado).startsWith('descuento-promo-') ||
-          String(item.idArticuloManufacturado).startsWith('descuento-')
-      );
-
-      const productosNormales = cart.filter(
-        (item) =>
-          !String(item.idArticuloManufacturado).startsWith('promo-') &&
-          !String(item.idArticuloManufacturado).startsWith('descuento-promo-') &&
-          !String(item.idArticuloManufacturado).startsWith('descuento-')
-      );
-
-      console.log('🎉 Promociones encontradas:', promociones.length);
-      console.log('💸 Descuentos encontrados:', descuentos.length);
-      console.log('📦 Productos normales encontrados:', productosNormales.length);
-
-      // Procesar promociones
-      promociones.forEach((promocionItem) => {
-        const promocionData = (promocionItem as any).promocion;
-        if (promocionData) {
-          const itemPromocion: CartArticuloManufacturado = {
-            id: promocionData.id,
-            idArticuloManufacturado: String(promocionItem.idArticuloManufacturado),
-            denominacion: promocionData.denominacion || 'Promoción',
-            descripcion: promocionData.descripcion || '',
-            precioVenta: promocionData.precioPromocional || 0,
-            urlImagen: promocionData.urlImagen || '/burga.jpg',
-            tiempoEstimadoCocina: 15, // Tiempo estimado para promociones
-            cantidad: promocionItem.cantidad,
-            esPromocion: true,
-            promocion: promocionData,
-            precioUnitario: promocionData.precioPromocional || 0,
-            // Propiedades requeridas por ArticuloManufacturado pero no relevantes para promociones
-            fechaAlta: '',
-            fechaBaja: '',
-            activo: true,
-            categoria: null,
-            detalles: [],
-            imagenes: [],
-          };
-          itemsCompletos.push(itemPromocion);
-          console.log('✅ Promoción procesada:', itemPromocion.denominacion);
-        }
-      });
-
-      // Procesar descuentos
-      descuentos.forEach((descuentoItem) => {
-        const descuentoData = (descuentoItem as any).producto;
-        if (descuentoData) {
-          const itemDescuento: CartArticuloManufacturado = {
-            id: descuentoData.id,
-            idArticuloManufacturado: String(descuentoItem.idArticuloManufacturado),
-            denominacion: descuentoData.denominacion || 'Descuento',
-            descripcion: descuentoData.descripcion || '',
-            precioVenta: descuentoData.precioVenta || 0, // Ya es negativo
-            urlImagen: descuentoData.urlImagen || '/discount-icon.png',
-            tiempoEstimadoCocina: 0, // Los descuentos no tienen tiempo de cocina
-            cantidad: descuentoItem.cantidad,
-            esPromocion: false,
-            promocion: (descuentoItem as any).promocion,
-            precioUnitario: descuentoData.precioVenta || 0,
-            // Propiedades requeridas por ArticuloManufacturado pero no relevantes para descuentos
-            fechaAlta: '',
-            fechaBaja: '',
-            activo: true,
-            categoria: null,
-            detalles: [],
-            imagenes: [],
-          };
-          itemsCompletos.push(itemDescuento);
-          console.log('✅ Descuento procesado:', itemDescuento.denominacion);
-        }
-      });
-
       // Procesar productos normales
-      if (productosNormales.length > 0) {
+      if (cart.length > 0) {
+        const productosNormales = cart.filter(
+          (item) => !item.esPromocion && !item.esDescuentoPromocion
+        );
+
         // Verificar si ya tienen información completa
         const productosCompletos = productosNormales.every(
           (item) =>
-            item.producto && item.producto.denominacion && item.producto.precioVenta !== undefined
+            item.producto && 
+            item.producto.denominacion && 
+            item.producto.precioVenta !== undefined
         );
 
         if (productosCompletos) {
@@ -216,45 +136,59 @@ export const CarritoView = () => {
                 esPromocion: false,
               };
               itemsCompletos.push(itemProducto);
-              console.log('✅ Producto desde localStorage:', itemProducto.denominacion);
             }
           });
-        } else if (user?.sub) {
-          // Obtener del backend solo productos normales
+        } else {
+          // Filtrar IDs válidos
           const idsProductos = productosNormales
             .map((item) => item.idArticuloManufacturado)
-            .filter((id) => id !== null && id !== undefined);
+            .filter((id): id is string => {
+              if (!id) return false;
+              const idStr = String(id).trim().toLowerCase();
+              return idStr !== '' && 
+                     idStr !== 'undefined' && 
+                     idStr !== 'null' &&
+                     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(idStr);
+            });
 
           if (idsProductos.length > 0) {
-            const articulosManufacturadoService = ArticuloManufacturadoService.getInstance();
-            const productosData = await articulosManufacturadoService.getArticulosCarrito(
-              idsProductos
-            );
+            try {
+              const articulosManufacturadoService = ArticuloManufacturadoService.getInstance();
+              const productosData = await articulosManufacturadoService.getArticulosCarrito(idsProductos);
 
-            productosData.forEach((productoApi) => {
-              const itemEnCarrito = productosNormales.find(
-                (c) => String(c.idArticuloManufacturado) === String(productoApi.id)
+              productosData.forEach((productoApi) => {
+                const itemEnCarrito = productosNormales.find(
+                  (c) => String(c.idArticuloManufacturado) === String(productoApi.id)
+                );
+
+                if (itemEnCarrito && itemEnCarrito.cantidad > 0) {
+                  const itemProducto: CartArticuloManufacturado = {
+                    ...productoApi,
+                    idArticuloManufacturado: String(productoApi.id),
+                    cantidad: itemEnCarrito.cantidad,
+                    urlImagen: productoApi.urlImagen?.includes('placeholder.com')
+                      ? '/placeholder-food.jpg'
+                      : productoApi.urlImagen,
+                    esPromocion: false,
+                  };
+                  itemsCompletos.push(itemProducto);
+                }
+              });
+            } catch (error) {
+              console.error('Error al obtener productos del backend:', error);
+              // Eliminar productos inválidos del carrito
+              const idsValidos = new Set(productosData?.map(p => p.id) || []);
+              const cartFiltrado = cart.filter(item => 
+                item.esPromocion || 
+                item.esDescuentoPromocion || 
+                idsValidos.has(String(item.idArticuloManufacturado))
               );
-
-              if (itemEnCarrito && itemEnCarrito.cantidad > 0) {
-                const itemProducto: CartArticuloManufacturado = {
-                  ...productoApi,
-                  idArticuloManufacturado: String(productoApi.id),
-                  cantidad: itemEnCarrito.cantidad,
-                  urlImagen: productoApi.urlImagen?.includes('placeholder.com')
-                    ? '/placeholder-food.jpg'
-                    : productoApi.urlImagen,
-                  esPromocion: false,
-                };
-                itemsCompletos.push(itemProducto);
-                console.log('✅ Producto desde backend:', itemProducto.denominacion);
-              }
-            });
+              setCart(cartFiltrado);
+            }
           }
         }
       }
 
-      console.log('🎯 Items totales procesados:', itemsCompletos.length);
       setCartItems(itemsCompletos);
     } catch (error) {
       console.error('❌ Error al obtener productos del carrito:', error);

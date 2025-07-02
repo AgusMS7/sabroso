@@ -214,18 +214,50 @@ export class ArticuloManufacturadoService {
     try {
       console.log('🛒 Frontend GET ARTICULOS CARRITO - IDs:', ids);
 
-      const idsString = ids.map((id) => String(id));
+      // Validar y limpiar IDs antes de hacer las peticiones
+      const idsValidos = ids
+        .map(id => String(id).trim().toLowerCase())
+        .filter(id => 
+          id !== '' && 
+          id !== 'undefined' && 
+          id !== 'null' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+        );
+
+      if (idsValidos.length === 0) {
+        console.warn('⚠️ No hay IDs válidos para consultar');
+        return [];
+      }
+
       const productos: ArticuloManufacturadoDto[] = [];
+      const errores: { id: string; error: string }[] = [];
 
       // Obtener cada producto por ID individualmente
-      for (const id of idsString) {
+      for (const id of idsValidos) {
         try {
           const producto = await this.getArticuloById(id, token);
-          productos.push(producto);
-        } catch (error) {
-          console.warn(`⚠️ No se pudo obtener el producto con ID ${id}:`, error);
+          if (producto) {
+            productos.push(producto);
+          }
+        } catch (error: any) {
+          const mensaje = error.response?.data?.message || `Error al obtener producto ${id}`;
+          errores.push({ id, error: mensaje });
+          console.warn(`⚠️ No se pudo obtener el producto con ID ${id}:`, mensaje);
           // Continuar con los demás productos
         }
+      }
+
+      // Si hay errores pero algunos productos se obtuvieron, notificar como warning
+      if (errores.length > 0 && productos.length > 0) {
+        const productosNoEncontrados = errores.length;
+        notify(
+          `${productosNoEncontrados} producto(s) no disponible(s) y fueron removidos del carrito`,
+          'warning'
+        );
+      }
+      // Si no se pudo obtener ningún producto, lanzar error
+      else if (errores.length > 0 && productos.length === 0) {
+        throw new Error('No se pudo obtener ningún producto del carrito');
       }
 
       console.log('✅ Productos del carrito obtenidos:', productos.length);
@@ -233,6 +265,7 @@ export class ArticuloManufacturadoService {
     } catch (error: any) {
       console.error('❌ Error en getArticulosCarrito:', error);
       const message = error.response?.data?.message || 'Error al obtener productos del carrito';
+      notify(message, 'error');
       throw error;
     }
   }
