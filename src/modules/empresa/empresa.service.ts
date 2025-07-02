@@ -13,6 +13,11 @@ import {
 } from 'src/domain/dtos/empresa/serializer-empresa.dto';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { toDto } from 'src/common/util/transform-dto.util';
+import { PaginationDto } from 'src/common/dtos/pagination-common.dto';
+import {
+  getPagingData,
+  PaginationMetadata,
+} from 'src/common/util/pagination-data.util';
 
 @Injectable()
 export class EmpresaService extends BaseService<
@@ -25,6 +30,36 @@ export class EmpresaService extends BaseService<
     private readonly empresaRepository: Repository<Empresa>,
   ) {
     super(empresaRepository);
+  }
+
+  /**
+   * Obtiene todas las empresas con información de sucursales para la vista de gestión
+   */
+  async findAllWithSucursales(
+    paginationDto: PaginationDto,
+  ): Promise<{ data: SerializerEmpresaDto[]; meta: PaginationMetadata }> {
+    try {
+      // Aseguramos que page y limit sean números válidos
+      const page = paginationDto.page || 1;
+      const limit = paginationDto.limit || 10;
+
+      const empresas = await this.empresaRepository.find({
+        skip: (page - 1) * limit,
+        take: limit,
+        where: { deletedAt: IsNull() },
+        relations: ['sucursales'], // Incluimos las sucursales para calcular cantidadSucursales
+      });
+
+      // Mapeamos las empresas a DTOs usando mapToDto para incluir cantidadSucursales
+      const empresasDto = empresas.map((empresa) => this.mapToDto(empresa));
+
+      return {
+        data: empresasDto,
+        meta: getPagingData(empresasDto, page, limit),
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
   }
 
   /**

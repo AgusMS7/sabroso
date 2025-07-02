@@ -6,8 +6,17 @@ import {
   Param,
   Put,
   ParseUUIDPipe,
+  Query,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { Empresa } from 'src/domain/entities/empresa.entity';
 import {
   CreateEmpresaDto,
@@ -19,6 +28,8 @@ import {
   SerializerEmpresaDto,
   EmpresaSimpleDto,
 } from 'src/domain/dtos/empresa/serializer-empresa.dto';
+import { PaginationDto } from 'src/common/dtos/pagination-common.dto';
+import { PaginationMetadata } from 'src/common/util/pagination-data.util';
 
 @ApiTags('Empresa')
 @Controller('empresa')
@@ -29,6 +40,35 @@ export class EmpresaController extends BaseController<
 > {
   constructor(protected readonly service: EmpresaService) {
     super(service);
+  }
+
+  @Get('management')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Obtener todas las empresas con información de sucursales para gestión',
+  })
+  @ApiQuery({
+    name: 'page',
+    type: Number,
+    required: false,
+    description: 'Número de página (default: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    type: Number,
+    required: false,
+    description: 'Límite por página (default: 10)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Empresas obtenidas exitosamente',
+    type: [SerializerEmpresaDto],
+  })
+  async findAllForManagement(
+    @Query() paginationDto: PaginationDto,
+  ): Promise<{ data: SerializerEmpresaDto[]; meta: PaginationMetadata }> {
+    return await this.service.findAllWithSucursales(paginationDto);
   }
 
   @Get('principal')

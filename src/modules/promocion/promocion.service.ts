@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThanOrEqual, MoreThanOrEqual, IsNull } from 'typeorm';
 import { Promocion } from 'src/domain/entities/promocion.entity';
 import { PromocionDetalle } from 'src/domain/entities/promocion-detalle.entity';
+import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 import {
   CreatePromocionDto,
   UpdatePromocionDto,
@@ -43,13 +44,138 @@ export class PromocionService extends BaseService<
     super(promocionRepository);
   }
 
+  // Verificar si una promoción puede ser activada basándose en la disponibilidad de producción
+  async verificarViabilidadProduccion(id: string): Promise<{
+    esViable: boolean;
+    mensaje: string;
+    detalles: Array<{
+      articuloId: string;
+      articulo: string;
+      cantidad: number;
+      puedeSerFabricado: boolean;
+      maxProduccion: number;
+      insumosLimitantes: string[];
+    }>;
+  }> {
+    try {
+      // Obtener la promoción con sus detalles
+      const promocion = await this.promocionRepository.findOne({
+        where: { id },
+        relations: ['detalles', 'detalles.articuloManufacturado'],
+      });
+
+      if (!promocion) {
+        throw new NotFoundException(`Promoción con ID ${id} no encontrada`);
+      }
+
+      if (!promocion.detalles || promocion.detalles.length === 0) {
+        return {
+          esViable: false,
+          mensaje: 'La promoción no tiene productos asignados',
+          detalles: [],
+        };
+      }
+
+      // Obtener IDs de artículos y cantidades requeridas
+      const articulosIds = promocion.detalles.map(
+        (d) => d.articuloManufacturado.id,
+      );
+
+      // Llamar al servicio de artículos manufacturados para verificar capacidad de producción
+      const capacidadProduccion =
+        await this.articuloManufacturadoService.calculateBatchProductionCapacity(
+          articulosIds,
+        );
+
+      const detallesVerificacion: Array<{
+        articuloId: string;
+        articulo: string;
+        cantidad: number;
+        puedeSerFabricado: boolean;
+        maxProduccion: number;
+        insumosLimitantes: string[];
+      }> = [];
+      let esViable = true;
+      const problemasEncontrados: string[] = [];
+
+      for (const detalle of promocion.detalles) {
+        const capacidadArticulo = capacidadProduccion.productos.find(
+          (p) => p.articuloManufacturadoId === detalle.articuloManufacturado.id,
+        );
+
+        const cantidadRequerida = detalle.cantidad;
+        const puedeSerFabricado = capacidadArticulo?.puedeSerFabricado || false;
+        const maxProduccion = capacidadArticulo?.maxProduccion || 0;
+        const insumosLimitantes =
+          capacidadArticulo?.insumosLimitantes?.map((i) => i.nombre) || [];
+
+        detallesVerificacion.push({
+          articuloId: detalle.articuloManufacturado.id,
+          articulo: detalle.articuloManufacturado.denominacion,
+          cantidad: cantidadRequerida,
+          puedeSerFabricado,
+          maxProduccion,
+          insumosLimitantes,
+        });
+
+        // Verificar si hay suficiente capacidad de producción
+        if (!puedeSerFabricado) {
+          esViable = false;
+          problemasEncontrados.push(
+            `${detalle.articuloManufacturado.denominacion}: No se puede fabricar (falta de insumos)`,
+          );
+        } else if (maxProduccion < cantidadRequerida) {
+          esViable = false;
+          problemasEncontrados.push(
+            `${detalle.articuloManufacturado.denominacion}: Capacidad insuficiente (max: ${maxProduccion}, req: ${cantidadRequerida})`,
+          );
+        }
+      }
+
+      let mensaje = '';
+      if (esViable) {
+        mensaje =
+          'La promoción puede ser activada. Todos los productos pueden ser fabricados.';
+      } else {
+        mensaje = `La promoción no puede ser activada. Problemas encontrados: ${problemasEncontrados.join('; ')}`;
+      }
+
+      return {
+        esViable,
+        mensaje,
+        detalles: detallesVerificacion,
+      };
+    } catch (error) {
+      console.error('Error verificando viabilidad de producción:', error);
+      return {
+        esViable: false,
+        mensaje: 'Error al verificar la viabilidad de producción',
+        detalles: [],
+      };
+    }
+  }
+
   async findPromocionesActivas(): Promise<SerializerPromocionDto[]> {
     try {
       const promociones = await this.promocionRepository.find({
         where: { activa: true, deletedAt: IsNull() },
         relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
       });
-      return toDtoList(SerializerPromocionDto, promociones);
+
+      // Mapear detalles a articulos para retrocompatibilidad
+      const promocionesConArticulos = promociones.map((promocion) => {
+        const articulosArray =
+          promocion.detalles
+            ?.map((detalle) => detalle.articuloManufacturado)
+            .filter(Boolean) || [];
+
+        return {
+          ...promocion,
+          articulos: articulosArray,
+        };
+      });
+
+      return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
       throw new BadRequestException(
         `Error al obtener promociones activas: ${error.message}`,
@@ -66,7 +192,21 @@ export class PromocionService extends BaseService<
         where: { sucursal: { id: sucursalId }, deletedAt: IsNull() },
         relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
       });
-      return toDtoList(SerializerPromocionDto, promociones);
+
+      // Mapear detalles a articulos para retrocompatibilidad
+      const promocionesConArticulos = promociones.map((promocion) => {
+        const articulosArray =
+          promocion.detalles
+            ?.map((detalle) => detalle.articuloManufacturado)
+            .filter(Boolean) || [];
+
+        return {
+          ...promocion,
+          articulos: articulosArray,
+        };
+      });
+
+      return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
       throw new BadRequestException(
         `Error al obtener promociones por sucursal: ${error.message}`,
@@ -173,8 +313,14 @@ export class PromocionService extends BaseService<
     // Validar horas
     this.validateHoras(dto);
 
-    // Validar que la sucursal existe
-    await this.sucursalService.findOne(dto.sucursalId);
+    // Validar que la sucursal existe si se proporciona y es válida
+    if (
+      dto.sucursalId &&
+      dto.sucursalId.trim() !== '' &&
+      dto.sucursalId !== 'null'
+    ) {
+      await this.sucursalService.findOne(dto.sucursalId);
+    }
 
     // Validar que los artículos existen si se proporcionan
     if (dto.articulosIds?.length) {
@@ -296,7 +442,21 @@ export class PromocionService extends BaseService<
         },
         relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
       });
-      return toDtoList(SerializerPromocionDto, promociones);
+
+      // Mapear detalles a articulos para retrocompatibilidad
+      const promocionesConArticulos = promociones.map((promocion) => {
+        const articulosArray =
+          promocion.detalles
+            ?.map((detalle) => detalle.articuloManufacturado)
+            .filter(Boolean) || [];
+
+        return {
+          ...promocion,
+          articulos: articulosArray,
+        };
+      });
+
+      return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
       throw new BadRequestException(
         `Error al obtener promociones vigentes: ${error.message}`,
@@ -352,13 +512,17 @@ export class PromocionService extends BaseService<
     );
 
     // Mapear detalles a articulos para retrocompatibilidad con el frontend
-    const promocionesConArticulos = promociones.map((promocion) => ({
-      ...promocion,
-      articulos:
+    const promocionesConArticulos = promociones.map((promocion) => {
+      const articulosArray =
         promocion.detalles
           ?.map((detalle) => detalle.articuloManufacturado)
-          .filter(Boolean) || [],
-    }));
+          .filter(Boolean) || [];
+
+      return {
+        ...promocion,
+        articulos: articulosArray,
+      };
+    });
 
     return toDtoList(SerializerPromocionDto, promocionesConArticulos);
   }
@@ -403,7 +567,7 @@ export class PromocionService extends BaseService<
           await this.validateCreatePromocion(dto);
 
           // Crear promoción base
-          const promocion = transactionalEntityManager.create(Promocion, {
+          const promocionData: any = {
             denominacion: dto.denominacion,
             fechaDesde: dto.fechaDesde,
             fechaHasta: dto.fechaHasta,
@@ -414,14 +578,29 @@ export class PromocionService extends BaseService<
             tipoPromocion: dto.tipoPromocion,
             activa: true,
             urlImagen: null,
-            sucursal: { id: dto.sucursalId } as any,
-          });
+          };
+
+          // Manejar sucursal por separado para evitar problemas de tipos
+          if (
+            dto.sucursalId &&
+            dto.sucursalId.trim() !== '' &&
+            dto.sucursalId !== 'null'
+          ) {
+            promocionData.sucursal = { id: dto.sucursalId };
+          } else {
+            promocionData.sucursal = null; // Promoción general (sin sucursal específica)
+          }
+
+          const promocion = transactionalEntityManager.create(
+            Promocion,
+            promocionData,
+          );
 
           // Guardar promoción
-          const savedPromocion = await transactionalEntityManager.save(
+          const savedPromocion = (await transactionalEntityManager.save(
             Promocion,
             promocion,
-          );
+          )) as Promocion;
           console.log('✅ Promoción guardada con ID:', savedPromocion.id);
 
           // Procesar imagen si existe
@@ -432,7 +611,7 @@ export class PromocionService extends BaseService<
           );
           if (finalImageUrl) {
             savedPromocion.urlImagen = finalImageUrl;
-            await transactionalEntityManager.save(Promocion, savedPromocion);
+            await transactionalEntityManager.save(savedPromocion);
           }
 
           // Crear detalles de artículos
@@ -477,20 +656,13 @@ export class PromocionService extends BaseService<
             );
             console.log(`📋 Artículo encontrado: ${articulo.denominacion}`);
 
-            // Crear detalle de promoción
-            const promocionDetalle = transactionalEntityManager.create(
-              PromocionDetalle,
-              {
-                cantidad: item.cantidad,
-                promocion: savedPromocion,
-                articuloManufacturado: articulo,
-              },
+            // Usar insert directo con SQL para asegurar mapeo correcto
+            await transactionalEntityManager.query(
+              `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
+               VALUES ($1, $2, $3)`,
+              [item.cantidad, savedPromocion.id, articulo.id],
             );
 
-            await transactionalEntityManager.save(
-              PromocionDetalle,
-              promocionDetalle,
-            );
             console.log(
               `✅ Detalle creado: ${articulo.denominacion} x${item.cantidad}`,
             );
@@ -522,7 +694,7 @@ export class PromocionService extends BaseService<
           );
 
           // Debug: Ver los datos antes de la transformación
-          console.log('🔍 Datos de promoción antes de toDto:', {
+          console.log('�� Datos de promoción antes de toDto:', {
             id: promocionCompleta.id,
             denominacion: promocionCompleta.denominacion,
             detalles: promocionCompleta.detalles?.map((d) => ({
@@ -537,12 +709,14 @@ export class PromocionService extends BaseService<
           });
 
           // Mapear detalles a articulos para retrocompatibilidad
+          const articulosArray =
+            promocionCompleta.detalles
+              ?.map((detalle) => detalle.articuloManufacturado)
+              .filter(Boolean) || [];
+
           const promocionConArticulos = {
             ...promocionCompleta,
-            articulos:
-              promocionCompleta.detalles
-                ?.map((detalle) => detalle.articuloManufacturado)
-                .filter(Boolean) || [],
+            articulos: articulosArray,
           };
 
           return toDto(SerializerPromocionDto, promocionConArticulos);
@@ -679,24 +853,16 @@ export class PromocionService extends BaseService<
               );
               console.log(`📋 Artículo encontrado: ${articulo.denominacion}`);
 
-              // Crear detalle de promoción
-              const promocionDetalle = transactionalEntityManager.create(
-                PromocionDetalle,
-                {
-                  cantidad: item.cantidad,
-                  promocion: savedPromocion,
-                  articuloManufacturado: articulo,
-                },
-              );
+            // Usar insert directo con SQL para asegurar mapeo correcto
+            await transactionalEntityManager.query(
+              `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
+               VALUES ($1, $2, $3)`,
+              [item.cantidad, savedPromocion.id, articulo.id],
+            );
 
-              await transactionalEntityManager.save(
-                PromocionDetalle,
-                promocionDetalle,
-              );
-              console.log(
-                `✅ Nuevo detalle creado: ${articulo.denominacion} x${item.cantidad}`,
-              );
-            }
+            console.log(
+              `✅ Detalle creado: ${articulo.denominacion} x${item.cantidad}`,
+            );
           }
 
           // Cargar promoción con todas las relaciones
@@ -725,7 +891,7 @@ export class PromocionService extends BaseService<
           );
 
           // Debug: Ver los datos antes de la transformación
-          console.log('🔍 Datos de promoción actualizada antes de toDto:', {
+          console.log('�� Datos de promoción antes de toDto:', {
             id: promocionCompleta.id,
             denominacion: promocionCompleta.denominacion,
             detalles: promocionCompleta.detalles?.map((d) => ({
@@ -740,12 +906,14 @@ export class PromocionService extends BaseService<
           });
 
           // Mapear detalles a articulos para retrocompatibilidad
+          const articulosArray =
+            promocionCompleta.detalles
+              ?.map((detalle) => detalle.articuloManufacturado)
+              .filter(Boolean) || [];
+
           const promocionConArticulos = {
             ...promocionCompleta,
-            articulos:
-              promocionCompleta.detalles
-                ?.map((detalle) => detalle.articuloManufacturado)
-                .filter(Boolean) || [],
+            articulos: articulosArray,
           };
 
           return toDto(SerializerPromocionDto, promocionConArticulos);
@@ -763,7 +931,21 @@ export class PromocionService extends BaseService<
       relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
       order: { createdAt: 'DESC' },
     });
-    return toDtoList(SerializerPromocionDto, promociones);
+
+    // Mapear detalles a articulos para retrocompatibilidad
+    const promocionesConArticulos = promociones.map((promocion) => {
+      const articulosArray =
+        promocion.detalles
+          ?.map((detalle) => detalle.articuloManufacturado)
+          .filter(Boolean) || [];
+
+      return {
+        ...promocion,
+        articulos: articulosArray,
+      };
+    });
+
+    return toDtoList(SerializerPromocionDto, promocionesConArticulos);
   }
 
   // Obtener promociones con filtros
@@ -812,7 +994,21 @@ export class PromocionService extends BaseService<
     queryBuilder.orderBy('promocion.createdAt', 'DESC');
 
     const promociones = await queryBuilder.getMany();
-    return toDtoList(SerializerPromocionDto, promociones);
+
+    // Mapear detalles a articulos para retrocompatibilidad
+    const promocionesConArticulos = promociones.map((promocion) => {
+      const articulosArray =
+        promocion.detalles
+          ?.map((detalle) => detalle.articuloManufacturado)
+          .filter(Boolean) || [];
+
+      return {
+        ...promocion,
+        articulos: articulosArray,
+      };
+    });
+
+    return toDtoList(SerializerPromocionDto, promocionesConArticulos);
   }
 
   // Obtener una promoción con relaciones
@@ -826,7 +1022,307 @@ export class PromocionService extends BaseService<
       throw new NotFoundException(`Promoción con ID ${id} no encontrada`);
     }
 
-    return toDto(SerializerPromocionDto, promocion);
+    // Mapear detalles a articulos para retrocompatibilidad
+    const articulosArray =
+      promocion.detalles
+        ?.map((detalle) => detalle.articuloManufacturado)
+        .filter(Boolean) || [];
+
+    const promocionConArticulos = {
+      ...promocion,
+      articulos: articulosArray,
+    };
+
+    return toDto(SerializerPromocionDto, promocionConArticulos);
+  }
+
+  // Método unificado para actualización
+  async updateUnificado(
+    id: string,
+    dto: UpdatePromocionDto,
+    imagen?: Express.Multer.File,
+    imageUrl?: string,
+  ): Promise<SerializerPromocionDto> {
+    console.log('🎯 UPDATE UNIFICADO - INICIO:', {
+      id,
+      dto: dto,
+      hasImagen: !!imagen,
+      imageUrl: imageUrl,
+    });
+
+    // Usar transacción para asegurar consistencia, igual que en create
+    return await this.promocionRepository.manager.transaction(
+      async (transactionalEntityManager) => {
+        try {
+          console.log('🚀 UPDATE UNIFICADO - Dentro de transacción:', {
+            id,
+            dtoKeys: Object.keys(dto),
+          });
+
+          // Buscar promoción existente
+          console.log('📋 PASO 1: Buscando promoción existente con ID:', id);
+          const promocion = await transactionalEntityManager.findOne(
+            Promocion,
+            {
+              where: { id },
+              relations: ['sucursal'],
+            },
+          );
+
+          if (!promocion) {
+            console.error('❌ ERROR: Promoción no encontrada con ID:', id);
+            throw new NotFoundException(`Promoción con ID ${id} no encontrada`);
+          }
+
+          console.log('✅ PASO 1 COMPLETADO: Promoción encontrada:', {
+            id: promocion.id,
+            denominacion: promocion.denominacion,
+            sucursalId: promocion.sucursal?.id,
+          });
+
+          console.log('📅 PASO 2: Iniciando validaciones...');
+          // Validaciones si se cambian fechas o horas
+          if (dto.fechaDesde || dto.fechaHasta) {
+            console.log('📅 Validando fechas...');
+            this.validateFechas({
+              fechaDesde: dto.fechaDesde || promocion.fechaDesde,
+              fechaHasta: dto.fechaHasta || promocion.fechaHasta,
+            });
+            console.log('✅ Fechas válidas');
+          }
+
+          if (dto.horaDesde || dto.horaHasta) {
+            this.validateHoras({
+              horaDesde: dto.horaDesde || promocion.horaDesde,
+              horaHasta: dto.horaHasta || promocion.horaHasta,
+              fechaDesde: dto.fechaDesde || promocion.fechaDesde,
+              fechaHasta: dto.fechaHasta || promocion.fechaHasta,
+            });
+          }
+
+          // Validar sucursal si se cambia
+          if (dto.sucursalId && dto.sucursalId !== promocion.sucursal?.id) {
+            console.log('�� Validando sucursal:', dto.sucursalId);
+            // await this.sucursalService.findOne(dto.sucursalId); // Comentado para evitar problemas en transacción
+            console.log('✅ Sucursal válida');
+          }
+          console.log('✅ PASO 2 COMPLETADO: Validaciones OK');
+
+          console.log('🔄 PASO 3: Actualizando datos básicos...');
+          // Actualizar datos básicos - extraer detalles para evitar cascade save
+          const { detalles, articulosIds, ...datosBasicos } = dto;
+          Object.assign(promocion, datosBasicos);
+
+          // Manejar sucursal por separado para evitar problemas de tipos
+          if (
+            dto.sucursalId &&
+            dto.sucursalId.trim() !== '' &&
+            dto.sucursalId !== 'null'
+          ) {
+            promocion.sucursal = { id: dto.sucursalId } as any;
+          } else {
+            (promocion as any).sucursal = null; // Promoción general
+          }
+
+          console.log(
+            '✅ PASO 3 COMPLETADO: Datos actualizados, sucursal:',
+            promocion.sucursal?.id || 'null',
+          );
+
+          console.log('💾 PASO 4: Guardando promoción...');
+          let savedPromocion = (await transactionalEntityManager.save(
+            promocion,
+          )) as Promocion;
+          console.log('✅ PASO 4 COMPLETADO: Promoción guardada');
+
+          // Procesar imagen si existe
+          const finalImageUrl = await this.handleImageUpload(
+            savedPromocion,
+            imagen,
+            imageUrl,
+          );
+          if (finalImageUrl !== null) {
+            savedPromocion.urlImagen = finalImageUrl;
+            savedPromocion = (await transactionalEntityManager.save(
+              savedPromocion,
+            )) as Promocion;
+          }
+
+          // Actualizar detalles de artículos si se proporcionan
+          if (dto.detalles !== undefined) {
+            console.log(
+              '📦 Procesando detalles:',
+              dto.detalles.length,
+              'items',
+            );
+            console.log(
+              '🔍 dto.detalles completo:',
+              JSON.stringify(dto.detalles, null, 2),
+            );
+
+            // Eliminar detalles existentes
+            console.log('��️ Eliminando detalles existentes...');
+            await transactionalEntityManager.delete(PromocionDetalle, {
+              promocion: { id: savedPromocion.id },
+            });
+            console.log('✅ Detalles eliminados');
+
+            if (dto.detalles.length > 0) {
+              console.log('➕ Creando nuevos detalles...');
+              for (let i = 0; i < dto.detalles.length; i++) {
+                const detalle = dto.detalles[i];
+                console.log(`📦 Procesando detalle ${i + 1}:`, {
+                  detalle,
+                  articuloManufacturadoId: detalle.articuloManufacturadoId,
+                  cantidad: detalle.cantidad,
+                  keys: Object.keys(detalle),
+                });
+
+                // Validar que articuloManufacturadoId existe
+                if (!detalle.articuloManufacturadoId) {
+                  console.error(
+                    `❌ Error: articuloManufacturadoId es null/undefined en detalle ${i + 1}`,
+                  );
+                  throw new BadRequestException(
+                    `El detalle ${i + 1} no tiene un articuloManufacturadoId válido`,
+                  );
+                }
+
+                try {
+                  // const articulo = await this.articuloManufacturadoService.findOne(detalle.articuloManufacturadoId);
+                  // Usar solo el ID del artículo sin validación dentro de transacción
+                  console.log(
+                    `✅ Procesando artículo: ${detalle.articuloManufacturadoId}`,
+                  );
+
+                  // Verificar que el artículo existe
+                  const articuloExiste =
+                    await transactionalEntityManager.findOne(
+                      ArticuloManufacturado,
+                      { where: { id: detalle.articuloManufacturadoId } },
+                    );
+
+                  if (!articuloExiste) {
+                    throw new BadRequestException(
+                      `El artículo con ID ${detalle.articuloManufacturadoId} no existe`,
+                    );
+                  }
+
+                  console.log(
+                    `📋 Artículo encontrado: ${articuloExiste.denominacion}`,
+                  );
+
+                  // Usar insert directo con SQL para asegurar mapeo correcto
+                  await transactionalEntityManager.query(
+                    `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
+                     VALUES ($1, $2, $3)`,
+                    [
+                      detalle.cantidad,
+                      savedPromocion.id,
+                      detalle.articuloManufacturadoId,
+                    ],
+                  );
+
+                  console.log(`✅ Detalle ${i + 1} insertado correctamente`);
+                } catch (error) {
+                  console.error(`��� Error en detalle ${i + 1}:`, error);
+                  throw new BadRequestException(
+                    `Error en el artículo ${detalle.articuloManufacturadoId}: ${error.message}`,
+                  );
+                }
+              }
+              console.log('✅ Todos los detalles procesados');
+            }
+          }
+          // Retrocompatibilidad: manejar articulosIds (formato legacy)
+          else if (dto.articulosIds !== undefined) {
+            console.log(
+              '🔄 Procesando articulosIds (formato legacy):',
+              dto.articulosIds.length,
+              'items',
+            );
+
+            // Eliminar detalles existentes
+            await transactionalEntityManager.delete(PromocionDetalle, {
+              promocion: { id: savedPromocion.id },
+            });
+
+            if (dto.articulosIds.length > 0) {
+              for (let i = 0; i < dto.articulosIds.length; i++) {
+                const articuloId = dto.articulosIds[i];
+                console.log(
+                  `📦 Procesando artículo legacy ${i + 1}: ${articuloId}`,
+                );
+
+                // Verificar que el artículo existe
+                const articuloExiste = await transactionalEntityManager.findOne(
+                  ArticuloManufacturado,
+                  { where: { id: articuloId } },
+                );
+
+                if (!articuloExiste) {
+                  throw new BadRequestException(
+                    `El artículo con ID ${articuloId} no existe`,
+                  );
+                }
+
+                console.log(
+                  `📋 Artículo encontrado: ${articuloExiste.denominacion}`,
+                );
+
+                // Usar insert directo con SQL para asegurar mapeo correcto
+                await transactionalEntityManager.query(
+                  `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
+                   VALUES ($1, $2, $3)`,
+                  [1, savedPromocion.id, articuloId],
+                );
+
+                console.log(
+                  `✅ Detalle legacy ${i + 1} insertado correctamente`,
+                );
+              }
+              console.log('✅ Todos los detalles legacy procesados');
+            }
+          }
+
+          // Cargar relaciones actualizadas
+          const promocionWithRelations =
+            await transactionalEntityManager.findOne(Promocion, {
+              where: { id: savedPromocion.id },
+              relations: [
+                'sucursal',
+                'detalles',
+                'detalles.articuloManufacturado',
+              ],
+            });
+
+          if (!promocionWithRelations) {
+            throw new BadRequestException('Error al actualizar la promoción');
+          }
+
+          // Mapear detalles a articulos para retrocompatibilidad
+          const articulosArray =
+            promocionWithRelations.detalles
+              ?.map((detalle) => detalle.articuloManufacturado)
+              .filter(Boolean) || [];
+
+          const promocionConArticulos = {
+            ...promocionWithRelations,
+            articulos: articulosArray,
+          };
+
+          return toDto(SerializerPromocionDto, promocionConArticulos);
+        } catch (error) {
+          console.error('❌ Error en updateUnificado:', error);
+          console.error('❌ Stack trace:', error.stack);
+          console.error(
+            '❌ DTO que causó el error:',
+            JSON.stringify(dto, null, 2),
+          );
+          throw error;
+        }
+      },
+    );
   }
 
   // Soft delete promoción

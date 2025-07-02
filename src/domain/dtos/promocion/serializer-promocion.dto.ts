@@ -52,7 +52,11 @@ export class SerializerPromocionDto {
   @Expose()
   descripcion?: string;
 
-  @ApiPropertyOptional({ description: 'Precio promocional.', type: Number, format: 'double' })
+  @ApiPropertyOptional({
+    description: 'Precio promocional.',
+    type: Number,
+    format: 'double',
+  })
   @Expose()
   precioPromocional?: number;
 
@@ -68,37 +72,41 @@ export class SerializerPromocionDto {
   @Expose()
   urlImagen?: string;
 
-  @ApiProperty({ 
+  @ApiPropertyOptional({
     description: 'Información básica de la sucursal asociada.',
-    type: SucursalEnPromocionDto
+    type: SucursalEnPromocionDto,
   })
   @Expose()
   @Type(() => SucursalEnPromocionDto)
-  sucursal: SucursalEnPromocionDto;
+  sucursal?: SucursalEnPromocionDto;
 
-  @ApiProperty({ 
-    description: 'Detalles de artículos asociados a la promoción (con cantidades).',
-    type: [SerializerPromocionDetalleDto]
+  @ApiPropertyOptional({
+    description:
+      'Detalles de artículos asociados a la promoción (con cantidades).',
+    type: [SerializerPromocionDetalleDto],
   })
   @Expose()
   @Type(() => SerializerPromocionDetalleDto)
-  detalles: SerializerPromocionDetalleDto[];
+  detalles?: SerializerPromocionDetalleDto[];
 
   // Mantener articulos para retrocompatibilidad
-  @ApiProperty({ 
-    description: 'DEPRECADO: Use detalles en su lugar. Artículos asociados a la promoción (sin cantidad).',
+  @ApiPropertyOptional({
+    description:
+      'DEPRECADO: Use detalles en su lugar. Artículos asociados a la promoción (sin cantidad).',
     type: [ArticuloEnPromocionDto],
-    deprecated: true
+    deprecated: true,
   })
   @Expose()
   @Type(() => ArticuloEnPromocionDto)
-  articulos: ArticuloEnPromocionDto[];
+  articulos?: ArticuloEnPromocionDto[];
 
   @ApiProperty({ description: 'Fecha de creación del registro.' })
   @Expose()
   createdAt: Date;
 
-  @ApiProperty({ description: 'Fecha de la última actualización del registro.' })
+  @ApiProperty({
+    description: 'Fecha de la última actualización del registro.',
+  })
   @Expose()
   updatedAt: Date;
 }
