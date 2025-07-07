@@ -10,6 +10,7 @@ import {
   Request,
   HttpCode,
   HttpStatus,
+  NotFoundException,
 } from '@nestjs/common';
 import { DeliveryService } from './delivery.service';
 import {
@@ -23,7 +24,7 @@ import { AuthGuard } from '@nestjs/passport';
 
 @ApiTags('delivery')
 @Controller('delivery')
-//@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'))
 @ApiBearerAuth()
 export class DeliveryController {
   constructor(private readonly deliveryService: DeliveryService) {}
@@ -63,6 +64,17 @@ export class DeliveryController {
     return this.deliveryService.findDisponibles();
   }
 
+  @Get('test-auth')
+  @ApiOperation({ summary: 'Probar autenticación JWT' })
+  @ApiResponse({ status: 200, description: 'Token válido' })
+  async testAuth(@Request() req): Promise<{ message: string; user: any }> {
+    console.log('Usuario autenticado:', req.user);
+    return {
+      message: 'Autenticación exitosa',
+      user: req.user
+    };
+  }
+
   @Get('perfil')
   @ApiOperation({ summary: 'Obtener perfil del delivery autenticado' })
   @ApiResponse({
@@ -72,7 +84,11 @@ export class DeliveryController {
   })
   @ApiResponse({ status: 404, description: 'Delivery no encontrado' })
   async getProfile(@Request() req): Promise<DeliveryResponseDto> {
-    const auth0Id = req.user.sub;
+    console.log('Usuario en getProfile:', req.user);
+    const auth0Id = req.user?.sub;
+    if (!auth0Id) {
+      throw new NotFoundException('Usuario no autenticado correctamente');
+    }
     return this.deliveryService.findByAuth0Id(auth0Id);
   }
 
@@ -84,7 +100,11 @@ export class DeliveryController {
   })
   @ApiResponse({ status: 404, description: 'Delivery no encontrado' })
   async getMisPedidos(@Request() req): Promise<any[]> {
-    const auth0Id = req.user.sub;
+    console.log('Usuario en getMisPedidos:', req.user);
+    const auth0Id = req.user?.sub;
+    if (!auth0Id) {
+      throw new NotFoundException('Usuario no autenticado correctamente');
+    }
     return this.deliveryService.getPedidosAsignados(auth0Id);
   }
 

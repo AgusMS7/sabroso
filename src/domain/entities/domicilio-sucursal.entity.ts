@@ -1,5 +1,6 @@
-import { Entity, Column } from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Base } from 'src/common/bases/base.entity';
+import { Sucursal } from './sucursal.entity';
 
 /**
  * Entidad que representa un domicilio específico para sucursales.
@@ -7,11 +8,21 @@ import { Base } from 'src/common/bases/base.entity';
  */
 @Entity('domicilio_sucursal')
 export class DomicilioSucursal extends Base {
-  @Column({ length: 500, nullable: false })
+  @Column({ nullable: false })
   calle: string;
 
-  @Column({ type: 'int', nullable: false })
-  numero: number;
+  @Column({ nullable: false })
+  numero: string;
+
+  @Column({ nullable: false })
+  localidad: string;
+
+  @Column({ name: 'id_sucursal', nullable: false })
+  idSucursal: string;
+
+  @ManyToOne(() => Sucursal, sucursal => sucursal.domicilios, { nullable: false })
+  @JoinColumn({ name: 'id_sucursal' })
+  sucursal: Sucursal;
 
   @Column({
     type: 'varchar',
@@ -20,9 +31,6 @@ export class DomicilioSucursal extends Base {
     nullable: false,
   })
   codigoPostal: string;
-
-  @Column({ nullable: false })
-  localidad: string;
 
   @Column({
     type: 'int',

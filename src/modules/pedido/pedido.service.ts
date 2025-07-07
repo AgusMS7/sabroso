@@ -22,7 +22,7 @@ import { FacturaService, AltaPedidoFacturaDto } from '../factura/factura.service
 import { DetallePedidoService } from '../detalle-pedido/detalle-pedido.service';
 import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 import { PedidoCompletoDto } from 'src/domain/dtos/pedido/pedido-completo.dto';
-import { DetallePedidoSimpleDto } from 'src/domain/dtos/detalle-pedido/detalle-pedido.dto';
+import { DetallePedidoSimpleDto, TipoProductoPedido } from 'src/domain/dtos/detalle-pedido/detalle-pedido.dto';
 import { IsNull, Between, MoreThanOrEqual, LessThanOrEqual, In } from 'typeorm';
 import { 
   QueueStatsDto, 
@@ -32,11 +32,23 @@ import {
   DeliveryForecastDto, 
   HistoricalMetricsDto 
 } from 'src/domain/dtos/pedido/queue-stats.dto';
+import { Promocion } from 'src/domain/entities/promocion.entity';
+import { 
+  CarritoUnificadoDto, 
+  ItemCarritoDto, 
+  TipoItemCarrito, 
+  ValidacionCarritoDto, 
+  ItemCarritoDetalleDto 
+} from 'src/domain/dtos/pedido/carrito-unificado-clean.dto';
 
-// DTO para alta de detalle de pedido
+// DTO para alta de detalle de pedido - MEJORADO
 export class AltaPedidoDetallePedidoDto {
-  idArticuloManufacturado: string;
+  idArticuloManufacturado?: string;
+  idArticuloInsumo?: string;
+  idPromocion?: string;
   cantidad: number;
+  tipo?: 'ARTICULO_MANUFACTURADO' | 'ARTICULO_INSUMO' | 'PROMOCION'; // Para facilitar procesamiento
+  observaciones?: string; // Campo adicional para observaciones específicas
 }
 
 // DTO para alta de pedido
@@ -286,24 +298,80 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
     
     const detallesPedido: DetallePedido[] = [];
     
-    for (const detalleAlta of productos) {
-      // Buscar artículo manufacturado
-      const articuloManufacturado = await this.articuloManufacturadoService.findOne(detalleAlta.idArticuloManufacturado);
-      
+    for (const prod of productos) {
+      const { idArticuloManufacturado, idArticuloInsumo, idPromocion, cantidad } = prod;
+
       // Validar cantidad
-      const cantidad = detalleAlta.cantidad;
       if (!cantidad || cantidad <= 0) {
-        throw new BadRequestException(`No se puede seleccionar una cantidad menor o igual a cero - id: ${detalleAlta.idArticuloManufacturado} cantidad: ${cantidad}`);
+        throw new BadRequestException('La cantidad debe ser mayor a cero.');
       }
-      
-      // Crear detalle
-      const detallePedido = new DetallePedido();
-      detallePedido.articuloManufacturado = articuloManufacturado;
-      detallePedido.cantidad = cantidad;
-      detallePedido.subtotal = (articuloManufacturado.precioVenta || 0) * cantidad;
-      detallePedido.subtotalCosto = (articuloManufacturado.costo || 0) * cantidad;
-      
-      detallesPedido.push(detallePedido);
+
+      // Asegurar que sólo venga 1 tipo de producto por línea
+      const tiposInformados = [idArticuloManufacturado, idArticuloInsumo, idPromocion].filter(Boolean);
+      if (tiposInformados.length !== 1) {
+        throw new BadRequestException('Cada ítem debe contener exactamente un tipo de producto (manufacturado, insumo o promoción).');
+      }
+
+      const detalle = new DetallePedido();
+      detalle.cantidad = cantidad;
+
+      /* === ARTÍCULO MANUFACTURADO === */
+      if (idArticuloManufacturado) {
+        const articulo = await this.articuloManufacturadoService.findOne(idArticuloManufacturado);
+        detalle.articuloManufacturado = articulo;
+        detalle.subtotal = (articulo.precioVenta || 0) * cantidad;
+        detalle.subtotalCosto = (articulo.costo || 0) * cantidad;
+      }
+
+      /* === ARTÍCULO INSUMO === */
+      if (idArticuloInsumo) {
+        const insumo = await this.articuloInsumoService.findOne(idArticuloInsumo);
+        
+        // VALIDAR QUE EL INSUMO NO SEA SOLO PARA ELABORAR
+        if (insumo.esParaElaborar) {
+          throw new BadRequestException(
+            `El insumo "${insumo.denominacion}" es exclusivamente para elaborar y no puede venderse directamente`
+          );
+        }
+        
+        // VALIDAR QUE TENGA PRECIO DE VENTA
+        if (!insumo.precioVenta || insumo.precioVenta <= 0) {
+          throw new BadRequestException(
+            `El insumo "${insumo.denominacion}" no tiene precio de venta configurado`
+          );
+        }
+        
+        detalle.articuloInsumo = insumo as any; // cast para mantener compatibilidad
+        detalle.subtotal = Number(insumo.precioVenta) * cantidad;
+        detalle.subtotalCosto = Number(insumo.precioCompra) * cantidad;
+      }
+
+      /* === PROMOCIÓN === */
+      if (idPromocion) {
+        const promocionRepo = this.detallePedidoRepository.manager.getRepository(Promocion);
+        const promocion = await promocionRepo.findOne({
+          where: { id: idPromocion },
+          relations: ['detalles', 'detalles.articuloManufacturado'],
+        });
+        if (!promocion) {
+          throw new NotFoundException(`Promoción con ID ${idPromocion} no encontrada`);
+        }
+        detalle.promocion = promocion as any;
+        // Precio
+        const precioPromo = promocion.precioPromocional ?? 0;
+        if (precioPromo === 0) {
+          // Calcular a partir de artículos si no tiene precio promocional
+          const totalPromo = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.precioVenta || 0) * d.cantidad, 0);
+          detalle.subtotal = totalPromo * cantidad;
+        } else {
+          detalle.subtotal = Number(precioPromo) * cantidad;
+        }
+        // Costo = sumatoria de costos de los artículos manufacturados
+        const totalCostoPromo = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.costo || 0) * d.cantidad, 0);
+        detalle.subtotalCosto = totalCostoPromo * cantidad;
+      }
+
+      detallesPedido.push(detalle);
     }
     
     return detallesPedido;
@@ -501,17 +569,22 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
    */
   async validarStock(productos: AltaPedidoDetallePedidoDto[]): Promise<boolean> {
     try {
+      console.log(`📦 Validando stock rápido para ${productos.length} productos`);
+      
       const productosEntity = await this.getValidDetallesPedido(productos);
       
       for (const detallePedido of productosEntity) {
-        const tieneStock = await this.articuloInsumoService.validarStock(detallePedido);
-        if (!tieneStock) {
+        const resultado = await this.validarStockUnProducto(detallePedido);
+        if (!resultado.tieneStock) {
+          console.log(`❌ Stock insuficiente detectado para producto`);
           return false;
         }
       }
       
+      console.log(`✅ Stock suficiente para todos los productos`);
       return true;
     } catch (error) {
+      console.error('❌ Error en validación de stock:', error);
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -558,77 +631,188 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
     advertencia?: AdvertenciaStock;
   }> {
     try {
-      if (!detallePedido.articuloManufacturado) {
-        throw new BadRequestException('El detalle debe tener un artículo manufacturado asociado.');
+      // === Si es Artículo Manufacturado ===
+      if (detallePedido.articuloManufacturado) {
+        return this.validarStockArticuloManufacturado(detallePedido);
       }
 
-             // Obtener ingredientes del artículo manufacturado con todas las relaciones necesarias
-       const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
-         where: { articuloManufacturado: { id: detallePedido.articuloManufacturado.id } },
-         relations: ['articuloInsumo', 'articuloInsumo.rubroArticulo', 'articuloInsumo.unidadMedida']
-       });
-
-      const insumosProblematicos: any[] = [];
-      const insumosAdvertencia: any[] = [];
-      let tieneStock = true;
-
-      // Verificar cada ingrediente
-      for (const ingrediente of ingredientes) {
-        const insumo = ingrediente.articuloInsumo;
+      // === Si es Artículo Insumo ===
+      if (detallePedido.articuloInsumo) {
+        const insumo = detallePedido.articuloInsumo;
         const stockActual = insumo.stockActual;
-        const cantidadNecesaria = ingrediente.cantidad * detallePedido.cantidad;
+        const cantidadNecesaria = detallePedido.cantidad;
         const stockDespuesUso = stockActual - cantidadNecesaria;
 
-        // Verificar si hay stock suficiente
+        const resultado: any = { tieneStock: stockActual >= cantidadNecesaria };
+
         if (stockActual < cantidadNecesaria) {
-          tieneStock = false;
-          insumosProblematicos.push({
-            idInsumo: insumo.id,
-            nombreInsumo: insumo.denominacion,
-            stockActual,
-            stockNecesario: cantidadNecesaria,
-            deficit: cantidadNecesaria - stockActual
-          });
+          resultado.tieneStock = false;
+          resultado.error = {
+            idProducto: insumo.id,
+            nombreProducto: insumo.denominacion,
+            mensaje: `Stock insuficiente para el insumo.`,
+            insumosProblematicos: [
+              {
+                idInsumo: insumo.id,
+                nombreInsumo: insumo.denominacion,
+                stockActual,
+                stockNecesario: cantidadNecesaria,
+                deficit: cantidadNecesaria - stockActual,
+              },
+            ],
+          } as ErrorStock;
+        } else if (stockDespuesUso < insumo.stockMinimo) {
+          resultado.advertencia = {
+            idProducto: insumo.id,
+            nombreProducto: insumo.denominacion,
+            mensaje: `El stock quedará por debajo del mínimo luego de esta venta.`,
+            insumosAdvertencia: [
+              {
+                idInsumo: insumo.id,
+                nombreInsumo: insumo.denominacion,
+                stockActual,
+                stockMinimo: insumo.stockMinimo,
+                stockDespuesUso,
+              },
+            ],
+          } as AdvertenciaStock;
         }
-        // Verificar si el stock quedará por debajo del mínimo
-        else if (stockDespuesUso < insumo.stockMinimo) {
-          insumosAdvertencia.push({
-            idInsumo: insumo.id,
-            nombreInsumo: insumo.denominacion,
-            stockActual,
-            stockMinimo: insumo.stockMinimo,
-            stockDespuesUso
-          });
-        }
+        return resultado;
       }
 
-      const resultado: any = { tieneStock };
+      // === Si es Promoción ===
+      if (detallePedido.promocion) {
+        // Validar que la promoción tenga detalles cargados
+        if (!detallePedido.promocion.detalles || !Array.isArray(detallePedido.promocion.detalles)) {
+          return {
+            tieneStock: false,
+            error: {
+              idProducto: detallePedido.promocion.id,
+              nombreProducto: detallePedido.promocion.denominacion,
+              mensaje: `La promoción no tiene detalles válidos configurados.`,
+              insumosProblematicos: []
+            } as ErrorStock
+          };
+        }
 
-      // Crear error si no hay stock suficiente
-      if (!tieneStock) {
-        resultado.error = {
-          idProducto: detallePedido.articuloManufacturado.id,
-          nombreProducto: detallePedido.articuloManufacturado.denominacion,
-          mensaje: `Stock insuficiente. Se requieren insumos que no están disponibles en la cantidad necesaria.`,
-          insumosProblematicos
+        if (detallePedido.promocion.detalles.length === 0) {
+          return {
+            tieneStock: false,
+            error: {
+              idProducto: detallePedido.promocion.id,
+              nombreProducto: detallePedido.promocion.denominacion,
+              mensaje: `La promoción no tiene artículos configurados.`,
+              insumosProblematicos: []
+            } as ErrorStock
+          };
+        }
+
+        // Validar cada artículo manufacturado incluido en la promo
+        let esValido = true;
+        const errores: ErrorStock[] = [];
+        const advertencias: AdvertenciaStock[] = [];
+
+        for (const det of detallePedido.promocion.detalles) {
+          if (!det.articuloManufacturado) {
+            esValido = false;
+            errores.push({
+              idProducto: detallePedido.promocion.id,
+              nombreProducto: detallePedido.promocion.denominacion,
+              mensaje: `Detalle de promoción sin artículo manufacturado configurado.`,
+              insumosProblematicos: []
+            } as ErrorStock);
+            continue;
+          }
+
+          const detalleTemp = new DetallePedido();
+          detalleTemp.articuloManufacturado = det.articuloManufacturado;
+          detalleTemp.cantidad = det.cantidad * detallePedido.cantidad;
+
+          const res = await this.validarStockArticuloManufacturado(detalleTemp);
+          if (!res.tieneStock) {
+            esValido = false;
+            errores.push(res.error as ErrorStock);
+          }
+          if (res.advertencia) {
+            advertencias.push(res.advertencia);
+          }
+        }
+
+        return {
+          tieneStock: esValido,
+          error: errores.length ? errores[0] : undefined, // devolvemos primer error para simplicidad
+          advertencia: advertencias.length ? advertencias[0] : undefined,
         };
       }
 
-      // Crear advertencia si hay stock bajo
-      if (insumosAdvertencia.length > 0) {
-        resultado.advertencia = {
-          idProducto: detallePedido.articuloManufacturado.id,
-          nombreProducto: detallePedido.articuloManufacturado.denominacion,
-          mensaje: `Algunos insumos quedarán por debajo del stock mínimo después de usar este producto.`,
-          insumosAdvertencia
-        };
-      }
-
-      return resultado;
+      throw new BadRequestException('El detalle no contiene un producto válido.');
 
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
+  }
+
+  // Auxiliar para validar stock de un Artículo Manufacturado
+  private async validarStockArticuloManufacturado(detallePedido: DetallePedido): Promise<{
+    tieneStock: boolean;
+    error?: ErrorStock;
+    advertencia?: AdvertenciaStock;
+  }> {
+    // Obtenemos ingredientes
+    const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
+      where: { articuloManufacturado: { id: detallePedido.articuloManufacturado.id } },
+      relations: ['articuloInsumo', 'articuloInsumo.rubroArticulo', 'articuloInsumo.unidadMedida'],
+    });
+
+    const insumosProblematicos: any[] = [];
+    const insumosAdvertencia: any[] = [];
+    let tieneStock = true;
+
+    for (const ingrediente of ingredientes) {
+      const insumo = ingrediente.articuloInsumo;
+      const stockActual = insumo.stockActual;
+      const cantidadNecesaria = ingrediente.cantidad * detallePedido.cantidad;
+      const stockDespuesUso = stockActual - cantidadNecesaria;
+
+      if (stockActual < cantidadNecesaria) {
+        tieneStock = false;
+        insumosProblematicos.push({
+          idInsumo: insumo.id,
+          nombreInsumo: insumo.denominacion,
+          stockActual,
+          stockNecesario: cantidadNecesaria,
+          deficit: cantidadNecesaria - stockActual,
+        });
+      } else if (stockDespuesUso < insumo.stockMinimo) {
+        insumosAdvertencia.push({
+          idInsumo: insumo.id,
+          nombreInsumo: insumo.denominacion,
+          stockActual,
+          stockMinimo: insumo.stockMinimo,
+          stockDespuesUso,
+        });
+      }
+    }
+
+    const resultado: any = { tieneStock };
+    if (!tieneStock) {
+      resultado.error = {
+        idProducto: detallePedido.articuloManufacturado.id,
+        nombreProducto: detallePedido.articuloManufacturado.denominacion,
+        mensaje: `Stock insuficiente.`,
+        insumosProblematicos,
+      } as ErrorStock;
+    }
+    if (insumosAdvertencia.length > 0) {
+      resultado.advertencia = {
+        idProducto: detallePedido.articuloManufacturado.id,
+        nombreProducto: detallePedido.articuloManufacturado.denominacion,
+        mensaje: `Algunos insumos quedarán por debajo del mínimo.`,
+        insumosAdvertencia,
+      } as AdvertenciaStock;
+    }
+
+    return resultado;
   }
 
   /**
@@ -660,11 +844,23 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
     
     const detallesPedidos = await this.detallePedidoRepository.find({
       where: { pedido: { id: pedido.id } },
-      relations: ['articuloManufacturado', 'articuloInsumo']
+      relations: ['articuloManufacturado', 'articuloInsumo', 'promocion', 'promocion.detalles', 'promocion.detalles.articuloManufacturado']
     });
     
-    for (const detallePedido of detallesPedidos) {
-      await this.articuloInsumoService.retornarStock(detallePedido);
+    for (const det of detallesPedidos) {
+      if (det.articuloManufacturado) {
+        await this.articuloInsumoService.retornarStock(det);
+      } else if (det.articuloInsumo) {
+        // Devolver stock al insumo directamente
+        await this.articuloInsumoService.updateStock(det.articuloInsumo.id, det.cantidad);
+      } else if (det.promocion) {
+        for (const dp of det.promocion.detalles) {
+          const detTemp = new DetallePedido();
+          detTemp.articuloManufacturado = dp.articuloManufacturado;
+          detTemp.cantidad = dp.cantidad * det.cantidad;
+          await this.articuloInsumoService.retornarStock(detTemp);
+        }
+      }
     }
   }
 
@@ -677,22 +873,64 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       
       const detalles = await this.detallePedidoRepository.find({
         where: { pedido: { id: pedidoId } },
-        relations: ['articuloManufacturado']
+        relations: ['articuloManufacturado', 'articuloInsumo', 'promocion']
       });
       
-      // Transformar a DTOs
-      return detalles.map(detalle => ({
-        id: detalle.id,
-        cantidad: detalle.cantidad,
-        subtotal: detalle.subtotal,
-        subtotalCosto: detalle.subtotalCosto,
-        articuloManufacturado: detalle.articuloManufacturado ? {
-          id: detalle.articuloManufacturado.id,
-          denominacion: detalle.articuloManufacturado.denominacion,
-          precioVenta: detalle.articuloManufacturado.precioVenta || 0,
-          urlImagen: detalle.articuloManufacturado.urlImagen || undefined
-        } : undefined
-      }));
+      // Transformar a DTOs usando class-transformer
+      return detalles.map(detalle => {
+        const dto = new DetallePedidoSimpleDto();
+        dto.id = detalle.id;
+        dto.cantidad = detalle.cantidad;
+        dto.subtotal = detalle.subtotal;
+        dto.subtotalCosto = detalle.subtotalCosto;
+        
+        // Determinar tipo de producto y mapear datos
+        if (detalle.articuloManufacturado) {
+          dto.tipoProducto = TipoProductoPedido.ARTICULO_MANUFACTURADO;
+          dto.articuloManufacturado = {
+            id: detalle.articuloManufacturado.id,
+            denominacion: detalle.articuloManufacturado.denominacion,
+            precioVenta: detalle.articuloManufacturado.precioVenta || 0,
+            urlImagen: detalle.articuloManufacturado.urlImagen || undefined
+          };
+        } else if (detalle.articuloInsumo) {
+          dto.tipoProducto = TipoProductoPedido.ARTICULO_INSUMO;
+          dto.articuloInsumo = {
+            id: detalle.articuloInsumo.id,
+            denominacion: detalle.articuloInsumo.denominacion,
+            precioCompra: detalle.articuloInsumo.precioCompra,
+          };
+        } else if (detalle.promocion) {
+          dto.tipoProducto = TipoProductoPedido.PROMOCION;
+          dto.promocion = {
+            id: detalle.promocion.id,
+            denominacion: detalle.promocion.denominacion,
+            precioPromocional: detalle.promocion.precioPromocional || 0,
+            urlImagen: detalle.promocion.urlImagen || undefined
+          };
+        } else {
+          // ⚠️ DETALLE SIN PRODUCTO ASOCIADO - ESTO ES UN ERROR DE DATOS
+          console.error(`❌ Detalle de pedido sin producto asociado: ${detalle.id} en pedido ${pedidoId}`);
+          
+          // Intentar recuperar información desde el campo articuloManufacturadoId si existe
+          // Esto es para casos legacy donde puede haber quedado la referencia
+          if ((detalle as any).articuloManufacturadoId) {
+            console.log(`🔄 Intentando recuperar artículo manufacturado por ID: ${(detalle as any).articuloManufacturadoId}`);
+            // Este caso se manejará con una migración de datos por separado
+          }
+          
+          // Por ahora, crear un detalle genérico para no romper el flujo
+          dto.tipoProducto = TipoProductoPedido.ARTICULO_MANUFACTURADO;
+          dto.articuloManufacturado = {
+            id: 'producto-no-encontrado',
+            denominacion: 'Producto no identificado',
+            precioVenta: dto.subtotal / dto.cantidad,
+            urlImagen: undefined
+          };
+        }
+        
+        return dto;
+      });
       
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -717,6 +955,8 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         // Añadimos los joins para cargar los detalles del pedido y sus artículos manufacturados
         .leftJoinAndSelect('pedido.detallesPedido', 'detallePedido')
         .leftJoinAndSelect('detallePedido.articuloManufacturado', 'articuloManufacturado')
+        .leftJoinAndSelect('detallePedido.articuloInsumo', 'articuloInsumo')
+        .leftJoinAndSelect('detallePedido.promocion', 'promocion')
         // Si también necesitas cargar articuloInsumo en los detalles:
         // .leftJoinAndSelect('detallePedido.articuloInsumo', 'articuloInsumo')
         .orderBy('pedido.fechaPedido', 'DESC') 
@@ -742,7 +982,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         where: { 
           cliente: { id: clienteId } 
         },
-        relations: ['domicilioEntrega', 'cliente', 'detallesPedido', 'detallesPedido.articuloManufacturado'],
+        relations: ['domicilioEntrega', 'cliente', 'detallesPedido', 'detallesPedido.articuloManufacturado', 'detallesPedido.articuloInsumo', 'detallesPedido.promocion'],
         order: { fechaPedido: 'DESC' }
       });
       
@@ -775,6 +1015,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
     dto.id = pedido.id;
     dto.estado = pedido.estado;
     dto.total = pedido.total;
+    dto.totalCosto = pedido.totalCosto || 0; // Agregar campo faltante
     dto.fechaPedido = new Date(pedido.fechaPedido);
     dto.horaEstimadaFinalizacion = new Date(pedido.horaEstimadaFinalizacion);
     dto.tipoEnvio = pedido.tipoEnvio;
@@ -811,6 +1052,20 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
                           : 0 
           };
         }
+        if (detalle.articuloInsumo) {
+          detalleDto.articuloInsumo = {
+            id: detalle.articuloInsumo.id,
+            denominacion: detalle.articuloInsumo.denominacion,
+            precioVenta: detalle.articuloInsumo.precioVenta ?? detalle.articuloInsumo.precioCompra,
+          } as any;
+        }
+        if (detalle.promocion) {
+          detalleDto.promocion = {
+            id: detalle.promocion.id,
+            denominacion: detalle.promocion.denominacion,
+            precioPromocional: detalle.promocion.precioPromocional ?? 0,
+          } as any;
+        }
         return detalleDto;
       });
     } else {
@@ -831,7 +1086,10 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           'domicilioEntrega',
           'detallesPedido',
           'detallesPedido.articuloManufacturado',
-          'detallesPedido.articuloInsumo'
+          'detallesPedido.articuloInsumo',
+          'detallesPedido.promocion',
+          'detallesPedido.promocion.detalles',
+          'detallesPedido.promocion.detalles.articuloManufacturado'
         ]
       });
 
@@ -923,6 +1181,8 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         .leftJoinAndSelect('pedido.domicilioEntrega', 'domicilioEntrega')
         .leftJoinAndSelect('pedido.detallesPedido', 'detallesPedido')
         .leftJoinAndSelect('detallesPedido.articuloManufacturado', 'articuloManufacturado')
+        .leftJoinAndSelect('detallesPedido.articuloInsumo', 'articuloInsumo')
+        .leftJoinAndSelect('detallesPedido.promocion', 'promocion')
         .where('pedido.deletedAt IS NULL'); // Solo pedidos no eliminados
 
       // Aplicar filtros si están presentes
@@ -1431,11 +1691,23 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
   /**
    * Validar si un pedido puede ser confirmado (verificar stock)
    */
-  async validarConfirmacionPedido(id: string): Promise<any> {
+  async validarConfirmacionPedido(id: string): Promise<{
+    esValido: boolean;
+    errores: ErrorStock[];
+    advertencias: AdvertenciaStock[];
+    mensaje: string;
+  }> {
     try {
       const pedido = await this.pedidoRepository.findOne({
         where: { id, deletedAt: IsNull() },
-        relations: ['detallesPedido', 'detallesPedido.articuloManufacturado']
+        relations: [
+          'detallesPedido', 
+          'detallesPedido.articuloManufacturado',
+          'detallesPedido.articuloInsumo',
+          'detallesPedido.promocion',
+          'detallesPedido.promocion.detalles', // Cargar detalles de promoción
+          'detallesPedido.promocion.detalles.articuloManufacturado' // Cargar artículos de la promoción
+        ]
       });
 
       if (!pedido) {
@@ -1457,10 +1729,32 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       }
 
       // Convertir detalles del pedido al formato esperado
-      const productos: AltaPedidoDetallePedidoDto[] = pedido.detallesPedido.map(detalle => ({
-        idArticuloManufacturado: detalle.articuloManufacturado.id,
-        cantidad: detalle.cantidad
-      }));
+      const productos: AltaPedidoDetallePedidoDto[] = pedido.detallesPedido.map(det => {
+        const producto: AltaPedidoDetallePedidoDto = {
+          idArticuloManufacturado: det.articuloManufacturado?.id,
+          idArticuloInsumo: det.articuloInsumo?.id,
+          idPromocion: det.promocion?.id,
+          cantidad: det.cantidad,
+        };
+
+        // Verificar que al menos uno de los IDs esté presente
+        const tiposPresentes = [
+          producto.idArticuloManufacturado,
+          producto.idArticuloInsumo,
+          producto.idPromocion
+        ].filter(Boolean);
+
+        if (tiposPresentes.length === 0) {
+          // Caso legacy: buscar en el campo articuloManufacturadoId si existe
+          const detalleAny = det as any;
+          if (detalleAny.articuloManufacturadoId) {
+            console.log(`🔄 Recuperando artículo manufacturado legacy en validación: ${detalleAny.articuloManufacturadoId}`);
+            producto.idArticuloManufacturado = detalleAny.articuloManufacturadoId;
+          }
+        }
+
+        return producto;
+      });
 
       // Validar stock actual
       const validacion = await this.validarStockDetallado(productos);
@@ -1481,15 +1775,22 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
   /**
    * Confirmar pedido: cambiar estado a PREPARACIÓN y descontar stock automáticamente
    * ESTE ES EL ÚNICO LUGAR DONDE SE DESCUENTA EL STOCK DE LOS INSUMOS
+   * CON PROTECCIÓN CONTRA CONFIRMACIONES MÚLTIPLES
    */
   async confirmarPedido(id: string): Promise<SerializerPedidoDto> {
+    console.log(`🔒 Iniciando confirmación de pedido: ${id}`);
+    
     try {
-
+      // 1. OBTENER PEDIDO CON VALIDACIONES BÁSICAS (SIN TRANSACCIÓN PRIMERO)
       const pedido = await this.pedidoRepository.findOne({
         where: { id, deletedAt: IsNull() },
         relations: [
           'detallesPedido', 
           'detallesPedido.articuloManufacturado',
+          'detallesPedido.articuloInsumo',
+          'detallesPedido.promocion',
+          'detallesPedido.promocion.detalles', // Cargar detalles de promoción
+          'detallesPedido.promocion.detalles.articuloManufacturado', // Cargar artículos de la promoción
           'cliente',
           'domicilioEntrega',
           'factura'
@@ -1500,78 +1801,514 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
       }
 
+      // 2. VALIDACIÓN DE ESTADO
       if (pedido.estado !== EstadoPedido.PENDIENTE_PAGO) {
+        console.warn(`⚠️ Intento de confirmar pedido en estado ${pedido.estado}: ${id}`);
         throw new BadRequestException(
           `No se puede confirmar el pedido. Estado actual: ${pedido.estado}. ` +
           `Solo se pueden confirmar pedidos en estado PENDIENTE_PAGO.`
         );
       }
 
-      // Validar stock una vez más antes de confirmar
-      const productos: AltaPedidoDetallePedidoDto[] = pedido.detallesPedido.map(detalle => ({
-        idArticuloManufacturado: detalle.articuloManufacturado.id,
-        cantidad: detalle.cantidad
+      console.log(`✅ Pedido válido para confirmación: ${id}, estado: ${pedido.estado}`);
+
+      // 3. VALIDAR STOCK PREVIO (SIN TRANSACCIÓN)
+      const productos: AltaPedidoDetallePedidoDto[] = pedido.detallesPedido.map(det => ({
+        idArticuloManufacturado: det.articuloManufacturado?.id,
+        idArticuloInsumo: det.articuloInsumo?.id,
+        idPromocion: det.promocion?.id,
+        cantidad: det.cantidad,
       }));
 
-      const validacion = await this.validarStockDetallado(productos);
-
-      if (!validacion.esValido) {
-        const mensajesError = validacion.errores.map(error => 
-          `${error.nombreProducto}: ${error.mensaje}`
-        ).join('\n');
-        
+      const stockValido = await this.validarStock(productos);
+      if (!stockValido) {
         throw new BadRequestException(
-          `No se puede confirmar el pedido debido a problemas de stock:\n${mensajesError}`
+          `No se puede confirmar el pedido debido a problemas de stock`
         );
       }
 
-      // DESCONTAR STOCK AUTOMÁTICAMENTE
+      // 4. TRANSACCIÓN SIMPLIFICADA Y RÁPIDA
+      const resultado = await this.pedidoRepository.manager.transaction(
+        async (transactionalEntityManager) => {
+          console.log(`🔄 Ejecutando transacción para pedido: ${id}`);
+
+          // Obtener pedido actualizado con lock mínimo
+          const pedidoActual = await transactionalEntityManager.findOne(Pedido, {
+            where: { id },
+            lock: { mode: 'pessimistic_write' }
+          });
+
+          if (!pedidoActual) {
+            throw new NotFoundException(`Pedido ${id} no encontrado en transacción`);
+          }
+
+          // Verificar estado una vez más dentro de la transacción
+          if (pedidoActual.estado !== EstadoPedido.PENDIENTE_PAGO) {
+            throw new BadRequestException(
+              `El pedido ${id} ya fue procesado. Estado actual: ${pedidoActual.estado}`
+            );
+          }
+
+          // CAMBIAR ESTADO PRIMERO
+          pedidoActual.estado = EstadoPedido.PREPARACION;
+          pedidoActual.updatedAt = new Date().toISOString() as any;
+
+          // GUARDAR CAMBIO DE ESTADO
+          await transactionalEntityManager.save(Pedido, pedidoActual);
+
+          console.log(`✅ Estado cambiado a PREPARACION para pedido: ${id}`);
+
+          return pedidoActual;
+        }
+      );
+
+      // 5. DESCONTAR STOCK FUERA DE LA TRANSACCIÓN PRINCIPAL (EVITA DEADLOCKS)
+      console.log(`💰 Descontando stock para pedido: ${id}`);
       await this.descontarStockPorPedido(pedido);
 
-      // GENERAR FACTURA AUTOMÁTICAMENTE SI NO EXISTE
+      // 6. GENERAR FACTURA SI ES NECESARIO (FUERA DE TRANSACCIÓN)
       if (!pedido.factura && pedido.formaPago === FormaPago.EFECTIVO) {
         try {
           console.log('💰 Generando factura automática para pedido:', pedido.id);
-          await this.facturaService.saveFacturaAfterPagoEfectivo(pedido);
+          // Recargar pedido con estado actualizado
+          const pedidoParaFactura = await this.pedidoRepository.findOne({
+            where: { id },
+            relations: ['cliente', 'domicilioEntrega']
+          });
+          if (pedidoParaFactura) {
+            await this.facturaService.saveFacturaAfterPagoEfectivo(pedidoParaFactura);
+          }
         } catch (facturaError) {
           console.warn('⚠️ Error al generar factura automática:', facturaError.message);
-          // No fallar la confirmación del pedido por un error de facturación
+          // No fallar la confirmación por un error de facturación
         }
       }
 
-      // Cambiar estado a PREPARACION
-      pedido.estado = EstadoPedido.PREPARACION;
-      
-      // Actualizar timestamp (como string en formato ISO)
-      pedido.updatedAt = new Date().toISOString() as any;
+      // 7. RETORNAR PEDIDO ACTUALIZADO
+      const pedidoFinal = await this.pedidoRepository.findOne({
+        where: { id },
+        relations: [
+          'cliente', 
+          'domicilioEntrega', 
+          'detallesPedido', 
+          'detallesPedido.articuloManufacturado', 
+          'detallesPedido.articuloInsumo', 
+          'detallesPedido.promocion',
+          'detallesPedido.promocion.detalles', // Cargar detalles de promoción
+          'detallesPedido.promocion.detalles.articuloManufacturado' // Cargar artículos de la promoción
+        ]
+      });
 
-      const pedidoActualizado = await this.pedidoRepository.save(pedido);
+      if (!pedidoFinal) {
+        throw new NotFoundException(`Pedido ${id} no encontrado después de la confirmación`);
+      }
 
-      return this.mapPedidoToDto(pedidoActualizado);
+      console.log(`✅ Pedido confirmado exitosamente: ${id}`);
+      return this.mapPedidoToDto(pedidoFinal);
+
     } catch (error) {
+      console.error(`❌ Error al confirmar pedido ${id}:`, error);
       throw ErrorManager.createSignatureError(`Error al confirmar pedido: ${error.message}`);
     }
   }
 
   /**
    * Descontar stock de insumos basado en los productos del pedido
+   * IMPORTANTE: Cada detalle puede tener SOLO UN tipo de producto
    */
   private async descontarStockPorPedido(pedido: Pedido): Promise<void> {
     try {
+      console.log(`🔄 Iniciando descuento de stock para pedido: ${pedido.id}`);
+      
+      for (const detalle of pedido.detallesPedido) {
+        console.log(`📦 Procesando detalle: ${detalle.id}, cantidad: ${detalle.cantidad}`);
+        
+        // Determinar qué tipo de producto es este detalle
+        const tipoProducto = this.determinarTipoProducto(detalle);
+        
+        switch (tipoProducto) {
+          case 'ARTICULO_MANUFACTURADO':
+            console.log(`🍽️ Descontando stock para artículo manufacturado: ${detalle.articuloManufacturado.denominacion}`);
+            await this.articuloInsumoService.restarStock(detalle);
+            break;
+            
+          case 'ARTICULO_INSUMO':
+            console.log(`📦 Descontando stock directo para insumo: ${detalle.articuloInsumo.denominacion}`);
+            const insumo = detalle.articuloInsumo;
+            if (insumo.stockActual < detalle.cantidad) {
+              throw new BadRequestException(`Stock insuficiente del insumo ${insumo.denominacion}`);
+            }
+            await this.articuloInsumoService.updateStock(insumo.id, -detalle.cantidad);
+            break;
+            
+          case 'PROMOCION':
+            console.log(`🎉 Descontando stock para promoción: ${detalle.promocion.denominacion}`);
+            
+            // Validar que la promoción tenga detalles cargados
+            if (!detalle.promocion.detalles || !Array.isArray(detalle.promocion.detalles)) {
+              console.error(`❌ Promoción ${detalle.promocion.id} no tiene detalles cargados`);
+              throw new BadRequestException(
+                `La promoción "${detalle.promocion.denominacion}" no tiene detalles válidos. ` +
+                `Contacte al administrador para revisar la configuración.`
+              );
+            }
 
-      for (const detallePedido of pedido.detallesPedido) {
+            if (detalle.promocion.detalles.length === 0) {
+              console.warn(`⚠️ Promoción ${detalle.promocion.denominacion} no tiene artículos configurados`);
+              throw new BadRequestException(
+                `La promoción "${detalle.promocion.denominacion}" no tiene artículos configurados.`
+              );
+            }
 
-        // Usar el método restarStock que ya existe
-        await this.articuloInsumoService.restarStock(detallePedido);
+            // Para promociones, descontar stock de cada artículo manufacturado incluido
+            for (const detPromo of detalle.promocion.detalles) {
+              if (!detPromo.articuloManufacturado) {
+                console.error(`❌ Detalle de promoción sin artículo manufacturado: ${detPromo.id}`);
+                throw new BadRequestException(
+                  `Error en promoción "${detalle.promocion.denominacion}": detalle sin artículo manufacturado.`
+                );
+              }
+
+              const cantidadTotal = detPromo.cantidad * detalle.cantidad;
+              console.log(`  - Artículo: ${detPromo.articuloManufacturado.denominacion}, cantidad total: ${cantidadTotal}`);
+              
+              const detalleTemp = new DetallePedido();
+              detalleTemp.articuloManufacturado = detPromo.articuloManufacturado;
+              detalleTemp.cantidad = cantidadTotal;
+              
+              await this.articuloInsumoService.restarStock(detalleTemp);
+            }
+            break;
+            
+          default:
+            console.warn(`⚠️ Detalle sin tipo de producto identificado: ${detalle.id}`);
+            throw new BadRequestException(
+              `El detalle ${detalle.id} no tiene un tipo de producto válido para descontar stock.`
+            );
+        }
       }
-
+      
+      console.log(`✅ Stock descontado exitosamente para pedido: ${pedido.id}`);
     } catch (error) {
       console.error('❌ Error al descontar stock:', error);
       throw new BadRequestException(`Error al descontar stock: ${error.message}`);
     }
   }
 
-  // =============== NUEVOS MÉTODOS PARA FUNCIONALIDADES DE DELIVERY ===============
+  /**
+   * Determina el tipo de producto de un detalle de pedido
+   * Asegura que cada detalle tenga exactamente UN tipo de producto
+   */
+  private determinarTipoProducto(detalle: DetallePedido): 'ARTICULO_MANUFACTURADO' | 'ARTICULO_INSUMO' | 'PROMOCION' | 'DESCONOCIDO' {
+    const tipos: string[] = [];
+    
+    if (detalle.articuloManufacturado) tipos.push('ARTICULO_MANUFACTURADO');
+    if (detalle.articuloInsumo) tipos.push('ARTICULO_INSUMO');
+    if (detalle.promocion) tipos.push('PROMOCION');
+    
+    if (tipos.length === 0) {
+      return 'DESCONOCIDO';
+    }
+    
+    if (tipos.length > 1) {
+      console.error(`❌ Detalle ${detalle.id} tiene múltiples tipos de producto:`, tipos);
+      throw new BadRequestException(
+        `El detalle ${detalle.id} tiene múltiples tipos de producto: ${tipos.join(', ')}. ` +
+        `Cada detalle debe tener exactamente un tipo de producto.`
+      );
+    }
+    
+    return tipos[0] as 'ARTICULO_MANUFACTURADO' | 'ARTICULO_INSUMO' | 'PROMOCION';
+  }
+
+  // =============== NUEVOS MÉTODOS PARA CARRITO UNIFICADO ===============
+
+  /**
+   * Validar carrito unificado con todos los tipos de productos
+   * Este método proporciona una validación completa y escalable
+   */
+  async validarCarritoUnificado(carritoDto: CarritoUnificadoDto): Promise<ValidacionCarritoDto> {
+    try {
+      const validacion: ValidacionCarritoDto = {
+        esValido: true,
+        total: 0,
+        totalCosto: 0,
+        cantidadItems: carritoDto.items.length,
+        errores: [],
+        advertencias: [],
+        itemsDetalle: []
+      };
+
+      // Validar que el carrito no esté vacío
+      if (!carritoDto.items || carritoDto.items.length === 0) {
+        validacion.esValido = false;
+        validacion.errores.push('El carrito no puede estar vacío');
+        return validacion;
+      }
+
+      // Procesar cada ítem del carrito
+      for (const item of carritoDto.items) {
+        const itemDetalle = await this.validarItemCarrito(item);
+        validacion.itemsDetalle.push(itemDetalle);
+
+        // Sumar totales
+        validacion.total += itemDetalle.subtotal;
+        validacion.totalCosto += itemDetalle.subtotalCosto;
+
+        // Agregar errores y advertencias
+        if (itemDetalle.errores.length > 0) {
+          validacion.esValido = false;
+          validacion.errores.push(...itemDetalle.errores);
+        }
+        
+        if (itemDetalle.advertencias.length > 0) {
+          validacion.advertencias.push(...itemDetalle.advertencias);
+        }
+      }
+
+      return validacion;
+
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al validar carrito: ${error.message}`);
+    }
+  }
+
+  /**
+   * Validar un ítem individual del carrito
+   */
+  private async validarItemCarrito(item: ItemCarritoDto): Promise<ItemCarritoDetalleDto> {
+    const itemDetalle: ItemCarritoDetalleDto = {
+      tipo: item.tipo,
+      idProducto: item.idProducto,
+      nombre: '',
+      cantidad: item.cantidad,
+      precioUnitario: 0,
+      subtotal: 0,
+      subtotalCosto: 0,
+      hayStock: false,
+      observaciones: item.observaciones,
+      errores: [],
+      advertencias: []
+    };
+
+    try {
+      // Validar cantidad
+      if (item.cantidad <= 0) {
+        itemDetalle.errores.push('La cantidad debe ser mayor a cero');
+        return itemDetalle;
+      }
+
+      switch (item.tipo) {
+        case TipoItemCarrito.ARTICULO_MANUFACTURADO:
+          await this.validarItemArticuloManufacturado(item, itemDetalle);
+          break;
+          
+        case TipoItemCarrito.ARTICULO_INSUMO:
+          await this.validarItemArticuloInsumo(item, itemDetalle);
+          break;
+          
+        case TipoItemCarrito.PROMOCION:
+          await this.validarItemPromocion(item, itemDetalle);
+          break;
+          
+        default:
+          itemDetalle.errores.push(`Tipo de ítem no válido: ${item.tipo}`);
+      }
+
+    } catch (error) {
+      itemDetalle.errores.push(`Error al validar ítem: ${error.message}`);
+    }
+
+    return itemDetalle;
+  }
+
+  /**
+   * Validar ítem de artículo manufacturado
+   */
+  private async validarItemArticuloManufacturado(item: ItemCarritoDto, itemDetalle: ItemCarritoDetalleDto): Promise<void> {
+    try {
+      const articulo = await this.articuloManufacturadoService.findOne(item.idProducto);
+      
+      itemDetalle.nombre = articulo.denominacion;
+      itemDetalle.precioUnitario = articulo.precioVenta || 0;
+      itemDetalle.subtotal = itemDetalle.precioUnitario * item.cantidad;
+      itemDetalle.subtotalCosto = (articulo.costo || 0) * item.cantidad;
+
+      // Validar stock de ingredientes
+      const detalleTemporal = new DetallePedido();
+      detalleTemporal.articuloManufacturado = articulo;
+      detalleTemporal.cantidad = item.cantidad;
+
+      const validacionStock = await this.validarStockArticuloManufacturado(detalleTemporal);
+      itemDetalle.hayStock = validacionStock.tieneStock;
+
+      if (!validacionStock.tieneStock && validacionStock.error) {
+        itemDetalle.errores.push(validacionStock.error.mensaje);
+      }
+
+      if (validacionStock.advertencia) {
+        itemDetalle.advertencias.push(validacionStock.advertencia.mensaje);
+      }
+
+    } catch (error) {
+      itemDetalle.errores.push(`Artículo manufacturado no encontrado: ${item.idProducto}`);
+    }
+  }
+
+  /**
+   * Validar ítem de artículo insumo
+   */
+  private async validarItemArticuloInsumo(item: ItemCarritoDto, itemDetalle: ItemCarritoDetalleDto): Promise<void> {
+    try {
+      const insumo = await this.articuloInsumoService.findOne(item.idProducto);
+      
+      // Verificar si el insumo es para elaborar (no se puede vender directamente)
+      if (insumo.esParaElaborar) {
+        itemDetalle.errores.push(`El insumo "${insumo.denominacion}" es para elaborar y no se puede vender directamente`);
+        return;
+      }
+
+      itemDetalle.nombre = insumo.denominacion;
+      itemDetalle.precioUnitario = insumo.precioVenta ?? insumo.precioCompra;
+      itemDetalle.subtotal = itemDetalle.precioUnitario * item.cantidad;
+      itemDetalle.subtotalCosto = insumo.precioCompra * item.cantidad;
+
+      // Validar stock
+      const stockActual = insumo.stockActual;
+      const stockDespuesVenta = stockActual - item.cantidad;
+      
+      itemDetalle.hayStock = stockActual >= item.cantidad;
+
+      if (!itemDetalle.hayStock) {
+        itemDetalle.errores.push(
+          `Stock insuficiente para "${insumo.denominacion}". ` +
+          `Disponible: ${stockActual}, Solicitado: ${item.cantidad}`
+        );
+      } else if (stockDespuesVenta < insumo.stockMinimo) {
+        itemDetalle.advertencias.push(
+          `El stock de "${insumo.denominacion}" quedará por debajo del mínimo (${insumo.stockMinimo}) ` +
+          `después de esta venta. Stock resultante: ${stockDespuesVenta}`
+        );
+      }
+
+    } catch (error) {
+      itemDetalle.errores.push(`Artículo insumo no encontrado: ${item.idProducto}`);
+    }
+  }
+
+  /**
+   * Validar ítem de promoción
+   */
+  private async validarItemPromocion(item: ItemCarritoDto, itemDetalle: ItemCarritoDetalleDto): Promise<void> {
+    try {
+      const promocionRepo = this.detallePedidoRepository.manager.getRepository(Promocion);
+      const promocion = await promocionRepo.findOne({
+        where: { id: item.idProducto },
+        relations: ['detalles', 'detalles.articuloManufacturado']
+      });
+
+      if (!promocion) {
+        itemDetalle.errores.push(`Promoción no encontrada: ${item.idProducto}`);
+        return;
+      }
+
+      // Verificar fechas de validez
+      const ahora = new Date();
+      if (promocion.fechaDesde && ahora < new Date(promocion.fechaDesde)) {
+        itemDetalle.errores.push(`La promoción "${promocion.denominacion}" aún no está vigente`);
+        return;
+      }
+      
+      if (promocion.fechaHasta && ahora > new Date(promocion.fechaHasta)) {
+        itemDetalle.errores.push(`La promoción "${promocion.denominacion}" ya no está vigente`);
+        return;
+      }
+
+      itemDetalle.nombre = promocion.denominacion;
+      
+      // Calcular precio
+      if (promocion.precioPromocional && promocion.precioPromocional > 0) {
+        itemDetalle.precioUnitario = promocion.precioPromocional;
+      } else {
+        // Calcular precio sumando los precios de los artículos incluidos
+        itemDetalle.precioUnitario = promocion.detalles.reduce(
+          (total, detalle) => total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad, 
+          0
+        );
+      }
+      
+      itemDetalle.subtotal = itemDetalle.precioUnitario * item.cantidad;
+      
+      // Calcular costo sumando los costos de los artículos incluidos
+      itemDetalle.subtotalCosto = promocion.detalles.reduce(
+        (total, detalle) => total + (detalle.articuloManufacturado?.costo || 0) * detalle.cantidad * item.cantidad, 
+        0
+      );
+
+      // Validar stock de cada artículo en la promoción
+      let todosConStock = true;
+      for (const detallePromo of promocion.detalles) {
+        const detalleTemporal = new DetallePedido();
+        detalleTemporal.articuloManufacturado = detallePromo.articuloManufacturado;
+        detalleTemporal.cantidad = detallePromo.cantidad * item.cantidad;
+
+        const validacionStock = await this.validarStockArticuloManufacturado(detalleTemporal);
+        
+        if (!validacionStock.tieneStock) {
+          todosConStock = false;
+          if (validacionStock.error) {
+            itemDetalle.errores.push(
+              `En promoción "${promocion.denominacion}": ${validacionStock.error.mensaje}`
+            );
+          }
+        }
+
+        if (validacionStock.advertencia) {
+          itemDetalle.advertencias.push(
+            `En promoción "${promocion.denominacion}": ${validacionStock.advertencia.mensaje}`
+          );
+        }
+      }
+
+      itemDetalle.hayStock = todosConStock;
+
+    } catch (error) {
+      itemDetalle.errores.push(`Error al validar promoción: ${error.message}`);
+    }
+  }
+
+  /**
+   * Convertir carrito unificado a formato de alta de pedido
+   */
+  async convertirCarritoADetallePedido(carritoDto: CarritoUnificadoDto): Promise<AltaPedidoDetallePedidoDto[]> {
+    const productos: AltaPedidoDetallePedidoDto[] = [];
+
+    for (const item of carritoDto.items) {
+      const producto: AltaPedidoDetallePedidoDto = {
+        cantidad: item.cantidad,
+        observaciones: item.observaciones,
+        tipo: item.tipo
+      };
+
+      switch (item.tipo) {
+        case TipoItemCarrito.ARTICULO_MANUFACTURADO:
+          producto.idArticuloManufacturado = item.idProducto;
+          break;
+        case TipoItemCarrito.ARTICULO_INSUMO:
+          producto.idArticuloInsumo = item.idProducto;
+          break;
+        case TipoItemCarrito.PROMOCION:
+          producto.idPromocion = item.idProducto;
+          break;
+      }
+
+      productos.push(producto);
+    }
+
+    return productos;
+  }
+
+  // =============== MÉTODOS PARA FUNCIONALIDADES DE DELIVERY ===============
 
   /**
    * Obtener pedidos en estado PENDIENTE_ENTREGA
@@ -1589,7 +2326,8 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           'factura',
           'detallesPedido',
           'detallesPedido.articuloManufacturado',
-          'delivery'
+          'detallesPedido.articuloInsumo',
+          'detallesPedido.promocion'
         ],
         order: { fechaPedido: 'ASC' }
       });
@@ -1612,21 +2350,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
    */
   async entregarPedidoLocal(id: string): Promise<SerializerPedidoDto> {
     try {
-
-      const pedido = await this.pedidoRepository.findOne({
-        where: { id, deletedAt: IsNull() },
-        relations: [
-          'cliente',
-          'domicilioEntrega',
-          'factura',
-          'detallesPedido',
-          'detallesPedido.articuloManufacturado'
-        ]
-      });
-
-      if (!pedido) {
-        throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
-      }
+      const pedido = await this.findOne(id);
 
       if (pedido.estado !== EstadoPedido.PENDIENTE_ENTREGA) {
         throw new BadRequestException(
@@ -1637,18 +2361,15 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
 
       if (pedido.tipoEnvio !== TipoEnvio.TAKE_AWAY) {
         throw new BadRequestException(
-          `Este pedido es de tipo ${pedido.tipoEnvio}. Solo se pueden entregar localmente pedidos TAKE_AWAY.`
+          `Este pedido es de tipo ${pedido.tipoEnvio}, no se puede entregar como TAKE_AWAY.`
         );
       }
 
       // Cambiar estado a COMPLETADO
       pedido.estado = EstadoPedido.COMPLETADO;
-      
-      // Actualizar timestamp
       pedido.updatedAt = new Date().toISOString() as any;
 
       const pedidoActualizado = await this.pedidoRepository.save(pedido);
-
 
       return this.mapPedidoToDto(pedidoActualizado);
     } catch (error) {
@@ -1657,55 +2378,30 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
   }
 
   /**
-   * Entregar pedido a delivery - cambiar estado a EN_CAMINO
-   * Este método se usa cuando el cajero le entrega el pedido al delivery
+   * Entregar pedido a delivery (cambiar estado a EN_CAMINO)
    */
   async entregarPedidoDelivery(id: string): Promise<SerializerPedidoDto> {
     try {
-
-      const pedido = await this.pedidoRepository.findOne({
-        where: { id, deletedAt: IsNull() },
-        relations: [
-          'cliente',
-          'domicilioEntrega',
-          'factura',
-          'detallesPedido',
-          'detallesPedido.articuloManufacturado',
-          'delivery'
-        ]
-      });
-
-      if (!pedido) {
-        throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
-      }
+      const pedido = await this.findOne(id);
 
       if (pedido.estado !== EstadoPedido.PENDIENTE_ENTREGA) {
         throw new BadRequestException(
-          `No se puede entregar el pedido. Estado actual: ${pedido.estado}. ` +
+          `No se puede entregar el pedido a delivery. Estado actual: ${pedido.estado}. ` +
           `Solo se pueden entregar pedidos en estado PENDIENTE_ENTREGA.`
         );
       }
 
       if (pedido.tipoEnvio !== TipoEnvio.DELIVERY) {
         throw new BadRequestException(
-          `Este pedido es de tipo ${pedido.tipoEnvio}. Solo se pueden entregar a delivery pedidos DELIVERY.`
-        );
-      }
-
-      if (!pedido.delivery) {
-        throw new BadRequestException(
-          'Este pedido no tiene un delivery asignado. Debe asignar un delivery antes de entregarlo.'
+          `Este pedido es de tipo ${pedido.tipoEnvio}, no se puede entregar como DELIVERY.`
         );
       }
 
       // Cambiar estado a EN_CAMINO
       pedido.estado = EstadoPedido.EN_CAMINO;
-      
-      // Actualizar timestamp
       pedido.updatedAt = new Date().toISOString() as any;
 
       const pedidoActualizado = await this.pedidoRepository.save(pedido);
-
 
       return this.mapPedidoToDto(pedidoActualizado);
     } catch (error) {

@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import * as jwksRsa from 'jwks-rsa';
+import { envConfig } from '../../config/envs';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -11,18 +12,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         cache: true,
         rateLimit: true,
         jwksRequestsPerMinute: 5,
-        jwksUri: `https://${process.env.AUTH0_DOMAIN}/.well-known/jwks.json`,
+        jwksUri: `${envConfig.AUTH0_ISSUER_URI}.well-known/jwks.json`,
       }),
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      audience: process.env.AUTH0_AUDIENCE,
-      issuer: `https://${process.env.AUTH0_DOMAIN}/`,
+      audience: envConfig.AUTH0_AUDIENCE,
+      issuer: envConfig.AUTH0_ISSUER_URI,
       algorithms: ['RS256'],
     });
   }
 
   async validate(payload: any) {
     // Validar audiencia manualmente (opcional, ya lo hace passport-jwt)
-    if (!payload.aud || !payload.aud.includes(process.env.AUTH0_AUDIENCE)) {
+    if (!payload.aud || !payload.aud.includes(envConfig.AUTH0_AUDIENCE)) {
       throw new UnauthorizedException('Invalid audience');
     }
     // Extraer roles personalizados

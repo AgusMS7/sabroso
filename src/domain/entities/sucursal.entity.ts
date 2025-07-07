@@ -4,7 +4,6 @@ import {
   ManyToOne,
   OneToMany,
   JoinColumn,
-  OneToOne,
 } from 'typeorm';
 import { Base } from 'src/common/bases/base.entity';
 import { Empresa } from './empresa.entity';
@@ -25,15 +24,17 @@ export class Sucursal extends Base {
   @Column({ default: true })
   activa: boolean;
 
+  @Column({ name: 'id_empresa', nullable: false })
+  idEmpresa: string;
+
   @ManyToOne(() => Empresa, (empresa) => empresa.sucursales, {
     nullable: false,
   })
   @JoinColumn({ name: 'id_empresa' })
   empresa: Empresa;
 
-  @OneToOne(() => DomicilioSucursal, { nullable: false, cascade: true })
-  @JoinColumn({ name: 'id_domicilio_sucursal' })
-  domicilio: DomicilioSucursal;
+  @OneToMany(() => DomicilioSucursal, (domicilio) => domicilio.sucursal)
+  domicilios: DomicilioSucursal[];
 
   @OneToMany(() => Promocion, (promocion) => promocion.sucursal)
   promociones: Promocion[];

@@ -21,7 +21,7 @@ export class DetalleFacturaService extends BaseService<DetalleFactura, CreateDet
   /**
    * Crea un detalle de factura a partir de un detalle de pedido
    */
-  async saveDetalleFromPedido(detallePedido: DetallePedido, factura: Factura): Promise<DetalleFactura> {
+  async saveDetalleFromPedido(detallePedido: DetallePedido, factura: Factura): Promise<DetalleFactura | null> {
     try {
       // Crear nueva instancia de detalle factura
       const detalleFactura = this.detalleFacturaRepository.create({
@@ -31,13 +31,28 @@ export class DetalleFacturaService extends BaseService<DetalleFactura, CreateDet
         subtotalCosto: detallePedido.subtotalCosto || 0
       });
 
-      // Asignar artículo correspondiente (manufacturado o insumo)
+      // Asignar artículo correspondiente (manufacturado, insumo o promoción)
       if (detallePedido.articuloManufacturado) {
         detalleFactura.articuloManufacturado = detallePedido.articuloManufacturado;
       } else if (detallePedido.articuloInsumo) {
         detalleFactura.articuloInsumo = detallePedido.articuloInsumo;
+      } else if (detallePedido.promocion) {
+        // Para promociones, no crear detalle de factura específico
+        // Las promociones se facturan como un concepto general
+        console.log(`📝 Omitiendo detalle de factura específico para promoción: ${detallePedido.promocion.denominacion}`);
+        console.log(`💰 Monto de la promoción será incluido en el total de la factura`);
+        
+        // Por ahora, retornar null para indicar que no se crea detalle específico
+        // El total de la factura ya incluye el monto de la promoción
+        return null;
+        
       } else {
-        throw new BadRequestException('Un detalle factura debe hacer referencia a un artículo manufacturado o a un artículo insumo.');
+        // Caso legacy: detalle sin producto asociado
+        console.warn(`⚠️ Omitiendo detalle de pedido sin producto asociado: ${detallePedido.id}`);
+        console.log(`💰 Subtotal: ${detallePedido.subtotal} será incluido en el total de la factura`);
+        
+        // Retornar null para indicar que no se crea detalle específico
+        return null;
       }
 
       // Guardar el detalle

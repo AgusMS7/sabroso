@@ -11,6 +11,7 @@ import {
   UseInterceptors,
   Query,
   Patch,
+  BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -395,8 +396,21 @@ export class ArticuloManufacturadoController {
   async findById(
     @Param('id') id: string,
   ): Promise<SerializerArticuloManufacturadoDto> {
+    // Validar formato UUID antes de proceder
+    if (!id || id === 'undefined' || id === 'null' || !this.isValidUUID(id)) {
+      throw new BadRequestException(`ID de artículo manufacturado inválido: "${id}". Debe ser un UUID válido.`);
+    }
+
     // Usa el método público del servicio para obtener el artículo con insumos
     return this.service.getWithInsumos(id);
+  }
+
+  /**
+   * Validar si un string es un UUID válido
+   */
+  private isValidUUID(uuid: string): boolean {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return uuidRegex.test(uuid);
   }
 
   @Put(':id')

@@ -25,6 +25,30 @@ export class ArticuloManufacturadoEnDetalleDto {
   precioVenta: number;
 }
 
+// DTO para un artículo insumo dentro del detalle del pedido serializado
+export class ArticuloInsumoEnDetalleDto {
+  @Expose()
+  id: string;
+
+  @Expose()
+  denominacion: string;
+
+  @Expose()
+  precioVenta: number;
+}
+
+// DTO para promoción dentro del detalle del pedido serializado
+export class PromocionEnDetallePedidoDto {
+  @Expose()
+  id: string;
+
+  @Expose()
+  denominacion: string;
+
+  @Expose()
+  precioPromocional: number;
+}
+
 // DTO para un ítem del detalle del pedido, para ser usado dentro de SerializerPedidoDto
 export class DetallePedidoItemDto {
   @Expose()
@@ -40,10 +64,13 @@ export class DetallePedidoItemDto {
   @Type(() => ArticuloManufacturadoEnDetalleDto)
   articuloManufacturado?: ArticuloManufacturadoEnDetalleDto;
 
-  // Podrías añadir aquí articuloInsumo si también es necesario exponerlo
-  // @Expose()
-  // @Type(() => ArticuloInsumoEnDetalleDto) // Necesitarías crear ArticuloInsumoEnDetalleDto
-  // articuloInsumo?: ArticuloInsumoEnDetalleDto;
+  @Expose()
+  @Type(() => ArticuloInsumoEnDetalleDto)
+  articuloInsumo?: ArticuloInsumoEnDetalleDto;
+
+  @Expose()
+  @Type(() => PromocionEnDetallePedidoDto)
+  promocion?: PromocionEnDetallePedidoDto;
 }
 
 export class SerializerPedidoDto {

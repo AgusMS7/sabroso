@@ -34,11 +34,10 @@ export class SucursalService extends BaseService<
     createDto: CreateSucursalDto,
   ): Promise<SerializerSucursalDto> {
     // Crear el domicilio de la sucursal primero
-    const domicilio = this.domicilioSucursalRepository.create(
-      createDto.domicilio,
-    );
-    const savedDomicilio =
-      await this.domicilioSucursalRepository.save(domicilio);
+    const domicilio = this.domicilioSucursalRepository.create({
+      ...createDto.domicilio,
+    });
+    const savedDomicilio = await this.domicilioSucursalRepository.save(domicilio);
 
     // Crear la sucursal con el domicilio
     const sucursal = this.sucursalRepository.create({
@@ -47,7 +46,7 @@ export class SucursalService extends BaseService<
       horarioCierre: createDto.horarioCierre,
       activa: createDto.activa ?? true,
       empresa: { id: createDto.empresaId },
-      domicilio: savedDomicilio,
+      domicilios: [savedDomicilio],
     });
 
     const savedSucursal = await this.sucursalRepository.save(sucursal);
@@ -67,7 +66,7 @@ export class SucursalService extends BaseService<
 
       const sucursal = await this.sucursalRepository.findOne({
         where: { id, deletedAt: IsNull() },
-        relations: ['domicilio', 'empresa'],
+        relations: ['domicilios', 'empresa'],
       });
 
       if (!sucursal) {
@@ -77,14 +76,13 @@ export class SucursalService extends BaseService<
       console.log('🔍 Sucursal encontrada:', sucursal.nombre);
 
       // Actualizar el domicilio si se proporciona
-      let domicilioActualizado = sucursal.domicilio;
-      if (updateDto.domicilio) {
+      if (updateDto.domicilio && sucursal.domicilios[0]) {
         console.log('🏠 Actualizando domicilio...');
-        domicilioActualizado = await this.domicilioSucursalRepository.save({
-          ...sucursal.domicilio,
+        await this.domicilioSucursalRepository.save({
+          ...sucursal.domicilios[0],
           ...updateDto.domicilio,
         });
-        console.log('✅ Domicilio actualizado:', domicilioActualizado);
+        console.log('✅ Domicilio actualizado');
       }
 
       // Actualizar la sucursal usando update en lugar de save
@@ -125,7 +123,7 @@ export class SucursalService extends BaseService<
   async findOneSucursal(id: string): Promise<SerializerSucursalDto> {
     const sucursal = await this.sucursalRepository.findOne({
       where: { id, deletedAt: IsNull() },
-      relations: ['empresa', 'domicilio', 'promociones'],
+      relations: ['empresa', 'domicilios', 'promociones'],
     });
 
     if (!sucursal) {
@@ -147,7 +145,7 @@ export class SucursalService extends BaseService<
 
     const queryOptions: any = {
       where: whereConditions,
-      relations: ['empresa', 'domicilio', 'promociones'],
+      relations: ['empresa', 'domicilios', 'promociones'],
     };
 
     if (limit) {
@@ -165,9 +163,9 @@ export class SucursalService extends BaseService<
         empresa: { id: empresaId },
         deletedAt: IsNull(),
       },
-      relations: ['empresa', 'domicilio', 'promociones'],
+      relations: ['empresa', 'domicilios', 'promociones'],
     });
 
     return toDtoList(SerializerSucursalDto, sucursales);
-  }
+  }
 }

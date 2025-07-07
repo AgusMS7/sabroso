@@ -150,12 +150,22 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
       // Obtener detalles del pedido
       const detallesPedido = await this.detallePedidoRepository.find({
         where: { pedido: { id: pedido.id } },
-        relations: ['articuloManufacturado', 'articuloInsumo']
+        relations: ['articuloManufacturado', 'articuloInsumo', 'promocion']
       });
       
       // Crear detalles de factura
       for (const detallePedido of detallesPedido) {
-        await this.detalleFacturaService.saveDetalleFromPedido(detallePedido, savedFactura);
+        try {
+          const detalleFactura = await this.detalleFacturaService.saveDetalleFromPedido(detallePedido, savedFactura);
+          if (detalleFactura) {
+            console.log(`✅ Detalle de factura creado para: ${detalleFactura.id}`);
+          } else {
+            console.log(`⚠️ Detalle de pedido omitido en factura: ${detallePedido.id} (promoción o sin producto)`);
+          }
+        } catch (detalleError) {
+          console.error(`❌ Error al crear detalle de factura para pedido ${detallePedido.id}:`, detalleError.message);
+          // Continuar con los otros detalles, no fallar toda la factura
+        }
       }
       
       return savedFactura;

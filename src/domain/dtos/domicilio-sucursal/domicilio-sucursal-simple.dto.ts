@@ -5,7 +5,7 @@ export class DomicilioSucursalSimpleDto {
   calle: string;
 
   @ApiProperty()
-  numero: number;
+  numero: string;
 
   @ApiProperty()
   codigoPostal: string;

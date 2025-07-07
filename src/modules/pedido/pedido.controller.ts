@@ -5,6 +5,7 @@ import { CreatePedidoDto, UpdatePedidoDto } from 'src/domain/dtos/pedido/pedido.
 import { PedidoService, AltaPedidoDto, AltaPedidoDetallePedidoDto } from './pedido.service';
 import { BaseController } from 'src/common/bases/base.controller';
 import { SerializerPedidoDto } from 'src/domain/dtos/pedido/serializer-pedido.dto';
+import { ValidacionStockResponseDto } from 'src/domain/dtos/pedido/validacion-stock-response.dto';
 import { EstadoPedido } from 'src/domain/enums/estado-pedido.enum';
 import { TipoEnvio } from 'src/domain/enums/tipo-envio.enum';
 import { FormaPago } from 'src/domain/enums/forma-pago.enum';
@@ -20,9 +21,11 @@ import {
   DeliveryForecastDto, 
   HistoricalMetricsDto 
 } from 'src/domain/dtos/pedido/queue-stats.dto';
-import { ValidacionStockResponseDto } from 'src/domain/dtos/pedido/validacion-stock.dto';
+
 import { MercadoPagoService } from '../mercadopago/mercadopago.service';
 import { PreferenceMPDto, CreatePreferenceRequestDto } from 'src/domain/dtos/mercadopago/preference-mp.dto';
+import { CarritoUnificadoDto, ValidacionCarritoDto } from 'src/domain/dtos/pedido/carrito-unificado-clean.dto';
+import { AltaPedidoDesdeCarritoDto } from 'src/domain/dtos/pedido/alta-pedido-carrito.dto';
 
 // DTO para filtros de pedidos
 export class GetPedidosFilterDto {
@@ -43,7 +46,11 @@ export class ValidarStockDto {
   @ApiProperty({ 
     description: 'Lista de productos a validar', 
     type: [Object],
-    example: [{ idArticuloManufacturado: 'uuid-producto', cantidad: 2 }]
+    example: [
+      { idArticuloManufacturado: 'uuid-prod', cantidad: 2 },
+      { idArticuloInsumo: 'uuid-insumo', cantidad: 1 },
+      { idPromocion: 'uuid-promocion', cantidad: 1 }
+    ]
   })
   productos: AltaPedidoDetallePedidoDto[];
 }
@@ -345,5 +352,41 @@ export class PedidoController extends BaseController<Pedido, CreatePedidoDto, Up
       console.error('Error al crear preferencia:', error);
       throw error;
     }
+  }
+
+  @Post('validar-carrito')
+  @ApiOperation({ summary: 'Validar carrito unificado con todos los tipos de productos' })
+  @ApiResponse({ status: 200, description: 'Validación de carrito realizada exitosamente', type: ValidacionCarritoDto })
+  @ApiResponse({ status: 400, description: 'Error en la validación del carrito' })
+  //@Roles('cliente')
+  async validarCarritoUnificado(@Body() carritoDto: CarritoUnificadoDto): Promise<ValidacionCarritoDto> {
+    return this.service.validarCarritoUnificado(carritoDto);
+  }
+
+  @Post('alta-desde-carrito')
+  @ApiOperation({ summary: 'Crear pedido desde carrito unificado' })
+  @ApiResponse({ status: 201, description: 'Pedido creado exitosamente desde carrito', type: SerializerPedidoDto })
+  @ApiResponse({ status: 400, description: 'Error al crear pedido desde carrito' })
+  //@Roles('cliente')
+  async altaPedidoDesdeCarrito(@Body() altaPedidoDto: AltaPedidoDesdeCarritoDto): Promise<SerializerPedidoDto> {
+    // Convertir carrito a formato de alta de pedido
+    const productos = await this.service.convertirCarritoADetallePedido(altaPedidoDto.carrito);
+    
+    // Convertir la factura al formato correcto
+    const facturaConvertida = {
+      formaPago: altaPedidoDto.factura.formaPago as any, // Cast temporal hasta que arreglemos los tipos
+      ...altaPedidoDto.factura.datosAdicionales
+    };
+    
+    const altaPedidoTransformado: AltaPedidoDto = {
+      auth0Id: altaPedidoDto.auth0Id,
+      tipoEnvio: altaPedidoDto.tipoEnvio,
+      idDomicilioEntrega: altaPedidoDto.idDomicilioEntrega,
+      tiempoEstimadoFinalizacion: altaPedidoDto.tiempoEstimadoFinalizacion,
+      factura: facturaConvertida,
+      productos: productos
+    };
+
+    return this.service.altaPedido(altaPedidoTransformado);
   }
 }

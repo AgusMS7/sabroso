@@ -93,15 +93,19 @@ export class DeliveryService {
   }
 
   async findByAuth0Id(auth0Id: string): Promise<DeliveryResponseDto> {
+    console.log(`Buscando delivery para auth0Id: ${auth0Id}`);
+    
     const delivery = await this.deliveryRepository.findOne({
       where: { usuario: { auth0Id }, deletedAt: IsNull() },
       relations: ['usuario']
     });
 
     if (!delivery) {
+      console.log(`No se encontró delivery para auth0Id: ${auth0Id}`);
       throw new NotFoundException('Delivery no encontrado para este usuario');
     }
 
+    console.log(`Delivery encontrado: ${delivery.id} - ${delivery.nombre} ${delivery.apellido}`);
     return this.mapToResponseDto(delivery);
   }
 
@@ -258,6 +262,8 @@ export class DeliveryService {
   }
 
   async getPedidosAsignados(deliveryAuth0Id: string): Promise<any[]> {
+    console.log(`Buscando pedidos asignados para delivery auth0Id: ${deliveryAuth0Id}`);
+    
     // Buscar el delivery por auth0Id
     const delivery = await this.deliveryRepository.findOne({
       where: { usuario: { auth0Id: deliveryAuth0Id }, deletedAt: IsNull() },
@@ -265,8 +271,11 @@ export class DeliveryService {
     });
 
     if (!delivery) {
+      console.log(`No se encontró delivery para auth0Id: ${deliveryAuth0Id}`);
       throw new NotFoundException('Delivery no encontrado');
     }
+
+    console.log(`Delivery encontrado: ${delivery.id} - ${delivery.nombre} ${delivery.apellido}`);
 
     // Buscar pedidos asignados a este delivery
     const pedidos = await this.pedidoRepository.find({
