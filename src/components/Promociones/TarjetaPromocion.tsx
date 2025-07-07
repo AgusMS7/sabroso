@@ -44,21 +44,16 @@ export const TarjetaPromocion: React.FC<TarjetaPromocionProps> = ({
     >
       {/* Imagen y badges */}
       <div className="relative h-48 bg-gradient-to-br from-accent-cyan/20 to-purple-500/20">
-        {promocion.urlImagen ? (
-          <img
-            src={promocion.urlImagen}
-            alt={promocion.denominacion}
-            className="h-full w-full object-cover"
-            onError={(e) => {
-              const target = e.target as HTMLImageElement;
-              target.style.display = 'none';
-            }}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center">
-            <FontAwesomeIcon icon={faImage} className="h-16 w-16 text-text-dark-secondary/30" />
-          </div>
-        )}
+        <img
+          src={promocion.urlImagen || '/promocion-placeholder.jpg'}
+          alt={promocion.denominacion}
+          className="h-full w-full object-cover"
+          onError={(e) => {
+            const target = e.target as HTMLImageElement;
+            target.onerror = null;
+            target.src = '/promocion-placeholder.jpg';
+          }}
+        />
 
         {/* Badge de promoción */}
         <div className="absolute right-3 top-3">

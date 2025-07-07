@@ -1,4 +1,4 @@
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { Loader } from '../../components/Loader/Loader';
@@ -6,14 +6,11 @@ import { Button } from '../../components/Botones/Button';
 import { getPedidoCompleto } from '../../API/Requests/PlanillaRequests/PedidoRequests';
 import { DetalleProducto } from '../../Interfaces/ABM/DetalleProducto';
 import { PedidoCompleto } from '../../Interfaces/ClientSide/PedidoCompleto';
-import { useUser } from '../../context/UserProvider';
 import CartConstants from '../../Utils/Constants/CartConstants';
 import { getDetalles as getDetallesProducto } from '../../API/Requests/ProductoRequests/DetalleProductoRequests';
-import axios from 'axios';
-import { backend_url } from '../../Utils/ConstUtils';
-import { formatearFecha, formatearSoloFecha } from '../../Utils/DateUtils';
+import { formatearFecha } from '../../Utils/DateUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faUserCircle, faMapMarkedAlt, faClipboardList, faBoxOpen, faReceipt, faTruck, faCheckCircle, faTimesCircle, faHourglassHalf, faQuestionCircle, faShoppingBag, faUtensils } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faUserCircle, faMapMarkedAlt, faClipboardList, faBoxOpen, faTruck, faCheckCircle, faTimesCircle, faHourglassHalf, faQuestionCircle, faShoppingBag, faUtensils } from '@fortawesome/free-solid-svg-icons';
 
 export const DetallePedidoView = () => {
   const { id } = useParams<{ id: string }>();
@@ -108,7 +105,7 @@ export const DetallePedidoView = () => {
       // El token de acceso ya no es necesario con el nuevo endpoint
       let errores = 0;
       
-      const promises = detalles.map(async (detalle, index) => {
+      const promises = detalles.map(async (detalle) => {
         // Verificar si es un artículo manufacturado (sólo estos tienen ingredientes)
         const idArticulo = detalle.articuloManufacturado?.id;
         
@@ -339,36 +336,97 @@ export const DetallePedidoView = () => {
               </h2>
               {detallesPedido && detallesPedido.length > 0 ? (
                 <ul className="space-y-5">
-                  {detallesPedido.map((detalle, index) => (
-                    <li key={detalle.id || index} className="py-4 border-b border-border-dark-subtle last:border-b-0">
-                      <div className="flex justify-between items-start gap-4">
-                        <div>
-                          <h3 className="text-lg font-semibold text-text-dark-primary mb-1">
-                            {detalle.articuloManufacturado?.denominacion || detalle.articuloInsumo?.denominacion || 'Artículo Desconocido'}
-                          </h3>
-                          <p className="text-sm text-text-dark-secondary">
-                            Cantidad: {detalle.cantidad} x ${detalle.subtotal && detalle.cantidad ? (Number(detalle.subtotal) / detalle.cantidad).toFixed(2) : 'N/A'}
+                  {detallesPedido.map((detalle, index) => {
+                    // Detectar el tipo de producto
+                    const esPromocion = detalle.promocion || detalle.tipoProducto === 'PROMOCION';
+                    const esInsumo = detalle.articuloInsumo || detalle.tipoProducto === 'ARTICULO_INSUMO';
+                    const esArticuloManufacturado = detalle.articuloManufacturado || detalle.tipoProducto === 'ARTICULO_MANUFACTURADO';
+                    
+                    // Extraer información del producto
+                    let nombreProducto = 'Producto Desconocido';
+                    let precioUnitario = 0;
+                    let tipoTexto = '';
+                    let colorTipo = 'text-text-dark-secondary';
+                    
+                    if (esPromocion) {
+                      nombreProducto = detalle.promocion?.denominacion || 'Promoción';
+                      precioUnitario = detalle.promocion?.precioPromocional || 0;
+                      tipoTexto = '🎉 Promoción';
+                      colorTipo = 'text-red-500';
+                    } else if (esInsumo) {
+                      nombreProducto = detalle.articuloInsumo?.denominacion || 'Insumo';
+                      precioUnitario = detalle.articuloInsumo?.precioVenta || detalle.articuloInsumo?.precioCompra || 0;
+                      tipoTexto = '📦 Insumo';
+                      colorTipo = 'text-blue-500';
+                    } else if (esArticuloManufacturado) {
+                      nombreProducto = detalle.articuloManufacturado?.denominacion || 'Producto';
+                      precioUnitario = detalle.articuloManufacturado?.precioVenta || 0;
+                      tipoTexto = '🍽️ Producto';
+                      colorTipo = 'text-accent-cyan';
+                    }
+                    
+                    // Calcular precio unitario si no está disponible
+                    if (precioUnitario === 0 && detalle.subtotal && detalle.cantidad) {
+                      precioUnitario = Number(detalle.subtotal) / detalle.cantidad;
+                    }
+                    
+                    return (
+                      <li key={detalle.id || index} className="py-4 border-b border-border-dark-subtle last:border-b-0">
+                        <div className="flex justify-between items-start gap-4">
+                          <div>
+                            <h3 className="text-lg font-semibold text-text-dark-primary mb-1">
+                              {nombreProducto}
+                            </h3>
+                            <div className="space-y-1">
+                              <p className="text-sm text-text-dark-secondary">
+                                Cantidad: {detalle.cantidad} x ${precioUnitario.toFixed(2)}
+                              </p>
+                              <p className={`text-xs font-medium ${colorTipo}`}>
+                                {tipoTexto}
+                              </p>
+                            </div>
+                          </div>
+                          <p className="text-md font-semibold text-accent-cyan whitespace-nowrap">
+                            ${detalle.subtotal ? Number(detalle.subtotal).toFixed(2) : '0.00'}
                           </p>
                         </div>
-                        <p className="text-md font-semibold text-accent-cyan whitespace-nowrap">
-                          ${detalle.subtotal ? Number(detalle.subtotal).toFixed(2) : '0.00'}
-                        </p>
-                      </div>
-                      {/* Mostrar ingredientes si existen para este producto */} 
-                      {detallesProducto[index] && detallesProducto[index].length > 0 && (
-                        <div className="mt-3 pl-4 border-l-2 border-accent-magenta/30">
-                          <h4 className="text-sm font-semibold text-accent-magenta mb-1.5">Ingredientes CyberCore:</h4>
-                          <ul className="list-disc list-inside space-y-0.5">
-                            {detallesProducto[index].map(ing => (
-                              <li key={ing.id} className="text-xs text-text-dark-secondary">
-                                {ing.articuloInsumo?.denominacion} - {ing.cantidad} {ing.unidadMedida?.abreviatura || 'un.'}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </li>
-                  ))}
+                        
+                        {/* Mostrar ingredientes solo para artículos manufacturados */} 
+                        {esArticuloManufacturado && detallesProducto[index] && detallesProducto[index].length > 0 && (
+                          <div className="mt-3 pl-4 border-l-2 border-accent-magenta/30">
+                            <h4 className="text-sm font-semibold text-accent-magenta mb-1.5">Ingredientes CyberCore:</h4>
+                            <ul className="list-disc list-inside space-y-0.5">
+                              {detallesProducto[index].map(ing => (
+                                <li key={ing.id} className="text-xs text-text-dark-secondary">
+                                  {ing.articuloInsumo?.denominacion} - {ing.cantidad} {ing.unidadMedida?.abreviatura || 'un.'}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        
+                        {/* Información adicional para promociones */}
+                        {esPromocion && (
+                          <div className="mt-3 pl-4 border-l-2 border-red-300">
+                            <h4 className="text-sm font-semibold text-red-500 mb-1.5">Promoción Especial:</h4>
+                            <p className="text-xs text-gray-600">
+                              Esta es una promoción con precio especial aplicado
+                            </p>
+                          </div>
+                        )}
+                        
+                        {/* Información adicional para insumos */}
+                        {esInsumo && (
+                          <div className="mt-3 pl-4 border-l-2 border-blue-300">
+                            <h4 className="text-sm font-semibold text-blue-500 mb-1.5">Venta Directa de Insumo:</h4>
+                            <p className="text-xs text-gray-600">
+                              Producto vendido directamente como insumo
+                            </p>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="text-center text-text-dark-secondary py-8">

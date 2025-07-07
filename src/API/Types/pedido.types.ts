@@ -149,11 +149,25 @@ export interface PedidoCompleto {
     cantidad: number;
     subtotal: number | string;
     subtotalCosto: number | string;
+    tipoProducto?: 'ARTICULO_MANUFACTURADO' | 'ARTICULO_INSUMO' | 'PROMOCION';
     articuloManufacturado?: {
       id: string;
       denominacion: string;
       descripcion?: string;
       precioVenta: number | string;
+      urlImagen?: string;
+    };
+    articuloInsumo?: {
+      id: string;
+      denominacion: string;
+      precioCompra: number | string;
+      precioVenta?: number | string;
+      urlImagen?: string;
+    };
+    promocion?: {
+      id: string;
+      denominacion: string;
+      precioPromocional: number | string;
       urlImagen?: string;
     };
   }[];

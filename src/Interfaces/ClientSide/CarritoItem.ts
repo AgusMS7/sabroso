@@ -1,9 +1,10 @@
 import { ArticuloManufacturado } from '../ABM/ArticuloManufacturado';
 import { PromocionProductoDto } from '../ABM/Promocion';
+import { ArticuloInsumo } from '../ABM/ArticuloInsumo';
 
 export interface ItemCarrito {
   id: string;
-  tipo: 'ARTICULO' | 'PROMOCION';
+  tipo: 'ARTICULO' | 'PROMOCION' | 'INSUMO';
   denominacion: string;
   precio: number;
   cantidad: number;
@@ -27,4 +28,8 @@ export interface ItemCarrito {
     articulo: string;
     cantidad: number;
   }>;
+
+  // Para insumos vendibles
+  idArticuloInsumo?: string;
+  insumo?: ArticuloInsumo;
 }

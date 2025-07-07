@@ -22,12 +22,12 @@ import {
   faMotorcycle,
   faHandHoldingUsd,
   faTimes,
+  faUtensils,
+  faTag,
+  faGift,
 } from '@fortawesome/free-solid-svg-icons';
-import { useAuth0 } from '@auth0/auth0-react';
 
 const CajeroExtendidoView: React.FC = () => {
-  const { getAccessTokenSilently } = useAuth0();
-
   // Estados para pedidos pendientes de pago
   const [pedidosPendientes, setPedidosPendientes] = useState<PedidoCompleto[]>([]);
   const [confirmandoPedido, setConfirmandoPedido] = useState<string | null>(null);
@@ -132,18 +132,35 @@ const CajeroExtendidoView: React.FC = () => {
   };
 
   const confirmarPedido = async (pedidoId: string) => {
+    // Prevenir múltiples ejecuciones simultáneas
+    if (confirmandoPedido === pedidoId) {
+      console.warn('⚠️ Confirmación ya en progreso para pedido:', pedidoId);
+      return;
+    }
+
     try {
+      console.log('🔄 Iniciando confirmación de pedido:', pedidoId);
       setConfirmandoPedido(pedidoId);
-      await cajeroService.confirmarPedido(pedidoId);
+      
+      const resultado = await cajeroService.confirmarPedido(pedidoId);
+      console.log('✅ Pedido confirmado exitosamente:', resultado);
 
       notify('¡Pedido confirmado exitosamente! Stock descontado automáticamente.', 'success');
 
-      await cargarDatos();
+      // Recargar datos después de un pequeño delay para asegurar consistencia
+      setTimeout(async () => {
+        await cargarDatos();
+      }, 500);
+      
     } catch (error) {
-      console.error('Error al confirmar pedido:', error);
-      notify('Error al confirmar el pedido', 'error');
+      console.error('❌ Error al confirmar pedido:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
+      notify(`Error al confirmar el pedido: ${errorMessage}`, 'error');
     } finally {
-      setConfirmandoPedido(null);
+      // Limpiar estado después de un delay para evitar clics rápidos
+      setTimeout(() => {
+        setConfirmandoPedido(null);
+      }, 1000);
     }
   };
 
@@ -218,6 +235,111 @@ const CajeroExtendidoView: React.FC = () => {
       style: 'currency',
       currency: 'ARS',
     }).format(precio);
+  };
+
+  const renderDetalleProducto = (detalle: any, index: number) => {
+    // Detectar el tipo de producto basado en los datos del backend
+    const esPromocion = detalle.promocion || detalle.tipoProducto === 'PROMOCION';
+    const esInsumo = detalle.articuloInsumo || detalle.tipoProducto === 'ARTICULO_INSUMO';
+    const esArticuloManufacturado = detalle.articuloManufacturado || detalle.tipoProducto === 'ARTICULO_MANUFACTURADO';
+
+    // Renderizar promoción
+    if (esPromocion) {
+      const promocion = detalle.promocion;
+      return (
+        <div
+          key={index}
+          className="flex items-center justify-between rounded-lg border border-red-200 bg-gradient-to-r from-red-50 to-pink-50 p-3"
+        >
+          <div className="flex items-center space-x-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-pink-500">
+              <FontAwesomeIcon icon={faGift} className="text-xs text-white" />
+            </div>
+            <div>
+              <p className="flex items-center gap-2 font-semibold text-gray-800">
+                <FontAwesomeIcon icon={faTag} className="text-xs text-red-500" />
+                {promocion?.denominacion || 'Promoción especial'}
+              </p>
+              <p className="text-xs text-gray-600">
+                Promoción • {formatearPrecio(promocion?.precioPromocional || Number(detalle.subtotal) / detalle.cantidad)}
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <span className="text-sm font-semibold text-red-600">x{detalle.cantidad}</span>
+            <p className="text-xs text-gray-500">{formatearPrecio(Number(detalle.subtotal))}</p>
+          </div>
+        </div>
+      );
+    }
+
+    // Renderizar insumo
+    if (esInsumo) {
+      const insumo = detalle.articuloInsumo;
+      return (
+        <div key={index} className="flex items-center justify-between rounded-lg bg-blue-50 border border-blue-200 p-3">
+          <div className="flex items-center space-x-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500">
+              <span className="text-sm font-bold text-white">{detalle.cantidad}</span>
+            </div>
+            <div>
+              <p className="font-semibold text-gray-800">
+                {insumo?.denominacion || 'Insumo'}
+              </p>
+              <p className="text-xs text-gray-600">
+                Insumo • {formatearPrecio(insumo?.precioVenta || insumo?.precioCompra || Number(detalle.subtotal) / detalle.cantidad)} c/u
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-gray-500">{formatearPrecio(Number(detalle.subtotal))}</p>
+          </div>
+        </div>
+      );
+    }
+
+    // Renderizar artículo manufacturado (producto normal)
+    if (esArticuloManufacturado) {
+      const articulo = detalle.articuloManufacturado;
+      return (
+        <div key={index} className="flex items-center justify-between rounded-lg bg-dark-primary p-3">
+          <div className="flex items-center space-x-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-cyan">
+              <span className="text-sm font-bold text-dark-primary">{detalle.cantidad}</span>
+            </div>
+            <div>
+              <p className="font-semibold text-text-dark-primary">
+                {articulo?.denominacion || 'Producto'}
+              </p>
+              <p className="text-xs text-text-dark-secondary">
+                {formatearPrecio(Number(articulo?.precioVenta || Number(detalle.subtotal) / detalle.cantidad))} c/u
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-text-dark-secondary">{formatearPrecio(Number(detalle.subtotal))}</p>
+          </div>
+        </div>
+      );
+    }
+
+    // Fallback para casos no identificados
+    return (
+      <div key={index} className="flex items-center justify-between rounded-lg bg-gray-100 border border-gray-200 p-3">
+        <div className="flex items-center space-x-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-400">
+            <span className="text-sm font-bold text-white">{detalle.cantidad}</span>
+          </div>
+          <div>
+            <p className="font-semibold text-gray-800">Producto desconocido</p>
+            <p className="text-xs text-gray-600">Tipo no identificado</p>
+          </div>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-gray-500">{formatearPrecio(Number(detalle.subtotal))}</p>
+        </div>
+      </div>
+    );
   };
 
   if (loading) {
@@ -375,6 +497,19 @@ const CajeroExtendidoView: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Detalles del Pedido */}
+                {pedido.detalles && pedido.detalles.length > 0 && (
+                  <div className="mb-4">
+                    <h4 className="mb-3 flex items-center font-semibold text-text-dark-primary">
+                      <FontAwesomeIcon icon={faUtensils} className="mr-2 text-accent-cyan" />
+                      Productos del Pedido
+                    </h4>
+                    <div className="space-y-2">
+                      {pedido.detalles.map((detalle, index) => renderDetalleProducto(detalle, index))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Acciones */}
                 <div className="flex flex-wrap gap-3">
                   <EbButton
@@ -392,7 +527,7 @@ const CajeroExtendidoView: React.FC = () => {
                   <EbButton
                     onClick={() => confirmarPedido(pedido.id)}
                     btnType="primary"
-                    disabled={confirmandoPedido === pedido.id}
+                    disabled={confirmandoPedido === pedido.id || confirmandoPedido !== null}
                   >
                     <FontAwesomeIcon
                       icon={confirmandoPedido === pedido.id ? faSync : faCheckCircle}
@@ -484,6 +619,19 @@ const CajeroExtendidoView: React.FC = () => {
                       {pedido.domicilioEntrega.localidad} - CP:{' '}
                       {pedido.domicilioEntrega.codigoPostal}
                     </p>
+                  </div>
+                )}
+
+                {/* Detalles del Pedido */}
+                {pedido.detalles && pedido.detalles.length > 0 && (
+                  <div className="mb-4">
+                    <h4 className="mb-3 flex items-center font-semibold text-text-dark-primary">
+                      <FontAwesomeIcon icon={faUtensils} className="mr-2 text-accent-cyan" />
+                      Productos del Pedido
+                    </h4>
+                    <div className="space-y-2">
+                      {pedido.detalles.map((detalle, index) => renderDetalleProducto(detalle, index))}
+                    </div>
                   </div>
                 )}
 

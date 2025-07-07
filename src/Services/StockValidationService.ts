@@ -7,7 +7,7 @@ import { ArticuloManufacturadoService } from '../API/Services/ArticuloManufactur
 import { IngredienteService } from '../API/Services/IngredienteService';
 import { ArticuloManufacturadoDto } from '../API/Types/articulo.types';
 import { IngredienteDto } from '../API/Types/ingrediente.types';
-import { DetallePedidoDto } from '../API/Types/pedido.types';
+import { IdValidationUtils } from '../Utils/IdValidationUtils';
 
 export interface StockValidationResult {
   isValid: boolean;
@@ -183,6 +183,12 @@ export class StockValidationService {
    * Obtiene información del producto con sus ingredientes
    */
   private async getProductWithIngredients(productId: string): Promise<ArticuloManufacturadoDto | null> {
+    // Validar que el productId sea válido usando las utilidades
+    if (!IdValidationUtils.isValidProductId(productId)) {
+      console.error(`❌ ID de producto inválido en getProductWithIngredients: ${IdValidationUtils.sanitizeIdForLog(productId)}`);
+      return null;
+    }
+
     const cacheKey = `product_${productId}`;
     
     // Verificar cache
@@ -336,6 +342,16 @@ export class StockValidationService {
     ingredientCount: number;
   }> {
     try {
+      // Validar que el productId sea válido usando las utilidades
+      if (!IdValidationUtils.isValidProductId(productId)) {
+        console.error(`❌ ID de producto inválido recibido: ${IdValidationUtils.sanitizeIdForLog(productId)}`);
+        return {
+          isValid: false,
+          message: 'ID de producto inválido',
+          ingredientCount: 0
+        };
+      }
+
       const product = await this.getProductWithIngredients(productId);
       
       if (!product) {

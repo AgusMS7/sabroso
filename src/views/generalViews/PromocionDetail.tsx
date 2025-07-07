@@ -50,14 +50,42 @@ export const PromocionDetailView = () => {
       return;
     }
 
+    // Validar que la promoción tenga detalles
+    if (!promocion.detalles || promocion.detalles.length === 0) {
+      console.error('Error: Promoción sin detalles', promocion);
+      notify('Error: La promoción no tiene productos configurados', 'error');
+      return;
+    }
+
+    // Formatear los detalles de la promoción
+    const detallesFormateados = promocion.detalles.map(detalle => ({
+      articuloId: detalle.articuloId || detalle.articuloManufacturadoId || (detalle.articuloManufacturado && detalle.articuloManufacturado.id),
+      cantidad: detalle.cantidad || 1,
+      articulo: detalle.articulo || detalle.articuloManufacturado?.denominacion || 'Producto',
+      precioUnitario: detalle.precioUnitario || 0,
+      subtotal: (detalle.precioUnitario || 0) * (detalle.cantidad || 1)
+    })).filter(d => d.articuloId);
+
+    if (detallesFormateados.length === 0) {
+      console.error('Error: Ningún detalle válido en la promoción', promocion);
+      notify('Error: La promoción no tiene productos válidos', 'error');
+      return;
+    }
+
+    console.log('Detalles formateados de la promoción:', detallesFormateados);
+
     addToCart({
       tipo: 'PROMOCION',
       idPromocion: promocion.id,
       cantidad: cantidad,
       esPromocion: true,
-      promocion: promocion,
+      promocion: {
+        ...promocion,
+        detalles: detallesFormateados
+      },
       precioUnitario: promocion.precioPromocional || 0,
-      idArticuloManufacturado: `promo-${promocion.id}`, // Para compatibilidad
+      idArticuloManufacturado: promocion.id, // Usar el ID de la promoción como idArticuloManufacturado
+      detallesPromocion: detallesFormateados
     } as any);
 
     notify(

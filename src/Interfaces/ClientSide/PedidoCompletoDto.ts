@@ -5,11 +5,27 @@ export interface ArticuloManufacturadoEnDetalle {
   urlImagen?: string;
 }
 
+export interface ArticuloInsumoEnDetalle {
+  id: string;
+  denominacion: string;
+  precioCompra: number;
+  urlImagen?: string;
+}
+
+export interface PromocionEnDetalle {
+  id: string;
+  denominacion: string;
+  precioPromocional: number;
+  urlImagen?: string;
+}
+
 export interface DetallePedidoEnCompleto {
   id: string;
   cantidad: number;
   subtotal: number;
   articuloManufacturado?: ArticuloManufacturadoEnDetalle;
+  articuloInsumo?: ArticuloInsumoEnDetalle;
+  promocion?: PromocionEnDetalle;
 }
 
 export interface ClienteEnCompleto {

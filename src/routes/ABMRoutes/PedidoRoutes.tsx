@@ -1,6 +1,6 @@
 import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
 import { ABMPedidos } from '../../components/ABM/Tables/ABMPedidos';
-import { PedidoDetail } from '../../components/ABM/Details/PedidoDetail';
+import { DetallePedidoView } from '../../views/generalViews/DetallePedidoView';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
 
 export const PedidoABMRoutes = [
@@ -14,15 +14,15 @@ export const PedidoABMRoutes = [
   {
     path: '/employee/ABM/Pedidos/detail/:id',
     element: (
-      // Todos los roles de empleado pueden ver el detalle de un pedido
-      <AuthenticationGuard component={PedidoDetail} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO, employeeRoles.DELIVERY]} />
+      // Todos los roles de empleado pueden ver el detalle de un pedido con la nueva vista completa
+      <AuthenticationGuard component={DetallePedidoView} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO, employeeRoles.DELIVERY]} />
     ),
   },
   {
     path: '/employee/ABM/Pedidos/:id',
     element: (
       // Ruta alternativa para compatibilidad - redirige al detalle del pedido
-      <AuthenticationGuard component={PedidoDetail} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO, employeeRoles.DELIVERY]} />
+      <AuthenticationGuard component={DetallePedidoView} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO, employeeRoles.DELIVERY]} />
     ),
   },
   // Podríamos añadir una ruta para /employee/ABM/Pedidos/newRegister si los empleados crean pedidos manualmente.

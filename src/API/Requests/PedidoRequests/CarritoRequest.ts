@@ -25,30 +25,33 @@ export const getProductosDelCarrito = async (userid: string): Promise<ArticuloMa
     return productos;
   }
 
-  const promises = detalles
-    .filter((item) => {
-      const id = item.idArticuloManufacturado;
-      return id != null && String(id).trim() !== '';
-    })
-    .map(async (item) => {
-      try {
-        const productId = String(item.idArticuloManufacturado);
-        const response = await getOne({
-          endpoint: '/articulos-manufacturados',
-          id: productId,
-        });
-        if (response && typeof response === 'object' && response.id) {
-          productos.push(response as ArticuloManufacturado);
-        } else {
-          console.warn(
-            `No se pudo obtener o la respuesta no es válida para el producto con ID: ${item.idArticuloManufacturado}. Respuesta:`,
-            response
-          );
-        }
-      } catch (error) {
-        console.error(`Error al obtener producto con ID ${item.idArticuloManufacturado}:`, error);
+  const promises = detalles.map(async (item) => {
+    let endpoint = '';
+    let id = '';
+
+    if (item.idArticuloManufacturado) {
+      endpoint = '/articulos-manufacturados';
+      id = String(item.idArticuloManufacturado);
+    } else if (item.idArticuloInsumo) {
+      endpoint = '/articulos-insumo'; // ajusta si tu endpoint es diferente
+      id = String(item.idArticuloInsumo);
+    } else if (item.idPromocion) {
+      endpoint = '/promociones';
+      id = String(item.idPromocion);
+    } else {
+      console.warn('Item del carrito sin identificador válido:', item);
+      return;
+    }
+
+    try {
+      const response = await getOne({ endpoint, id });
+      if (response && typeof response === 'object') {
+        productos.push(response as any);
       }
-    });
+    } catch (error) {
+      console.error(`Error al obtener recurso ${endpoint}/${id}:`, error);
+    }
+  });
 
   await Promise.all(promises);
 

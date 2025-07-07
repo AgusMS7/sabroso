@@ -12,7 +12,6 @@ import {
   faMapMarkerAlt,
   faTruck,
   faStore,
-  faPercent,
 } from '@fortawesome/free-solid-svg-icons';
 import { ConfirmationModal } from '../Modal/ConfirmationModal';
 
@@ -83,14 +82,14 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   };
 
   const renderProductoItem = (detalle: any, index: number) => {
-    // Detectar si es una promoción
-    const esPromocion =
-      detalle.promocion ||
-      detalle.tipo === 'PROMOCION' ||
-      detalle.esPromocion ||
-      String(detalle.idArticuloManufacturado || '').startsWith('promo-');
+    // Detectar el tipo de producto basado en los datos del backend
+    const esPromocion = detalle.promocion || detalle.tipoProducto === 'PROMOCION';
+    const esInsumo = detalle.articuloInsumo || detalle.tipoProducto === 'ARTICULO_INSUMO';
+    const esArticuloManufacturado = detalle.articuloManufacturado || detalle.tipoProducto === 'ARTICULO_MANUFACTURADO';
 
+    // Renderizar promoción
     if (esPromocion) {
+      const promocion = detalle.promocion;
       return (
         <div
           key={index}
@@ -103,58 +102,85 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
             <div>
               <p className="flex items-center gap-2 font-semibold text-gray-800">
                 <FontAwesomeIcon icon={faTag} className="text-xs text-red-500" />
-                {detalle.promocion?.denominacion ||
-                  detalle.articuloManufacturado?.denominacion ||
-                  'Promoción especial'}
+                {promocion?.denominacion || 'Promoción especial'}
               </p>
               <p className="text-xs text-gray-600">
-                Promoción •{' '}
-                {formatearPrecio(
-                  detalle.promocion?.precioPromocional || detalle.precioUnitario || 0
-                )}
+                Promoción • {formatearPrecio(promocion?.precioPromocional || detalle.subtotal / detalle.cantidad)}
               </p>
-              {detalle.promocion?.promocionDetalles && (
-                <div className="mt-1 text-xs text-gray-500">
-                  Incluye:{' '}
-                  {detalle.promocion.promocionDetalles
-                    .map(
-                      (pd: any) =>
-                        `${pd.cantidad}x ${
-                          pd.articuloManufacturado?.denominacion ||
-                          pd.articulo?.denominacion ||
-                          'Producto'
-                        }`
-                    )
-                    .join(', ')}
-                </div>
-              )}
             </div>
           </div>
           <div className="text-right">
             <span className="text-sm font-semibold text-red-600">Cantidad: {detalle.cantidad}</span>
+            <p className="text-xs text-gray-500">Subtotal: {formatearPrecio(Number(detalle.subtotal))}</p>
           </div>
         </div>
       );
     }
 
-    // Producto normal
+    // Renderizar insumo
+    if (esInsumo) {
+      const insumo = detalle.articuloInsumo;
+      return (
+        <div key={index} className="flex items-center justify-between rounded-lg bg-blue-50 border border-blue-200 p-3">
+          <div className="flex items-center space-x-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500">
+              <span className="text-sm font-bold text-white">{detalle.cantidad}</span>
+            </div>
+            <div>
+              <p className="font-semibold text-gray-800">
+                {insumo?.denominacion || 'Insumo'}
+              </p>
+              <p className="text-xs text-gray-600">
+                Insumo • {formatearPrecio(insumo?.precioVenta || insumo?.precioCompra || detalle.subtotal / detalle.cantidad)} c/u
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-gray-500">Subtotal: {formatearPrecio(Number(detalle.subtotal))}</p>
+          </div>
+        </div>
+      );
+    }
+
+    // Renderizar artículo manufacturado (producto normal)
+    if (esArticuloManufacturado) {
+      const articulo = detalle.articuloManufacturado;
+      return (
+        <div key={index} className="flex items-center justify-between rounded-lg bg-dark-primary p-3">
+          <div className="flex items-center space-x-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-cyan">
+              <span className="text-sm font-bold text-dark-primary">{detalle.cantidad}</span>
+            </div>
+            <div>
+              <p className="font-semibold text-text-dark-primary">
+                {articulo?.denominacion || 'Producto'}
+              </p>
+              <p className="text-xs text-text-dark-secondary">
+                {formatearPrecio(Number(articulo?.precioVenta || detalle.subtotal / detalle.cantidad))} c/u
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-text-dark-secondary">Subtotal: {formatearPrecio(Number(detalle.subtotal))}</p>
+          </div>
+        </div>
+      );
+    }
+
+    // Fallback para casos no identificados
     return (
-      <div key={index} className="flex items-center justify-between rounded-lg bg-dark-primary p-3">
+      <div key={index} className="flex items-center justify-between rounded-lg bg-gray-100 border border-gray-200 p-3">
         <div className="flex items-center space-x-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-cyan">
-            <span className="text-sm font-bold text-dark-primary">{detalle.cantidad}</span>
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-400">
+            <span className="text-sm font-bold text-white">{detalle.cantidad}</span>
           </div>
           <div>
-            <p className="font-semibold text-text-dark-primary">
-              {detalle.articuloManufacturado?.denominacion || 'Producto sin nombre'}
-            </p>
-            <p className="text-xs text-text-dark-secondary">
-              {detalle.articuloManufacturado?.precioVenta
-                ? formatearPrecio(Number(detalle.articuloManufacturado.precioVenta))
-                : 'Precio no disponible'}{' '}
-              c/u
-            </p>
+            <p className="font-semibold text-gray-800">Producto desconocido</p>
+            <p className="text-xs text-gray-600">Tipo no identificado</p>
           </div>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-gray-500">Subtotal: {formatearPrecio(Number(detalle.subtotal))}</p>
         </div>
       </div>
     );

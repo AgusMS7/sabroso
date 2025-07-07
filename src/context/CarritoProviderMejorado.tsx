@@ -6,6 +6,7 @@ import { ArticuloManufacturado } from '../Interfaces/ABM/ArticuloManufacturado';
 import { ItemCarrito } from '../Interfaces/ClientSide/CarritoItem';
 import { PromocionProductoDto } from '../Interfaces/ABM/Promocion';
 import { notify } from '../components/Toast/ToastAlert';
+import { ArticuloInsumo } from '../Interfaces/ABM/ArticuloInsumo';
 
 interface CartContextProps {
   cart: ItemCarrito[];
@@ -18,6 +19,7 @@ interface CartContextProps {
   getCartItemCount: () => number;
   addProductToCart: (product: ArticuloManufacturado, cantidad?: number) => void;
   addPromotionToCart: (promotion: PromocionProductoDto, cantidad?: number) => void;
+  addInsumoToCart: (insumo: ArticuloInsumo, cantidad?: number) => void;
 }
 
 interface CartProviderProps {
@@ -116,6 +118,31 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
       return;
     }
 
+    // Limpiar campos no usados según el tipo
+    let newItem = { ...item };
+    if (item.tipo === 'PROMOCION') {
+      newItem = {
+        ...item,
+        idArticuloManufacturado: undefined,
+        idArticuloInsumo: undefined,
+        idPromocion: item.id,
+      };
+    } else if (item.tipo === 'ARTICULO') {
+      newItem = {
+        ...item,
+        idArticuloManufacturado: item.id,
+        idArticuloInsumo: undefined,
+        idPromocion: undefined,
+      };
+    } else if (item.tipo === 'INSUMO') {
+      newItem = {
+        ...item,
+        idArticuloManufacturado: undefined,
+        idArticuloInsumo: item.id,
+        idPromocion: undefined,
+      };
+    }
+
     // Verificar si el item ya existe en el carrito
     const existingItemIndex = cart.findIndex((cartItem) => cartItem.id === item.id);
 
@@ -129,7 +156,7 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
       setCart(updatedCart);
     } else {
       // Si es nuevo, agregarlo
-      setCart([...cart, { ...item, cantidad: item.cantidad || 1 }]);
+      setCart([...cart, { ...newItem, cantidad: item.cantidad || 1 }]);
     }
   };
 
@@ -219,6 +246,18 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
         return;
       }
 
+      // Asegurarse que los detalles de la promoción estén completos
+      const detallesFormateados = promotion.detalles?.map(detalle => ({
+        articuloManufacturadoId: detalle.articuloManufacturadoId || detalle.articuloId || (detalle.articuloManufacturado && detalle.articuloManufacturado.id),
+        cantidad: detalle.cantidad || 1,
+        articulo: detalle.articuloManufacturado?.denominacion || 'Producto'
+      })).filter(d => d.articuloManufacturadoId) || [];
+
+      if (detallesFormateados.length === 0) {
+        notify('Error: La promoción no tiene productos válidos', 'error');
+        return;
+      }
+
       const item: ItemCarrito = {
         id: promotion.id,
         tipo: 'PROMOCION',
@@ -230,7 +269,7 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
         promocion: promotion,
         esPromocion: true,
         descuentoInfo: promotion.descuento,
-        detallesPromocion: promotion.detalles,
+        detallesPromocion: detallesFormateados
       };
 
       addToCart(item);
@@ -238,6 +277,31 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     } catch (error) {
       console.error('Error al agregar promoción al carrito:', error);
       notify('Error al agregar la promoción al carrito', 'error');
+    }
+  };
+
+  const addInsumoToCart = (insumo: ArticuloInsumo, cantidad: number = 1) => {
+    try {
+      if (!insumo.precioVenta && !insumo.precioCompra) {
+        notify('Este insumo no es vendible', 'error');
+        return;
+      }
+      const precio = insumo.precioVenta ?? insumo.precioCompra;
+      const item: ItemCarrito = {
+        id: insumo.id,
+        tipo: 'INSUMO',
+        denominacion: insumo.denominacion,
+        precio: precio,
+        cantidad,
+        imagen: insumo.urlImagen,
+        idArticuloInsumo: insumo.id,
+        insumo,
+      };
+      addToCart(item);
+      notify(`"${insumo.denominacion}" agregado al carrito`, 'success');
+    } catch (error) {
+      console.error('Error al agregar insumo al carrito:', error);
+      notify('Error al agregar el insumo al carrito', 'error');
     }
   };
 
@@ -254,6 +318,7 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
         getCartItemCount,
         addProductToCart,
         addPromotionToCart,
+        addInsumoToCart,
       }}
     >
       {children}

@@ -35,9 +35,42 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
       try {
         const data = await PromocionService.getPromocionesComoProductos(sucursalId);
 
-        // Aplicar limit si se proporciona
-        const promocionesLimitadas = limit ? data.slice(0, limit) : data;
-        setPromociones(promocionesLimitadas);
+        // Adaptar si no trae los campos de producto
+        const promocionesAdaptadas = data.map((promo: any) => ({
+          ...promo,
+          precio: promo.precioPromocional ?? 0,
+          precioOriginal: promo.precioPromocional ?? 0,
+          descuento: {
+            porcentaje: 0,
+            mensaje: '',
+            ahorro: 0,
+            precioOriginal: promo.precioPromocional ?? 0,
+            precioPromocional: promo.precioPromocional ?? 0,
+          },
+          stock: {
+            disponible: true,
+            cantidad: 999,
+            articulosSinStock: [],
+          },
+          vigencia: {
+            fechaDesde: promo.fechaDesde,
+            fechaHasta: promo.fechaHasta,
+            horaDesde: promo.horaDesde,
+            horaHasta: promo.horaHasta,
+            vigente: true,
+            enHorario: true,
+            diasRestantes: 1,
+          },
+          detalles: (promo.detalles || []).map((d: any) => ({
+            articulo: d.articuloManufacturado?.denominacion || 'Producto',
+            articuloId: d.articuloManufacturado?.id || '',
+            cantidad: d.cantidad,
+            precioUnitario: d.articuloManufacturado?.precioVenta || 0,
+            subtotal: (d.articuloManufacturado?.precioVenta || 0) * d.cantidad,
+          })),
+        }));
+
+        setPromociones(promocionesAdaptadas);
       } catch (err) {
         console.error('Error al cargar promociones:', err);
         setError('Error al cargar las promociones');

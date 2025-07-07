@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
-import { formatearFecha, formatearHora } from '../../Utils/DateUtils';
+import { formatearFecha } from '../../Utils/DateUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faBoxOpen, faCalendarAlt, faClock, faHome, faListOl, faMapMarkerAlt, faReceipt, faShoppingCart, faTag, faUser, faExclamationTriangle, faTruck, faStore } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { backend_url } from '../../Utils/ConstUtils';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
@@ -16,7 +16,21 @@ interface ArticuloDto {
   id: string;
   denominacion: string;
   precioVenta: number;
-  urlImagen?: string; // Se mantendrá por compatibilidad con la UI, pero probablemente undefined
+  urlImagen?: string;
+}
+
+interface InsumoDto {
+  id: string;
+  denominacion: string;
+  precioCompra: number;
+  urlImagen?: string;
+}
+
+interface PromocionDto {
+  id: string;
+  denominacion: string;
+  precioPromocional: number;
+  urlImagen?: string;
 }
 
 interface DetalleArticuloDto {
@@ -24,7 +38,8 @@ interface DetalleArticuloDto {
   cantidad: number;
   subtotal: number;
   articuloManufacturado?: ArticuloDto;
-  // Se podría añadir articuloInsumo si la UI lo va a manejar
+  articuloInsumo?: InsumoDto;
+  promocion?: PromocionDto;
 }
 
 export const DetallePedidoClienteView = () => {
@@ -86,9 +101,20 @@ export const DetallePedidoClienteView = () => {
               id: detalle.articuloManufacturado.id,
               denominacion: detalle.articuloManufacturado.denominacion,
               precioVenta: detalle.articuloManufacturado.precioVenta,
-              urlImagen: detalle.articuloManufacturado.urlImagen, // ✅ Ahora SÍ viene del backend
+              urlImagen: detalle.articuloManufacturado.urlImagen,
             } : undefined,
-            // Se podría mapear articuloInsumo de forma similar si es necesario
+            articuloInsumo: detalle.articuloInsumo ? {
+              id: detalle.articuloInsumo.id,
+              denominacion: detalle.articuloInsumo.denominacion,
+              precioCompra: detalle.articuloInsumo.precioCompra,
+              urlImagen: detalle.articuloInsumo.urlImagen,
+            } : undefined,
+            promocion: detalle.promocion ? {
+              id: detalle.promocion.id,
+              denominacion: detalle.promocion.denominacion,
+              precioPromocional: detalle.promocion.precioPromocional,
+              urlImagen: detalle.promocion.urlImagen,
+            } : undefined,
           }));
       
           setArticulos(mappedArticulos);
@@ -262,40 +288,73 @@ export const DetallePedidoClienteView = () => {
             </h2>
             {articulos && articulos.length > 0 ? (
               <div className="space-y-5">
-                {articulos.map((detalle) => (
-                  <div key={detalle.id} 
-                       className="bg-dark-primary p-4 sm:p-5 rounded-xl shadow-lg border border-border-dark-subtle 
-                                  flex flex-col sm:flex-row items-center gap-4 sm:gap-5 transition-all hover:shadow-accent-cyan/20">                    <img
-                      src={detalle.articuloManufacturado?.urlImagen || "/burga.jpg"}
-                      alt={detalle.articuloManufacturado?.denominacion || 'Imagen de producto'}
-                      className="w-24 h-24 sm:w-28 sm:h-28 rounded-lg object-cover border-2 border-accent-magenta/50 shadow-md flex-shrink-0"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.onerror = null;
-                        target.src = '/burga.jpg';
-                      }}
-                    />
-                    <div className="flex-grow flex flex-col justify-center w-full sm:w-auto text-center sm:text-left">
-                      <h3 className="text-lg md:text-xl font-semibold text-accent-cyan leading-tight">
-                        {detalle.articuloManufacturado?.denominacion || 'Artículo Desconocido'}
-                      </h3>
-                      <p className="text-xs text-text-dark-tertiary mt-0.5 mb-1">
-                        ID Artículo: {detalle.articuloManufacturado?.id ? detalle.articuloManufacturado.id.substring(0,8) : 'N/A'}
-                      </p>
-                      <p className="text-sm text-text-dark-secondary">
-                        Cantidad: <span className="font-semibold text-text-dark-primary">{detalle.cantidad}</span> unidad(es)
-                      </p>
+                {articulos.map((detalle) => {
+                  // Determinar el tipo de producto y extraer los datos correctos
+                  const esArticulo = detalle.articuloManufacturado;
+                  const esPromocion = detalle.promocion;
+                  const esInsumo = detalle.articuloInsumo;
+                  
+                  // Datos unificados para mostrar
+                  const nombreProducto = esArticulo?.denominacion || 
+                                        esPromocion?.denominacion || 
+                                        esInsumo?.denominacion || 
+                                        'Producto Desconocido';
+                  
+                  const imagenUrl = esArticulo?.urlImagen || 
+                                   esPromocion?.urlImagen || 
+                                   "/burga.jpg";
+                  
+                  const precioUnitario = esArticulo?.precioVenta || 
+                                        esPromocion?.precioPromocional || 
+                                        esInsumo?.precioCompra || 
+                                        0;
+                  
+                  const productoId = esArticulo?.id || 
+                                   esPromocion?.id || 
+                                   esInsumo?.id || 
+                                   'N/A';
+                  
+                  const tipoProducto = esArticulo ? 'Artículo Manufacturado' :
+                                     esPromocion ? 'Promoción' :
+                                     esInsumo ? 'Insumo' :
+                                     'Producto';
+
+                  return (
+                    <div key={detalle.id} 
+                         className="bg-dark-primary p-4 sm:p-5 rounded-xl shadow-lg border border-border-dark-subtle 
+                                    flex flex-col sm:flex-row items-center gap-4 sm:gap-5 transition-all hover:shadow-accent-cyan/20">
+                      <img
+                        src={imagenUrl}
+                        alt={nombreProducto}
+                        className="w-24 h-24 sm:w-28 sm:h-28 rounded-lg object-cover border-2 border-accent-magenta/50 shadow-md flex-shrink-0"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.onerror = null;
+                          target.src = '/burga.jpg';
+                        }}
+                      />
+                      <div className="flex-grow flex flex-col justify-center w-full sm:w-auto text-center sm:text-left">
+                        <h3 className="text-lg md:text-xl font-semibold text-accent-cyan leading-tight">
+                          {nombreProducto}
+                        </h3>
+                        <p className="text-xs text-text-dark-tertiary mt-0.5 mb-1">
+                          {tipoProducto} - ID: {productoId.substring(0,8)}
+                        </p>
+                        <p className="text-sm text-text-dark-secondary">
+                          Cantidad: <span className="font-semibold text-text-dark-primary">{detalle.cantidad}</span> unidad(es)
+                        </p>
+                      </div>
+                      <div className="flex-shrink-0 text-center sm:text-right mt-3 sm:mt-0 pl-0 sm:pl-4 border-t sm:border-t-0 sm:border-l border-border-dark-subtle pt-3 sm:pt-0 sm:ml-auto">
+                        <p className="text-xs text-text-dark-tertiary mb-0.5">
+                          Unitario: $ {Number(precioUnitario).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </p>
+                        <p className="text-md lg:text-lg font-bold text-accent-cyan">
+                          $ {Number(detalle.subtotal).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex-shrink-0 text-center sm:text-right mt-3 sm:mt-0 pl-0 sm:pl-4 border-t sm:border-t-0 sm:border-l border-border-dark-subtle pt-3 sm:pt-0 sm:ml-auto">
-                      <p className="text-xs text-text-dark-tertiary mb-0.5">
-                        Unitario: $ {Number(detalle.articuloManufacturado?.precioVenta || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </p>
-                      <p className="text-md lg:text-lg font-bold text-accent-cyan">
-                        $ {Number(detalle.subtotal).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="bg-dark-primary p-6 rounded-lg shadow-inner-dark text-center">

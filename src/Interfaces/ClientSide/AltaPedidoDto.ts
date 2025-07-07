@@ -1,6 +1,8 @@
 // filepath: c:\Users\leang\Desktop\Sabroso\sabroso-front\src\Interfaces\ClientSide\AltaPedidoDto.ts
 export interface AltaPedidoDetalleDto {
-  idArticuloManufacturado: string;
+  idArticuloManufacturado?: string;
+  idArticuloInsumo?: string;
+  idPromocion?: string;
   cantidad: number;
 }
 
