@@ -1798,6 +1798,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       });
 
       if (!pedido) {
+        console.error(`[ERROR] Pedido no encontrado con ID: ${id}`);
         throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
       }
 
@@ -1822,6 +1823,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
 
       const stockValido = await this.validarStock(productos);
       if (!stockValido) {
+        console.error(`[ERROR] Stock insuficiente para confirmar el pedido: ${id}`);
         throw new BadRequestException(
           `No se puede confirmar el pedido debido a problemas de stock`
         );
@@ -1839,11 +1841,13 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           });
 
           if (!pedidoActual) {
+            console.error(`[ERROR] Pedido no encontrado en transacción: ${id}`);
             throw new NotFoundException(`Pedido ${id} no encontrado en transacción`);
           }
 
           // Verificar estado una vez más dentro de la transacción
           if (pedidoActual.estado !== EstadoPedido.PENDIENTE_PAGO) {
+            console.warn(`[ERROR] El pedido ${id} ya fue procesado. Estado actual: ${pedidoActual.estado}`);
             throw new BadRequestException(
               `El pedido ${id} ya fue procesado. Estado actual: ${pedidoActual.estado}`
             );
@@ -1864,7 +1868,15 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
 
       // 5. DESCONTAR STOCK FUERA DE LA TRANSACCIÓN PRINCIPAL (EVITA DEADLOCKS)
       console.log(`💰 Descontando stock para pedido: ${id}`);
+      try {
       await this.descontarStockPorPedido(pedido);
+      } catch (error) {
+        console.error(`[ERROR] Error al descontar stock para pedido ${id}:`, error);
+        if (error instanceof Error) {
+          throw new BadRequestException(`[STOCK] ${error.message}`);
+        }
+        throw error;
+      }
 
       // 6. GENERAR FACTURA SI ES NECESARIO (FUERA DE TRANSACCIÓN)
       if (!pedido.factura && pedido.formaPago === FormaPago.EFECTIVO) {
@@ -1900,6 +1912,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       });
 
       if (!pedidoFinal) {
+        console.error(`[ERROR] Pedido no encontrado después de la confirmación: ${id}`);
         throw new NotFoundException(`Pedido ${id} no encontrado después de la confirmación`);
       }
 
@@ -1908,90 +1921,80 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
 
     } catch (error) {
       console.error(`❌ Error al confirmar pedido ${id}:`, error);
-      throw ErrorManager.createSignatureError(`Error al confirmar pedido: ${error.message}`);
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      // Devuelve el mensaje real del error para depuración
+      throw new BadRequestException(`[INTERNAL] ${error?.message || error}`);
     }
   }
 
-  /**
-   * Descontar stock de insumos basado en los productos del pedido
-   * IMPORTANTE: Cada detalle puede tener SOLO UN tipo de producto
-   */
   private async descontarStockPorPedido(pedido: Pedido): Promise<void> {
     try {
       console.log(`🔄 Iniciando descuento de stock para pedido: ${pedido.id}`);
-      
       for (const detalle of pedido.detallesPedido) {
-        console.log(`📦 Procesando detalle: ${detalle.id}, cantidad: ${detalle.cantidad}`);
-        
-        // Determinar qué tipo de producto es este detalle
+        console.log(`📦 Procesando detalle: ${detalle.id}, cantidad: ${detalle.cantidad}, tipo: ${this.determinarTipoProducto(detalle)}`);
         const tipoProducto = this.determinarTipoProducto(detalle);
-        
         switch (tipoProducto) {
           case 'ARTICULO_MANUFACTURADO':
             console.log(`🍽️ Descontando stock para artículo manufacturado: ${detalle.articuloManufacturado.denominacion}`);
             await this.articuloInsumoService.restarStock(detalle);
             break;
-            
           case 'ARTICULO_INSUMO':
             console.log(`📦 Descontando stock directo para insumo: ${detalle.articuloInsumo.denominacion}`);
             const insumo = detalle.articuloInsumo;
             if (insumo.stockActual < detalle.cantidad) {
+              console.error(`[ERROR] Stock insuficiente del insumo ${insumo.denominacion}`);
               throw new BadRequestException(`Stock insuficiente del insumo ${insumo.denominacion}`);
             }
-            await this.articuloInsumoService.updateStock(insumo.id, -detalle.cantidad);
+            const cantidadDescontar = -Math.abs(Number(detalle.cantidad));
+            if (isNaN(cantidadDescontar)) {
+              console.error(`[ERROR] cantidad a descontar no es un número válido para insumo ${insumo.id}:`, detalle.cantidad);
+              throw new BadRequestException(`Cantidad inválida para descontar stock del insumo ${insumo.denominacion}`);
+            }
+            await this.articuloInsumoService.updateStock(insumo.id, cantidadDescontar);
             break;
-            
           case 'PROMOCION':
             console.log(`🎉 Descontando stock para promoción: ${detalle.promocion.denominacion}`);
-            
-            // Validar que la promoción tenga detalles cargados
             if (!detalle.promocion.detalles || !Array.isArray(detalle.promocion.detalles)) {
-              console.error(`❌ Promoción ${detalle.promocion.id} no tiene detalles cargados`);
+              console.error(`[ERROR] Promoción ${detalle.promocion.id} no tiene detalles cargados`);
               throw new BadRequestException(
                 `La promoción "${detalle.promocion.denominacion}" no tiene detalles válidos. ` +
                 `Contacte al administrador para revisar la configuración.`
               );
             }
-
             if (detalle.promocion.detalles.length === 0) {
-              console.warn(`⚠️ Promoción ${detalle.promocion.denominacion} no tiene artículos configurados`);
+              console.warn(`[ERROR] Promoción ${detalle.promocion.denominacion} no tiene artículos configurados`);
               throw new BadRequestException(
                 `La promoción "${detalle.promocion.denominacion}" no tiene artículos configurados.`
               );
             }
-
-            // Para promociones, descontar stock de cada artículo manufacturado incluido
             for (const detPromo of detalle.promocion.detalles) {
               if (!detPromo.articuloManufacturado) {
-                console.error(`❌ Detalle de promoción sin artículo manufacturado: ${detPromo.id}`);
+                console.error(`[ERROR] Detalle de promoción sin artículo manufacturado: ${detPromo.id}`);
                 throw new BadRequestException(
                   `Error en promoción "${detalle.promocion.denominacion}": detalle sin artículo manufacturado.`
                 );
               }
-
               const cantidadTotal = detPromo.cantidad * detalle.cantidad;
               console.log(`  - Artículo: ${detPromo.articuloManufacturado.denominacion}, cantidad total: ${cantidadTotal}`);
-              
               const detalleTemp = new DetallePedido();
               detalleTemp.articuloManufacturado = detPromo.articuloManufacturado;
               detalleTemp.cantidad = cantidadTotal;
-              
               await this.articuloInsumoService.restarStock(detalleTemp);
             }
             break;
-            
           default:
-            console.warn(`⚠️ Detalle sin tipo de producto identificado: ${detalle.id}`);
+            console.warn(`[ERROR] Detalle sin tipo de producto identificado: ${detalle.id}`);
             throw new BadRequestException(
               `El detalle ${detalle.id} no tiene un tipo de producto válido para descontar stock.`
             );
         }
       }
-      
       console.log(`✅ Stock descontado exitosamente para pedido: ${pedido.id}`);
     } catch (error) {
       console.error('❌ Error al descontar stock:', error);
-      throw new BadRequestException(`Error al descontar stock: ${error.message}`);
+      throw error;
     }
   }
 

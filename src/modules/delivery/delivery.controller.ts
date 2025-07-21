@@ -24,8 +24,6 @@ import { AuthGuard } from '@nestjs/passport';
 
 @ApiTags('delivery')
 @Controller('delivery')
-@UseGuards(AuthGuard('jwt'))
-@ApiBearerAuth()
 export class DeliveryController {
   constructor(private readonly deliveryService: DeliveryService) {}
 
@@ -76,6 +74,8 @@ export class DeliveryController {
   }
 
   @Get('perfil')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener perfil del delivery autenticado' })
   @ApiResponse({
     status: 200,
@@ -93,6 +93,8 @@ export class DeliveryController {
   }
 
   @Get('mis-pedidos')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener pedidos asignados al delivery autenticado' })
   @ApiResponse({
     status: 200,
@@ -122,6 +124,8 @@ export class DeliveryController {
   }
 
   @Post('completar-entrega/:pedidoId')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Completar la entrega de un pedido' })
   @ApiResponse({
@@ -131,6 +135,9 @@ export class DeliveryController {
   @ApiResponse({ status: 400, description: 'Error al completar la entrega' })
   @ApiResponse({ status: 404, description: 'Pedido no encontrado' })
   async completarEntrega(@Param('pedidoId') pedidoId: string, @Request() req): Promise<{ message: string }> {
+    if (!req.user || !req.user.sub) {
+      throw new NotFoundException('Usuario no autenticado correctamente');
+    }
     const auth0Id = req.user.sub;
     await this.deliveryService.completarEntrega(pedidoId, auth0Id);
     return { message: 'Entrega completada exitosamente' };

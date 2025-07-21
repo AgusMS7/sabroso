@@ -42,6 +42,4 @@ export class DetallePedido extends Base{
   @ManyToOne(() => Promocion, { nullable: true })
   @JoinColumn({ name: 'id_promocion' })
   promocion: Promocion;
-
-  detalle: Pedido[];
 }

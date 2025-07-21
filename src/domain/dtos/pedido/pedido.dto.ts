@@ -1,8 +1,10 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { IsDateString, IsNotEmpty, IsNumber, IsEnum, IsString, IsOptional } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsNumber, IsEnum, IsString, IsOptional, IsArray, ValidateNested } from 'class-validator';
 import { EstadoPedido } from 'src/domain/enums/estado-pedido.enum';
 import { TipoEnvio } from 'src/domain/enums/tipo-envio.enum';
 import { FormaPago } from 'src/domain/enums/forma-pago.enum';
+import { CreateDetallePedidoDto } from '../detalle-pedido/detalle-pedido.dto';
+import { Type } from 'class-transformer';
 
 export class CreatePedidoDto {
   @ApiProperty({ description: 'Fecha del pedido.', example: '2025-05-03T12:00:00Z' })
@@ -19,6 +21,15 @@ export class CreatePedidoDto {
   @IsNumber()
   @IsNotEmpty()
   total: number;
+
+  @ApiProperty({
+    description: 'Detalles del pedido',
+    type: [CreateDetallePedidoDto],
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateDetallePedidoDto)
+  detalles: CreateDetallePedidoDto[];
 
   @ApiProperty({ description: 'Total del costo.', example: 200.50 })
   @IsNumber()

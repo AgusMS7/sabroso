@@ -445,6 +445,9 @@ export class ArticuloInsumoService extends BaseService<
     try {
       const articuloInsumo = await this.findOne(idInsumo);
       
+      // Asegurar que stockActual es un número
+      articuloInsumo.stockActual = Number(articuloInsumo.stockActual) || 0;
+
       // Validar stock
       if (articuloInsumo.stockActual + Number(stock) < 0) {
         throw new BadRequestException('La operación resultaría en un stock negativo.');

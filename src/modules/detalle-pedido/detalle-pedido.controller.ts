@@ -21,14 +21,6 @@ export class DetallePedidoController extends BaseController<DetallePedido, Creat
     return this.service.getByPedidoId(pedidoId);
   }
 
-  @Post('bulk')
-  @ApiOperation({ summary: 'Crear múltiples detalles de pedido a la vez' })
-  @ApiBody({ type: [CreateDetallePedidoDto] })
-  @ApiResponse({ status: 201, description: 'Detalles creados correctamente', type: [SerializerDetallePedidoDto] })
-  async createBulk(@Body() dtos: CreateDetallePedidoDto[]): Promise<SerializerDetallePedidoDto[]> {
-    return this.service.createBulk(dtos);
-  }
-
   @Put('actualizar-cantidad/:id')
   @ApiOperation({ summary: 'Actualizar la cantidad de un detalle de pedido' })
   @ApiParam({ name: 'id', description: 'ID del detalle de pedido' })

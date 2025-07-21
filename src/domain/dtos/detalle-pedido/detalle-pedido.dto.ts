@@ -17,18 +17,6 @@ export class CreateDetallePedidoDto {
   @IsNotEmpty()
   cantidad: number;
 
-  @ApiProperty({ description: 'Subtotal del detalle del pedido.', example: 100.50 })
-  @IsNumber()
-  @Min(0)
-  @IsNotEmpty()
-  subtotal: number;
-
-  @ApiProperty({ description: 'Subtotal de costo del detalle del pedido.', example: 80.75 })
-  @IsNumber()
-  @Min(0)
-  @IsNotEmpty()
-  subtotalCosto: number;
-
   @ApiPropertyOptional({ description: 'ID del Artículo Insumo asociado.', example: 'uuid-articulo-insumo' })
   @IsOptional()
   @IsString()
@@ -40,12 +28,6 @@ export class CreateDetallePedidoDto {
   @IsString()
   @IsUUID('4')
   articuloManufacturadoId?: string;
-
-  @ApiProperty({ description: 'ID del Pedido asociado.', example: 'uuid-pedido' })
-  @IsString()
-  @IsUUID('4')
-  @IsNotEmpty()
-  pedidoId: string;
 
   @ApiPropertyOptional({ description: 'ID de la Promoción asociada.', example: 'uuid-promocion' })
   @IsOptional()
