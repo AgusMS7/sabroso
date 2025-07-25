@@ -11,6 +11,12 @@ import { useUser } from './context/UserProvider';
 import { useEffect, useState } from 'react';
 import { getEmployeeRoutes } from './routes/EmployeeRoutesConfigs';
 import { DevModeBanner } from './components/DevModeBanner/DevModeBanner';
+import { DevModeToggle } from './components/DevModeBanner/DevModeToggle';
+import { DevModeToggleFab } from './components/DevModeBanner/DevModeToggleFab';
+import { DevModeHint } from './components/DevModeBanner/DevModeHint';
+import { AuthStatus } from './components/Auth0/AuthStatus';
+import { useDevMode } from './context/DevModeProvider';
+
 import './utils/ClearViteOverlay';
 import './utils/FixUsuarioEndpoints';
 import { FloatingCart } from './components/Header/FloatingCart';
@@ -18,6 +24,7 @@ import { FloatingCart } from './components/Header/FloatingCart';
 function App() {
   const location = useLocation();
   const { userRole } = useUser();
+  const { isDevModeActive } = useDevMode();
   const [loading, setLoading] = useState(false);
   const [showDevBanner, setShowDevBanner] = useState(true);
   const isDevelopment = import.meta.env.DEV;
@@ -51,7 +58,7 @@ function App() {
           <div
             className={`flex min-h-screen flex-col bg-zinc-50 transition-colors duration-300 dark:bg-neutral-900`}
           >
-            {isDevelopment && showDevBanner && (
+            {isDevelopment && isDevModeActive && showDevBanner && (
               <DevModeBanner onDismiss={() => setShowDevBanner(false)} />
             )}
             <Header />
@@ -74,8 +81,22 @@ function App() {
               </main>
             </div>
             <Footer />
+
+            {/* Toggle de modo desarrollo (solo cuando está activo) */}
+            {isDevModeActive && <DevModeToggle />}
+
+            {/* Indicador de estado de autenticación (solo cuando está activo) */}
+            {isDevModeActive && <AuthStatus />}
+
+            {/* Toggle flotante para modo desarrollador */}
+            <DevModeToggleFab />
+
+            {/* Pista para activar dev mode */}
+            <DevModeHint />
           </div>
         </CartProvider>
+
+
       </ThemeContextProvider>
     </>
   );

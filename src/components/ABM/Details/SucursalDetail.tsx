@@ -193,8 +193,8 @@ const SucursalDetail = () => {
                   </label>
                   <p className="rounded border border-border-dark-subtle bg-dark-primary px-3 py-2 text-text-dark-primary">
                     {sucursal.domicilio.calle} {sucursal.domicilio.numero}
-                    {sucursal.domicilio.numeroVivienda && ` - ${sucursal.domicilio.numeroVivienda}`}
-                    {sucursal.domicilio.pisoVivienda && ` Piso ${sucursal.domicilio.pisoVivienda}`}
+                    {sucursal.domicilio.numeroDpto && ` - Dpto ${sucursal.domicilio.numeroDpto}`}
+                    {sucursal.domicilio.pisoDpto && ` Piso ${sucursal.domicilio.pisoDpto}`}
                   </p>
                 </div>
 

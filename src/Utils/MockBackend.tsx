@@ -110,7 +110,7 @@ export const configureMockAPI = (axios: any) => {
     console.log(`[Mock API] POST a ${url}`, data, config);
     
     // Manejar diferentes endpoints
-    if (url.includes('/v1/usuarios')) {
+    if (url.includes('/usuarios')) {
       return mockCreateUsuario(data);
     }
     
@@ -185,4 +185,4 @@ export const configureMockAPI = (axios: any) => {
   };
   
   return { db };
-}; 
+};

@@ -10,4 +10,5 @@ export interface Route{
     dropdown: string;
     route: string,
     type: string,
+    allowedRoles?: string[], // Roles que pueden acceder a esta ruta
   }

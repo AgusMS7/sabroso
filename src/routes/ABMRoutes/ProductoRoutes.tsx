@@ -3,44 +3,53 @@ import { ProductoAddOrUpdate } from '../../components/ABM/AddOrUpdate/ProductoAd
 import { ProductoDetail } from '../../components/ABM/Details/ProductoDetail';
 import { RankingView } from '../../views/EmployeeViews/RankingView';
 import { ProductionCalculatorView } from '../../views/adminViews/ProductionCalculatorView';
+import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
 
 export const ProductoRoutes = [
   {
-    path: 'employee/ABM/Productos',
-    element: <ABMProductos />,
+    name: 'ABM Productos',
+    path: '/employee/ABM/Productos',
+    element: <AuthenticationGuard component={ABMProductos} />,
   },
   {
-    path: 'employee/ABM/Productos/:id',
-    element: <ProductoDetail />,
+    name: 'Detalle Producto',
+    path: '/employee/ABM/Productos/:id',
+    element: <AuthenticationGuard component={ProductoDetail} />,
   },
   {
-    path: 'employee/ABM/Productos/newRegister',
-    element: <ProductoAddOrUpdate />,
+    name: 'Nuevo Producto',
+    path: '/employee/ABM/Productos/newRegister',
+    element: <AuthenticationGuard component={ProductoAddOrUpdate} />,
   },
   {
-    path: 'employee/ABM/Productos/edit/:id',
-    element: <ProductoAddOrUpdate />,
+    name: 'Editar Producto',
+    path: '/employee/ABM/Productos/edit/:id',
+    element: <AuthenticationGuard component={ProductoAddOrUpdate} />,
   },
 ];
 
 export const RankingRoutes = [
   {
-    path: 'employee/Ranking/Productos',
-    element: <RankingView />,
+    name: 'Ranking Productos',
+    path: '/employee/Ranking/Productos',
+    element: <AuthenticationGuard component={RankingView} />,
   },
 ];
 
 export const ProductionRoutes = [
   {
-    path: 'employee/Production/Calculator',
-    element: <ProductionCalculatorView />,
+    name: 'Calculadora Producción',
+    path: '/employee/Production/Calculator',
+    element: <AuthenticationGuard component={ProductionCalculatorView} />,
   },
   {
-    path: 'admin/Production/Calculator',
-    element: <ProductionCalculatorView />,
+    name: 'Calculadora Producción Admin',
+    path: '/admin/Production/Calculator',
+    element: <AuthenticationGuard component={ProductionCalculatorView} />,
   },
   {
-    path: 'ProductionCalculator',
-    element: <ProductionCalculatorView />,
+    name: 'ProductionCalculator',
+    path: '/ProductionCalculator',
+    element: <AuthenticationGuard component={ProductionCalculatorView} />,
   },
 ];

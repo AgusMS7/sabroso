@@ -1,17 +1,21 @@
 import { ABMUnidadDeMedida } from "../../components/ABM/Tables/ABMUnidadDeMedida";
 import { UnidadDeMedidaAddOrUpdate } from "../../components/ABM/AddOrUpdate/UnidadDeMedidaAddOrUpdate";
+import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
 
-export const UnidadDeMedidaRoutes=[
-    {
-      path: 'employee/ABM/UnidadDeMedida',
-      element: <ABMUnidadDeMedida />,
-    },
-    {
-      path: 'employee/ABM/UnidadDeMedida/newRegister',
-      element: <UnidadDeMedidaAddOrUpdate />,
-    },
-    {
-      path: 'employee/ABM/UnidadDeMedida/edit/:id',
-      element: <UnidadDeMedidaAddOrUpdate />,
-    },
-  ]
+export const UnidadDeMedidaRoutes = [
+  {
+    name: 'ABM Unidad De Medida',
+    path: '/employee/ABM/UnidadDeMedida',
+    element: <AuthenticationGuard component={ABMUnidadDeMedida} />,
+  },
+  {
+    name: 'Nueva Unidad De Medida',
+    path: '/employee/ABM/UnidadDeMedida/newRegister',
+    element: <AuthenticationGuard component={UnidadDeMedidaAddOrUpdate} />,
+  },
+  {
+    name: 'Editar Unidad De Medida',
+    path: '/employee/ABM/UnidadDeMedida/edit/:id',
+    element: <AuthenticationGuard component={UnidadDeMedidaAddOrUpdate} />,
+  },
+];

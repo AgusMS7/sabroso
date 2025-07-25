@@ -12,11 +12,14 @@ import { Link, NavLink as RouterNavLink, useLocation } from 'react-router-dom';
 import { useUser } from '../../context/UserProvider';
 import { EmployeeStaticRoutes } from '../../routes/EmployeeRoutesConfigs';
 import { ClientStaticRoutes } from '../../routes/ClientRoutesConfigs';
-import { DashboardHeaderButton } from './HeaderComponents/DropdownHeader';
+
 import { useTheme } from '../../context/ThemeProvider';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useCart } from '../../context/CarritoProvider';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
+import { HeaderTestUserSelector } from './HeaderTestUserSelector';
+import { useDevelopmentContext } from '../Auth0/Auth0ProviderWithNavigate';
+import { useDevMode } from '../../context/DevModeProvider';
 
 // Componente ThemeToggler interno
 const ThemeToggler = () => {
@@ -152,6 +155,9 @@ export const Header = () => {
   const { userRole } = useUser();
   const { cart } = useCart();
   const location = useLocation();
+  const { user, logout, isAuthenticated } = useAuth0();
+  const devContext = useDevelopmentContext();
+  const { isDevModeActive } = useDevMode();
   const [scrolled, setScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -167,9 +173,23 @@ export const Header = () => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
 
-  const navigation = Object.values(employeeRoles).includes(userRole)
+  // Delivery ve tanto las rutas de cliente como las de empleado
+  const baseNavigation = Object.values(employeeRoles).includes(userRole)
     ? EmployeeStaticRoutes
     : ClientStaticRoutes;
+
+  // Filtrar navegación basada en autenticación
+  const navigation = baseNavigation.filter(item => {
+    // Ocultar elementos marcados como hidden
+    if ((item as any).hidden) return false;
+
+    // Ocultar "Tu pedido" si no está autenticado
+    if (item.name === 'Tu pedido' && !isAuthenticated) {
+      return false;
+    }
+
+    return true;
+  });
   
   const isEmployeeRole = Object.values(employeeRoles).includes(userRole);
 
@@ -209,14 +229,25 @@ export const Header = () => {
                     key={item.name}
                     to={item.path}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className={({ isActive: active }) => 
+                    className={({ isActive: active }) =>
                       `${active ? 'text-accent-cyan bg-dark-primary' : 'text-text-dark-secondary'} block px-3 py-2 rounded-md text-base font-medium hover:text-accent-cyan hover:bg-dark-primary transition-colors`
                     }
                   >
                     {item.name}
                   </RouterNavLink>
                 ))}
-                <DashboardHeaderButton />
+                {/* Dashboard integrado como pestaña normal solo para empleados */}
+                {isEmployeeRole && (
+                  <RouterNavLink
+                    to="/employee"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={({ isActive: active }) =>
+                      `${active ? 'text-accent-cyan bg-dark-primary' : 'text-text-dark-secondary'} block px-3 py-2 rounded-md text-base font-medium hover:text-accent-cyan hover:bg-dark-primary transition-colors`
+                    }
+                  >
+                    Dashboard
+                  </RouterNavLink>
+                )}
               </div>
             </div>
           )}
@@ -228,39 +259,49 @@ export const Header = () => {
               key={item.name}
               to={item.path}
               className={({ isActive: active }) =>
-                `relative px-3 py-2 text-base font-medium transition-colors duration-200 nav-link 
+                `relative px-3 py-2 text-base font-medium transition-colors duration-200 nav-link
                 ${active ? 'text-accent-cyan nav-active font-semibold' : 'text-text-dark-secondary hover:text-accent-cyan'}`
               }
             >
               {item.name}
             </RouterNavLink>
           ))}
-          <DashboardHeaderButton />
+          {/* Dashboard integrado como pestaña normal solo para empleados */}
+          {isEmployeeRole && (
+            <RouterNavLink
+              to="/employee"
+              className={({ isActive: active }) =>
+                `relative px-3 py-2 text-base font-medium transition-colors duration-200 nav-link
+                ${active ? 'text-accent-cyan nav-active font-semibold' : 'text-text-dark-secondary hover:text-accent-cyan'}`
+              }
+            >
+              Dashboard
+            </RouterNavLink>
+          )}
         </nav>
         
         <div className="flex items-center gap-3">
-          {isEmployeeRole && (
-            <RouterNavLink 
-              to="/employee" 
-              className="hidden md:flex items-center gap-2 rounded-full bg-accent-magenta hover:bg-accent-magenta-hover px-5 py-2 text-sm font-medium text-text-dark-primary transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-px focus:outline-none focus:ring-2 focus:ring-accent-magenta focus:ring-offset-2 focus:ring-offset-dark-surface"
-              aria-label="Acceder al panel de empleado"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-text-dark-primary" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clipRule="evenodd" />
-              </svg>
-              Panel
+
+          {isAuthenticated && (
+            <RouterNavLink to="/Carrito" className="relative text-text-dark-secondary hover:text-accent-cyan p-1.5">
+              {cart.length > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent-cyan text-xs font-bold text-dark-primary">
+                  {cart.length}
+                </span>
+              )}
+              <ShoppingCartIcon className="h-6 w-6 text-text-dark-secondary group-hover:text-accent-cyan" aria-hidden="true" />
             </RouterNavLink>
           )}
           
-          <RouterNavLink to="/Carrito" className="relative text-text-dark-secondary hover:text-accent-cyan p-1.5">
-            {cart.length > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent-cyan text-xs font-bold text-dark-primary">
-                {cart.length}
-              </span>
-            )}
-            <ShoppingCartIcon className="h-6 w-6 text-text-dark-secondary group-hover:text-accent-cyan" aria-hidden="true" />
-          </RouterNavLink>
-          
+          {/* Selector de usuarios de prueba */}
+          {devContext?.isDevelopmentMode && (
+            <HeaderTestUserSelector
+              currentUser={devContext?.mockUser || undefined}
+              onUserChange={devContext?.handleUserChange || (() => {})}
+              onLogout={logout}
+            />
+          )}
+
           <ThemeToggler />
           <Login scrolled={scrolled} isMobileMenuOpen={isMobileMenuOpen} />
         </div>

@@ -197,6 +197,21 @@ export const PromocionManagementImproved = () => {
     setSelectedPromocion(id);
   };
 
+  const handleDelete = async (promocion: PromocionDto) => {
+    const confirmed = window.confirm(
+      `¿Estás seguro de que deseas eliminar la promoción "${promocion.denominacion}"?`
+    );
+    if (!confirmed) return;
+
+    try {
+      await PromocionService.deletePromocion(promocion.id);
+      notify(`Promoción "${promocion.denominacion}" eliminada exitosamente`, 'success');
+      fetchPromociones();
+    } catch (error: any) {
+      notify(`Error al eliminar promoción: ${error.message}`, 'error');
+    }
+  };
+
   const isActiveNow = (promocion: PromocionDto) => {
     if (!promocion.activa) return false;
 
@@ -657,6 +672,12 @@ export const PromocionManagementImproved = () => {
                             : 'bg-green-500 text-white hover:bg-green-600'
                         }`}
                         title={promocion.activa ? 'Desactivar' : 'Activar'}
+                      />
+                      <Button
+                        content={<FontAwesomeIcon icon={faTrash} />}
+                        callback={() => handleDelete(promocion)}
+                        className="flex-1 bg-red-500 text-white hover:bg-red-600"
+                        title="Eliminar"
                       />
                     </div>
                   </div>

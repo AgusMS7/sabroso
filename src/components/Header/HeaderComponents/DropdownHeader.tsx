@@ -3,6 +3,8 @@ import { Menu, Transition } from '@headlessui/react';
 import { ChevronDownIcon } from '@heroicons/react/20/solid';
 import { Link } from 'react-router-dom';
 import { DropdownProps } from '../../../Interfaces/NavigationInterfaces/NavigationInterface';
+import { useUser } from '../../../context/UserProvider';
+import { employeeRoles } from '../../../Utils/Constants/UserRoles';
 
 function classNames(...classes: string[]) {
   return classes.filter(Boolean).join(' ');
@@ -58,14 +60,23 @@ export const DropdownHeader = ({ routes }: DropdownProps) => {
   );
 };
 
-// Botón Dashboard que redirige directamente a /employee
-export const DashboardHeaderButton = () => (
-  <div className="relative inline-block pl-3 text-left">
-    <Link
-      to="/employee"
-      className="flex w-full items-center justify-center gap-x-1.5 rounded-md p-2 transition-all duration-300 hover:bg-sabroso-500/10 dark:hover:bg-sabroso-500/20 group text-base lg:text-lg font-medium text-sabroso-500 dark:text-sabroso-400"
-    >
-      Dashboard
-    </Link>
-  </div>
-);
+// Botón Dashboard que redirige directamente a /employee - Solo para empleados
+export const DashboardHeaderButton = () => {
+  const { userRole } = useUser();
+
+  // Solo mostrar para roles de empleado (no para cliente)
+  if (!Object.values(employeeRoles).includes(userRole)) {
+    return null;
+  }
+
+  return (
+    <div className="relative inline-block pl-3 text-left">
+      <Link
+        to="/employee"
+        className="flex w-full items-center justify-center gap-x-1.5 rounded-md p-2 transition-all duration-300 hover:bg-sabroso-500/10 dark:hover:bg-sabroso-500/20 group text-base lg:text-lg font-medium text-sabroso-500 dark:text-sabroso-400"
+      >
+        Dashboard
+      </Link>
+    </div>
+  );
+};

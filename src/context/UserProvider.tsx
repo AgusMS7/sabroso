@@ -1,11 +1,12 @@
 import React, { createContext, PropsWithChildren, useContext, useEffect, useState, useCallback, useRef } from 'react';
-import { useAuth0 } from '@auth0/auth0-react';
+import { useAuth0Enhanced, useDevelopmentContext } from '../components/Auth0/Auth0ProviderWithNavigate';
 import axios from 'axios';
 import { backend_url } from '../Utils/ConstUtils';
 import jwtDecode from 'jwt-decode';
-import { 
-  verificarOCrearUsuario, 
-  registrarUsuarioCompleto 
+import {
+  verificarOCrearUsuario,
+  registrarUsuarioCompleto,
+  consultarUsuarioPorAuth0Id
 } from '../API/Requests/RegistroRequests/RegistroRequests';
 import { RegistroFormData } from '../Interfaces/ClientSide/RegistroUnificado';
 
@@ -38,18 +39,21 @@ export const useUser = () => useContext(UserContext);
 interface UserProviderProps extends PropsWithChildren {}
 
 export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
-  const { user, isAuthenticated, getAccessTokenSilently } = useAuth0();
+  const { user, isAuthenticated, getAccessTokenSilently } = useAuth0Enhanced();
+  const devContext = useDevelopmentContext();
   const [userRole, setUserRole] = useState<string>('cliente');
   const [userId, setUserId] = useState<string | null>(null);
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [tieneClienteAsociado, setTieneClienteAsociado] = useState<boolean>(false);
-  
+
   // Referencia para almacenar token obtenido para evitar solicitarlo múltiples veces
   const tokenRef = useRef<string | null>(null);
   // Flag para evitar procesar al usuario múltiples veces
   const processingUserRef = useRef<boolean>(false);
+  // Referencia para tracking el usuario actual para detectar cambios
+  const currentUserRef = useRef<string | null>(null);
 
   // Obtener token de forma optimizada con caché
   const getToken = useCallback(async (): Promise<string | null> => {
@@ -85,9 +89,44 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     setError(null);
   }, []);
 
+  // Limpiar caché y estados cuando cambia el usuario
+  useEffect(() => {
+    const currentUserKey = devContext?.isDevelopmentMode
+      ? devContext.mockUser?.sub
+      : (user?.sub || user?.email);
+
+    if (currentUserKey && currentUserKey !== currentUserRef.current) {
+      console.log('🔧 [UserProvider] Usuario cambió de', currentUserRef.current, 'a', currentUserKey);
+
+      // Limpiar todos los estados y caché
+      tokenRef.current = null;
+      processingUserRef.current = false;
+      currentUserRef.current = currentUserKey;
+
+      // Resetear estados inmediatamente
+      setUserRole('cliente');
+      setUserId(null);
+      setClienteId(null);
+      setTieneClienteAsociado(false);
+      setError(null);
+
+      // Si estamos en modo desarrollo, también detectar cambios del mock user
+      if (devContext?.isDevelopmentMode && devContext.mockUser) {
+        console.log('🔧 [UserProvider] Detectado cambio de usuario mock a:', devContext.mockUser.name, `(${devContext.mockUser.role})`);
+        // Forzar actualización inmediata del rol en desarrollo
+        setUserRole(devContext.mockUser.role);
+      }
+    }
+  }, [user?.sub, user?.email, devContext?.mockUser?.sub, devContext?.isDevelopmentMode]);
+
   // Obtener el rol del usuario desde el token de Auth0 y verificar su estado
   useEffect(() => {
-    if (isAuthenticated && user && !processingUserRef.current) {
+    if (isAuthenticated && user) {
+      // Si ya estamos procesando a un usuario diferente, reiniciar el proceso
+      if (processingUserRef.current) {
+        processingUserRef.current = false;
+      }
+
       // Marcar que estamos procesando al usuario para evitar operaciones simultáneas
       processingUserRef.current = true;
       setIsLoading(true);
@@ -104,25 +143,114 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
           try {
             // Intentar decodificar el token para obtener el rol
             const decodedToken: { [key: string]: any } = jwtDecode(token);
-            
+
+            // Debug: mostrar información clave
+            console.log('🔍 [UserProvider] Auth0 ID del usuario:', user?.sub);
+            console.log('🔍 [UserProvider] Token decodificado completo:', decodedToken);
+
             // Intentar diferentes rutas para encontrar el rol
             let rol = null;
-            // const audienceKey = `${import.meta.env.VITE_AUTH0_AUDIENCE}/roles`; // Comentado temporalmente
-            
-            // if (decodedToken[audienceKey] && Array.isArray(decodedToken[audienceKey]) && decodedToken[audienceKey].length > 0) {
-            //   rol = decodedToken[audienceKey][0];
-            // } else 
-            if (decodedToken.roles && Array.isArray(decodedToken.roles) && decodedToken.roles.length > 0) {
-              rol = decodedToken.roles[0];
-            } else if (decodedToken.role) {
-              rol = decodedToken.role;
+
+            // En modo desarrollo, priorizar el rol del usuario mock
+            if (devContext?.isDevelopmentMode && devContext.mockUser) {
+              rol = devContext.mockUser.role;
+              console.log('🔧 [DESARROLLO] Usando rol del usuario mock:', rol, 'para', devContext.mockUser.name);
+            } else {
+              // Intentar extraer el rol de varias fuentes del token en modo producción
+              console.log('🔍 [UserProvider] Buscando rol en token real...');
+
+              // Prioridad 1: Custom namespace para API
+              if (decodedToken['https://api-test/roles'] && Array.isArray(decodedToken['https://api-test/roles']) && decodedToken['https://api-test/roles'].length > 0) {
+                rol = decodedToken['https://api-test/roles'][0];
+                console.log('🔍 [UserProvider] Rol encontrado en https://api-test/roles:', rol);
+              }
+              // Prioridad 2: Custom namespace alternativo
+              else if (decodedToken['https://sabroso.com/roles'] && Array.isArray(decodedToken['https://sabroso.com/roles']) && decodedToken['https://sabroso.com/roles'].length > 0) {
+                rol = decodedToken['https://sabroso.com/roles'][0];
+                console.log('🔍 [UserProvider] Rol encontrado en https://sabroso.com/roles:', rol);
+              }
+              // Prioridad 3: Roles estándar
+              else if (decodedToken.roles && Array.isArray(decodedToken.roles) && decodedToken.roles.length > 0) {
+                rol = decodedToken.roles[0];
+                console.log('🔍 [UserProvider] Rol encontrado en .roles:', rol);
+              }
+              // Prioridad 4: Rol singular
+              else if (decodedToken.role) {
+                rol = decodedToken.role;
+                console.log('🔍 [UserProvider] Rol encontrado en .role:', rol);
+              }
+              // Prioridad 5: Buscar en app_metadata si existe
+              else if (decodedToken.app_metadata && decodedToken.app_metadata.roles && Array.isArray(decodedToken.app_metadata.roles)) {
+                rol = decodedToken.app_metadata.roles[0];
+                console.log('🔍 [UserProvider] Rol encontrado en app_metadata.roles:', rol);
+              }
+              // Prioridad 6: Buscar en user_metadata si existe
+              else if (decodedToken.user_metadata && decodedToken.user_metadata.role) {
+                rol = decodedToken.user_metadata.role;
+                console.log('🔍 [UserProvider] Rol encontrado en user_metadata.role:', rol);
+              }
+
+              if (!rol) {
+                console.log('🔍 [UserProvider] No se encontró rol en ninguna ubicación estándar del token');
+              }
             }
             
             if (rol) {
-              setUserRole(rol);
+              console.log('🔧 [UserProvider] Rol detectado en token:', rol, 'para usuario:', user?.name);
             } else {
-              // Si no se encuentra rol, usar 'cliente' por defecto
-              setUserRole('cliente');
+              console.log('🔧 [UserProvider] No se encontró rol en token');
+            }
+
+            // SIEMPRE verificar el rol en la base de datos (fuente de verdad)
+            console.log('🔧 [UserProvider] Verificando rol en base de datos (fuente de verdad)...');
+
+            try {
+              // Consultar el usuario en la base de datos
+              const usuarioBackend = await consultarUsuarioPorAuth0Id(user.sub as string, token);
+
+              if (usuarioBackend && usuarioBackend.role) {
+                console.log('🔧 [UserProvider] Rol de la BD (fuente de verdad):', usuarioBackend.role);
+
+                // Si el rol de la BD es diferente al del token, usar el de la BD
+                if (rol && rol !== usuarioBackend.role) {
+                  console.log('🔧 [UserProvider] ⚠️ Conflicto: Token tiene rol', rol, 'pero BD tiene', usuarioBackend.role);
+                  console.log('🔧 [UserProvider] ✅ Usando rol de la BD como fuente de verdad:', usuarioBackend.role);
+                }
+
+                setUserRole(usuarioBackend.role);
+              } else if (rol) {
+                // Si no hay usuario en BD pero sí rol en token, usar el del token
+                console.log('🔧 [UserProvider] Usuario no encontrado en BD, usando rol del token:', rol);
+                setUserRole(rol);
+              } else {
+                // No hay rol en ningún lado, intentar crear usuario
+                console.log('🔧 [UserProvider] Sin rol en token ni BD, creando usuario...');
+                const resultado = await verificarOCrearUsuario(
+                  user.sub as string,
+                  user.email as string,
+                  user.nickname || user.name || (user.email?.split('@')[0] as string),
+                  token
+                );
+
+                if (resultado && resultado.usuario && resultado.usuario.role) {
+                  console.log('🔧 [UserProvider] Rol obtenido tras crear usuario:', resultado.usuario.role);
+                  setUserRole(resultado.usuario.role);
+                } else {
+                  console.log('🔧 [UserProvider] Backend no devolvió rol, usando cliente por defecto');
+                  setUserRole('cliente');
+                }
+              }
+            } catch (backendError) {
+              console.error('🔧 [UserProvider] Error al consultar rol en backend:', backendError);
+
+              // En caso de error, usar el rol del token si existe, sino cliente
+              if (rol) {
+                console.log('🔧 [UserProvider] Error en BD, usando rol del token:', rol);
+                setUserRole(rol);
+              } else {
+                console.log('🔧 [UserProvider] Error en BD y sin rol en token, usando cliente por defecto');
+                setUserRole('cliente');
+              }
             }
             
             // Verificar o crear usuario con reintentos
@@ -184,18 +312,19 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       // Ejecutar el proceso de forma asíncrona
       processUser();
     } else if (!isAuthenticated) {
+      console.log('🔧 [UserProvider] Usuario no autenticado, limpiando estados');
       // Si no está autenticado, reiniciar estados
       setUserRole('cliente');
       setUserId(null);
       setClienteId(null);
       setTieneClienteAsociado(false);
       setError(null);
-      
+
       // Limpiar token en caché al cerrar sesión
       tokenRef.current = null;
       processingUserRef.current = false;
     }
-  }, [isAuthenticated, user, getToken]);
+  }, [isAuthenticated, user, user?.sub, getToken, devContext?.mockUser]);
 
   // Función para verificar explícitamente si el usuario tiene un cliente asociado
   const verificarClienteAsociado = useCallback(async (): Promise<boolean> => {

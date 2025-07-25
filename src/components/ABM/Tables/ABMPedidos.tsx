@@ -31,6 +31,8 @@ import { formatearSoloFecha, formatearHora } from '../../../Utils/DateUtils';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { debounce } from 'lodash';
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import { useUser } from '../../../context/UserProvider';
+import { employeeRoles } from '../../../Utils/Constants/UserRoles';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -50,6 +52,7 @@ const initialFilters: FiltersState = {
 
 export const ABMPedidos = () => {
   const navigate = useNavigate();
+  const { userRole } = useUser();
   const [pedidos, setPedidos] = useState<PedidoDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +73,8 @@ export const ABMPedidos = () => {
           ...currentAppliedFilters,
           page: page,
           limit: ITEMS_PER_PAGE,
+          // Si es delivery, filtrar solo pedidos de delivery
+          ...(userRole === employeeRoles.DELIVERY && { tipoEnvio: TipoEnvio.DELIVERY })
         };
         const response = await PedidoService.getInstance().getPedidos(params);
         setPedidos(response.data);
@@ -91,7 +96,7 @@ export const ABMPedidos = () => {
         setIsLoading(false);
       }
     },
-    []
+    [userRole]
   );
 
   useEffect(() => {
@@ -226,28 +231,43 @@ export const ABMPedidos = () => {
               ))}
             </select>
           </div>
-          <div>
-            <label
-              htmlFor="tipoEnvio"
-              className="mb-1 block text-sm font-medium text-text-dark-secondary"
-            >
-              Tipo Envío
-            </label>
-            <select
-              name="tipoEnvio"
-              id="tipoEnvio"
-              value={filters.tipoEnvio || ''}
-              onChange={handleFilterChange}
-              className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-            >
-              <option value="">Todos</option>
-              {Object.values(TipoEnvio).map((tipo) => (
-                <option key={tipo} value={tipo}>
-                  {tipo.replace('_', ' ')}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Solo mostrar filtro de tipo de envío si no es delivery (ya está filtrado automáticamente) */}
+          {userRole !== employeeRoles.DELIVERY && (
+            <div>
+              <label
+                htmlFor="tipoEnvio"
+                className="mb-1 block text-sm font-medium text-text-dark-secondary"
+              >
+                Tipo Env��o
+              </label>
+              <select
+                name="tipoEnvio"
+                id="tipoEnvio"
+                value={filters.tipoEnvio || ''}
+                onChange={handleFilterChange}
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
+              >
+                <option value="">Todos</option>
+                {Object.values(TipoEnvio).map((tipo) => (
+                  <option key={tipo} value={tipo}>
+                    {tipo.replace('_', ' ')}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Mostrar indicador para usuarios delivery de que solo ven pedidos delivery */}
+          {userRole === employeeRoles.DELIVERY && (
+            <div>
+              <label className="mb-1 block text-sm font-medium text-text-dark-secondary">
+                Tipo Envío
+              </label>
+              <div className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary/50 px-3 py-2 text-sm text-accent-cyan">
+                🚚 Solo pedidos DELIVERY
+              </div>
+            </div>
+          )}
           <div>
             <label
               htmlFor="formaPago"
@@ -386,8 +406,11 @@ export const ABMPedidos = () => {
       <div className="mx-auto max-w-screen-2xl">
         <div className="mb-6 flex items-center justify-between md:mb-8">
           <h1 className="flex items-center font-display text-2xl font-bold text-text-dark-primary lg:text-3xl">
-            <FontAwesomeIcon icon={faReceipt} className="mr-3 text-accent-cyan" /> Gestión de
-            Pedidos
+            <FontAwesomeIcon
+              icon={userRole === employeeRoles.DELIVERY ? faTruck : faReceipt}
+              className="mr-3 text-accent-cyan"
+            />
+            {userRole === employeeRoles.DELIVERY ? 'Mis Pedidos de Delivery' : 'Gestión de Pedidos'}
           </h1>
         </div>
 

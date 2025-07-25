@@ -1,12 +1,14 @@
 import { EmployeeMain } from '../views/EmployeeViews/EmployeeMain';
-import ClientDinamicRoutes, { ClientStaticRoutes } from './ClientRoutesConfigs';
+import { ClientMain } from '../views/generalViews/ClientMain';
+import { ProductsView } from '../views/generalViews/ProductsView';
+import { PedidoClienteView } from '../views/generalViews/PedidoClienteView';
 import { AuthenticationGuard } from '../components/Auth0/AuthenticationGuard';
 import { IngredienteABMRoutes } from './ABMRoutes/IngredienteRoutes';
 import { ProductoRoutes, RankingRoutes, ProductionRoutes } from './ABMRoutes/ProductoRoutes';
 import { RubroArticuloRoutes } from './ABMRoutes/RubroArticuloRoutes';
 import { CategoriaRoutes } from './ABMRoutes/CategoriaRoutes';
 import { UnidadDeMedidaRoutes } from './ABMRoutes/UnidadDeMedidaRoutes';
-// import { PedidoFacturaRoutes } from './ABMRoutes/PedidoAndFacturaRoutes'; // Comentado porque PedidoRoutes se manejará por separado
+import { PedidoFacturaRoutes } from './ABMRoutes/PedidoAndFacturaRoutes';
 import { MenuABMRoutes } from './ABMRoutes/MenuRoutes';
 import { PedidoABMRoutes } from './ABMRoutes/PedidoRoutes'; // Importar las nuevas rutas de Pedido
 import { FacturaABMRoutes } from './ABMRoutes/FacturaRoutes'; // Importar las nuevas rutas de Factura
@@ -21,13 +23,12 @@ import { employeeRoles } from '../Utils/Constants/UserRoles';
 
 // Combinamos todas las rutas disponibles para cualquier tipo de empleado
 const AllEmployeeDinamicRoutes = [
-  ...ClientDinamicRoutes,
   ...IngredienteABMRoutes,
   ...ProductoRoutes,
   ...RubroArticuloRoutes,
   ...CategoriaRoutes,
   ...UnidadDeMedidaRoutes,
-  // ...PedidoFacturaRoutes, // Mantener comentado o eliminar si FacturaRoutes será separado también
+  ...PedidoFacturaRoutes,
   ...MenuABMRoutes,
   ...PedidoABMRoutes, // Añadir las rutas de Pedido aquí
   ...FacturaABMRoutes, // Añadir las rutas de Factura aquí
@@ -43,11 +44,19 @@ const AllEmployeeDinamicRoutes = [
 ];
 
 export const EmployeeStaticRoutes = [
-  ...ClientStaticRoutes,
   {
-    name: 'Empleado',
+    // Ruta oculta para el dashboard - DashboardHeaderButton maneja la navegación visual
+    name: '__hidden_employee_dashboard__',
     path: '/employee',
     element: <EmployeeMain />,
+    hidden: true,
+  },
+  { name: 'Inicio', path: '/', element: <ClientMain /> },
+  { name: 'Productos', path: '/Productos', element: <ProductsView /> },
+  {
+    name: 'Tu pedido',
+    path: '/TuPedido',
+    element: <PedidoClienteView />,
   },
 ];
 

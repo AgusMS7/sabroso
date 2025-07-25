@@ -1,77 +1,181 @@
-import { AppState, Auth0Provider } from '@auth0/auth0-react';
+import React, { createContext, useContext, ReactNode, useState, useEffect } from 'react';
+import { AppState, Auth0Provider, useAuth0, User } from '@auth0/auth0-react';
 import { useNavigate } from 'react-router-dom';
-import { createContext, useContext, ReactNode, useState, useEffect } from 'react';
+import { TestUserSelector, TEST_USERS, TestUser } from './TestUserSelector';
 
 type Props = {
   children: JSX.Element;
 };
 
-// Mock Auth0 context for development when Auth0 is blocked
-interface MockAuth0Context {
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  user: any;
-  loginWithRedirect: () => Promise<void>;
-  logout: () => void;
-  getAccessTokenSilently: () => Promise<string>;
+// Development context to manage mock users within real Auth0 flow
+interface DevelopmentContext {
+  isDevelopmentMode: boolean;
+  mockUser: TestUser | null;
+  handleUserChange: (user: TestUser) => void;
+  generateMockToken: (user: TestUser) => string;
 }
 
-const MockAuth0Context = createContext<MockAuth0Context | null>(null);
+const DevelopmentContext = createContext<DevelopmentContext | null>(null);
 
-const MockAuth0Provider = ({ children }: { children: ReactNode }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [user] = useState({
-    sub: 'mock-user-id',
-    name: 'Usuario Demo',
-    email: 'demo@sabroso.com',
-    picture: null,
-  });
+// Enhanced Auth0Provider that works in development mode with mock users
+class EnhancedAuth0Provider {
+  private static instance: EnhancedAuth0Provider;
+  private mockUser: TestUser | null = null;
+  private mockTokenCallbacks: ((token: string) => void)[] = [];
 
+  static getInstance(): EnhancedAuth0Provider {
+    if (!EnhancedAuth0Provider.instance) {
+      EnhancedAuth0Provider.instance = new EnhancedAuth0Provider();
+    }
+    return EnhancedAuth0Provider.instance;
+  }
+
+  setMockUser(user: TestUser) {
+    this.mockUser = user;
+    console.log('🔧 [DESARROLLO] Usuario mock establecido:', user.name, `(${user.role})`);
+  }
+
+  getMockUser(): TestUser | null {
+    return this.mockUser;
+  }
+
+  generateMockToken(user: TestUser): string {
+    // Create a mock JWT token that mimics Auth0 structure
+    const header = {
+      alg: 'HS256', // HS256 para desarrollo como espera jwt-dev strategy
+      typ: 'JWT',
+      kid: 'mock-key-id'
+    };
+
+    const payload = {
+      sub: user.sub,
+      name: user.name,
+      email: user.email,
+      nickname: user.username,
+      picture: user.picture,
+      // Auth0 style custom claims en múltiples formatos que acepta el backend
+      [`${import.meta.env.VITE_AUTH0_AUDIENCE || 'https://api-test/'}roles`]: [user.role],
+      'https://sabroso.com/roles': [user.role], // Custom namespace
+      'roles': [user.role], // Formato simple
+      'role': user.role, // Formato singular
+      aud: [import.meta.env.VITE_AUTH0_AUDIENCE || 'https://api-test/', import.meta.env.VITE_AUTH0_CLIENT_ID],
+      iss: 'mock-auth0', // Formato específico que espera el backend en desarrollo
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      iat: Math.floor(Date.now() / 1000),
+      azp: import.meta.env.VITE_AUTH0_CLIENT_ID || 'mock-client-id',
+      scope: 'openid profile email'
+    };
+
+    // Base64 URL encoding
+    const encodedHeader = btoa(JSON.stringify(header))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=/g, '');
+    const encodedPayload = btoa(JSON.stringify(payload))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=/g, '');
+
+    // Mock signature for development
+    const signature = btoa('development-mock-signature')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=/g, '');
+
+    const token = `${encodedHeader}.${encodedPayload}.${signature}`;
+
+    // Debug en desarrollo - convertir base64url a base64 estándar para decodificar
+    try {
+      const headerBase64 = encodedHeader.replace(/-/g, '+').replace(/_/g, '/');
+      const payloadBase64 = encodedPayload.replace(/-/g, '+').replace(/_/g, '/');
+
+      console.log('🔧 [DESARROLLO] Token mock generado:', {
+        header: JSON.parse(atob(headerBase64.padEnd(headerBase64.length + (4 - headerBase64.length % 4) % 4, '='))),
+        payload: JSON.parse(atob(payloadBase64.padEnd(payloadBase64.length + (4 - payloadBase64.length % 4) % 4, '='))),
+        tokenPreview: token.substring(0, 50) + '...'
+      });
+    } catch (debugError) {
+      console.log('🔧 [DESARROLLO] Token mock generado (debug falló):', token.substring(0, 50) + '...');
+    }
+
+    return token;
+  }
+}
+
+const DevelopmentProvider = ({ children }: { children: ReactNode }) => {
+  const [mockUser, setMockUser] = useState<TestUser | null>(null);
+  const enhancedProvider = EnhancedAuth0Provider.getInstance();
+
+  // Escuchar cambios en dev mode
   useEffect(() => {
-    // Simulate loading and auto-authenticate for development
-    const timer = setTimeout(() => {
-      setIsAuthenticated(true);
-      setIsLoading(false);
-      console.log('🔧 [DESARROLLO] Auth0 simulado - Usuario autenticado automáticamente');
-    }, 1000);
+    const handleDevModeChange = (event: CustomEvent) => {
+      const isActive = event.detail?.isActive;
 
-    return () => clearTimeout(timer);
-  }, []);
+      if (isActive && !mockUser) {
+        // Activar dev mode - establecer usuario administrador por defecto
+        const defaultUser = TEST_USERS[0]; // Juan Administrador - más práctico
+        setMockUser(defaultUser);
+        enhancedProvider.setMockUser(defaultUser);
+        console.log('🔧 [DESARROLLO] Dev mode activado con usuario:', defaultUser.name);
+      } else if (!isActive) {
+        // Desactivar dev mode - limpiar usuario mock
+        setMockUser(null);
+        console.log('🔧 [DESARROLLO] Dev mode desactivado');
+      }
+    };
 
-  const loginWithRedirect = async () => {
-    console.log('🔧 [DESARROLLO] Mock login - Usuario ya autenticado');
-    setIsAuthenticated(true);
+    // Verificar estado inicial
+    const savedDevMode = localStorage.getItem('sabroso_dev_mode_active');
+    if (savedDevMode === 'true' && !mockUser) {
+      const defaultUser = TEST_USERS[0];
+      setMockUser(defaultUser);
+      enhancedProvider.setMockUser(defaultUser);
+    }
+
+    // Escuchar eventos de cambio
+    window.addEventListener('devModeChanged', handleDevModeChange as EventListener);
+
+    return () => {
+      window.removeEventListener('devModeChanged', handleDevModeChange as EventListener);
+    };
+  }, [mockUser]);
+
+  const handleUserChange = (user: TestUser) => {
+    console.log('🔧 [DevelopmentProvider] Cambiando usuario a:', user.name, `(${user.role})`);
+    setMockUser(user);
+    enhancedProvider.setMockUser(user);
+
+    // Forzar un pequeño delay para asegurar que el cambio se propague
+    setTimeout(() => {
+      console.log('🔧 [DevelopmentProvider] Usuario cambiado completamente a:', user.name, `(${user.role})`);
+    }, 100);
   };
 
-  const logout = () => {
-    console.log('🔧 [DESARROLLO] Mock logout');
-    setIsAuthenticated(false);
+  const generateMockToken = (user: TestUser) => {
+    return enhancedProvider.generateMockToken(user);
   };
 
-  const getAccessTokenSilently = async () => {
-    console.log('🔧 [DESARROLLO] Mock token generado');
-    return 'mock-jwt-token-for-development';
-  };
+  const isDevEnvironment = import.meta.env.DEV;
+  const isDevelopmentModeActive = localStorage.getItem('sabroso_dev_mode_active') === 'true';
 
   return (
-    <MockAuth0Context.Provider
+    <DevelopmentContext.Provider
       value={{
-        isAuthenticated,
-        isLoading,
-        user: isAuthenticated ? user : undefined,
-        loginWithRedirect,
-        logout,
-        getAccessTokenSilently,
+        isDevelopmentMode: isDevEnvironment && isDevelopmentModeActive,
+        mockUser,
+        handleUserChange,
+        generateMockToken
       }}
     >
       {children}
-    </MockAuth0Context.Provider>
+    </DevelopmentContext.Provider>
   );
 };
 
-export const Auth0ProviderWithNavigate = ({ children }: Props) => {
+// Custom Auth0Provider wrapper that handles both real and mock users
+const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
   const navigate = useNavigate();
+  const devContext = useContext(DevelopmentContext);
 
   const domain = import.meta.env.VITE_AUTH0_DOMAIN;
   const clientId = import.meta.env.VITE_AUTH0_CLIENT_ID;
@@ -82,42 +186,29 @@ export const Auth0ProviderWithNavigate = ({ children }: Props) => {
     navigate(appState?.returnTo || window.location.pathname);
   };
 
-  // Check if we're in development and Auth0 might be blocked
-  const isDevelopment = import.meta.env.DEV;
-  const [useAuth0Mock, setUseAuth0Mock] = useState(false);
+  // In development mode, we'll still use Auth0Provider but override some behavior
+  if (devContext?.isDevelopmentMode) {
+    console.log('🔧 [DESARROLLO] Auth0Provider en modo desarrollo con usuarios mock');
 
-  useEffect(() => {
-    if (isDevelopment) {
-      // Test Auth0 connectivity
-      const testAuth0Connection = async () => {
-        try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 3000);
-
-          await fetch(`https://${domain}/.well-known/openid_configuration`, {
-            signal: controller.signal,
-            mode: 'no-cors',
-          });
-
-          clearTimeout(timeoutId);
-          console.log('✅ Auth0 conectado correctamente');
-        } catch (error) {
-          console.warn('⚠️ Auth0 no disponible, usando modo desarrollo:', error.message);
-          setUseAuth0Mock(true);
-        }
-      };
-
-      testAuth0Connection();
-    }
-  }, [domain, isDevelopment]);
-
-  // If Auth0 is blocked or unavailable, use mock provider
-  if (isDevelopment && (useAuth0Mock || !domain || !clientId)) {
-    console.log('🔧 [DESARROLLO] Usando Auth0 simulado debido a problemas de conectividad');
-    return <MockAuth0Provider>{children}</MockAuth0Provider>;
+    // We still use the real Auth0Provider, but with mock configuration
+    return (
+      <Auth0Provider
+        domain={domain || 'dev-mock.auth0.com'}
+        clientId={clientId || 'mock-client-id'}
+        authorizationParams={{
+          audience: audience || 'https://api-test/',
+          redirect_uri: redirectUri || window.location.origin,
+        }}
+        onRedirectCallback={onRedirectCallback}
+        // Override some props for development
+        skipRedirectCallback={true}
+      >
+        <MockUserInjector>{children}</MockUserInjector>
+      </Auth0Provider>
+    );
   }
 
-  // Use real Auth0 if everything is configured and available
+  // Production: Use real Auth0
   return (
     <Auth0Provider
       domain={domain}
@@ -133,13 +224,80 @@ export const Auth0ProviderWithNavigate = ({ children }: Props) => {
   );
 };
 
-// Export hook to use either real or mock Auth0
-export const useAuth0Mock = () => {
-  const mockContext = useContext(MockAuth0Context);
-  if (mockContext) {
-    return mockContext;
-  }
-  // Fallback to real useAuth0 if not using mock
-  const { useAuth0 } = require('@auth0/auth0-react');
-  return useAuth0();
+// Enhanced Auth0 context for development mode
+const MockUserInjector = ({ children }: { children: ReactNode }) => {
+  return <>{children}</>;
 };
+
+export const Auth0ProviderWithNavigate = ({ children }: Props) => {
+  return (
+    <DevelopmentProvider>
+      <CustomAuth0Provider>
+        {children}
+      </CustomAuth0Provider>
+    </DevelopmentProvider>
+  );
+};
+
+// Hook to get development context for user switching
+export const useDevelopmentContext = () => {
+  return useContext(DevelopmentContext);
+};
+
+// Enhanced useAuth0 hook that works with both real and mock users
+export const useAuth0Enhanced = () => {
+  const auth0 = useAuth0();
+  const devContext = useContext(DevelopmentContext);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (devContext?.isDevelopmentMode) {
+      // Simulate Auth0 loading in development
+      const timer = setTimeout(() => {
+        setIsLoading(false);
+      }, 500);
+      return () => clearTimeout(timer);
+    } else {
+      setIsLoading(auth0.isLoading);
+    }
+  }, [devContext?.isDevelopmentMode, auth0.isLoading]);
+
+  // In development mode, override some properties
+  if (devContext?.isDevelopmentMode && devContext.mockUser) {
+    console.log('🔧 [useAuth0Enhanced] Devolviendo contexto mock para:', devContext.mockUser.name, `(${devContext.mockUser.role})`);
+
+    return {
+      ...auth0,
+      isAuthenticated: true,
+      isLoading,
+      user: {
+        sub: devContext.mockUser.sub,
+        name: devContext.mockUser.name,
+        email: devContext.mockUser.email,
+        nickname: devContext.mockUser.username,
+        picture: devContext.mockUser.picture,
+        // Add Auth0-style custom claims
+        [`${import.meta.env.VITE_AUTH0_AUDIENCE || 'https://api-test/'}roles`]: [devContext.mockUser.role],
+        'https://sabroso.com/roles': [devContext.mockUser.role]
+      } as User,
+      getAccessTokenSilently: async (options?: any) => {
+        console.log('🔧 [DESARROLLO] Generando token mock para:', devContext.mockUser!.name, `(${devContext.mockUser.role})`);
+        return devContext.generateMockToken(devContext.mockUser!);
+      },
+      loginWithRedirect: async () => {
+        console.log('🔧 [DESARROLLO] Mock login - Usuario ya autenticado');
+      },
+      logout: (options?: any) => {
+        console.log('🔧 [DESARROLLO] Mock logout');
+        window.location.reload();
+      }
+    };
+  }
+
+  // Return real Auth0 context in production
+  return auth0;
+};
+
+// For backward compatibility, export the standard useAuth0 hook
+// Components should use the standard useAuth0 hook
+export { useAuth0 };

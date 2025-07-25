@@ -4,30 +4,25 @@ import CajeroExtendidoView from '../../views/cajeroViews/CajeroExtendidoView';
 import ABMDeliveries from '../../components/ABM/Tables/ABMDeliveries';
 import ABMAsignacionDeliveries from '../../components/ABM/Tables/ABMAsignacionDeliveries';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
+import { PERMISSIONS } from '../../Utils/Constants/RoleHierarchy';
 
 export const DeliveryRoutes = [
   {
     path: '/employee/delivery',
     element: (
-      <AuthenticationGuard component={DeliveryView} roles={[employeeRoles.DELIVERY]} />
-    ),
-  },
-  {
-    path: '/employee/delivery/mis-pedidos',
-    element: (
-      <AuthenticationGuard component={DeliveryView} roles={[employeeRoles.DELIVERY]} />
+      <AuthenticationGuard component={DeliveryView} roles={[employeeRoles.DELIVERY, employeeRoles.ADMINISTRADOR]} />
     ),
   },
   {
     path: '/employee/deliveries/abm',
     element: (
-      <AuthenticationGuard component={ABMDeliveries} roles={[employeeRoles.ADMINISTRADOR]} />
+      <AuthenticationGuard component={ABMDeliveries} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.EMPLEADO]} />
     ),
   },
   {
     path: '/employee/deliveries/asignacion',
     element: (
-      <AuthenticationGuard component={ABMAsignacionDeliveries} roles={[employeeRoles.ADMINISTRADOR]} />
+      <AuthenticationGuard component={ABMAsignacionDeliveries} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.EMPLEADO]} />
     ),
   },
   {
@@ -36,4 +31,4 @@ export const DeliveryRoutes = [
       <AuthenticationGuard component={CajeroExtendidoView} roles={[employeeRoles.CAJERO, employeeRoles.ADMINISTRADOR]} />
     ),
   },
-]; 
+];

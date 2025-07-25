@@ -5,9 +5,14 @@ import App from './App.tsx';
 import './index.css';
 import { UserProvider } from './context/UserProvider';
 import { Auth0ProviderWithNavigate } from './components/Auth0/Auth0ProviderWithNavigate';
+import { DevModeProvider } from './context/DevModeProvider';
 import axios from 'axios';
 import { configureMockAPI, initMockBackend } from './Utils/MockBackend';
 import { initMercadoPago } from '@mercadopago/sdk-react';
+import { initializeDevMode } from './Utils/devModeInit';
+
+// Inicializar configuración del modo desarrollo
+initializeDevMode();
 
 // Configurar el modo de desarrollo o producción
 const isDevelopment = process.env.NODE_ENV === 'development';
@@ -36,14 +41,16 @@ if (mercadoPagoPublicKey) {
 }
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-  
+
   <React.StrictMode>
     <BrowserRouter>
-      <Auth0ProviderWithNavigate>
-        <UserProvider>
-          <App />
-        </UserProvider>
-      </Auth0ProviderWithNavigate>
+      <DevModeProvider>
+        <Auth0ProviderWithNavigate>
+          <UserProvider>
+            <App />
+          </UserProvider>
+        </Auth0ProviderWithNavigate>
+      </DevModeProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

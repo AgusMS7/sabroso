@@ -11,6 +11,10 @@ import {
   faSync,
   faExclamationTriangle,
   faClipboardCheck,
+  faStore,
+  faClock,
+  faDollarSign,
+  faCheckCircle,
 } from '@fortawesome/free-solid-svg-icons';
 
 const CajeroView: React.FC = () => {

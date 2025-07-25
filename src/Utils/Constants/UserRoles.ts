@@ -15,6 +15,16 @@ export const employeeRoles = {
   LOGISTICA: 'logistica',
 };
 
+// Roles que pueden ver el dashboard y información básica de empresa/sucursal
+export const dashboardAccessRoles = {
+  ADMINISTRADOR: 'administrador',
+  EMPLEADO: 'empleado',
+  DELIVERY: 'delivery',
+  CAJERO: 'cajero',
+  COCINERO: 'cocinero',
+  LOGISTICA: 'logistica',
+};
+
 export const ABMRoles = {
   ADMINISTRADOR: 'administrador',
   EMPLEADO: 'empleado',

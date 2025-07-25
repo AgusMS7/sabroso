@@ -57,7 +57,7 @@ export const crearClienteYObtenerID = async () => {
   try {
     // Crear un usuario temporal primero
     const timestamp = Date.now();
-    const usuarioResponse = await axios.post(`${backend_url}/v1/usuarios`, {
+    const usuarioResponse = await axios.post(`${backend_url}/usuarios`, {
       username: `temp_user_${timestamp}`,
       role: 'cliente',
       email: `temp_${timestamp}@ejemplo.com`
@@ -272,7 +272,7 @@ export const crearUsuarioDomicilioCliente = async (datos: {
     if (datos.auth0Id) {
       // Si viene con auth0Id, es un usuario autenticado
       const userResponse = await axios.post(
-        `${backend_url}/v1/usuarios`,
+        `${backend_url}/usuarios`,
         {
           auth0Id: datos.auth0Id,
           username: datos.email.split('@')[0],
@@ -286,7 +286,7 @@ export const crearUsuarioDomicilioCliente = async (datos: {
     } else {
       // Si no tiene auth0Id, creamos un usuario local
       const userResponse = await axios.post(
-        `${backend_url}/v1/usuarios/local`,
+        `${backend_url}/usuarios/local`,
         {
           email: datos.email,
           username: datos.email.split('@')[0],
@@ -377,7 +377,7 @@ export const verificarClienteUsuario = async (auth0Id: string, token?: string) =
     }
     
     // 1. Buscar usuario por auth0Id
-    const usuarioResponse = await axios.get(`${backend_url}/v1/usuarios/auth0/${auth0Id}`, { headers });
+    const usuarioResponse = await axios.get(`${backend_url}/usuarios/auth0/${auth0Id}`, { headers });
     
     if (!usuarioResponse.data) {
       return { tieneCliente: false };
@@ -496,7 +496,7 @@ export const registroCompletoRefactorizado = async (datos: {
       email: datos.email
     };
     
-    const usuarioResponse = await axios.post(`${backend_url}/v1/usuarios`, datosUsuario);
+    const usuarioResponse = await axios.post(`${backend_url}/usuarios`, datosUsuario);
     
     if (!usuarioResponse.data) {
       throw new Error('No se pudo crear el usuario: respuesta vacía');

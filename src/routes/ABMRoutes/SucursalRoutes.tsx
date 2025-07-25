@@ -2,23 +2,28 @@ import React from 'react';
 import ABMSucursales from '../../components/ABM/Tables/ABMSucursales';
 import SucursalAddOrUpdate from '../../components/ABM/AddOrUpdate/SucursalAddOrUpdate';
 import SucursalDetail from '../../components/ABM/Details/SucursalDetail';
+import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
 
 export const SucursalABMRoutes = [
   {
+    name: 'ABM Sucursales',
     path: '/employee/ABM/Sucursales',
-    element: <ABMSucursales />,
+    element: <AuthenticationGuard component={ABMSucursales} />,
   },
   {
+    name: 'Nueva Sucursal',
     path: '/employee/ABM/Sucursales/newRegister',
-    element: <SucursalAddOrUpdate />,
+    element: <AuthenticationGuard component={SucursalAddOrUpdate} />,
   },
   {
+    name: 'Editar Sucursal',
     path: '/employee/ABM/Sucursales/edit/:id',
-    element: <SucursalAddOrUpdate />,
+    element: <AuthenticationGuard component={SucursalAddOrUpdate} />,
   },
   {
+    name: 'Detalle Sucursal',
     path: '/employee/ABM/Sucursales/detail/:id',
-    element: <SucursalDetail />,
+    element: <AuthenticationGuard component={SucursalDetail} />,
   },
 ];
 

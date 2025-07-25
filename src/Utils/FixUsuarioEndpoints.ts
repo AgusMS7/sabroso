@@ -9,10 +9,10 @@ const endpointMapping = {
   '/v1/usuarios/local': '/usuarios/local',
   '/v1/usuarios/': '/usuarios/',
   '/v1/usuarios': '/usuarios',
-  '/user/auth0/': '/usuarios/auth0/',
-  '/user/local': '/usuarios/local',
-  '/user/': '/usuarios/',
-  '/user': '/usuarios',
+  '/users/auth0/': '/usuarios/auth0/',
+  '/users/local': '/usuarios/local',
+  '/users/': '/usuarios/',
+  '/users': '/usuarios',
 } as const;
 
 /**

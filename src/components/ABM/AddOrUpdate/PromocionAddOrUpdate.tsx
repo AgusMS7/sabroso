@@ -37,7 +37,7 @@ import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatDateToInputTypeDate, formatDateForBackend } from '../../../Utils/DateUtils';
 import { SucursalMultiSelector } from '../../Promociones/SucursalMultiSelector';
-import { PromocionSummaryPanel } from '../../Promociones/PromocionSummaryPanel';
+
 
 // Función auxiliar para convertir formato de hora de HH:mm:ss a HH:mm para inputs
 const formatHourForInput = (hora: string): string => {
@@ -91,7 +91,7 @@ export const PromocionAddOrUpdate = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState<FormData>(initialFormData);
-  const [originalPromocion, setOriginalPromocion] = useState<PromocionDto | null>(null);
+
   const [sucursales, setSucursales] = useState<SucursalDto[]>([]);
   const [articulosManufacturados, setArticulosManufacturados] = useState<
     ArticuloManufacturadoDto[]
@@ -152,15 +152,18 @@ export const PromocionAddOrUpdate = () => {
         // Si es edición, cargar datos de la promoción
         if (id) {
           const promocion = await PromocionService.getPromocionById(id);
-          console.log('🔍 Promoción cargada para editar:', promocion);
+          console.log('��� Promoción cargada para editar:', promocion);
           console.log('🔍 Detalles de promoción:', promocion.detalles);
           console.log('🔍 Artículos de promoción:', promocion.articulos);
 
           // Store original data for validation
-          setOriginalPromocion(promocion);
+
 
           // Mapear detalles correctamente - prioritize detalles over articulos
-          let detallesFormateados = [];
+          let detallesFormateados: Array<{
+            articuloManufacturadoId: string;
+            cantidad: number;
+          }> = [];
           if (promocion.detalles && promocion.detalles.length > 0) {
             detallesFormateados = promocion.detalles
               .map((d) => ({
@@ -168,7 +171,8 @@ export const PromocionAddOrUpdate = () => {
                   d.articuloManufacturadoId ||
                   d.articuloId ||
                   d.articulo?.id ||
-                  d.articuloManufacturado?.id,
+                  d.articuloManufacturado?.id ||
+                  '',
                 cantidad: d.cantidad || 1,
               }))
               .filter((d) => d.articuloManufacturadoId); // Filter out invalid entries
@@ -307,20 +311,7 @@ export const PromocionAddOrUpdate = () => {
     });
   };
 
-  // Función legacy para retrocompatibilidad
-  const handleArticuloToggle = (articuloId: string) => {
-    setFormData((prev) => {
-      const currentIds = prev.articulosIds || [];
-      const isSelected = currentIds.includes(articuloId);
 
-      return {
-        ...prev,
-        articulosIds: isSelected
-          ? currentIds.filter((id) => id !== articuloId)
-          : [...currentIds, articuloId],
-      };
-    });
-  };
 
   const filteredArticulos = articulosManufacturados.filter(
     (articulo) =>
@@ -376,14 +367,7 @@ export const PromocionAddOrUpdate = () => {
     }
   };
 
-  const handleSucursalesChange = (selectedIds: string[]) => {
-    setFormData((prev) => ({
-      ...prev,
-      selectedSucursales: selectedIds,
-      // Actualizar sucursalId para compatibilidad (primera seleccionada o undefined si es general)
-      sucursalId: selectedIds.length === sucursales.length ? undefined : selectedIds[0],
-    }));
-  };
+
 
   const validateForm = (): boolean => {
     // Basic required fields validation
@@ -584,7 +568,7 @@ export const PromocionAddOrUpdate = () => {
 
       console.log('🚀 Frontend - Datos preparados para envío:', {
         ...submitData,
-        detalles: submitData.detalles?.map((d) => `${d.articuloManufacturadoId} x${d.cantidad}`),
+        detalles: submitData.detalles?.map((d: any) => `${d.articuloManufacturadoId} x${d.cantidad}`),
         articulosIds: submitData.articulosIds,
         totalDetalles: submitData.detalles?.length,
         detallesCompletos: submitData.detalles,
@@ -947,7 +931,7 @@ export const PromocionAddOrUpdate = () => {
               />
             </div>
 
-            {/* Artículos */}
+            {/* Art��culos */}
             <div>
               <div className="mb-4 flex items-center justify-between">
                 <label className="block text-sm font-medium text-text-dark-secondary">

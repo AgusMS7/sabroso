@@ -16,7 +16,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Button } from '../../components/Botones/Button';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { Domicilio } from '../../Interfaces/ClientSide/Domicilio';
-import { useAuth0 } from '@auth0/auth0-react';
+import { useAuth0Enhanced } from '../../components/Auth0/Auth0ProviderWithNavigate';
 import { DomicilioSimpleForm } from '../../components/Formularios/DomicilioSimpleForm';
 import { useNavigate } from 'react-router-dom';
 import { calcularSubtotal, calcularTiempoEspera } from '../../Utils/CalculosUtils';
@@ -70,7 +70,7 @@ interface CartItemWithPromotion {
 export const CarritoView = () => {
   const navigate = useNavigate();
   const { cart, removeFromCart, addToCart, reduceAmountFromCart, resetCart } = useCart();
-  const { user, isAuthenticated, loginWithRedirect } = useAuth0();
+  const { user, isAuthenticated, loginWithRedirect } = useAuth0Enhanced();
   const { isDarkMode } = useTheme();
   const [domicilios, setDomicilios] = useState<Domicilio[]>([]);
   const [informacionPedido, setInformacionPedido] = useState<Pedido>(base_pedido);

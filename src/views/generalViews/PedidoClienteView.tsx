@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { PedidoPlanilla } from '../../Interfaces/ABM/PedidoPlanilla';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { Button } from '../../components/Botones/Button';
@@ -21,42 +21,122 @@ import { backend_url } from '../../Utils/ConstUtils';
 export const PedidoClienteView = () => {
   const [pedidos, setPedidos] = useState<PedidoPlanilla[]>([]);
   const [isLoading, setLoading] = useState<boolean>(true);
+  const [hasTriedAuth, setHasTriedAuth] = useState<boolean>(false);
   const navigate = useNavigate();
-  const { user, isAuthenticated, loginWithRedirect } = useAuth0();
+  const { user, isAuthenticated, loginWithRedirect, isLoading: auth0Loading } = useAuth0();
+  const fetchingRef = useRef<boolean>(false);
+
+  console.log('🔍 [PedidoClienteView] Estado actual:', {
+    isAuthenticated,
+    userSub: user?.sub,
+    userName: user?.name,
+    isLoading,
+    auth0Loading,
+    hasTriedAuth,
+    isFetching: fetchingRef.current
+  });
+
+  // Timeout para evitar carga infinita
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      if (auth0Loading && !hasTriedAuth) {
+        console.log('🔍 [PedidoClienteView] Timeout de Auth0, forzando parada de loading');
+        setLoading(false);
+        setHasTriedAuth(true);
+      }
+    }, 10000); // 10 segundos máximo
+
+    return () => clearTimeout(timeout);
+  }, [auth0Loading, hasTriedAuth]);
 
   useEffect(() => {
+    console.log('🔍 [PedidoClienteView] useEffect ejecutándose');
+
+    // Si Auth0 está cargando, esperar
+    if (auth0Loading) {
+      console.log('🔍 [PedidoClienteView] Auth0 está cargando, esperando...');
+      return;
+    }
+
     const fetchPedidosCliente = async () => {
+      console.log('🔍 [PedidoClienteView] fetchPedidosCliente llamado', {
+        fetchingRef: fetchingRef.current,
+        isAuthenticated,
+        auth0Loading,
+        userSub: user?.sub,
+        userName: user?.name,
+        hasTriedAuth
+      });
+
+      if (fetchingRef.current) {
+        console.log('🔍 [PedidoClienteView] Ya se está ejecutando fetch, saltando...');
+        return;
+      }
+
       if (!isAuthenticated || !user?.sub) {
+        console.log('🔍 [PedidoClienteView] No autenticado o sin user.sub', {
+          isAuthenticated,
+          userSub: user?.sub,
+          hasTriedAuth,
+          auth0Loading
+        });
         setLoading(false);
-        if (!isAuthenticated) {
-            loginWithRedirect({ appState: { returnTo: '/MisPedidos' } });
+        if (!isAuthenticated && !hasTriedAuth && !auth0Loading) {
+          console.log('🔍 [PedidoClienteView] Redirigiendo a login...');
+          setHasTriedAuth(true);
+          loginWithRedirect({ appState: { returnTo: '/TuPedido' } });
         }
         return;
       }
 
+      console.log('🔍 [PedidoClienteView] Iniciando fetch para usuario:', {
+        sub: user.sub,
+        name: user.name,
+        email: user.email
+      });
+      fetchingRef.current = true;
       setLoading(true);
+
       try {
         const auth0IdParaPeticion = user.sub;
         const url = `${backend_url}/pedidos/usuario/${auth0IdParaPeticion}`;
 
-        const response = await fetch(url);
+        console.log('🔍 [PedidoClienteView] Fetching desde:', url);
+
+        const response = await fetch(url, {
+          headers: {
+            'Content-Type': 'application/json',
+          }
+        });
+
+        console.log('🔍 [PedidoClienteView] Response status:', response.status, response.statusText);
+
         if (!response.ok) {
-          const errorData = await response.json().catch(() => ({ message: 'No se pudieron obtener los pedidos del cliente' }));
-          throw new Error(errorData.message || 'Error al cargar pedidos');
+          const errorData = await response.json().catch(() => ({
+            message: `Error ${response.status}: ${response.statusText}`
+          }));
+          console.error('🔍 [PedidoClienteView] Error response:', errorData);
+          throw new Error(errorData.message || `Error al cargar pedidos (${response.status})`);
         }
+
         const data = await response.json();
+        console.log('🔍 [PedidoClienteView] Datos recibidos:', data);
         setPedidos(Array.isArray(data) ? data : []);
       } catch (error: any) {
+        console.error('🔍 [PedidoClienteView] Error al obtener pedidos:', error);
         notify('Error al obtener los pedidos.', 'error');
-        console.error('Error al obtener pedidos:', error);
         setPedidos([]);
       } finally {
         setLoading(false);
+        fetchingRef.current = false;
+        console.log('🔍 [PedidoClienteView] Fetch completado');
       }
     };
 
-    fetchPedidosCliente();
-  }, [isAuthenticated, user?.sub, loginWithRedirect]);
+    if (isAuthenticated && user?.sub && !auth0Loading) {
+      fetchPedidosCliente();
+    }
+  }, [isAuthenticated, user?.sub, auth0Loading, hasTriedAuth]);
 
   const pedidosEnProceso = pedidos.filter(
     (p) => ['PENDIENTE_PAGO', 'PAGADO', 'PREPARACION', 'EN_CAMINO', 'PENDIENTE_ENTREGA'].includes(p.estado || '')
@@ -76,7 +156,7 @@ export const PedidoClienteView = () => {
     navigate(`/detalle-pedido/${pedidoId}`);
   };
 
-  if (isLoading) {
+  if (isLoading || (auth0Loading && !hasTriedAuth)) {
     return (
       <div className="bg-dark-primary min-h-screen flex items-center justify-center p-4">
         <Loader texto="Cargando tus Órdenes Cyber..." />
@@ -84,7 +164,7 @@ export const PedidoClienteView = () => {
     );
   }
 
-  if (!isAuthenticated && !isLoading) {
+  if (!isAuthenticated && !isLoading && !auth0Loading) {
     return (
         <div className="bg-dark-primary min-h-screen flex flex-col items-center justify-center text-center p-8">
             <FontAwesomeIcon icon={faExclamationCircle} className="text-accent-cyan text-6xl mb-6" />

@@ -15,7 +15,6 @@ import SucursalService from '../../../API/Requests/SucursalRequests/SucursalServ
 import {
   CreateSucursalDto,
   UpdateSucursalDto,
-  SucursalDto,
 } from '../../../Interfaces/ABM/Sucursal';
 import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
@@ -59,7 +58,7 @@ const SucursalAddOrUpdate = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [empresaInfo, setEmpresaInfo] = useState<{ id: string; nombre: string } | null>(null);
-  const [sucursal, setSucursal] = useState<any>(null); // Store sucursal data for edit mode
+
 
   // Cargar datos iniciales
   useEffect(() => {
@@ -120,6 +119,15 @@ const SucursalAddOrUpdate = () => {
       // Manejar campos numéricos
       const numericValue = value === '' ? '' : parseInt(value, 10);
       setFormData((prev) => ({ ...prev, [name]: numericValue }));
+    } else if (name === 'codigoPostal') {
+      // Validación especial para código postal: solo números y máximo 4 caracteres
+      const sanitizedValue = value.replace(/[^0-9]/g, '').slice(0, 4);
+      setFormData((prev) => ({ ...prev, [name]: sanitizedValue }));
+
+      // Mostrar advertencia visual si excede el límite
+      if (value.length > 4) {
+        console.warn('⚠️ Código postal truncado a 4 dígitos:', sanitizedValue);
+      }
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
@@ -128,39 +136,101 @@ const SucursalAddOrUpdate = () => {
   const validateForm = (): boolean => {
     // Validar campos de sucursal
     if (!formData.nombre.trim()) {
-      notify('El nombre de la sucursal es requerido', 'error');
+      notify('⚠️ El nombre de la sucursal es requerido', 'error');
       return false;
     }
+
+    if (formData.nombre.trim().length < 3) {
+      notify('⚠️ El nombre de la sucursal debe tener al menos 3 caracteres', 'error');
+      return false;
+    }
+
     if (!formData.horarioApertura) {
-      notify('El horario de apertura es requerido', 'error');
+      notify('⚠️ El horario de apertura es requerido', 'error');
       return false;
     }
+
     if (!formData.horarioCierre) {
-      notify('El horario de cierre es requerido', 'error');
+      notify('⚠️ El horario de cierre es requerido', 'error');
       return false;
     }
+
     if (formData.horarioApertura >= formData.horarioCierre) {
-      notify('El horario de apertura debe ser anterior al de cierre', 'error');
+      notify('⚠️ El horario de apertura debe ser anterior al de cierre', 'error');
       return false;
     }
 
     // Validar campos de domicilio
     if (!formData.calle.trim()) {
-      notify('La calle es requerida', 'error');
+      notify('⚠️ La calle es requerida', 'error');
       return false;
     }
+
+    if (formData.calle.trim().length < 3) {
+      notify('⚠️ La calle debe tener al menos 3 caracteres', 'error');
+      return false;
+    }
+
     if (!formData.numero || formData.numero === '') {
-      notify('El número de la dirección es requerido', 'error');
+      notify('⚠️ El número de la dirección es requerido', 'error');
       return false;
     }
+
+    // Validar que el número solo contenga caracteres válidos
+    const numeroStr = formData.numero.toString();
+    if (!/^[0-9]+[a-zA-Z]?$/.test(numeroStr)) {
+      notify('⚠️ El número debe ser numérico, opcionalmente seguido de una letra (ej: 123, 123A)', 'error');
+      return false;
+    }
+
     if (!formData.codigoPostal.trim()) {
-      notify('El código postal es requerido', 'error');
+      notify('⚠️ El código postal es requerido', 'error');
       return false;
     }
+
+    // VALIDACIÓN CRÍTICA: Código postal debe ser exactamente 4 dígitos
+    const codigoPostalTrimmed = formData.codigoPostal.trim();
+    if (!/^\d{4}$/.test(codigoPostalTrimmed)) {
+      notify('⚠️ CRITICAL: El código postal debe ser exactamente 4 dígitos numéricos (ej: 5500)', 'error');
+      return false;
+    }
+
     if (!formData.localidad.trim()) {
-      notify('La localidad es requerida', 'error');
+      notify('⚠️ La localidad es requerida', 'error');
       return false;
     }
+
+    if (formData.localidad.trim().length < 2) {
+      notify('⚠️ La localidad debe tener al menos 2 caracteres', 'error');
+      return false;
+    }
+
+    // Validar campos opcionales si están presentes
+    if (formData.numeroDpto !== undefined && formData.numeroDpto !== '' && formData.numeroDpto !== null) {
+      const dpto = typeof formData.numeroDpto === 'string' ? parseInt(formData.numeroDpto, 10) : formData.numeroDpto;
+      if (isNaN(dpto) || dpto < 1 || dpto > 9999) {
+        notify('⚠️ El número de departamento debe ser un número entre 1 y 9999', 'error');
+        return false;
+      }
+    }
+
+    if (formData.pisoDpto !== undefined && formData.pisoDpto !== '' && formData.pisoDpto !== null) {
+      const piso = typeof formData.pisoDpto === 'string' ? parseInt(formData.pisoDpto, 10) : formData.pisoDpto;
+      if (isNaN(piso) || piso < 1 || piso > 100) {
+        notify('⚠️ El número de piso debe ser un número entre 1 y 100', 'error');
+        return false;
+      }
+    }
+
+    // Validación final de datos antes del envío
+    console.log('✅ Validación exitosa - Datos a enviar:', {
+      nombre: formData.nombre.trim(),
+      codigoPostal: formData.codigoPostal.trim(),
+      codigoPostalLength: formData.codigoPostal.trim().length,
+      numero: formData.numero.toString(),
+      calle: formData.calle.trim(),
+      localidad: formData.localidad.trim()
+    });
 
     return true;
   };
@@ -175,8 +245,7 @@ const SucursalAddOrUpdate = () => {
       // Preparar datos del domicilio embebido
       const domicilioData = {
         calle: formData.calle.trim(),
-        numero:
-          typeof formData.numero === 'string' ? parseInt(formData.numero, 10) : formData.numero,
+        numero: formData.numero.toString(),
         codigoPostal: formData.codigoPostal.trim(),
         localidad: formData.localidad.trim(),
         numeroDpto:
@@ -310,6 +379,9 @@ const SucursalAddOrUpdate = () => {
                     className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                     placeholder="Ej: Sucursal Centro"
                     required
+                    minLength={3}
+                    maxLength={100}
+                    title="El nombre debe tener entre 3 y 100 caracteres"
                   />
                 </div>
 
@@ -409,6 +481,9 @@ const SucursalAddOrUpdate = () => {
                     className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                     placeholder="Ej: Av. San Martín"
                     required
+                    minLength={3}
+                    maxLength={200}
+                    title="La calle debe tener entre 3 y 200 caracteres"
                   />
                 </div>
 
@@ -452,7 +527,14 @@ const SucursalAddOrUpdate = () => {
                     className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                     placeholder="5500"
                     required
+                    maxLength={4}
+                    minLength={4}
+                    pattern="[0-9]{4}"
+                    title="El código postal debe ser exactamente 4 dígitos numéricos"
                   />
+                  <p className="mt-1 text-xs text-text-dark-secondary">
+                    ⚠️ IMPORTANTE: Debe ser exactamente 4 dígitos (ej: 5500)
+                  </p>
                 </div>
 
                 {/* Localidad */}
@@ -473,6 +555,9 @@ const SucursalAddOrUpdate = () => {
                     className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                     placeholder="Mendoza"
                     required
+                    minLength={2}
+                    maxLength={100}
+                    title="La localidad debe tener entre 2 y 100 caracteres"
                   />
                 </div>
 
@@ -494,6 +579,8 @@ const SucursalAddOrUpdate = () => {
                     className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                     placeholder="1"
                     min="1"
+                    max="100"
+                    title="El piso debe ser un número entre 1 y 100"
                   />
                 </div>
 
@@ -513,8 +600,10 @@ const SucursalAddOrUpdate = () => {
                     value={formData.numeroDpto}
                     onChange={handleInputChange}
                     className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                    placeholder="A"
+                    placeholder="101"
                     min="1"
+                    max="9999"
+                    title="El número de departamento debe ser un número entre 1 y 9999"
                   />
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useUser } from '../../context/UserProvider';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faBuilding,
@@ -20,9 +21,13 @@ import { notify } from '../Toast/ToastAlert';
 
 const DashboardEmpresaInfo: React.FC = () => {
   const navigate = useNavigate();
+  const { userRole } = useUser();
   const [empresa, setEmpresa] = useState<EmpresaDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Verificar si el usuario puede editar empresa (solo admin)
+  const canEditEmpresa = userRole === 'administrador';
 
   useEffect(() => {
     fetchEmpresaInfo();
@@ -46,7 +51,11 @@ const DashboardEmpresaInfo: React.FC = () => {
       });
 
       let errorMessage = 'Error al cargar empresa';
-      if (err?.response?.status === 404) {
+
+      // Verificar si es un error de conexión con el backend
+      if (err?.code === 'ERR_NETWORK' || err?.message?.includes('Network Error') || !err?.response) {
+        errorMessage = 'Backend no disponible. Asegúrate de que el servidor esté ejecutándose en http://localhost:3000';
+      } else if (err?.response?.status === 404) {
         errorMessage = 'No se encontró ninguna empresa registrada en el sistema';
       } else if (err?.response?.data?.message) {
         errorMessage = err.response.data.message;
@@ -110,30 +119,32 @@ const DashboardEmpresaInfo: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faPlus} className="mr-2" />
-                Crear Empresa
-              </>
-            }
-            callback={handleCreateEmpresa}
-            className="bg-accent-green hover:bg-accent-green-hover flex-1 px-3 py-2 text-sm text-dark-primary"
-          />
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faBuilding} className="mr-2" />
-                Ver Todas
-              </>
-            }
-            callback={handleViewEmpresas}
-            className="bg-dark-hover hover:bg-dark-hover-strong flex-1 px-3 py-2 text-sm text-text-dark-secondary"
-          />
-        </div>
+        {canEditEmpresa && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              type="button"
+              content={
+                <>
+                  <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                  Crear Empresa
+                </>
+              }
+              callback={handleCreateEmpresa}
+              className="bg-accent-green hover:bg-accent-green-hover flex-1 px-3 py-2 text-sm text-dark-primary"
+            />
+            <Button
+              type="button"
+              content={
+                <>
+                  <FontAwesomeIcon icon={faBuilding} className="mr-2" />
+                  Ver Todas
+                </>
+              }
+              callback={handleViewEmpresas}
+              className="bg-dark-hover hover:bg-dark-hover-strong flex-1 px-3 py-2 text-sm text-text-dark-secondary"
+            />
+          </div>
+        )}
       </div>
     );
   }
@@ -236,31 +247,41 @@ const DashboardEmpresaInfo: React.FC = () => {
           </div>
         )}
 
-        {/* Botones de acción */}
-        <div className="flex flex-col gap-2 pt-2 sm:flex-row">
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faEdit} className="mr-2" />
-                Editar
-              </>
-            }
-            callback={handleEditEmpresa}
-            className="flex-1 bg-accent-cyan px-3 py-2 text-sm text-dark-primary hover:bg-accent-cyan-hover"
-          />
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faBuilding} className="mr-2" />
-                Gestionar
-              </>
-            }
-            callback={handleViewEmpresas}
-            className="bg-dark-hover hover:bg-dark-hover-strong flex-1 px-3 py-2 text-sm text-text-dark-secondary"
-          />
-        </div>
+        {/* Botones de acción - Solo para administradores */}
+        {canEditEmpresa && (
+          <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+            <Button
+              type="button"
+              content={
+                <>
+                  <FontAwesomeIcon icon={faEdit} className="mr-2" />
+                  Editar
+                </>
+              }
+              callback={handleEditEmpresa}
+              className="flex-1 bg-accent-cyan px-3 py-2 text-sm text-dark-primary hover:bg-accent-cyan-hover"
+            />
+            <Button
+              type="button"
+              content={
+                <>
+                  <FontAwesomeIcon icon={faBuilding} className="mr-2" />
+                  Gestionar
+                </>
+              }
+              callback={handleViewEmpresas}
+              className="bg-dark-hover hover:bg-dark-hover-strong flex-1 px-3 py-2 text-sm text-text-dark-secondary"
+            />
+          </div>
+        )}
+
+        {/* Mensaje informativo para empleados */}
+        {!canEditEmpresa && (
+          <div className="rounded-lg bg-blue-500/20 p-3 text-center">
+            <FontAwesomeIcon icon={faBuilding} className="mb-2 text-blue-400" />
+            <p className="text-xs text-blue-300">Solo tienes permisos de lectura para la información de empresa</p>
+          </div>
+        )}
       </div>
     </div>
   );

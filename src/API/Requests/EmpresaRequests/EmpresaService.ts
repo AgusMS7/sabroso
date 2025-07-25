@@ -101,7 +101,7 @@ export class EmpresaService {
     } catch (err) {
       const error = err as AxiosError;
 
-      console.error('❌ Error completo al obtener empresas:', {
+      console.error('❌ Error al obtener empresas:', {
         url: this.baseUrl,
         status: error.response?.status,
         statusText: error.response?.statusText,
@@ -154,13 +154,12 @@ export class EmpresaService {
     } catch (err) {
       const error = err as AxiosError;
 
-      console.error('❌ Error completo al obtener empresa principal:', {
+      console.error('❌ Error al obtener empresa principal:', {
         url: `${this.baseUrl}/principal`,
         status: error.response?.status,
         statusText: error.response?.statusText,
         data: error.response?.data,
         message: error.message,
-        baseUrl: this.baseUrl,
       });
 
       const errorMsg =
@@ -168,8 +167,7 @@ export class EmpresaService {
         error.message ||
         'Error al obtener empresa principal';
 
-      // No mostrar notify aquí para que el dashboard maneje el error silenciosamente
-      // notify(errorMsg, 'error');
+      // No mostrar notify para que el dashboard maneje el error silenciosamente
       throw error;
     }
   }

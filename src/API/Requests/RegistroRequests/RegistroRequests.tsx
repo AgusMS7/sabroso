@@ -1,10 +1,43 @@
 import axios from 'axios';
 import { backend_url } from '../../../Utils/ConstUtils';
-import { 
-  RegistroFormData, 
-  VerificarUsuarioResponse, 
-  RegistroCompletoResponse 
+import {
+  RegistroFormData,
+  VerificarUsuarioResponse,
+  RegistroCompletoResponse
 } from '../../../Interfaces/ClientSide/RegistroUnificado';
+
+/**
+ * Consulta un usuario por su Auth0 ID
+ * @param auth0Id ID de Auth0 del usuario
+ * @param token Token de autenticación
+ * @returns Información del usuario incluyendo su rol
+ */
+export const consultarUsuarioPorAuth0Id = async (
+  auth0Id: string,
+  token: string
+): Promise<any> => {
+  try {
+    const response = await axios.get(
+      `${backend_url}/usuarios/auth0/${auth0Id}`,
+      {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      }
+    );
+
+    console.log('🔍 [API] Usuario consultado por Auth0 ID:', response.data);
+    return response.data;
+  } catch (error: any) {
+    console.error('🔍 [API] Error al consultar usuario por Auth0 ID:', error);
+    if (error.response?.status === 404) {
+      // Usuario no existe en backend
+      return null;
+    }
+    throw error;
+  }
+};
 
 // Implementar un caché simple para evitar solicitudes redundantes
 // durante la misma sesión
@@ -45,7 +78,7 @@ export const verificarOCrearUsuario = async (
         };
       }
       
-      // Si solo tenemos el usuario, continuar con la búsqueda de cliente
+      // Si solo tenemos el usuario, continuar con la b��squeda de cliente
       return {
         usuario: cachedUser,
         tieneCliente: false
@@ -71,16 +104,16 @@ export const verificarOCrearUsuario = async (
     const [busquedaDirecta, busquedaLista] = await Promise.allSettled([
       // 1. Búsqueda directa por auth0Id
       axios.get(
-        `${backend_url}/v1/usuarios/auth0/${auth0Id}`,
+        `${backend_url}/usuarios/auth0/${auth0Id}`,
         { headers, timeout: 8000 }
       ).catch(error => {
         console.log(`Usuario no encontrado por auth0Id: ${error.response?.status || error.message}`);
         return null;
       }),
-      
+
       // 2. Obtener lista de usuarios (como fallback)
       axios.get(
-        `${backend_url}/v1/usuarios`, 
+        `${backend_url}/usuarios`,
         { headers, timeout: 8000 }
       ).catch(error => {
         console.error('Error al obtener lista de usuarios:', error);
@@ -264,7 +297,7 @@ export const verificarOCrearUsuario = async (
       
       // Crear el usuario
       const createResponse = await axios.post(
-        `${backend_url}/v1/usuarios`,
+        `${backend_url}/usuarios`,
         createUserData,
         { headers, timeout: 10000 }
       );
@@ -286,7 +319,7 @@ export const verificarOCrearUsuario = async (
         console.log('Mensaje de usuario existente, intentando última búsqueda');
         
         // Intentar buscar usuario una última vez
-        const lastSearchResponse = await axios.get(`${backend_url}/v1/usuarios`, { headers });
+        const lastSearchResponse = await axios.get(`${backend_url}/usuarios`, { headers });
         const allUsers = Array.isArray(lastSearchResponse.data) 
           ? lastSearchResponse.data 
           : (lastSearchResponse.data.users || []);
@@ -466,7 +499,7 @@ export const registrarUsuarioCompleto = async (
           role: 'cliente' as Role // Asegúrate que 'cliente' sea un valor válido para tu tipo Role
         };
         const createResponse = await axios.post(
-          `${backend_url}/v1/usuarios`,
+          `${backend_url}/usuarios`,
           createUserData,
           { headers, timeout: 15000 }
         );
@@ -488,7 +521,7 @@ export const registrarUsuarioCompleto = async (
         console.error('Error detallado al crear usuario:', error.response?.data || error.message);
         if (error.response?.status === 409 || error.message?.includes('Ya existe')) {
           console.log('Usuario duplicado, intentando buscar existente...');
-          const busquedaResponse = await axios.get(`${backend_url}/v1/usuarios`, { headers });
+          const busquedaResponse = await axios.get(`${backend_url}/usuarios`, { headers });
           const usuarios = Array.isArray(busquedaResponse.data) ? busquedaResponse.data : (busquedaResponse.data.users || []);
           const usuarioExistente = usuarios.find((u: any) => (auth0Id && u.auth0Id === auth0Id) || (formData.email && u.email === formData.email));
           if (usuarioExistente) {
@@ -608,7 +641,7 @@ export const registrarUsuarioCompleto = async (
     let usuarioActualizado: UsuarioParaRespuesta | null = null;
     if (finalUsuarioId) {
         try {
-            const userResp = await axios.get(`${backend_url}/v1/usuarios/${finalUsuarioId}`, { headers });
+            const userResp = await axios.get(`${backend_url}/usuarios/${finalUsuarioId}`, { headers });
             usuarioActualizado = userResp.data;
         } catch (e) {
             console.warn("No se pudo obtener el usuario actualizado, usando datos básicos", e);

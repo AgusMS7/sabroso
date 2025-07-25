@@ -5,7 +5,7 @@
 export interface DomicilioSucursalDto {
   id?: string;
   calle: string;
-  numero: number;
+  numero: string;
   codigoPostal: string;
   localidad: string;
   numeroDpto?: number;
@@ -18,7 +18,7 @@ export interface DomicilioSucursalDto {
 
 export interface CreateDomicilioSucursalDto {
   calle: string;
-  numero: number;
+  numero: string;
   codigoPostal: string;
   localidad: string;
   numeroDpto?: number;

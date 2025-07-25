@@ -12,8 +12,14 @@ import DashboardClientesNuevos from './DashboardClientesNuevos';
 import DashboardSucursalesActivas from './DashboardSucursalesActivas';
 import DashboardAlertas from './DashboardAlertas';
 import DashboardEmpresaInfo from './DashboardEmpresaInfo';
+import { useUser } from '../../context/UserProvider';
 
 export const Dashboard: React.FC = () => {
+  const { userRole } = useUser();
+
+  // Delivery solo ve empresa info y sección ABM, no estadísticas
+  const isDelivery = userRole === 'delivery';
+
   return (
     <section className="font-body mx-auto w-full max-w-7xl px-4 py-12 md:px-8">
       <header className="mb-10 text-center">
@@ -25,7 +31,7 @@ export const Dashboard: React.FC = () => {
         </h1>
         <p className="mx-auto max-w-2xl text-lg text-text-dark-secondary">
           Visualiza y gestiona la operativa futurista de tu restaurante desde esta consola central.
-        </p>{' '}
+        </p>
       </header>
 
       {/* Panel de empresa - destacado */}
@@ -36,23 +42,28 @@ export const Dashboard: React.FC = () => {
       {/* Sección de accesos rápidos a ABM */}
       <DashboardABMSection />
 
-      {/* KPIs de pedidos y ventas */}
-      <div className="mb-12 grid grid-cols-1 gap-8 md:grid-cols-2">
-        <DashboardPedidosHoyAdmin />
-        <DashboardVentasHoy />
-      </div>
+      {/* KPIs y estadísticas - NO para delivery */}
+      {!isDelivery && (
+        <>
+          {/* KPIs de pedidos y ventas */}
+          <div className="mb-12 grid grid-cols-1 gap-8 md:grid-cols-2">
+            <DashboardPedidosHoyAdmin />
+            <DashboardVentasHoy />
+          </div>
 
-      {/* Paneles principales */}
-      <div className="mb-12 grid grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
-        <DashboardRankingProductos />
-        <DashboardStockCritico />
-        <DashboardFacturasRecientes />
-        <DashboardPromocionesActivas />
-        <DashboardPedidosPendientes />
-        <DashboardClientesNuevos />
-        <DashboardSucursalesActivas />
-        <DashboardAlertas />
-      </div>
+          {/* Paneles principales */}
+          <div className="mb-12 grid grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
+            <DashboardRankingProductos />
+            <DashboardStockCritico />
+            <DashboardFacturasRecientes />
+            <DashboardPromocionesActivas />
+            <DashboardPedidosPendientes />
+            <DashboardClientesNuevos />
+            <DashboardSucursalesActivas />
+            <DashboardAlertas />
+          </div>
+        </>
+      )}
     </section>
   );
 };

@@ -33,6 +33,8 @@ import facturaService, {
 import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import { useUser } from '../../../context/UserProvider';
+import { employeeRoles } from '../../../Utils/Constants/UserRoles';
 
 // ================================
 // CONSTANTES Y CONFIGURACIÓN
@@ -66,6 +68,7 @@ const initialFilters: FacturaFilters = {
 
 export const ABMFacturas: React.FC = () => {
   const navigate = useNavigate();
+  const { userRole } = useUser();
 
   // Estados principales
   const [facturas, setFacturas] = useState<FacturaDto[]>([]);
@@ -108,11 +111,18 @@ export const ABMFacturas: React.FC = () => {
       console.log('✅ Facturas cargadas:', response);
 
       // Procesar datos para compatibilidad con el frontend
-      const processedFacturas = response.data.map(factura => ({
+      let processedFacturas = response.data.map(factura => ({
         ...factura,
         cliente: factura.pedido?.cliente || factura.cliente,
         clienteId: factura.pedido?.cliente?.id || factura.clienteId,
       }));
+
+      // Si es delivery, filtrar solo facturas de pedidos de delivery
+      if (userRole === employeeRoles.DELIVERY) {
+        processedFacturas = processedFacturas.filter(factura =>
+          factura.pedido?.tipoEnvio === 'DELIVERY'
+        );
+      }
 
       setFacturas(processedFacturas);
       setTotalItems(response.meta.totalItems);
@@ -130,7 +140,7 @@ export const ABMFacturas: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userRole]);
 
   /**
    * Aplicar filtros
@@ -342,7 +352,7 @@ export const ABMFacturas: React.FC = () => {
         <div className="flex items-center justify-between mb-6 md:mb-8">
           <h1 className="text-2xl lg:text-3xl font-bold text-text-dark-primary flex items-center">
             <FontAwesomeIcon icon={faReceipt} className="mr-3 text-accent-cyan" />
-            Gestión de Facturas
+            {userRole === employeeRoles.DELIVERY ? 'Facturas de Delivery' : 'Gestión de Facturas'}
           </h1>
           
           <div className="flex gap-3">
@@ -709,4 +719,4 @@ export const ABMFacturas: React.FC = () => {
       </div>
     </div>
   );
-}; 
+};
