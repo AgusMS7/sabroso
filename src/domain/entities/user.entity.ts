@@ -1,4 +1,4 @@
-import { Base } from "src/common/bases/base.entity";
+import { Base } from "../../common/bases/base.entity";
 import { Role } from "../enums/role.enum";
 import { Gender } from "../enums/gender.enum";
 import { Column, Entity } from "typeorm";

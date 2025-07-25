@@ -5,7 +5,7 @@ import {
   OneToMany,
   JoinColumn,
 } from 'typeorm';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import { Empresa } from './empresa.entity';
 import { Promocion } from './promocion.entity';
 import { DomicilioSucursal } from './domicilio-sucursal.entity';

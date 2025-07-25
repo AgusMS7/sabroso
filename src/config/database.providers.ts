@@ -20,35 +20,12 @@ export const AppDataSource = new DataSource({
 export const databaseProviders = [
   TypeOrmModule.forRootAsync({
     useFactory: () => ({
-      type: 'postgres',
-      host: envConfig.HOST,
-      port: envConfig.DB_PORT,
-      username: envConfig.DB_USERNAME,
-      password: envConfig.DB_PASSWORD,
-      database: envConfig.DB_NAME,
+      type: 'sqlite',
+      database: ':memory:',
       autoLoadEntities: true,
-      synchronize: false,
+      synchronize: true,
       logging: true,
-      // Configuraciones de optimización para evitar deadlocks y timeouts
-      extra: {
-        // Configuración del pool de conexiones
-        max: 20, // Máximo número de conexiones
-        min: 5,  // Mínimo número de conexiones
-        idleTimeoutMillis: 30000, // Tiempo de espera para conexiones inactivas
-        connectionTimeoutMillis: 5000, // Timeout para establecer conexión
-        // Configuraciones específicas de PostgreSQL
-        statement_timeout: 30000, // 30 segundos para ejecutar statement
-        query_timeout: 25000, // 25 segundos para ejecutar query
-        lock_timeout: 15000, // 15 segundos para obtener locks
-        idle_in_transaction_session_timeout: 60000, // 60 segundos para transacciones idle
-      },
-      // Configuración de transacciones
-      isolationLevel: 'READ COMMITTED', // Nivel de aislamiento menos restrictivo
-      // Pool de conexiones adicional
-      poolSize: 15,
-      acquireTimeout: 60000,
-      timeout: 60000,
+      dropSchema: false,
     }),
   }),
 ];
-

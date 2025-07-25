@@ -9,7 +9,7 @@ import {
   DeleteDateColumn,
   OneToMany,
 } from 'typeorm';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import { User } from './user.entity';
 
 export enum EstadoDelivery {
@@ -36,12 +36,12 @@ export class Delivery extends Base {
   @Column({ name: 'email', type: 'varchar', length: 100, nullable: false, unique: true })
   email: string;
 
-  @Column({ 
-    name: 'estado', 
-    type: 'enum', 
-    enum: EstadoDelivery, 
-    nullable: false, 
-    default: EstadoDelivery.DISPONIBLE 
+  @Column({
+    name: 'estado',
+    type: 'enum',
+    enum: EstadoDelivery,
+    nullable: false,
+    default: EstadoDelivery.DISPONIBLE
   })
   estado: EstadoDelivery;
 
@@ -60,4 +60,4 @@ export class Delivery extends Base {
   @ManyToOne(() => User, { nullable: false })
   @JoinColumn({ name: 'id_usuario' })
   usuario: User;
-} 
+}

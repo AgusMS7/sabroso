@@ -3,5 +3,7 @@ export enum Role {
     EMPLEADO = 'empleado',
     CLIENTE = 'cliente',
     DELIVERY = 'delivery',
-    
-  }
+    CAJERO = 'cajero',
+    COCINERO = 'cocinero',
+    LOGISTICA = 'logistica'
+}

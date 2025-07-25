@@ -12,10 +12,10 @@ export class SerializerDomicilioSucursalDto extends FullBaseDto {
 
   @ApiProperty({
     description: 'Número de la dirección',
-    example: 1234,
+    example: '1234',
   })
   @Expose()
-  numero: number;
+  numero: string;
 
   @ApiProperty({
     description: 'Código postal',

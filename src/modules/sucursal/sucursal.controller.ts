@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   Query,
+  BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { Sucursal } from 'src/domain/entities/sucursal.entity';
@@ -54,12 +55,29 @@ export class SucursalController {
     @Param('id') id: string,
     @Body() updateDto: UpdateSucursalDto,
   ): Promise<SerializerSucursalDto> {
-    console.log('🔄 Controller UPDATE - ID:', id);
-    console.log(
-      '🔄 Controller UPDATE - Body:',
-      JSON.stringify(updateDto, null, 2),
-    );
-    return this.service.updateSucursal(id, updateDto);
+    try {
+      console.log('[CONTROLLER] UPDATE - INICIO');
+      console.log('  - ID recibido:', id, typeof id);
+      console.log('  - Body completo:', JSON.stringify(updateDto, null, 2));
+
+      // Validar que el ID es válido
+      if (!id || typeof id !== 'string') {
+        console.error('[CONTROLLER] ERROR: ID inválido', id);
+        throw new BadRequestException('ID de sucursal inválido');
+      }
+
+      console.log('[CONTROLLER] Llamando al servicio...');
+      const result = await this.service.updateSucursal(id, updateDto);
+      console.log('[CONTROLLER] Resultado obtenido del servicio exitosamente');
+      return result;
+    } catch (error) {
+      console.error('[CONTROLLER] Error en update:');
+      console.error('  - Tipo:', error.constructor.name);
+      console.error('  - Mensaje:', error.message);
+      console.error('  - ID:', id);
+      console.error('  - DTO:', JSON.stringify(updateDto, null, 2));
+      throw error;
+    }
   }
 
   @Delete(':id')

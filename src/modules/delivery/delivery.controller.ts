@@ -21,6 +21,7 @@ import {
 } from '../../domain/dtos/delivery';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
+import { FlexibleAuthGuard } from '../auth/flexible-auth.guard';
 
 @ApiTags('delivery')
 @Controller('delivery')
@@ -74,7 +75,7 @@ export class DeliveryController {
   }
 
   @Get('perfil')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(FlexibleAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener perfil del delivery autenticado' })
   @ApiResponse({
@@ -93,7 +94,7 @@ export class DeliveryController {
   }
 
   @Get('mis-pedidos')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(FlexibleAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener pedidos asignados al delivery autenticado' })
   @ApiResponse({
@@ -124,7 +125,7 @@ export class DeliveryController {
   }
 
   @Post('completar-entrega/:pedidoId')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(FlexibleAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Completar la entrega de un pedido' })
@@ -181,4 +182,4 @@ export class DeliveryController {
   async remove(@Param('id') id: string): Promise<void> {
     return this.deliveryService.remove(id);
   }
-} 
+}

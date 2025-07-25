@@ -8,7 +8,7 @@ import {
   JoinTable
 } from 'typeorm';
 import { User } from './user.entity';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import { Pedido } from './pedido.entity';
 import { ArticuloManufacturado } from './articulo-manufacturado.entity';
 
