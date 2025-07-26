@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { Domicilio } from 'src/domain/entities/domicilio.entity';
-import { CreateDomicilioDto, UpdateDomicilioDto } from 'src/domain/dtos/domicilio/domicilio.dto';
+import { CreateDomicilioDto, CreateDomicilioWithAuth0IdDto, UpdateDomicilioDto } from 'src/domain/dtos/domicilio/domicilio.dto';
 import { DomicilioService } from './domicilio.service';
 import { BaseController } from 'src/common/bases/base.controller';
 import { SerializerDomicilioDto } from 'src/domain/dtos/domicilio/serializer-domicilio.dto';
@@ -25,11 +25,11 @@ export class DomicilioController extends BaseController<Domicilio, CreateDomicil
 
   @Post('cliente/auth')
   @ApiOperation({ summary: 'Crear un domicilio para un cliente usando Auth0ID (compatibilidad)' })
-  @ApiBody({ type: CreateDomicilioDto })
+  @ApiBody({ type: CreateDomicilioWithAuth0IdDto })
   @ApiQuery({ name: 'auth0Id', description: 'Auth0ID del cliente' })
   @ApiResponse({ status: 201, description: 'Domicilio creado correctamente', type: SerializerDomicilioDto })
   async createWithAuth0Id(
-    @Body() createDomicilioDto: CreateDomicilioDto,
+    @Body() createDomicilioDto: CreateDomicilioWithAuth0IdDto,
     @Query('auth0Id') auth0Id: string
   ): Promise<SerializerDomicilioDto> {
     return this.service.createWithAuth0Id({ ...createDomicilioDto, auth0Id });

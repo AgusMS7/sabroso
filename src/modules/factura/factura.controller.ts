@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Param, Get, Query } from '@nestjs/common';
+import { Controller, Post, Body, Param, Get, Query, Patch, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBody, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { Factura } from 'src/domain/entities/factura.entity';
 import { CreateFacturaDto, UpdateFacturaDto } from 'src/domain/dtos/factura/factura.dto';
@@ -8,13 +8,20 @@ import { SerializerFacturaDto } from 'src/domain/dtos/factura/serializer-factura
 import { PedidoService } from '../pedido/pedido.service';
 import { FormaPago } from 'src/domain/enums/forma-pago.enum';
 import { toDto } from 'src/common/util/transform-dto.util';
+import { Response } from 'express';
+import { PdfService } from 'src/common/services/pdf.service';
+import { SimplePdfService } from 'src/common/services/simple-pdf.service';
+import { ReliablePdfService } from 'src/common/services/reliable-pdf.service';
 
 @ApiTags('Factura')
 @Controller('factura')
 export class FacturaController extends BaseController<Factura, CreateFacturaDto, UpdateFacturaDto> {
   constructor(
     protected readonly facturaService: FacturaService,
-    private readonly pedidoService: PedidoService
+    private readonly pedidoService: PedidoService,
+    private readonly pdfService: PdfService,
+    private readonly simplePdfService: SimplePdfService,
+    private readonly reliablePdfService: ReliablePdfService
   ) {
     super(facturaService);
   }
@@ -216,5 +223,197 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
       metricasDiarias,
       periodo: { desde, hasta }
     };
+  }
+
+  // ================== ENDPOINTS CRUD ESTÁNDAR ==================
+
+  @Get('list')
+  @ApiOperation({ summary: 'Obtener todas las facturas con paginación y filtros' })
+  @ApiResponse({ status: 200, description: 'Lista paginada de facturas' })
+  async getAllFacturas(
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+    @Query('estado') estado?: string,
+    @Query('fechaDesde') fechaDesde?: string,
+    @Query('fechaHasta') fechaHasta?: string,
+    @Query('formaPago') formaPago?: FormaPago,
+    @Query('clienteId') clienteId?: string,
+    @Query('nroFactura') nroFactura?: string
+  ): Promise<any> {
+    try {
+      const facturas = await this.facturaService.findAllWithFilters({
+        estado,
+        fechaDesde,
+        fechaHasta,
+        formaPago,
+        clienteId,
+        nroFactura,
+        page: Number(page),
+        limit: Number(limit)
+      });
+
+      return {
+        data: facturas.data.map(factura => ({
+          ...factura,
+          pedido: factura.pedido ? {
+            id: factura.pedido.id,
+            fechaPedido: factura.pedido.fechaPedido,
+            total: factura.pedido.total,
+            estado: factura.pedido.estado,
+            tipoEnvio: factura.pedido.tipoEnvio,
+            cliente: factura.pedido.cliente,
+            domicilioEntrega: factura.pedido.domicilioEntrega,
+            detallesPedido: factura.pedido.detallesPedido
+          } : null
+        })),
+        meta: facturas.meta
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Obtener factura por ID' })
+  @ApiParam({ name: 'id', description: 'ID de la factura' })
+  @ApiResponse({ status: 200, description: 'Factura encontrada', type: SerializerFacturaDto })
+  async findOne(@Param('id') id: string): Promise<any> {
+    try {
+      const factura = await this.facturaService.findOne(id);
+
+      return {
+        ...factura,
+        pedido: factura.pedido ? {
+          id: factura.pedido.id,
+          fechaPedido: factura.pedido.fechaPedido,
+          total: factura.pedido.total,
+          estado: factura.pedido.estado,
+          tipoEnvio: factura.pedido.tipoEnvio,
+          horaEstimadaFinalizacion: factura.pedido.horaEstimadaFinalizacion,
+          cliente: factura.pedido.cliente,
+          domicilioEntrega: factura.pedido.domicilioEntrega,
+          detallesPedido: factura.pedido.detallesPedido
+        } : null
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  @Get(':id/pdf')
+  @ApiOperation({ summary: 'Descargar PDF de factura' })
+  @ApiParam({ name: 'id', description: 'ID de la factura' })
+  @ApiResponse({ status: 200, description: 'PDF de la factura' })
+  async downloadPdf(@Param('id') id: string, @Res() res: Response): Promise<void> {
+    try {
+      console.log('📄 Generando PDF para factura:', id);
+
+      // Obtener la factura con todas las relaciones
+      const factura = await this.facturaService.findOne(id);
+
+      if (!factura) {
+        res.status(404).json({
+          message: 'Factura no encontrada',
+          error: 'NOT_FOUND',
+          statusCode: 404
+        });
+        return;
+      }
+
+      let pdfBuffer: Buffer;
+      let isSimplePdf = false;
+
+      try {
+        // Intentar generar PDF con PDFKit (más confiable)
+        console.log('🔧 Intentando generar PDF con PDFKit...');
+        pdfBuffer = await this.reliablePdfService.generateFacturaPdf(factura);
+        console.log('✅ PDF generado con PDFKit');
+      } catch (pdfKitError) {
+        console.warn('⚠️ Error con PDFKit, intentando Puppeteer:', pdfKitError.message);
+
+        try {
+          // Segundo intento con Puppeteer
+          console.log('🔧 Intentando generar PDF con Puppeteer...');
+          pdfBuffer = await this.pdfService.generateFacturaPdf(factura);
+          console.log('✅ PDF generado con Puppeteer');
+        } catch (puppeteerError) {
+          console.warn('⚠️ Error con Puppeteer, usando PDF simple:', puppeteerError.message);
+
+          // Último fallback: usar PDF simple
+          pdfBuffer = await this.simplePdfService.generateSimpleFacturaPdf(factura);
+          isSimplePdf = true;
+          console.log('✅ PDF simple generado como último fallback');
+        }
+      }
+
+      // Configurar headers para descarga
+      const filename = `factura_${factura.id.substring(0, 8)}${isSimplePdf ? '_simple.txt' : '.pdf'}`;
+
+      res.setHeader('Content-Type', isSimplePdf ? 'text/plain; charset=utf-8' : 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+
+      // Log para debugging
+      console.log('📄 Headers configurados:', {
+        filename,
+        contentType: isSimplePdf ? 'text/plain; charset=utf-8' : 'application/pdf',
+        bufferLength: pdfBuffer.length,
+        isSimplePdf
+      });
+
+      // Enviar archivo
+      res.send(pdfBuffer);
+
+      console.log('✅ Archivo generado exitosamente:', filename);
+
+    } catch (error) {
+      console.error('❌ Error generando archivo:', error);
+      res.status(500).json({
+        message: 'Error al generar archivo de factura',
+        error: error.message,
+        statusCode: 500
+      });
+    }
+  }
+
+  @Patch(':id/anular')
+  @ApiOperation({ summary: 'Anular una factura' })
+  @ApiParam({ name: 'id', description: 'ID de la factura' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        motivo: { type: 'string', description: 'Motivo de anulación' },
+        motivoAnulacion: { type: 'string', description: 'Motivo de anulación (alternativo)' }
+      },
+      required: ['motivo']
+    }
+  })
+  @ApiResponse({ status: 200, description: 'Factura anulada exitosamente' })
+  async anularFactura(
+    @Param('id') id: string,
+    @Body() datos: { motivo: string; motivoAnulacion?: string }
+  ): Promise<any> {
+    try {
+      const factura = await this.facturaService.findOne(id);
+
+      if (!factura) {
+        throw new Error('Factura no encontrada');
+      }
+
+      if (factura.estado === 'anulada') {
+        throw new Error('La factura ya está anulada');
+      }
+
+      // Actualizar estado a anulada
+      const facturaAnulada = await this.facturaService.anularFactura(id, datos.motivo);
+
+      return {
+        ...facturaAnulada,
+        mensaje: 'Factura anulada exitosamente'
+      };
+    } catch (error) {
+      throw error;
+    }
   }
 }

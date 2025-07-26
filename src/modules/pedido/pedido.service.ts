@@ -364,8 +364,20 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           const totalPromo = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.precioVenta || 0) * d.cantidad, 0);
           detalle.subtotal = totalPromo * cantidad;
         } else {
-          detalle.subtotal = Number(precioPromo) * cantidad;
-        }
+          // Calcular según el tipo de promoción
+          if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+            // Para precio fijo, usar directamente el precio promocional
+            detalle.subtotal = Number(precioPromo) * cantidad;
+          } else if (promocion.tipoPromocion === 'DESCUENTO') {
+            // Para descuento, calcular precio original y aplicar descuento
+            const totalOriginal = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.precioVenta || 0) * d.cantidad, 0);
+            const porcentajeDescuento = Number(precioPromo);
+            const precioConDescuento = totalOriginal * (1 - porcentajeDescuento / 100);
+            detalle.subtotal = precioConDescuento * cantidad;
+          } else {
+            // Fallback para otros tipos no definidos
+            detalle.subtotal = Number(precioPromo) * cantidad;
+          }        }
         // Costo = sumatoria de costos de los artículos manufacturados
         const totalCostoPromo = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.costo || 0) * d.cantidad, 0);
         detalle.subtotalCosto = totalCostoPromo * cantidad;
@@ -383,20 +395,20 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
   async updateEstado(id: string, estado: EstadoPedido): Promise<SerializerPedidoDto> {
     try {
       const pedido = await this.findOne(id);
-      
+
       if (!estado) {
         throw new BadRequestException('El estado nuevo no puede ser nulo.');
       }
-      
+
       const estadoAnterior = pedido.estado;
-      
+
       // Manejar según forma de pago
       if (pedido.formaPago === FormaPago.EFECTIVO) {
         await this.updateEstadoEfectivo(estado, pedido);
       } else {
         await this.updateEstadoMercadoPago(estado, pedido);
       }
-      
+
       // Enviar email (implementar si es necesario)
       /*
       try {
@@ -409,13 +421,21 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         console.error('Error enviando email:', error);
       }
       */
-      
-      // Buscar pedido actualizado
-      const updatedPedido = await this.findOne(id);
-      
+
+      // Para pedidos cancelados, no buscar el pedido actualizado ya que está soft-deleted
+      let updatedPedido: Pedido;
+      if (estado === EstadoPedido.CANCELADO) {
+        // Usar el pedido actual con el estado actualizado
+        pedido.estado = estado;
+        updatedPedido = pedido;
+      } else {
+        // Buscar pedido actualizado para otros estados
+        updatedPedido = await this.findOne(id);
+      }
+
       // Transformar a DTO
       return toDto(SerializerPedidoDto, this.mapPedidoToDto(updatedPedido));
-      
+
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -2231,8 +2251,23 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       
       // Calcular precio
       if (promocion.precioPromocional && promocion.precioPromocional > 0) {
-        itemDetalle.precioUnitario = promocion.precioPromocional;
-      } else {
+        // Calcular según el tipo de promoción
+        if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+          // Para precio fijo, usar directamente el precio promocional
+          itemDetalle.precioUnitario = promocion.precioPromocional;
+        } else if (promocion.tipoPromocion === 'DESCUENTO') {
+          // Para descuento, calcular precio original y aplicar descuento
+          const totalOriginal = promocion.detalles.reduce(
+            (total, detalle) => total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad, 
+            0
+          );
+          const porcentajeDescuento = promocion.precioPromocional;
+          const precioConDescuento = totalOriginal * (1 - porcentajeDescuento / 100);
+          itemDetalle.precioUnitario = precioConDescuento;
+        } else {
+          // Fallback para otros tipos no definidos
+          itemDetalle.precioUnitario = promocion.precioPromocional;
+        }      } else {
         // Calcular precio sumando los precios de los artículos incluidos
         itemDetalle.precioUnitario = promocion.detalles.reduce(
           (total, detalle) => total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad, 

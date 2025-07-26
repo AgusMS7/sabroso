@@ -243,12 +243,23 @@ export class PromocionService extends BaseService<
     // Validaciones
     await this.validateCreatePromocion(createDto);
 
-    // Crear promoción
+    // Crear promoción básica sin sucursal - excluir sucursalId del DTO
+    const { sucursalId, ...createDtoWithoutSucursal } = createDto;
     const promocion = this.promocionRepository.create({
-      ...createDto,
+      ...createDtoWithoutSucursal,
       activa: true,
-      sucursal: { id: createDto.sucursalId },
     });
+
+    // Asignar sucursal utilizando la columna directamente después de crear
+    if (
+      sucursalId &&
+      sucursalId.trim() !== '' &&
+      sucursalId !== 'null'
+    ) {
+      (promocion as any).id_sucursal = sucursalId;
+    } else {
+      (promocion as any).id_sucursal = null;
+    }
 
     // Guardar promoción
     const savedPromocion = await this.promocionRepository.save(promocion);
@@ -270,25 +281,45 @@ export class PromocionService extends BaseService<
     id: string,
     updateDto: UpdatePromocionDto,
   ): Promise<SerializerPromocionDto> {
-    // Validar que existe
-    const promocion = await this.findOne(id);
+    // Validar que existe y cargar relaciones
+    const promocionFound = await this.promocionRepository.findOne({
+      where: { id },
+      relations: ['sucursal'],
+    });
+
+    if (!promocionFound) {
+      throw new NotFoundException(`Promoción con ID ${id} no encontrada`);
+    }
 
     // Validaciones
     if (updateDto.fechaDesde || updateDto.fechaHasta) {
       this.validateFechas({
-        fechaDesde: updateDto.fechaDesde || promocion.fechaDesde,
-        fechaHasta: updateDto.fechaHasta || promocion.fechaHasta,
+        fechaDesde: updateDto.fechaDesde || promocionFound.fechaDesde,
+        fechaHasta: updateDto.fechaHasta || promocionFound.fechaHasta,
       });
     }
 
-    // Actualizar
-    const updated = await this.promocionRepository.save({
-      ...promocion,
-      ...updateDto,
-      sucursal: updateDto.sucursalId
-        ? { id: updateDto.sucursalId }
-        : promocion.sucursal,
-    });
+    // Actualizar - usar columna directa para sucursal
+    const { sucursalId, ...updateDtoWithoutSucursal } = updateDto;
+    const updateData: any = {
+      ...promocionFound,
+      ...updateDtoWithoutSucursal,
+    };
+
+    // Manejar sucursal utilizando la columna directamente
+    if (sucursalId !== undefined) {
+      if (
+        sucursalId &&
+        sucursalId.trim() !== '' &&
+        sucursalId !== 'null'
+      ) {
+        updateData.id_sucursal = sucursalId;
+      } else {
+        updateData.id_sucursal = null;
+      }
+    }
+
+    const updated = await this.promocionRepository.save(updateData);
 
     // Cargar relaciones
     const promocionWithRelations = await this.promocionRepository.findOne({
@@ -599,15 +630,30 @@ export class PromocionService extends BaseService<
             urlImagen: null,
           };
 
-          // Manejar sucursal por separado para evitar problemas de tipos
+          // Manejar sucursal utilizando la columna directamente
           if (
             dto.sucursalId &&
             dto.sucursalId.trim() !== '' &&
             dto.sucursalId !== 'null'
           ) {
-            promocionData.sucursal = { id: dto.sucursalId };
+            // Verificar que la sucursal existe antes de asignar
+            try {
+              const sucursalExistente = await this.sucursalService.findOne(dto.sucursalId);
+              if (sucursalExistente) {
+                // Usar la columna directamente en lugar de la relación
+                (promocionData as any).id_sucursal = dto.sucursalId;
+                console.log(`✅ Asignando sucursal: ${dto.sucursalId} para promoción`);
+              } else {
+                console.warn(`Sucursal ${dto.sucursalId} no encontrada, usando promoción general`);
+                (promocionData as any).id_sucursal = null;
+              }
+            } catch (error) {
+              console.warn(`Error al validar sucursal ${dto.sucursalId}:`, error.message);
+              (promocionData as any).id_sucursal = null; // Promoción general por defecto
+            }
           } else {
-            promocionData.sucursal = null; // Promoción general (sin sucursal específica)
+            (promocionData as any).id_sucursal = null; // Promoción general (sin sucursal específica)
+            console.log(`✅ Promoción general (sin sucursal específica)`);
           }
 
           const promocion = transactionalEntityManager.create(
@@ -673,7 +719,7 @@ export class PromocionService extends BaseService<
             const articulo = await this.articuloManufacturadoService.findOne(
               item.articuloId,
             );
-            console.log(`📋 Artículo encontrado: ${articulo.denominacion}`);
+            console.log(`📋 Art��culo encontrado: ${articulo.denominacion}`);
 
             // Usar insert directo con SQL para asegurar mapeo correcto
             await transactionalEntityManager.query(
@@ -747,7 +793,7 @@ export class PromocionService extends BaseService<
     );
   }
 
-  // Método unificado para actualización con transacción
+  // Método unificado para actualización con transacci��n
   async updateUnificado(
     id: string,
     dto: UpdatePromocionDto,
@@ -824,15 +870,30 @@ export class PromocionService extends BaseService<
           const { detalles, articulosIds, ...datosBasicos } = dto;
           Object.assign(promocion, datosBasicos);
 
-          // Manejar sucursal por separado para evitar problemas de tipos
+          // Manejar sucursal utilizando la columna directamente
           if (
             dto.sucursalId &&
             dto.sucursalId.trim() !== '' &&
             dto.sucursalId !== 'null'
           ) {
-            promocion.sucursal = { id: dto.sucursalId } as any;
+            // Verificar que la sucursal existe antes de asignar
+            try {
+              const sucursalExistente = await this.sucursalService.findOne(dto.sucursalId);
+              if (sucursalExistente) {
+                // Usar la columna directamente en lugar de la relación
+                (promocion as any).id_sucursal = dto.sucursalId;
+                console.log(`✅ UPDATE: Asignando sucursal: ${dto.sucursalId} para promoción ${promocion.id}`);
+              } else {
+                console.warn(`Sucursal ${dto.sucursalId} no encontrada, manteniendo promoción general`);
+                (promocion as any).id_sucursal = null;
+              }
+            } catch (error) {
+              console.warn(`Error al validar sucursal ${dto.sucursalId}:`, error.message);
+              (promocion as any).id_sucursal = null; // Promoción general por defecto
+            }
           } else {
-            (promocion as any).sucursal = null; // Promoción general
+            (promocion as any).id_sucursal = null; // Promoción general
+            console.log(`✅ UPDATE: Promoción general (sin sucursal específica) para promoción ${promocion.id}`);
           }
 
           console.log(

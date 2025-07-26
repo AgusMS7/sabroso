@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, In } from 'typeorm';
 import { Domicilio } from 'src/domain/entities/domicilio.entity';
-import { CreateDomicilioDto, UpdateDomicilioDto } from 'src/domain/dtos/domicilio/domicilio.dto';
+import { CreateDomicilioDto, CreateDomicilioWithAuth0IdDto, UpdateDomicilioDto } from 'src/domain/dtos/domicilio/domicilio.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { ClienteService } from '../cliente/cliente.service';
@@ -343,13 +343,10 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    * @param createDomicilioDto DTO con los datos para crear el domicilio
    * @returns DTO del domicilio creado
    */
-  async createWithAuth0Id(createDomicilioDto: CreateDomicilioDto & { auth0Id: string }): Promise<SerializerDomicilioDto> {
+  async createWithAuth0Id(createDomicilioDto: CreateDomicilioWithAuth0IdDto & { auth0Id: string }): Promise<SerializerDomicilioDto> {
     try {
-      // Verificar que el cliente existe
-      const cliente = await this.clienteService.findByAuth0Id(createDomicilioDto.auth0Id);
-      if (!cliente) {
-        throw new NotFoundException(`No se encontró un cliente con el Auth0Id: ${createDomicilioDto.auth0Id}`);
-      }
+      // Verificar que el cliente existe o crearlo automáticamente
+      const cliente = await this.clienteService.findOrCreateByAuth0Id(createDomicilioDto.auth0Id);
 
       // Crear el domicilio con el clienteId obtenido
       return this.createWithClienteId({
@@ -369,11 +366,8 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    */
   async updateWithAuth0Id(id: string, updateDomicilioDto: UpdateDomicilioDto & { auth0Id: string }): Promise<SerializerDomicilioDto> {
     try {
-      // Verificar que el cliente existe
-      const cliente = await this.clienteService.findByAuth0Id(updateDomicilioDto.auth0Id);
-      if (!cliente) {
-        throw new NotFoundException(`No se encontró un cliente con el Auth0Id: ${updateDomicilioDto.auth0Id}`);
-      }
+      // Verificar que el cliente existe o crearlo automáticamente
+      const cliente = await this.clienteService.findOrCreateByAuth0Id(updateDomicilioDto.auth0Id);
 
       // Actualizar el domicilio con el clienteId obtenido
       return this.updateWithClienteId(id, {
@@ -392,11 +386,8 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    */
   async softDeleteWithAuth0Id(id: string, auth0Id: string): Promise<void> {
     try {
-      // Verificar que el cliente existe
-      const cliente = await this.clienteService.findByAuth0Id(auth0Id);
-      if (!cliente) {
-        throw new NotFoundException(`No se encontró un cliente con el Auth0Id: ${auth0Id}`);
-      }
+      // Verificar que el cliente existe o crearlo automáticamente
+      const cliente = await this.clienteService.findOrCreateByAuth0Id(auth0Id);
 
       // Eliminar el domicilio con el clienteId obtenido
       return this.softDelete(id, cliente.id);
@@ -412,11 +403,8 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    */
   async findByAuth0Id(auth0Id: string): Promise<SerializerDomicilioDto[]> {
     try {
-      // Verificar que el cliente existe
-      const cliente = await this.clienteService.findByAuth0Id(auth0Id);
-      if (!cliente) {
-        throw new NotFoundException(`No se encontró un cliente con el Auth0Id: ${auth0Id}`);
-      }
+      // Verificar que el cliente existe o crearlo automáticamente
+      const cliente = await this.clienteService.findOrCreateByAuth0Id(auth0Id);
 
       // Obtener domicilios con el clienteId obtenido
       return this.findByClienteId(cliente.id);
@@ -433,14 +421,12 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    */
   async belongsToCliente(domicilioId: string, auth0Id: string): Promise<boolean> {
     try {
-      const cliente = await this.clienteService.findByAuth0Id(auth0Id);
-      if (!cliente) {
-        return false;
-      }
+      const cliente = await this.clienteService.findOrCreateByAuth0Id(auth0Id);
 
       return this.belongsToClienteById(domicilioId, cliente.id);
     } catch (error) {
-      throw ErrorManager.createSignatureError((error as Error).message);
+      // Si no se puede crear/encontrar el cliente, retornar false
+      return false;
     }
   }
 }

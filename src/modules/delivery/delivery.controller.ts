@@ -144,6 +144,18 @@ export class DeliveryController {
     return { message: 'Entrega completada exitosamente' };
   }
 
+  @Get('usuario/:usuarioId')
+  @ApiOperation({ summary: 'Obtener un delivery por ID de usuario' })
+  @ApiResponse({
+    status: 200,
+    description: 'Datos del delivery',
+    type: DeliveryResponseDto,
+  })
+  @ApiResponse({ status: 404, description: 'Delivery no encontrado' })
+  async findByUsuarioId(@Param('usuarioId') usuarioId: string): Promise<DeliveryResponseDto> {
+    return this.deliveryService.findByUsuarioId(usuarioId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener un delivery por ID' })
   @ApiResponse({

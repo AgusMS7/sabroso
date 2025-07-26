@@ -1,0 +1,44 @@
+LÍNEAS A CAMBIAR EN pedido.service.ts:
+
+=== CAMBIO 1: Línea 367 ===
+ANTES:
+          detalle.subtotal = Number(precioPromo) * cantidad;
+
+DESPUÉS:
+          // Calcular según el tipo de promoción
+          if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+            // Para precio fijo, usar directamente el precio promocional
+            detalle.subtotal = Number(precioPromo) * cantidad;
+          } else if (promocion.tipoPromocion === 'DESCUENTO') {
+            // Para descuento, calcular precio original y aplicar descuento
+            const totalOriginal = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.precioVenta || 0) * d.cantidad, 0);
+            const porcentajeDescuento = Number(precioPromo);
+            const precioConDescuento = totalOriginal * (1 - porcentajeDescuento / 100);
+            detalle.subtotal = precioConDescuento * cantidad;
+          } else {
+            // Fallback para otros tipos no definidos
+            detalle.subtotal = Number(precioPromo) * cantidad;
+          }
+
+=== CAMBIO 2: Línea 2234 ===
+ANTES:
+        itemDetalle.precioUnitario = promocion.precioPromocional;
+
+DESPUÉS:
+        // Calcular según el tipo de promoción
+        if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+          // Para precio fijo, usar directamente el precio promocional
+          itemDetalle.precioUnitario = promocion.precioPromocional;
+        } else if (promocion.tipoPromocion === 'DESCUENTO') {
+          // Para descuento, calcular precio original y aplicar descuento
+          const totalOriginal = promocion.detalles.reduce(
+            (total, detalle) => total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad, 
+            0
+          );
+          const porcentajeDescuento = promocion.precioPromocional;
+          const precioConDescuento = totalOriginal * (1 - porcentajeDescuento / 100);
+          itemDetalle.precioUnitario = precioConDescuento;
+        } else {
+          // Fallback para otros tipos no definidos
+          itemDetalle.precioUnitario = promocion.precioPromocional;
+        }

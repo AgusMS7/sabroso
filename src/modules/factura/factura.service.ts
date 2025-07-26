@@ -507,4 +507,102 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
       throw ErrorManager.createSignatureError(`Error al obtener top clientes por facturación: ${error.message}`);
     }
   }
+
+  /**
+   * Buscar facturas con filtros y paginación
+   */
+  async findAllWithFilters(filters: any): Promise<{ data: Factura[]; meta: any }> {
+    try {
+      const page = filters.page || 1;
+      const limit = filters.limit || 10;
+      const skip = (page - 1) * limit;
+
+      const queryBuilder = this.facturaRepository
+        .createQueryBuilder('factura')
+        .leftJoinAndSelect('factura.pedido', 'pedido')
+        .leftJoinAndSelect('pedido.cliente', 'cliente')
+        .leftJoinAndSelect('pedido.domicilioEntrega', 'domicilioEntrega')
+        .leftJoinAndSelect('pedido.detallesPedido', 'detallesPedido')
+        .leftJoinAndSelect('detallesPedido.articuloManufacturado', 'articuloManufacturado')
+        .leftJoinAndSelect('detallesPedido.articuloInsumo', 'articuloInsumo');
+
+      // Aplicar filtros
+      if (filters.estado) {
+        queryBuilder.andWhere('factura.estado = :estado', { estado: filters.estado });
+      }
+
+      if (filters.fechaDesde) {
+        queryBuilder.andWhere('factura.fechaFacturacion >= :fechaDesde', { fechaDesde: filters.fechaDesde });
+      }
+
+      if (filters.fechaHasta) {
+        queryBuilder.andWhere('factura.fechaFacturacion <= :fechaHasta', { fechaHasta: filters.fechaHasta });
+      }
+
+      if (filters.formaPago) {
+        queryBuilder.andWhere('factura.formaPago = :formaPago', { formaPago: filters.formaPago });
+      }
+
+      if (filters.clienteId) {
+        queryBuilder.andWhere('pedido.clienteId = :clienteId', { clienteId: filters.clienteId });
+      }
+
+      if (filters.nroFactura) {
+        queryBuilder.andWhere('factura.nroFactura LIKE :nroFactura', { nroFactura: `%${filters.nroFactura}%` });
+      }
+
+      // Ordenar por fecha de creación descendente
+      queryBuilder.orderBy('factura.createdAt', 'DESC');
+
+      // Contar total de elementos
+      const totalItems = await queryBuilder.getCount();
+
+      // Aplicar paginación
+      const facturas = await queryBuilder
+        .skip(skip)
+        .take(limit)
+        .getMany();
+
+      const totalPages = Math.ceil(totalItems / limit);
+
+      return {
+        data: facturas,
+        meta: {
+          totalItems,
+          itemsPerPage: limit,
+          currentPage: page,
+          totalPages
+        }
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al obtener facturas con filtros: ${error.message}`);
+    }
+  }
+
+  /**
+   * Anular una factura
+   */
+  async anularFactura(id: string, motivo: string): Promise<Factura> {
+    try {
+      const factura = await this.findOne(id);
+
+      if (!factura) {
+        throw ErrorManager.createSignatureError('Factura no encontrada');
+      }
+
+      if (factura.estado === 'anulada') {
+        throw ErrorManager.createSignatureError('La factura ya está anulada');
+      }
+
+      // Actualizar estado
+      await this.facturaRepository.update(id, {
+        estado: 'anulada' as any
+      });
+
+      // Retornar factura actualizada
+      return this.findOne(id);
+    } catch (error) {
+      throw ErrorManager.createSignatureError(`Error al anular factura: ${error.message}`);
+    }
+  }
 }

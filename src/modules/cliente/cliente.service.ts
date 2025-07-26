@@ -54,6 +54,78 @@ export class ClienteService extends BaseService<
   }
 
   /**
+   * Busca un cliente por su Auth0Id y si no existe, lo crea automáticamente
+   * @param auth0Id ID de Auth0
+   * @returns Cliente existente o recién creado
+   */
+  async findOrCreateByAuth0Id(auth0Id: string): Promise<Cliente> {
+    try {
+      this.logger.debug(`Buscando cliente con Auth0Id: ${auth0Id}`);
+
+      // Primero intentar encontrar el cliente existente
+      let cliente = await this.findByAuth0Id(auth0Id);
+
+      if (cliente) {
+        this.logger.debug(`Cliente encontrado con ID: ${cliente.id}`);
+        return cliente;
+      }
+
+      this.logger.debug(`Cliente no encontrado, buscando usuario con Auth0Id: ${auth0Id}`);
+
+      // Si no existe cliente, buscar el usuario
+      const user = await this.userRepository.findOne({
+        where: { auth0Id }
+      });
+
+      if (!user) {
+        throw new NotFoundException(
+          `No se encontró un usuario con el Auth0Id: ${auth0Id}. ` +
+          `El usuario debe estar registrado antes de crear un cliente.`
+        );
+      }
+
+      this.logger.debug(`Usuario encontrado: ${user.username}, creando cliente automáticamente`);
+
+      // Verificar si ya existe un cliente con este usuario (por si acaso)
+      const existingCliente = await this.clienteRepository.findOne({
+        where: { usuario: { id: user.id } },
+      });
+
+      if (existingCliente) {
+        this.logger.debug(`Cliente ya existe para el usuario: ${existingCliente.id}`);
+        return existingCliente;
+      }
+
+      // Crear nuevo cliente asociado al usuario
+      const nuevoCliente = this.clienteRepository.create({
+        nombre: user.username, // Usar username como nombre inicial
+        usuario: user
+      });
+
+      const clienteGuardado = await this.clienteRepository.save(nuevoCliente);
+
+      // Cargar con relaciones completas
+      const clienteCompleto = await this.clienteRepository.findOne({
+        where: { id: clienteGuardado.id },
+        relations: ['usuario', 'pedidos', 'productosFavoritos'],
+      });
+
+      if (!clienteCompleto) {
+        throw new NotFoundException(
+          `No se pudo cargar el cliente recién creado con ID: ${clienteGuardado.id}`
+        );
+      }
+
+      this.logger.log(`✅ Cliente creado automáticamente para Auth0Id: ${auth0Id}, Cliente ID: ${clienteCompleto.id}`);
+
+      return clienteCompleto;
+    } catch (error) {
+      this.logger.error(`Error en findOrCreateByAuth0Id: ${error.message}`);
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
    * Busca y retorna un cliente en formato DTO por su Auth0Id
    * @param auth0Id ID de Auth0
    * @returns DTO del cliente o null si no existe
