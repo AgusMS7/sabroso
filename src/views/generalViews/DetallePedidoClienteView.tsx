@@ -4,7 +4,7 @@ import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
 import { formatearFecha } from '../../Utils/DateUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faPercent, faGift } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { backend_url } from '../../Utils/ConstUtils';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
@@ -30,7 +30,12 @@ interface PromocionDto {
   id: string;
   denominacion: string;
   precioPromocional: number;
+  tipoPromocion?: 'PRECIO_FIJO' | 'DESCUENTO';
   urlImagen?: string;
+  detalles?: Array<{
+    cantidad: number;
+    articuloManufacturado?: { precioVenta: number };
+  }>;
 }
 
 interface DetalleArticuloDto {
@@ -80,44 +85,16 @@ export const DetallePedidoClienteView = () => {
         
         const pedidoData: PedidoCompletoDto = await pedidoResponse.json();
         
-        // Logging temporal para desarrollo - verificar qué datos llegan del backend
-        if (process.env.NODE_ENV === 'development') {
-          console.log('=== DEBUG: Datos del pedido completo (Cliente) ===');
-          console.log('Pedido:', pedidoData);
-          console.log('Domicilio de entrega:', pedidoData.domicilioEntrega);
-          console.log('Detalles:', pedidoData.detalles);
-          console.log('===============================================');
-        }
+        // Los detalles ya vienen incluidos en el endpoint /completo
   
         setPedido(pedidoData);
 
         // Los detalles ya vienen incluidos en el endpoint /completo
+
+        // Los detalles ya vienen incluidos en el endpoint /completo
         if (pedidoData.detalles && pedidoData.detalles.length > 0) {
-          const mappedArticulos: DetalleArticuloDto[] = pedidoData.detalles.map(detalle => ({
-            id: detalle.id,
-            cantidad: detalle.cantidad,
-            subtotal: detalle.subtotal,
-            articuloManufacturado: detalle.articuloManufacturado ? {
-              id: detalle.articuloManufacturado.id,
-              denominacion: detalle.articuloManufacturado.denominacion,
-              precioVenta: detalle.articuloManufacturado.precioVenta,
-              urlImagen: detalle.articuloManufacturado.urlImagen,
-            } : undefined,
-            articuloInsumo: detalle.articuloInsumo ? {
-              id: detalle.articuloInsumo.id,
-              denominacion: detalle.articuloInsumo.denominacion,
-              precioCompra: detalle.articuloInsumo.precioCompra,
-              urlImagen: detalle.articuloInsumo.urlImagen,
-            } : undefined,
-            promocion: detalle.promocion ? {
-              id: detalle.promocion.id,
-              denominacion: detalle.promocion.denominacion,
-              precioPromocional: detalle.promocion.precioPromocional,
-              urlImagen: detalle.promocion.urlImagen,
-            } : undefined,
-          }));
-      
-          setArticulos(mappedArticulos);
+          // No mapear, usar directamente los detalles del pedido
+          setArticulos(pedidoData.detalles);
         }
 
       } catch (error: any) {
@@ -129,6 +106,49 @@ export const DetallePedidoClienteView = () => {
       }
     };    fetchPedidoYArticulos();
   }, [id, isAuthenticated, user?.sub, loginWithRedirect]);
+
+  // Función para obtener información completa de promociones
+  const getPromocionPricing = (detalle: DetalleArticuloDto) => {
+    if (!detalle.promocion) return null;
+
+    const precioFinal = Number(detalle.subtotal) / detalle.cantidad;
+    const promocion = detalle.promocion;
+
+    // Calcular precio original desde los detalles de la promoción
+    let precioOriginal = 0;
+    if (promocion.detalles && Array.isArray(promocion.detalles)) {
+      precioOriginal = promocion.detalles.reduce((total, item) => {
+        const precio = item.articuloManufacturado?.precioVenta || 0;
+        const cantidad = item.cantidad || 1;
+        return total + (precio * cantidad);
+      }, 0);
+    }
+
+    // Si no tenemos detalles, intentar calcular desde el porcentaje (solo para DESCUENTO)
+    if (precioOriginal === 0 && promocion.tipoPromocion === 'DESCUENTO' && promocion.precioPromocional) {
+      const porcentajeDescuento = promocion.precioPromocional;
+      if (porcentajeDescuento > 0 && porcentajeDescuento <= 100) {
+        const factorDescuento = 1 - (porcentajeDescuento / 100);
+        if (factorDescuento > 0) {
+          precioOriginal = precioFinal / factorDescuento;
+        }
+      }
+    }
+
+    const ahorro = precioOriginal > 0 ? precioOriginal - precioFinal : 0;
+    const porcentajeDescuento = promocion.tipoPromocion === 'DESCUENTO' 
+      ? promocion.precioPromocional 
+      : (precioOriginal > 0 ? Math.round((ahorro / precioOriginal) * 100) : 0);
+
+    return {
+      precioFinal,
+      precioOriginal: precioOriginal > 0 ? precioOriginal : null,
+      ahorro,
+      porcentajeDescuento,
+      tipoPromocion: promocion.tipoPromocion || 'PRECIO_FIJO',
+      esDescuento: ahorro > 0
+    };
+  };
 
   if (isLoading) {
     return (
@@ -288,36 +308,59 @@ export const DetallePedidoClienteView = () => {
             </h2>
             {articulos && articulos.length > 0 ? (
               <div className="space-y-5">
-                {articulos.map((detalle) => {
+                {articulos.map((detalle, index) => {
                   // Determinar el tipo de producto y extraer los datos correctos
                   const esArticulo = detalle.articuloManufacturado;
                   const esPromocion = detalle.promocion;
                   const esInsumo = detalle.articuloInsumo;
                   
-                  // Datos unificados para mostrar
-                  const nombreProducto = esArticulo?.denominacion || 
-                                        esPromocion?.denominacion || 
-                                        esInsumo?.denominacion || 
-                                        'Producto Desconocido';
-                  
-                  const imagenUrl = esArticulo?.urlImagen || 
-                                   esPromocion?.urlImagen || 
-                                   "/burga.jpg";
-                  
-                  const precioUnitario = esArticulo?.precioVenta || 
-                                        esPromocion?.precioPromocional || 
-                                        esInsumo?.precioCompra || 
-                                        0;
-                  
-                  const productoId = esArticulo?.id || 
-                                   esPromocion?.id || 
-                                   esInsumo?.id || 
+                  // Datos unificados para mostrar - método defensivo
+                  const nombreProducto = esArticulo?.denominacion ||
+                                        esPromocion?.denominacion ||
+                                        esInsumo?.denominacion ||
+                                        detalle.denominacion || // Fallback directo
+                                        `Producto ID: ${detalle.id}`;
+
+                  // Verificar URLs válidas - solo usar si es de Cloudinary o una URL local válida
+                  const getValidImageUrl = () => {
+                    const urls = [
+                      esArticulo?.urlImagen,
+                      esPromocion?.urlImagen,
+                      esInsumo?.urlImagen
+                    ].filter(Boolean);
+
+                    for (const url of urls) {
+                      // Solo usar URLs de Cloudinary o locales, no las de example.com
+                      if (url && (url.includes('cloudinary.com') || url.startsWith('/') || url.includes('localhost'))) {
+                        return url;
+                      }
+                    }
+
+                    // Fallback a imagen por defecto según el tipo
+                    if (esArticulo) return "/burga.jpg";
+                    if (esPromocion) return "/placeholder-promocion.svg";
+                    if (esInsumo) return "/placeholder-image.svg";
+                    return "/burga.jpg";
+                  };
+
+                  const imagenUrl = getValidImageUrl();
+
+                  // Para pedidos ya realizados, el subtotal YA tiene el precio final con descuentos aplicados
+                  // Este ES el precio que realmente se pagó
+                  const precioFinalUnitario = Number(detalle.subtotal) / (detalle.cantidad || 1);
+
+                  const productoId = esArticulo?.id ||
+                                   esPromocion?.id ||
+                                   esInsumo?.id ||
                                    'N/A';
-                  
+
                   const tipoProducto = esArticulo ? 'Artículo Manufacturado' :
                                      esPromocion ? 'Promoción' :
                                      esInsumo ? 'Insumo' :
                                      'Producto';
+
+                  // Información adicional para promociones
+                  const esPromocionActiva = esPromocion;
 
                   return (
                     <div key={detalle.id} 
@@ -337,20 +380,71 @@ export const DetallePedidoClienteView = () => {
                         <h3 className="text-lg md:text-xl font-semibold text-accent-cyan leading-tight">
                           {nombreProducto}
                         </h3>
-                        <p className="text-xs text-text-dark-tertiary mt-0.5 mb-1">
-                          {tipoProducto} - ID: {productoId.substring(0,8)}
-                        </p>
+                        <div className="flex items-center space-x-2 mt-0.5 mb-1">
+                          <p className="text-xs text-text-dark-tertiary">
+                            {tipoProducto} - ID: {productoId.substring(0,8)}
+                          </p>
+                          {esPromocionActiva && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-500/20 text-purple-400">
+                              <FontAwesomeIcon icon={faTag} className="mr-1" />
+                              Promoción
+                            </span>
+                          )}
+                        </div>
                         <p className="text-sm text-text-dark-secondary">
                           Cantidad: <span className="font-semibold text-text-dark-primary">{detalle.cantidad}</span> unidad(es)
                         </p>
                       </div>
-                      <div className="flex-shrink-0 text-center sm:text-right mt-3 sm:mt-0 pl-0 sm:pl-4 border-t sm:border-t-0 sm:border-l border-border-dark-subtle pt-3 sm:pt-0 sm:ml-auto">
-                        <p className="text-xs text-text-dark-tertiary mb-0.5">
-                          Unitario: $ {Number(precioUnitario).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </p>
-                        <p className="text-md lg:text-lg font-bold text-accent-cyan">
-                          $ {Number(detalle.subtotal).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </p>
+                      
+                      <div className="flex-shrink-0 text-right">
+                        {esPromocionActiva ? (
+                          (() => {
+                            const promocionPricing = getPromocionPricing(detalle);
+                            if (promocionPricing && promocionPricing.precioOriginal) {
+                              return (
+                                <div className="space-y-1">
+                                  <div className="text-xs text-text-dark-secondary line-through">
+                                    ${promocionPricing.precioOriginal.toFixed(2)}
+                                  </div>
+                                  <div className="text-sm font-bold text-purple-400">
+                                    ${promocionPricing.precioFinal.toFixed(2)}
+                                  </div>
+                                  <div className="flex items-center justify-end space-x-2 text-xs">
+                                    <span className="bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">
+                                      -{promocionPricing.porcentajeDescuento}%
+                                    </span>
+                                    <span className="text-green-400">
+                                      -${promocionPricing.ahorro.toFixed(2)}
+                                    </span>
+                                  </div>
+                                  <div className="text-lg font-bold text-purple-400">
+                                    ${Number(detalle.subtotal).toFixed(2)}
+                                  </div>
+                                </div>
+                              );
+                            } else {
+                              return (
+                                <div>
+                                  <div className="text-sm font-bold text-purple-400">
+                                    ${precioFinalUnitario.toFixed(2)}
+                                  </div>
+                                  <div className="text-lg font-bold text-purple-400">
+                                    ${Number(detalle.subtotal).toFixed(2)}
+                                  </div>
+                                </div>
+                              );
+                            }
+                          })()
+                        ) : (
+                          <div>
+                            <div className="text-sm font-bold text-accent-cyan">
+                              ${precioFinalUnitario.toFixed(2)}
+                            </div>
+                            <div className="text-lg font-bold text-accent-cyan">
+                              ${Number(detalle.subtotal).toFixed(2)}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

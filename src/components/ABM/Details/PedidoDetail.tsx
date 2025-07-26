@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import PedidoService from '../../../API/Requests/PedidoRequests/PedidoService';
-import { PedidoDto, DetallePedidoDto, EstadoPedido, TipoEnvio, FormaPago } from '../../../Interfaces/ABM/Pedido';
-import { AxiosError } from 'axios';
+import { useParams, useNavigate } from 'react-router-dom';
+import { EstadoPedido } from '../../../Interfaces/ABM/Pedido';
+import { PedidoCompletoDto } from '../../../Interfaces/ClientSide/PedidoCompletoDto';
+import { backend_url } from '../../../Utils/ConstUtils';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -16,25 +16,22 @@ import {
   faBoxOpen,
   faTruck,
   faReceipt,
-  faStickyNote,
   faTimesCircle,
-  faPrint, // Para imprimir factura
-  faEdit, // Si se permite editar algo desde aquí
-  faHourglassHalf, // Añadido
-  faCheckCircle,   // Añadido
-  faBan            // Añadido
+  faHourglassHalf,
+  faCheckCircle,
+  faBan,
+  faTag,
+  faCog
 } from '@fortawesome/free-solid-svg-icons';
 import { formatearSoloFecha, formatearHora } from '../../../Utils/DateUtils';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 
-// Funciones helper para iconos y clases de estado (similares a ABMPedidos)
-const getEstadoIcon = (estado: EstadoPedido) => { /* ... implementación ... */ return faHourglassHalf; };
-const getEstadoClass = (estado: EstadoPedido) => { /* ... implementación ... */ return 'bg-gray-500/20 text-gray-400'; };
+// Funciones helper para iconos y clases de estado
 
 export const PedidoDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [pedido, setPedido] = useState<PedidoDto | null>(null);
+  const [pedido, setPedido] = useState<PedidoCompletoDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,16 +41,25 @@ export const PedidoDetail = () => {
         setIsLoading(true);
         setError(null);
         try {
-          const data = await PedidoService.getPedidoCompleto(id);
-          setPedido(data);
-        } catch (err) {
-          const axiosError = err as AxiosError<any>; // Especificar any para data
-          let errorMsg = 'Error al cargar el detalle del pedido.';
-          if (axiosError.response && axiosError.response.data && typeof axiosError.response.data === 'object' && 'message' in axiosError.response.data) {
-            errorMsg = axiosError.response.data.message;
-          } else if (axiosError.message) {
-            errorMsg = axiosError.message;
+          // Usar fetch directo como en la vista del cliente que funciona
+          const pedidoResponse = await fetch(`${backend_url}/pedidos/${id}/completo`);
+
+          if (!pedidoResponse.ok) {
+            const errorData = await pedidoResponse.json().catch(() => ({}));
+            throw new Error(errorData.message || `Error ${pedidoResponse.status}: No se pudo obtener el pedido.`);
           }
+
+          const pedidoData: PedidoCompletoDto = await pedidoResponse.json();
+
+          // Logging temporal para desarrollo
+          console.log('=== DEBUG: Datos del pedido completo (ABM) ===');
+          console.log('Pedido:', pedidoData);
+          console.log('Detalles:', pedidoData.detalles);
+          console.log('===============================================');
+
+          setPedido(pedidoData);
+        } catch (err: any) {
+          const errorMsg = err.message || 'Error al cargar el detalle del pedido.';
           setError(errorMsg);
           notify(errorMsg, 'error');
         } finally {
@@ -68,31 +74,30 @@ export const PedidoDetail = () => {
     }
   }, [id]);
 
-  // Re-implementar o importar getEstadoIcon y getEstadoClass si es necesario aquí
-  // Ejemplo rápido (copiar de ABMPedidos o centralizar en un Utils si se usan en muchos sitios)
-  const getLocalEstadoIcon = (estado: EstadoPedido) => {
+  // Funciones para manejar estados (trabajando con strings)
+  const getLocalEstadoIcon = (estado: string) => {
     switch (estado) {
-        case EstadoPedido.PENDIENTE_PAGO: return faHourglassHalf;
-        case EstadoPedido.PAGADO: return faCheckCircle;
-        case EstadoPedido.PREPARACION: return faBoxOpen;
-        case EstadoPedido.PENDIENTE_ENTREGA: return faTruck;
-        case EstadoPedido.EN_CAMINO: return faTruck;
-        case EstadoPedido.ENTREGADO: return faCheckCircle;
-        case EstadoPedido.CANCELADO: return faBan;
-        case EstadoPedido.RECHAZADO: return faTimesCircle;
+        case 'PENDIENTE_PAGO': return faHourglassHalf;
+        case 'PAGADO': return faCheckCircle;
+        case 'PREPARACION': return faBoxOpen;
+        case 'PENDIENTE_ENTREGA': return faTruck;
+        case 'EN_CAMINO': return faTruck;
+        case 'ENTREGADO': return faCheckCircle;
+        case 'CANCELADO': return faBan;
+        case 'RECHAZADO': return faTimesCircle;
         default: return faHourglassHalf;
     }
   };
-  const getLocalEstadoClass = (estado: EstadoPedido) => {
+  const getLocalEstadoClass = (estado: string) => {
       switch (estado) {
-        case EstadoPedido.PENDIENTE_PAGO: return 'bg-yellow-500/20 text-yellow-400';
-        case EstadoPedido.PAGADO: return 'bg-blue-500/20 text-blue-400';
-        case EstadoPedido.PREPARACION: return 'bg-indigo-500/20 text-indigo-400';
-        case EstadoPedido.PENDIENTE_ENTREGA: return 'bg-purple-500/20 text-purple-400';
-        case EstadoPedido.EN_CAMINO: return 'bg-teal-500/20 text-teal-400';
-        case EstadoPedido.ENTREGADO: return 'bg-green-500/20 text-green-400';
-        case EstadoPedido.CANCELADO: return 'bg-red-500/20 text-red-400';
-        case EstadoPedido.RECHAZADO: return 'bg-pink-600/20 text-pink-500';
+        case 'PENDIENTE_PAGO': return 'bg-yellow-500/20 text-yellow-400';
+        case 'PAGADO': return 'bg-blue-500/20 text-blue-400';
+        case 'PREPARACION': return 'bg-indigo-500/20 text-indigo-400';
+        case 'PENDIENTE_ENTREGA': return 'bg-purple-500/20 text-purple-400';
+        case 'EN_CAMINO': return 'bg-teal-500/20 text-teal-400';
+        case 'ENTREGADO': return 'bg-green-500/20 text-green-400';
+        case 'CANCELADO': return 'bg-red-500/20 text-red-400';
+        case 'RECHAZADO': return 'bg-pink-600/20 text-pink-500';
         default: return 'bg-gray-500/20 text-gray-400';
       }
   };
@@ -122,11 +127,108 @@ export const PedidoDetail = () => {
     );
   }
   
+  // Función mejorada para obtener el nombre del item (usando estructura PedidoCompletoDto)
   const getItemName = (detalle: any): string => {
     if (detalle.articuloManufacturado) return detalle.articuloManufacturado.denominacion;
-    if (detalle.menu) return detalle.menu.nombre;
-    if (detalle.insumo) return detalle.insumo.denominacion;
-    return detalle.articuloManufacturadoId || detalle.menuId || detalle.insumoId || 'Artículo Desconocido';
+    if (detalle.articuloInsumo) return detalle.articuloInsumo.denominacion;
+    if (detalle.promocion) return detalle.promocion.denominacion;
+    // Fallbacks si solo tenemos IDs
+    return 'Artículo Desconocido';
+  };
+
+  // Función para obtener el tipo de producto
+  const getItemType = (detalle: any): string => {
+    if (detalle.articuloManufacturado) return 'Artículo Manufacturado';
+    if (detalle.articuloInsumo) return 'Insumo';
+    if (detalle.promocion) return 'Promoción';
+    return 'Producto';
+  };
+
+  // Función para obtener el precio unitario - usar subtotal real como en la vista del cliente
+  const getItemPrice = (detalle: any): number => {
+    // Usar el precio real del pedido (subtotal / cantidad) en lugar de intentar recalcular
+    return Number(detalle.subtotal) / detalle.cantidad;
+  };
+
+  // Función para obtener información de promoción para mostrar descuentos
+  const getPromocionPricing = (detalle: any) => {
+    if (!detalle.promocion) return null;
+
+    const precioFinal = Number(detalle.subtotal) / detalle.cantidad;
+    const promocion = detalle.promocion;
+
+    // Calcular precio original a partir de los artículos incluidos en la promoción
+    const precioOriginal = promocion.detalles?.reduce((total, detalle) => {
+      return total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad;
+    }, 0) || 0;
+
+    if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+      const ahorro = precioOriginal - precioFinal;
+      const porcentajeDescuento = precioOriginal > 0 ? (ahorro / precioOriginal) * 100 : 0;
+
+      return {
+        precioFinal,
+        precioOriginal,
+        ahorro,
+        porcentajeDescuento: Math.round(porcentajeDescuento),
+        tipoPromocion: 'PRECIO_FIJO' as const
+      };
+    }
+
+    if (promocion.tipoPromocion === 'DESCUENTO' && promocion.precioPromocional) {
+      const porcentajeDescuento = promocion.precioPromocional;
+      const ahorro = precioOriginal - precioFinal;
+
+      return {
+        precioFinal,
+        precioOriginal,
+        ahorro,
+        porcentajeDescuento,
+        tipoPromocion: 'DESCUENTO' as const
+      };
+    }
+
+    return {
+      precioFinal,
+      precioOriginal,
+      ahorro: 0,
+      porcentajeDescuento: 0,
+      tipoPromocion: promocion.tipoPromocion || 'PRECIO_FIJO' as const
+    };
+  };
+
+  // Función para obtener la imagen del producto con validación de URLs
+  const getItemImage = (detalle: any): string | null => {
+    const urls = [
+      detalle.articuloManufacturado?.urlImagen,
+      detalle.promocion?.urlImagen,
+      detalle.articuloInsumo?.urlImagen
+    ].filter(Boolean);
+
+    for (const url of urls) {
+      // Solo usar URLs de Cloudinary o locales, no las de example.com
+      if (url && (url.includes('cloudinary.com') || url.startsWith('/') || url.includes('localhost'))) {
+        return url;
+      }
+    }
+
+    return null; // No hay imagen válida
+  };
+
+  // Función para obtener el icono según el tipo
+  const getItemIcon = (detalle: any) => {
+    if (detalle.articuloManufacturado) return faCog;
+    if (detalle.articuloInsumo) return faBoxOpen;
+    if (detalle.promocion) return faTag;
+    return faBoxOpen;
+  };
+
+  // Función para obtener el color del badge según el tipo
+  const getItemBadgeColor = (detalle: any): string => {
+    if (detalle.articuloManufacturado) return 'bg-blue-500/20 text-blue-400';
+    if (detalle.articuloInsumo) return 'bg-orange-500/20 text-orange-400';
+    if (detalle.promocion) return 'bg-purple-500/20 text-purple-400';
+    return 'bg-gray-500/20 text-gray-400';
   };
 
   return (
@@ -156,18 +258,18 @@ export const PedidoDetail = () => {
               <FontAwesomeIcon icon={faUserCircle} className="text-accent-cyan mr-3 mt-1 w-5 text-center" />
               <div>
                 <span className="text-sm text-text-dark-secondary">Cliente:</span>
-                <p className="font-semibold text-text-dark-primary">{pedido.cliente?.nombre} {pedido.cliente?.apellido || ''} ({pedido.cliente?.email || pedido.clienteId})</p>
+                <p className="font-semibold text-text-dark-primary">{pedido.cliente?.nombre} {pedido.cliente?.apellido || ''} ({pedido.cliente?.email || 'Cliente'})</p>
               </div>
             </div>
-            {pedido.tipoEnvio === TipoEnvio.DELIVERY && pedido.domicilio && (
+            {pedido.tipoEnvio === 'DELIVERY' && pedido.domicilioEntrega && (
               <div className="flex items-start">
                 <FontAwesomeIcon icon={faMapMarkerAlt} className="text-accent-cyan mr-3 mt-1 w-5 text-center" />
                 <div>
                   <span className="text-sm text-text-dark-secondary">Domicilio de Entrega:</span>
                   <p className="font-semibold text-text-dark-primary">
-                    {pedido.domicilio.calle} {pedido.domicilio.numero}, {pedido.domicilio.localidad}
-                    {pedido.domicilio.piso && `, Piso ${pedido.domicilio.piso}`}
-                    {pedido.domicilio.nroDpto && `, Dpto ${pedido.domicilio.nroDpto}`}
+                    {pedido.domicilioEntrega.calle} {pedido.domicilioEntrega.numero}, {pedido.domicilioEntrega.localidad}
+                    {pedido.domicilioEntrega.pisoDpto && `, Piso ${pedido.domicilioEntrega.pisoDpto}`}
+                    {pedido.domicilioEntrega.numeroDpto && `, Dpto ${pedido.domicilioEntrega.numeroDpto}`}
                   </p>
                 </div>
               </div>
@@ -195,7 +297,7 @@ export const PedidoDetail = () => {
               </div>
             )}
             <div className="flex items-center">
-              <FontAwesomeIcon icon={pedido.tipoEnvio === TipoEnvio.DELIVERY ? faTruck : faBoxOpen} className="text-accent-cyan mr-3 w-5 text-center" />
+              <FontAwesomeIcon icon={pedido.tipoEnvio === 'DELIVERY' ? faTruck : faBoxOpen} className="text-accent-cyan mr-3 w-5 text-center" />
               <span className="text-sm text-text-dark-secondary mr-2">Tipo Envío:</span>
               <span className="font-semibold">{pedido.tipoEnvio.replace('_',' ')}</span>
             </div>
@@ -209,38 +311,138 @@ export const PedidoDetail = () => {
 
         {/* Detalles de los Artículos del Pedido */}
         <div className="mt-8 pt-6 border-t border-border-dark-subtle">
-          <h2 className="text-xl font-semibold text-text-dark-primary mb-4">Artículos del Pedido</h2>
-                          {pedido.detalles && pedido.detalles.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-border-dark-subtle">
-              <table className="min-w-full text-sm text-left text-text-dark-secondary">
-                <thead className="bg-dark-primary/50 uppercase font-semibold">
+          <h2 className="text-xl font-semibold text-text-dark-primary mb-6 flex items-center">
+            <FontAwesomeIcon icon={faBoxOpen} className="mr-3 text-accent-cyan" />
+            Artículos del Pedido ({pedido.detalles?.length || 0})
+          </h2>
+          {pedido.detalles && pedido.detalles.length > 0 ? (
+            <div className="bg-dark-surface rounded-xl border border-border-dark-subtle overflow-hidden shadow-card-dark">
+              <table className="min-w-full text-sm">
+                <thead className="bg-dark-primary border-b border-border-dark-subtle">
                   <tr>
-                    <th className="px-4 py-3">Artículo</th>
-                    <th className="px-4 py-3 text-center">Cantidad</th>
-                    <th className="px-4 py-3 text-right">Subtotal</th>
+                    <th className="px-6 py-4 text-left font-semibold text-text-dark-primary">Producto</th>
+                    <th className="px-6 py-4 text-center font-semibold text-text-dark-primary">Cantidad</th>
+                    <th className="px-6 py-4 text-right font-semibold text-text-dark-primary">Precio Unit.</th>
+                    <th className="px-6 py-4 text-right font-semibold text-text-dark-primary">Subtotal</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-dark-subtle">
-                  {pedido.detalles.map(detalle => (
-                    <tr key={detalle.id} className="hover:bg-dark-primary/30 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap text-text-dark-primary">
-                        {getItemName(detalle)}
-                      </td>
-                      <td className="px-4 py-3 text-center whitespace-nowrap">{detalle.cantidad}</td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">${Number(detalle.subtotal).toFixed(2)}</td>
-                    </tr>
-                  ))}
+                  {pedido.detalles.map(detalle => {
+                    const itemName = getItemName(detalle);
+                    const itemType = getItemType(detalle);
+                    const itemPrice = getItemPrice(detalle);
+                    const itemImage = getItemImage(detalle);
+                    const itemIcon = getItemIcon(detalle);
+                    const badgeColor = getItemBadgeColor(detalle);
+
+                    return (
+                      <tr key={detalle.id} className="hover:bg-dark-hover/50 transition-colors">
+                        <td className="px-6 py-5">
+                          <div className="flex items-center space-x-4">
+                            {/* Imagen o icono del producto */}
+                            <div className="flex-shrink-0">
+                              {itemImage ? (
+                                <img
+                                  src={itemImage}
+                                  alt={itemName}
+                                  className="w-14 h-14 rounded-lg object-cover border border-border-dark-subtle shadow-sm"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                    e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                                  }}
+                                />
+                              ) : null}
+                              <div className={`w-14 h-14 rounded-lg bg-dark-primary flex items-center justify-center border border-border-dark-subtle ${itemImage ? 'hidden' : ''}`}>
+                                <FontAwesomeIcon icon={itemIcon} className="text-accent-cyan text-lg" />
+                              </div>
+                            </div>
+
+                            {/* Información del producto */}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center space-x-2 mb-2">
+                                <FontAwesomeIcon icon={itemIcon} className="text-accent-cyan text-xs" />
+                                <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${badgeColor}`}>
+                                  {itemType}
+                                </span>
+                                {detalle.promocion && (
+                                  <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                                    <FontAwesomeIcon icon={faTag} className="mr-1" />
+                                    Promoción
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-base font-semibold text-text-dark-primary leading-tight">
+                                {itemName}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-5 text-center">
+                          <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-dark-primary border border-border-dark-subtle text-lg font-bold text-accent-cyan">
+                            {detalle.cantidad}
+                          </span>
+                        </td>
+                        <td className="px-6 py-5 text-right">
+                          {detalle.promocion ? (
+                            (() => {
+                              const promocionPricing = getPromocionPricing(detalle);
+                              if (promocionPricing && promocionPricing.precioOriginal > 0) {
+                                return (
+                                  <div className="text-right space-y-1">
+                                    <div className="text-xs text-text-dark-secondary line-through">
+                                      ${promocionPricing.precioOriginal.toFixed(2)}
+                                    </div>
+                                    <div className="text-sm font-bold text-purple-400">
+                                      ${promocionPricing.precioFinal.toFixed(2)}
+                                    </div>
+                                    <div className="flex items-center justify-end space-x-2 text-xs">
+                                      <span className="bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">
+                                        -{promocionPricing.porcentajeDescuento}%
+                                      </span>
+                                      <span className="text-green-400">
+                                        -${promocionPricing.ahorro.toFixed(2)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              } else {
+                                return (
+                                  <div className="text-sm font-bold text-purple-400">
+                                    ${itemPrice.toFixed(2)}
+                                  </div>
+                                );
+                              }
+                            })()
+                          ) : (
+                            <div className="text-sm font-bold text-text-dark-primary">
+                              ${itemPrice.toFixed(2)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-6 py-5 text-right">
+                          <div className="text-xl font-bold text-accent-cyan">
+                            ${Number(detalle.subtotal).toFixed(2)}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
-                <tfoot className="border-t-2 border-accent-cyan">
-                    <tr>
-                        <td colSpan={2} className="px-4 py-3 text-right font-bold text-text-dark-primary text-base">TOTAL:</td>
-                        <td className="px-4 py-3 text-right font-bold text-text-dark-primary text-base">${Number(pedido.total).toFixed(2)}</td>
-                    </tr>
-                </tfoot>
               </table>
+
+              {/* Total en footer de tabla */}
+              <div className="bg-dark-primary border-t-2 border-accent-cyan px-6 py-5">
+                <div className="flex justify-between items-center">
+                  <span className="text-xl font-bold text-text-dark-primary">TOTAL DEL PEDIDO:</span>
+                  <span className="text-2xl font-bold text-accent-cyan">${Number(pedido.total).toFixed(2)}</span>
+                </div>
+              </div>
             </div>
           ) : (
-            <p className="text-text-dark-secondary italic text-center py-4">Este pedido no tiene artículos.</p>
+            <div className="text-center py-12 bg-dark-surface rounded-xl border border-border-dark-subtle">
+              <FontAwesomeIcon icon={faBoxOpen} className="text-4xl text-text-dark-secondary/50 mb-4" />
+              <p className="text-text-dark-secondary text-lg">Este pedido no tiene artículos.</p>
+            </div>
           )}
         </div>
 
@@ -270,4 +472,4 @@ export const PedidoDetail = () => {
       <ToastAlert />
     </div>
   );
-}; 
+};

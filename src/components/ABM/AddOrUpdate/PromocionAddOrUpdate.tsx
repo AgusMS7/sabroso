@@ -155,6 +155,8 @@ export const PromocionAddOrUpdate = () => {
           console.log('��� Promoción cargada para editar:', promocion);
           console.log('🔍 Detalles de promoción:', promocion.detalles);
           console.log('🔍 Artículos de promoción:', promocion.articulos);
+          console.log('Sucursal de promoción:', promocion.sucursal);
+          console.log('SucursalId directo:', promocion.sucursalId);
 
           // Store original data for validation
 
@@ -896,7 +898,7 @@ export const PromocionAddOrUpdate = () => {
                   <div className="rounded-lg border border-blue-500/20 bg-blue-500/10 p-3">
                     <p className="text-xs text-blue-400">
                       💡 <strong>Consejo:</strong> Las promociones generales aplican a todas las
-                      sucursales. Si seleccionas una sucursal específica, la promoción solo será
+                      sucursales. Si seleccionas una sucursal específica, la promoci��n solo será
                       válida en esa ubicación.
                     </p>
                   </div>

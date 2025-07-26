@@ -200,6 +200,9 @@ const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
           redirect_uri: redirectUri || window.location.origin,
         }}
         onRedirectCallback={onRedirectCallback}
+        cacheLocation="localstorage"
+        useRefreshTokens={true}
+        useRefreshTokensFallback={false}
         // Override some props for development
         skipRedirectCallback={true}
       >
@@ -218,6 +221,9 @@ const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
         redirect_uri: redirectUri,
       }}
       onRedirectCallback={onRedirectCallback}
+      cacheLocation="localstorage"
+      useRefreshTokens={true}
+      useRefreshTokensFallback={false}
     >
       {children}
     </Auth0Provider>

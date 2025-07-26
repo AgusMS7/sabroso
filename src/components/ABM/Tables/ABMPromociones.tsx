@@ -526,13 +526,41 @@ export const ABMPromociones = () => {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right font-mono">
                         {promo.precioPromocional ? (
-                          <>
-                            <FontAwesomeIcon
-                              icon={faDollarSign}
-                              className="mr-1 text-xs text-green-400"
-                            />
-                            {promo.precioPromocional.toFixed(2)}
-                          </>
+                          <div className="text-xs">
+                            {promo.tipoPromocion === 'DESCUENTO' ? (
+                              <>
+                                <div className="text-orange-400 font-semibold">
+                                  {promo.precioPromocional.toFixed(0)}% OFF
+                                </div>
+                                {promo.detalles && promo.detalles.length > 0 && (
+                                  <div className="text-text-dark-secondary mt-1">
+                                    {(() => {
+                                      const totalOriginal = promo.detalles.reduce((total, detalle) => {
+                                        const precio = detalle.articuloManufacturado?.precioVenta || 0;
+                                        return total + precio * detalle.cantidad;
+                                      }, 0);
+                                      const descuento = (totalOriginal * promo.precioPromocional) / 100;
+                                      const precioFinal = totalOriginal - descuento;
+                                      return (
+                                        <>
+                                          <div className="line-through">${totalOriginal.toFixed(2)}</div>
+                                          <div className="text-green-400">${precioFinal.toFixed(2)}</div>
+                                        </>
+                                      );
+                                    })()}
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                <FontAwesomeIcon
+                                  icon={faDollarSign}
+                                  className="mr-1 text-xs text-green-400"
+                                />
+                                {promo.precioPromocional.toFixed(2)}
+                              </>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-text-dark-secondary">-</span>
                         )}

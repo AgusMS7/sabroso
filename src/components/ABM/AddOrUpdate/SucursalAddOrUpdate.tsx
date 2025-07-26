@@ -80,7 +80,7 @@ const SucursalAddOrUpdate = () => {
           const sucursalData = await SucursalService.getSucursalById(id);
           console.log('🔍 Sucursal cargada para editar:', sucursalData);
 
-          setSucursal(sucursalData); // Store for later use
+          // Los datos se cargan directamente en el formulario
           setFormData({
             nombre: sucursalData.nombre || '',
             horarioApertura: sucursalData.horarioApertura?.substring(0, 5) || '08:00',

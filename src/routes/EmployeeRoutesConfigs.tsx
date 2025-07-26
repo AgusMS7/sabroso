@@ -12,7 +12,7 @@ import { PedidoFacturaRoutes } from './ABMRoutes/PedidoAndFacturaRoutes';
 import { MenuABMRoutes } from './ABMRoutes/MenuRoutes';
 import { PedidoABMRoutes } from './ABMRoutes/PedidoRoutes'; // Importar las nuevas rutas de Pedido
 import { FacturaABMRoutes } from './ABMRoutes/FacturaRoutes'; // Importar las nuevas rutas de Factura
-import { UsuarioABMRoutes } from './ABMRoutes/UsuarioRoutes'; // Importar las nuevas rutas de Usuario
+import { UsuarioManagementRoutes } from './ABMRoutes/UsuarioManagementRoutes'; // Importar las nuevas rutas de Usuario
 import { SucursalABMRoutes } from './ABMRoutes/SucursalRoutes'; // Importar las nuevas rutas de Sucursal
 import { PromocionABMRoutes } from './ABMRoutes/PromocionRoutes'; // Importar las nuevas rutas de Promocion
 import { EmpresaABMRoutes } from './ABMRoutes/EmpresaRoutes'; // Importar las nuevas rutas de Empresa
@@ -32,7 +32,7 @@ const AllEmployeeDinamicRoutes = [
   ...MenuABMRoutes,
   ...PedidoABMRoutes, // Añadir las rutas de Pedido aquí
   ...FacturaABMRoutes, // Añadir las rutas de Factura aquí
-  ...UsuarioABMRoutes, // Añadir las rutas de Usuario aquí
+  ...UsuarioManagementRoutes, // Añadir las rutas de Usuario aquí
   ...SucursalABMRoutes, // Añadir las rutas de Sucursal aquí
   ...PromocionABMRoutes, // Añadir las rutas de Promocion aquí
   ...EmpresaABMRoutes, // Añadir las rutas de Empresa aquí

@@ -1,0 +1,7 @@
+<svg width="400" height="300" viewBox="0 0 400 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="400" height="300" fill="#1A1A1A"/>
+  <circle cx="200" cy="120" r="40" fill="#63E3FF"/>
+  <path d="M180 100L220 100L210 80L190 80Z" fill="#63E3FF"/>
+  <path d="M180 140L220 140L210 160L190 160Z" fill="#63E3FF"/>
+  <text x="200" y="230" fill="#979797" font-family="Arial, sans-serif" font-size="16" text-anchor="middle">🎉 Promoción Especial</text>
+</svg>

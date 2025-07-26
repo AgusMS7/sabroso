@@ -121,8 +121,13 @@ export const FacturaDetail = () => {
       a.remove();
       window.URL.revokeObjectURL(url);
       notify('PDF de factura descargado con éxito', 'success');
-    } catch (err) {
-      notify('Error al descargar el PDF de la factura', 'error');
+    } catch (err: any) {
+      console.error('Error descargando PDF:', err);
+      if (err.response?.status === 501) {
+        notify('La generación de PDF no está implementada aún', 'warning');
+      } else {
+        notify('Error al descargar el PDF de la factura', 'error');
+      }
     }
   };
 
@@ -484,4 +489,4 @@ export const FacturaDetail = () => {
       <ToastAlert />
     </div>
   );
-}; 
+};

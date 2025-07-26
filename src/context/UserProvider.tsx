@@ -61,22 +61,24 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     if (tokenRef.current) {
       return tokenRef.current;
     }
-    
+
     try {
       const token = await getAccessTokenSilently({
       authorizationParams: {
         // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente para evitar errores de autorización
       },
+      cacheMode: 'cache-first', // Priorizar cache para sesiones persistentes
+      ignoreCache: false,
       }).catch(err => {
         console.error('Error al obtener token:', err);
         return null;
       });
-      
+
       if (token) {
         // Guardar token para uso futuro
         tokenRef.current = token;
       }
-      
+
       return token;
     } catch (err) {
       console.error('Error al obtener token:', err);

@@ -1,6 +1,7 @@
 /**
- * Componente principal para mostrar detalles completos de un pedido
- * Soporte completo para artículos manufacturados, insumos y promociones
+ * Vista de Detalle de Pedido Completamente Renovada
+ * Maneja artículos manufacturados, insumos y promociones de forma unificada
+ * Con diseño integrado al sistema y manejo correcto de precios/descuentos
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -16,530 +17,833 @@ import {
   faChartBar,
   faCalendar,
   faTruck,
-  faShoppingBag
+  faShoppingBag,
+  faCog,
+  faTag,
+  faBoxes,
+  faImage,
+  faWeight,
+  faPercent,
+  faGift,
+  faSpinner,
+  faExclamationTriangle,
+  faClock,
+  faMapMarkerAlt,
+  faUser,
+  faDollarSign,
+  faListAlt
 } from '@fortawesome/free-solid-svg-icons';
 
-import { DetallePedidoService } from '../../Services/DetallePedidoService';
-import { 
-  ResumenPedido, 
-  DetallePedidoCompleto, 
-  TipoProductoPedido, 
-  FiltrosDetallePedido 
-} from '../../Interfaces/PedidoDetalle';
-import { ArticuloManufacturadoDetalle } from '../../components/PedidoDetalle/ArticuloManufacturadoDetalle';
-import { InsumoDetalle } from '../../components/PedidoDetalle/InsumoDetalle';
-import { PromocionDetalle } from '../../components/PedidoDetalle/PromocionDetalle';
 import { notify } from '../../components/Toast/ToastAlert';
-import { Loader } from '../../components/Loader/Loader';
+import { pedidoService } from '../../API/Services/PedidoService';
+import { TipoPromocion } from '../../Interfaces/ABM/Promocion';
+
+// Tipos de datos unificados
+interface PedidoDetallado {
+  id: string;
+  fechaPedido: string;
+  total: string | number;
+  estado: string;
+  tipoEnvio: string;
+  cliente?: {
+    nombre?: string;
+    email?: string;
+  };
+  domicilio?: {
+    calle?: string;
+    numero?: number;
+    localidad?: string;
+  };
+  detalles: DetalleItem[];
+}
+
+interface DetalleItem {
+  id: string;
+  cantidad: number;
+  subtotal: string | number;
+  articuloManufacturado?: {
+    id: string;
+    denominacion: string;
+    precioVenta: number;
+    urlImagen?: string;
+    descripcion?: string;
+    tiempoEstimadoCocina?: number;
+  };
+  articuloInsumo?: {
+    id: string;
+    denominacion: string;
+    precioCompra: number;
+    unidadMedida?: string;
+    stockActual?: number;
+  };
+  promocion?: {
+    id: string;
+    denominacion: string;
+    precioPromocional: number;
+    tipoPromocion?: TipoPromocion;
+    precio?: number;
+    urlImagen?: string;
+    descripcion?: string;
+    detalles?: Array<{
+      cantidad: number;
+      articulo: string;
+    }>;
+  };
+}
+
+interface EstadisticasPedido {
+  totalArticulos: number;
+  totalInsumos: number;
+  totalPromociones: number;
+  valorTotal: number;
+  itemMasCaro: { nombre: string; precio: number } | null;
+  itemMasBarato: { nombre: string; precio: number } | null;
+}
 
 export const DetallePedidoView: React.FC = () => {
   const { id: pedidoId } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const detallePedidoService = DetallePedidoService.getInstance();
 
   // Estados principales
-  const [resumenPedido, setResumenPedido] = useState<ResumenPedido | null>(null);
+  const [pedido, setPedido] = useState<PedidoDetallado | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Estados de filtros y búsqueda
-  const [terminoBusqueda, setTerminoBusqueda] = useState('');
-  const [filtros, setFiltros] = useState<FiltrosDetallePedido>({});
-  const [mostrarFiltros, setMostrarFiltros] = useState(false);
-  const [ordenamiento, setOrdenamiento] = useState<{
-    criterio: 'nombre' | 'precio' | 'cantidad' | 'subtotal' | 'tipo';
-    direccion: 'asc' | 'desc';
-  }>({ criterio: 'nombre', direccion: 'asc' });
-
-  // Estados de vista
-  const [vistaActual, setVistaActual] = useState<'lista' | 'grupos'>('lista');
-  const [mostrarEstadisticas, setMostrarEstadisticas] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterType, setFilterType] = useState<'all' | 'manufacturado' | 'insumo' | 'promocion'>('all');
+  const [sortBy, setSortBy] = useState<'name' | 'price' | 'quantity' | 'subtotal'>('name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [showFilters, setShowFilters] = useState(false);
+  const [showStats, setShowStats] = useState(false);
 
   // Cargar datos del pedido
   useEffect(() => {
     if (pedidoId) {
-      cargarDetallePedido();
+      cargarPedido();
     }
   }, [pedidoId]);
 
-  const cargarDetallePedido = async () => {
+  const cargarPedido = async () => {
     if (!pedidoId) return;
 
     try {
       setLoading(true);
       setError(null);
-      
-      const resumen = await detallePedidoService.obtenerDetallesPedido(pedidoId);
-      setResumenPedido(resumen);
+
+      console.log('🔍 Cargando pedido:', pedidoId);
+      const pedidoData = await pedidoService.getPedidoCompleto(pedidoId);
+      console.log('✅ Pedido cargado:', pedidoData);
+      console.log('✅ Detalles del pedido:', pedidoData.detalles);
+
+      setPedido(pedidoData);
     } catch (err: any) {
-      console.error('Error al cargar detalle del pedido:', err);
-      setError(err.message || 'Error al cargar los detalles del pedido');
-      notify('Error al cargar los detalles del pedido', 'error');
+      console.error('❌ Error al cargar pedido:', err);
+      setError(err.message || 'Error al cargar el pedido');
+      notify('Error al cargar el pedido', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  // Detalles filtrados y ordenados
+  // Funciones utilitarias movidas aquí para evitar error de hoisting
+  const getItemType = (detalle: DetalleItem): 'manufacturado' | 'insumo' | 'promocion' => {
+    if (detalle.articuloManufacturado) return 'manufacturado';
+    if (detalle.articuloInsumo) return 'insumo';
+    if (detalle.promocion) return 'promocion';
+    return 'manufacturado'; // fallback
+  };
+
+  const getItemName = (detalle: DetalleItem): string => {
+    if (detalle.articuloManufacturado) return detalle.articuloManufacturado.denominacion;
+    if (detalle.articuloInsumo) return detalle.articuloInsumo.denominacion;
+    if (detalle.promocion) return detalle.promocion.denominacion;
+    return 'Producto desconocido';
+  };
+
+  const getItemPrice = (detalle: DetalleItem): number => {
+    // Para pedidos ya realizados, usar el precio real pagado (subtotal / cantidad)
+    // Esto refleja el precio final con todos los descuentos ya aplicados
+    return parseFloat(String(detalle.subtotal)) / detalle.cantidad;
+  };
+
+  // Función para obtener información de promoción para mostrar descuentos
+  const getPromocionPricing = (detalle: DetalleItem) => {
+    if (!detalle.promocion) return null;
+
+    const precioFinal = parseFloat(String(detalle.subtotal)) / detalle.cantidad;
+    const promocion = detalle.promocion;
+
+    // Calcular precio original a partir de los artículos incluidos en la promoción
+    const precioOriginal = promocion.detalles?.reduce((total, detalle) => {
+      const precio = typeof detalle.articulo === 'object' ? detalle.articulo.precioVenta : 0;
+      return total + (precio || 0) * detalle.cantidad;
+    }, 0) || 0;
+
+    if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+      const ahorro = precioOriginal - precioFinal;
+      const porcentajeDescuento = precioOriginal > 0 ? (ahorro / precioOriginal) * 100 : 0;
+
+      return {
+        precioFinal,
+        precioOriginal,
+        ahorro,
+        porcentajeDescuento: Math.round(porcentajeDescuento),
+        tipoPromocion: 'PRECIO_FIJO' as const
+      };
+    }
+
+    if (promocion.tipoPromocion === 'DESCUENTO' && promocion.precioPromocional) {
+      const porcentajeDescuento = promocion.precioPromocional;
+      const ahorro = precioOriginal - precioFinal;
+
+      return {
+        precioFinal,
+        precioOriginal,
+        ahorro,
+        porcentajeDescuento,
+        tipoPromocion: 'DESCUENTO' as const
+      };
+    }
+
+    return {
+      precioFinal,
+      precioOriginal,
+      ahorro: 0,
+      porcentajeDescuento: 0,
+      tipoPromocion: promocion.tipoPromocion || 'PRECIO_FIJO' as const
+    };
+  };
+
+  const getItemImage = (detalle: DetalleItem): string | null => {
+    const urls = [
+      detalle.articuloManufacturado?.urlImagen,
+      detalle.promocion?.urlImagen,
+      detalle.articuloInsumo?.urlImagen
+    ].filter(Boolean);
+
+    for (const url of urls) {
+      // Solo usar URLs de Cloudinary o locales, no las de example.com
+      if (url && (url.includes('cloudinary.com') || url.startsWith('/') || url.includes('localhost'))) {
+        return url;
+      }
+    }
+
+    return null; // No hay imagen válida
+  };
+
+  const getItemValue = (detalle: DetalleItem, sortBy: string) => {
+    switch (sortBy) {
+      case 'name': return getItemName(detalle);
+      case 'price': return getItemPrice(detalle);
+      case 'quantity': return detalle.cantidad;
+      case 'subtotal': return parseFloat(String(detalle.subtotal));
+      default: return getItemName(detalle);
+    }
+  };
+
+  // Procesar y filtrar detalles
   const detallesProcesados = useMemo(() => {
-    if (!resumenPedido) return [];
+    if (!pedido?.detalles) return [];
 
-    let detalles = [...resumenPedido.detalles];
+    let detalles = [...pedido.detalles];
 
-    // Aplicar búsqueda
-    if (terminoBusqueda.trim()) {
-      detalles = detallePedidoService.buscarEnDetalles(detalles, terminoBusqueda);
+    // Filtrar por término de búsqueda
+    if (searchTerm.trim()) {
+      const searchLower = searchTerm.toLowerCase();
+      detalles = detalles.filter(detalle => 
+        getItemName(detalle).toLowerCase().includes(searchLower)
+      );
     }
 
-    // Aplicar filtros
-    if (Object.keys(filtros).length > 0) {
-      detalles = detallePedidoService.filtrarDetalles(detalles, filtros);
+    // Filtrar por tipo
+    if (filterType !== 'all') {
+      detalles = detalles.filter(detalle => getItemType(detalle) === filterType);
     }
 
-    // Aplicar ordenamiento
-    detalles = detallePedidoService.ordenarDetalles(
-      detalles, 
-      ordenamiento.criterio, 
-      ordenamiento.direccion
-    );
+    // Ordenar
+    detalles.sort((a, b) => {
+      const aValue = getItemValue(a, sortBy);
+      const bValue = getItemValue(b, sortBy);
+      
+      let result = 0;
+      if (typeof aValue === 'string' && typeof bValue === 'string') {
+        result = aValue.localeCompare(bValue, 'es');
+      } else {
+        result = Number(aValue) - Number(bValue);
+      }
+      
+      return sortOrder === 'asc' ? result : -result;
+    });
 
     return detalles;
-  }, [resumenPedido, terminoBusqueda, filtros, ordenamiento]);
+  }, [pedido, searchTerm, filterType, sortBy, sortOrder]);
 
-  // Detalles agrupados por tipo
-  const detallesAgrupados = useMemo(() => {
-    if (!resumenPedido) return {};
-    return detallePedidoService.agruparPorTipo(detallesProcesados);
-  }, [detallesProcesados]);
+  // Estadísticas del pedido
+  const estadisticas = useMemo((): EstadisticasPedido => {
+    if (!pedido?.detalles) {
+      return {
+        totalArticulos: 0,
+        totalInsumos: 0,
+        totalPromociones: 0,
+        valorTotal: 0,
+        itemMasCaro: null,
+        itemMasBarato: null
+      };
+    }
 
-  // Handlers
-  const handleFiltroTipo = (tipos: TipoProductoPedido[]) => {
-    setFiltros(prev => ({ ...prev, tipoProducto: tipos.length > 0 ? tipos : undefined }));
-  };
+    let totalArticulos = 0;
+    let totalInsumos = 0;
+    let totalPromociones = 0;
+    let valorTotal = 0;
+    let itemMasCaro: { nombre: string; precio: number } | null = null;
+    let itemMasBarato: { nombre: string; precio: number } | null = null;
 
-  const handleFiltroPrecios = (min: number, max: number) => {
-    setFiltros(prev => ({ 
-      ...prev, 
-      rangoPrecios: min > 0 || max < Infinity ? { min, max } : undefined 
-    }));
-  };
+    pedido.detalles.forEach(detalle => {
+      const tipo = getItemType(detalle);
+      const precio = getItemPrice(detalle);
+      const nombre = getItemName(detalle);
+      const subtotal = parseFloat(String(detalle.subtotal));
 
-  const handleOrdenamiento = (criterio: typeof ordenamiento.criterio) => {
-    setOrdenamiento(prev => ({
-      criterio,
-      direccion: prev.criterio === criterio && prev.direccion === 'asc' ? 'desc' : 'asc'
-    }));
-  };
+      // Contar por tipo
+      switch (tipo) {
+        case 'manufacturado':
+          totalArticulos++;
+          break;
+        case 'insumo':
+          totalInsumos++;
+          break;
+        case 'promocion':
+          totalPromociones++;
+          break;
+      }
 
-  const handleExportarCSV = () => {
-    if (!resumenPedido) return;
-    detallePedidoService.exportarACSV(
-      detallesProcesados, 
-      `detalle-pedido-${resumenPedido.id}`
-    );
-    notify('Archivo CSV descargado exitosamente', 'success');
-  };
+      valorTotal += subtotal;
 
-  const renderDetalle = (detalle: DetallePedidoCompleto) => {
-    const key = detalle.id;
-    const commonProps = {
-      cantidad: detalle.cantidad,
-      subtotal: detalle.subtotal,
-      className: 'mb-4'
+      // Encontrar más caro
+      if (!itemMasCaro || precio > itemMasCaro.precio) {
+        itemMasCaro = { nombre, precio };
+      }
+
+      // Encontrar más barato
+      if (!itemMasBarato || precio < itemMasBarato.precio) {
+        itemMasBarato = { nombre, precio };
+      }
+    });
+
+    return {
+      totalArticulos,
+      totalInsumos,
+      totalPromociones,
+      valorTotal,
+      itemMasCaro,
+      itemMasBarato
     };
+  }, [pedido]);
 
-    if (detalle.articuloManufacturado) {
-      return (
-        <ArticuloManufacturadoDetalle
-          key={key}
-          articulo={detalle.articuloManufacturado}
-          {...commonProps}
-        />
-      );
+
+
+  const handleSort = (newSortBy: typeof sortBy) => {
+    if (sortBy === newSortBy) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortBy(newSortBy);
+      setSortOrder('asc');
     }
-
-    if (detalle.articuloInsumo) {
-      return (
-        <InsumoDetalle
-          key={key}
-          insumo={detalle.articuloInsumo}
-          {...commonProps}
-        />
-      );
-    }
-
-    if (detalle.promocion) {
-      return (
-        <PromocionDetalle
-          key={key}
-          promocion={detalle.promocion}
-          {...commonProps}
-        />
-      );
-    }
-
-    return null;
   };
 
+  const handleExportCSV = () => {
+    if (!pedido) return;
+
+    const csvContent = [
+      ['ID', 'Producto', 'Tipo', 'Cantidad', 'Precio Unitario', 'Subtotal'].join(','),
+      ...detallesProcesados.map(detalle => [
+        detalle.id,
+        `"${getItemName(detalle)}"`,
+        getItemType(detalle),
+        detalle.cantidad,
+        getItemPrice(detalle).toFixed(2),
+        parseFloat(String(detalle.subtotal)).toFixed(2)
+      ].join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `pedido_${pedido.id}_detalle.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
+
+
+  // Estados de carga y error
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader texto="Cargando detalles de pedidos..." />
+      <div className="min-h-screen bg-dark-surface flex items-center justify-center">
+        <div className="text-center">
+          <FontAwesomeIcon icon={faSpinner} spin className="text-6xl text-accent-cyan mb-4" />
+          <h2 className="text-2xl font-semibold text-text-dark-primary mb-2">
+            Cargando detalles del pedido...
+          </h2>
+          <p className="text-text-dark-secondary">
+            Obteniendo la información completa del pedido
+          </p>
+        </div>
       </div>
     );
   }
 
-  if (error || !resumenPedido) {
+  if (error || !pedido) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-red-500 text-6xl mb-4">❌</div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Error al cargar el pedido</h2>
-          <p className="text-gray-600 mb-4">{error || 'No se pudo encontrar el pedido'}</p>
-          <button
-            onClick={() => navigate(-1)}
-            className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors"
-          >
-            <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
-            Volver
-          </button>
+      <div className="min-h-screen bg-dark-surface flex items-center justify-center">
+        <div className="max-w-md mx-auto text-center">
+          <FontAwesomeIcon icon={faExclamationTriangle} className="text-6xl text-red-400 mb-4" />
+          <h2 className="text-2xl font-semibold text-text-dark-primary mb-4">
+            Error al cargar el pedido
+          </h2>
+          <p className="text-text-dark-secondary mb-6">
+            {error || 'No se pudo encontrar el pedido solicitado'}
+          </p>
+          <div className="space-x-4">
+            <button
+              onClick={() => navigate(-1)}
+              className="px-6 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
+            >
+              <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
+              Volver
+            </button>
+            <button
+              onClick={cargarPedido}
+              className="px-6 py-3 bg-accent-cyan text-dark-surface rounded-lg hover:bg-accent-cyan/90 transition-colors"
+            >
+              Reintentar
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header del pedido */}
-      <div className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div className="min-h-screen bg-dark-surface">
+      {/* Header con estilo del sistema */}
+      <div className="bg-dark-primary shadow-card-dark border-b border-gray-700">
+        <div className="max-w-7xl mx-auto px-4 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
               <button
                 onClick={() => navigate(-1)}
-                className="text-gray-600 hover:text-gray-900 transition-colors"
+                className="p-3 rounded-lg bg-dark-surface text-text-dark-primary hover:bg-gray-700 transition-colors"
               >
                 <FontAwesomeIcon icon={faArrowLeft} className="text-xl" />
               </button>
               <div>
-                <h1 className="text-2xl font-bold text-gray-900">
-                  Detalle del Pedido #{resumenPedido.id.slice(-8)}
+                <h1 className="text-3xl font-bold text-text-dark-primary font-display">
+                  Detalle del Pedido
                 </h1>
-                <div className="flex items-center space-x-4 mt-1 text-sm text-gray-600">
-                  <span className="flex items-center">
-                    <FontAwesomeIcon icon={faCalendar} className="mr-1" />
-                    {new Date(resumenPedido.fechaPedido).toLocaleDateString()}
-                  </span>
-                  <span className="flex items-center">
-                    <FontAwesomeIcon icon={faTruck} className="mr-1" />
-                    {resumenPedido.tipoEnvio === 'DELIVERY' ? 'Delivery' : 'Retiro en local'}
-                  </span>
-                  <span className="flex items-center">
-                    <FontAwesomeIcon icon={faShoppingBag} className="mr-1" />
-                    {resumenPedido.cantidadItems} items
-                  </span>
-                </div>
+                <p className="text-text-dark-secondary mt-1">
+                  Información completa del pedido #{pedido.id.slice(-8).toUpperCase()}
+                </p>
               </div>
             </div>
             
             <div className="flex items-center space-x-3">
-              <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-                resumenPedido.estado === 'COMPLETADO' ? 'bg-green-100 text-green-800' :
-                resumenPedido.estado === 'PREPARACION' ? 'bg-yellow-100 text-yellow-800' :
-                'bg-blue-100 text-blue-800'
-              }`}>
-                {resumenPedido.estado}
-              </span>
-              <div className="text-right">
-                <div className="text-sm text-gray-600">Total</div>
-                <div className="text-2xl font-bold text-gray-900">
-                  ${resumenPedido.total.toFixed(2)}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Controles de búsqueda y filtros */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
-            {/* Búsqueda */}
-            <div className="flex-1 max-w-md">
-              <div className="relative">
-                <FontAwesomeIcon 
-                  icon={faSearch} 
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" 
-                />
-                <input
-                  type="text"
-                  placeholder="Buscar productos..."
-                  value={terminoBusqueda}
-                  onChange={(e) => setTerminoBusqueda(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-            </div>
-
-            {/* Controles */}
-            <div className="flex items-center space-x-3">
               <button
-                onClick={() => setMostrarFiltros(!mostrarFiltros)}
-                className={`px-3 py-2 rounded-lg border transition-colors ${
-                  mostrarFiltros 
-                    ? 'bg-blue-500 text-white border-blue-500' 
-                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-                }`}
-              >
-                <FontAwesomeIcon icon={faFilter} className="mr-2" />
-                Filtros
-              </button>
-
-              <button
-                onClick={() => setMostrarEstadisticas(!mostrarEstadisticas)}
-                className={`px-3 py-2 rounded-lg border transition-colors ${
-                  mostrarEstadisticas 
-                    ? 'bg-green-500 text-white border-green-500' 
-                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                onClick={() => setShowStats(!showStats)}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  showStats 
+                    ? 'bg-accent-cyan text-dark-surface' 
+                    : 'bg-dark-surface text-text-dark-primary hover:bg-gray-700'
                 }`}
               >
                 <FontAwesomeIcon icon={faChartBar} className="mr-2" />
                 Estadísticas
               </button>
-
               <button
-                onClick={handleExportarCSV}
-                className="px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition-colors"
+                onClick={handleExportCSV}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
               >
                 <FontAwesomeIcon icon={faDownload} className="mr-2" />
-                Exportar
+                Exportar CSV
               </button>
             </div>
           </div>
 
-          {/* Panel de filtros */}
-          {mostrarFiltros && (
-            <div className="mt-4 pt-4 border-t border-gray-200">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Filtro por tipo */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Tipo de producto
-                  </label>
-                  <div className="space-y-2">
-                    {Object.values(TipoProductoPedido).map(tipo => (
-                      <label key={tipo} className="flex items-center">
-                        <input
-                          type="checkbox"
-                          checked={filtros.tipoProducto?.includes(tipo) || false}
-                          onChange={(e) => {
-                            const tipos = filtros.tipoProducto || [];
-                            if (e.target.checked) {
-                              handleFiltroTipo([...tipos, tipo]);
-                            } else {
-                              handleFiltroTipo(tipos.filter(t => t !== tipo));
-                            }
-                          }}
-                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                        />
-                        <span className="ml-2 text-sm text-gray-700">
-                          {tipo === TipoProductoPedido.ARTICULO_MANUFACTURADO ? 'Artículos Manufacturados' :
-                           tipo === TipoProductoPedido.ARTICULO_INSUMO ? 'Insumos' : 'Promociones'}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Filtro por precio */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Rango de precios
-                  </label>
-                  <div className="flex space-x-2">
-                    <input
-                      type="number"
-                      placeholder="Mín"
-                      value={filtros.rangoPrecios?.min || ''}
-                      onChange={(e) => {
-                        const min = parseFloat(e.target.value) || 0;
-                        const max = filtros.rangoPrecios?.max || Infinity;
-                        handleFiltroPrecios(min, max);
-                      }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Máx"
-                      value={filtros.rangoPrecios?.max === Infinity ? '' : filtros.rangoPrecios?.max || ''}
-                      onChange={(e) => {
-                        const max = parseFloat(e.target.value) || Infinity;
-                        const min = filtros.rangoPrecios?.min || 0;
-                        handleFiltroPrecios(min, max);
-                      }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                    />
-                  </div>
-                </div>
-
-                {/* Filtro por cantidad */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Cantidad mínima
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="Cantidad mínima"
-                    value={filtros.cantidadMinima || ''}
-                    onChange={(e) => {
-                      const cantidad = parseInt(e.target.value) || undefined;
-                      setFiltros(prev => ({ ...prev, cantidadMinima: cantidad }));
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                  />
-                </div>
+          {/* Información del pedido */}
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
+              <div className="flex items-center text-text-dark-secondary text-sm mb-2">
+                <FontAwesomeIcon icon={faCalendar} className="mr-2 text-accent-cyan" />
+                Fecha del pedido
               </div>
+              <div className="text-text-dark-primary font-semibold">
+                {new Date(pedido.fechaPedido).toLocaleDateString('es-ES', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                })}
+              </div>
+            </div>
 
-              {/* Limpiar filtros */}
-              <div className="mt-4 flex justify-end">
-                <button
-                  onClick={() => setFiltros({})}
-                  className="px-3 py-1 text-sm text-gray-600 hover:text-gray-900 transition-colors"
-                >
-                  Limpiar filtros
-                </button>
+            <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
+              <div className="flex items-center text-text-dark-secondary text-sm mb-2">
+                <FontAwesomeIcon icon={faTruck} className="mr-2 text-accent-cyan" />
+                Tipo de envío
+              </div>
+              <div className="text-text-dark-primary font-semibold">
+                {pedido.tipoEnvio === 'DELIVERY' ? 'Delivery' : 'Retiro en local'}
+              </div>
+            </div>
+
+            <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
+              <div className="flex items-center text-text-dark-secondary text-sm mb-2">
+                <FontAwesomeIcon icon={faShoppingBag} className="mr-2 text-accent-cyan" />
+                Total de items
+              </div>
+              <div className="text-text-dark-primary font-semibold">
+                {pedido.detalles?.length || 0} productos
+              </div>
+            </div>
+          </div>
+
+          {/* Información del cliente y domicilio */}
+          {(pedido.cliente || pedido.domicilio) && (
+            <div className="mt-6 bg-dark-surface rounded-xl p-4 shadow-card-dark">
+              <h3 className="text-lg font-semibold text-text-dark-primary mb-3 flex items-center">
+                <FontAwesomeIcon icon={faUser} className="mr-2 text-accent-cyan" />
+                Información del cliente
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {pedido.cliente && (
+                  <div>
+                    <span className="text-text-dark-secondary text-sm">Cliente:</span>
+                    <p className="text-text-dark-primary font-medium">
+                      {pedido.cliente.nombre || pedido.cliente.email || 'Cliente'}
+                    </p>
+                  </div>
+                )}
+                {pedido.domicilio && pedido.tipoEnvio === 'DELIVERY' && (
+                  <div>
+                    <span className="text-text-dark-secondary text-sm flex items-center">
+                      <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-1" />
+                      Dirección de entrega:
+                    </span>
+                    <p className="text-text-dark-primary font-medium">
+                      {pedido.domicilio.calle} {pedido.domicilio.numero}
+                      {pedido.domicilio.localidad && `, ${pedido.domicilio.localidad}`}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
         </div>
+      </div>
 
-        {/* Estadísticas */}
-        {mostrarEstadisticas && resumenPedido.estadisticas && (
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Estadísticas del Pedido</h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-blue-50 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-blue-600">
-                  {resumenPedido.estadisticas.totalArticulosManufacturados}
-                </div>
-                <div className="text-sm text-blue-600">Artículos</div>
+      {/* Estadísticas (opcional) */}
+      {showStats && (
+        <div className="max-w-7xl mx-auto px-4 py-6">
+          <div className="bg-dark-surface rounded-xl shadow-card-dark p-6">
+            <h3 className="text-xl font-semibold text-text-dark-primary mb-6 flex items-center">
+              <FontAwesomeIcon icon={faChartBar} className="mr-3 text-accent-cyan" />
+              Estadísticas del Pedido
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <div className="text-center p-4 bg-dark-primary rounded-lg">
+                <div className="text-2xl font-bold text-blue-400">{estadisticas.totalArticulos}</div>
+                <div className="text-sm text-text-dark-secondary">Artículos</div>
               </div>
-              <div className="bg-orange-50 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-orange-600">
-                  {resumenPedido.estadisticas.totalInsumos}
-                </div>
-                <div className="text-sm text-orange-600">Insumos</div>
+              <div className="text-center p-4 bg-dark-primary rounded-lg">
+                <div className="text-2xl font-bold text-orange-400">{estadisticas.totalInsumos}</div>
+                <div className="text-sm text-text-dark-secondary">Insumos</div>
               </div>
-              <div className="bg-purple-50 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-purple-600">
-                  {resumenPedido.estadisticas.totalPromociones}
-                </div>
-                <div className="text-sm text-purple-600">Promociones</div>
+              <div className="text-center p-4 bg-dark-primary rounded-lg">
+                <div className="text-2xl font-bold text-purple-400">{estadisticas.totalPromociones}</div>
+                <div className="text-sm text-text-dark-secondary">Promociones</div>
               </div>
-              <div className="bg-green-50 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-green-600">
-                  ${resumenPedido.estadisticas.promedioPrecios.toFixed(2)}
+              <div className="text-center p-4 bg-dark-primary rounded-lg">
+                <div className="text-2xl font-bold text-accent-cyan">
+                  ${estadisticas.valorTotal.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
                 </div>
-                <div className="text-sm text-green-600">Precio Promedio</div>
+                <div className="text-sm text-text-dark-secondary">Total</div>
+              </div>
+              <div className="text-center p-4 bg-dark-primary rounded-lg">
+                <div className="text-2xl font-bold text-green-400">{detallesProcesados.length}</div>
+                <div className="text-sm text-text-dark-secondary">Items únicos</div>
               </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Controles de ordenamiento y vista */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center space-x-2">
-            <span className="text-sm text-gray-600">Ordenar por:</span>
-            {(['nombre', 'precio', 'cantidad', 'subtotal', 'tipo'] as const).map(criterio => (
-              <button
-                key={criterio}
-                onClick={() => handleOrdenamiento(criterio)}
-                className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                  ordenamiento.criterio === criterio
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
+      {/* Controles de filtrado */}
+      <div className="max-w-7xl mx-auto px-4 py-6">
+        <div className="bg-dark-surface rounded-xl shadow-card-dark p-6 mb-6">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+            {/* Búsqueda */}
+            <div className="relative flex-1 max-w-md">
+              <FontAwesomeIcon icon={faSearch} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-dark-secondary" />
+              <input
+                type="text"
+                placeholder="Buscar productos..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-3 bg-dark-primary border border-gray-600 rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan"
+              />
+            </div>
+
+            {/* Filtros */}
+            <div className="flex items-center space-x-4">
+              <select
+                value={filterType}
+                onChange={(e) => setFilterType(e.target.value as any)}
+                className="px-4 py-3 bg-dark-primary border border-gray-600 rounded-lg text-text-dark-primary focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan"
               >
-                {criterio.charAt(0).toUpperCase() + criterio.slice(1)}
-                {ordenamiento.criterio === criterio && (
-                  <FontAwesomeIcon 
-                    icon={ordenamiento.direccion === 'asc' ? faSortAlphaDown : faSortAlphaUp} 
-                    className="ml-1" 
-                  />
-                )}
-              </button>
-            ))}
+                <option value="all">Todos los productos</option>
+                <option value="manufacturado">Artículos manufacturados</option>
+                <option value="insumo">Insumos</option>
+                <option value="promocion">Promociones</option>
+              </select>
+
+              <div className="flex items-center space-x-2">
+                <span className="text-text-dark-secondary text-sm">Ordenar:</span>
+                <button
+                  onClick={() => handleSort('name')}
+                  className={`px-3 py-2 rounded-lg text-sm ${
+                    sortBy === 'name' 
+                      ? 'bg-accent-cyan text-dark-surface' 
+                      : 'bg-dark-primary text-text-dark-primary hover:bg-gray-700'
+                  }`}
+                >
+                  Nombre {sortBy === 'name' && (
+                    <FontAwesomeIcon icon={sortOrder === 'asc' ? faSortAlphaDown : faSortAlphaUp} className="ml-1" />
+                  )}
+                </button>
+                <button
+                  onClick={() => handleSort('price')}
+                  className={`px-3 py-2 rounded-lg text-sm ${
+                    sortBy === 'price' 
+                      ? 'bg-accent-cyan text-dark-surface' 
+                      : 'bg-dark-primary text-text-dark-primary hover:bg-gray-700'
+                  }`}
+                >
+                  Precio {sortBy === 'price' && (
+                    <FontAwesomeIcon icon={sortOrder === 'asc' ? faSortAlphaDown : faSortAlphaUp} className="ml-1" />
+                  )}
+                </button>
+                <button
+                  onClick={() => handleSort('quantity')}
+                  className={`px-3 py-2 rounded-lg text-sm ${
+                    sortBy === 'quantity' 
+                      ? 'bg-accent-cyan text-dark-surface' 
+                      : 'bg-dark-primary text-text-dark-primary hover:bg-gray-700'
+                  }`}
+                >
+                  Cantidad {sortBy === 'quantity' && (
+                    <FontAwesomeIcon icon={sortOrder === 'asc' ? faSortAlphaDown : faSortAlphaUp} className="ml-1" />
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center space-x-2">
-            <span className="text-sm text-gray-600">Vista:</span>
-            <button
-              onClick={() => setVistaActual('lista')}
-              className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                vistaActual === 'lista'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              Lista
-            </button>
-            <button
-              onClick={() => setVistaActual('grupos')}
-              className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                vistaActual === 'grupos'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              Por Tipo
-            </button>
+          <div className="mt-4 text-sm text-text-dark-secondary">
+            Mostrando {detallesProcesados.length} de {pedido.detalles?.length || 0} items
           </div>
         </div>
 
-        {/* Contenido principal */}
+        {/* Tabla de productos */}
         {detallesProcesados.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
-            <div className="text-gray-400 text-6xl mb-4">🔍</div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
+          <div className="bg-dark-surface rounded-xl shadow-card-dark p-12 text-center border border-border-dark-subtle">
+            <div className="text-text-dark-secondary text-6xl mb-4">🔍</div>
+            <h3 className="text-xl font-semibold text-text-dark-primary mb-2">
               No se encontraron productos
             </h3>
-            <p className="text-gray-600">
-              {terminoBusqueda.trim() || Object.keys(filtros).length > 0
+            <p className="text-text-dark-secondary">
+              {searchTerm.trim() || filterType !== 'all'
                 ? 'Intenta ajustar los filtros de búsqueda'
                 : 'Este pedido no tiene productos registrados'
               }
             </p>
+            {(searchTerm.trim() || filterType !== 'all') && (
+              <button
+                onClick={() => {
+                  setSearchTerm('');
+                  setFilterType('all');
+                }}
+                className="mt-4 px-6 py-3 bg-accent-cyan text-dark-surface rounded-lg hover:bg-accent-cyan/90 transition-colors"
+              >
+                Limpiar filtros
+              </button>
+            )}
           </div>
         ) : (
-          <>
-            {vistaActual === 'lista' ? (
-              <div className="space-y-4">
-                {detallesProcesados.map(renderDetalle)}
-              </div>
-            ) : (
-              <div className="space-y-8">
-                {(Object.entries(detallesAgrupados) as [TipoProductoPedido, DetallePedidoCompleto[]][]).map(([tipo, detalles]) => {
-                  if (detalles.length === 0) return null;
-                  
-                  const tipoLegible = 
-                    tipo === TipoProductoPedido.ARTICULO_MANUFACTURADO ? 'Artículos Manufacturados' :
-                    tipo === TipoProductoPedido.ARTICULO_INSUMO ? 'Insumos' : 'Promociones';
+          <div className="bg-dark-surface rounded-xl border border-border-dark-subtle overflow-hidden shadow-card-dark">
+            <table className="min-w-full">
+              <thead className="bg-dark-primary border-b border-border-dark-subtle">
+                <tr>
+                  <th className="px-6 py-4 text-left font-semibold text-text-dark-primary">Producto</th>
+                  <th className="px-6 py-4 text-center font-semibold text-text-dark-primary">Cantidad</th>
+                  <th className="px-6 py-4 text-right font-semibold text-text-dark-primary">Precio Unit.</th>
+                  <th className="px-6 py-4 text-right font-semibold text-text-dark-primary">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-dark-subtle">
+                {detallesProcesados.map((detalle) => {
+                  const tipo = getItemType(detalle);
+                  const nombre = getItemName(detalle);
+                  const precio = getItemPrice(detalle);
+                  const subtotal = parseFloat(String(detalle.subtotal));
+                  const imagen = getItemImage(detalle);
+
+                  const getTypeConfig = () => {
+                    switch (tipo) {
+                      case 'manufacturado':
+                        return {
+                          iconColor: 'text-blue-400',
+                          badgeColor: 'bg-blue-500/20 text-blue-400',
+                          icon: faCog,
+                          label: 'Artículo'
+                        };
+                      case 'insumo':
+                        return {
+                          iconColor: 'text-orange-400',
+                          badgeColor: 'bg-orange-500/20 text-orange-400',
+                          icon: faBoxes,
+                          label: 'Insumo'
+                        };
+                      case 'promocion':
+                        return {
+                          iconColor: 'text-purple-400',
+                          badgeColor: 'bg-purple-500/20 text-purple-400',
+                          icon: faTag,
+                          label: 'Promoción'
+                        };
+                      default:
+                        return {
+                          iconColor: 'text-text-dark-secondary',
+                          badgeColor: 'bg-gray-500/20 text-gray-400',
+                          icon: faImage,
+                          label: 'Producto'
+                        };
+                    }
+                  };
+
+                  const config = getTypeConfig();
 
                   return (
-                    <div key={tipo}>
-                      <h3 className="text-xl font-semibold text-gray-900 mb-4">
-                        {tipoLegible} ({detalles.length})
-                      </h3>
-                      <div className="space-y-4">
-                        {detalles.map(renderDetalle)}
-                      </div>
-                    </div>
+                    <tr key={detalle.id} className="hover:bg-dark-hover/50 transition-colors">
+                      <td className="px-6 py-5">
+                        <div className="flex items-center space-x-4">
+                          {/* Imagen o icono */}
+                          <div className="flex-shrink-0">
+                            {imagen ? (
+                              <img
+                                src={imagen}
+                                alt={nombre}
+                                className="w-14 h-14 rounded-lg object-cover border border-border-dark-subtle shadow-sm"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                  e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                                }}
+                              />
+                            ) : null}
+                            <div className={`w-14 h-14 rounded-lg bg-dark-primary flex items-center justify-center border border-border-dark-subtle ${imagen ? 'hidden' : ''}`}>
+                              <FontAwesomeIcon icon={config.icon} className={`text-lg ${config.iconColor}`} />
+                            </div>
+                          </div>
+
+                          {/* Información del producto */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center space-x-2 mb-2">
+                              <FontAwesomeIcon icon={config.icon} className={`${config.iconColor} text-xs`} />
+                              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${config.badgeColor} border border-current border-opacity-30`}>
+                                {config.label}
+                              </span>
+                              {tipo === 'promocion' && (
+                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-500/20 text-green-400 border border-green-500/30">
+                                  <FontAwesomeIcon icon={faGift} className="mr-1" />
+                                  Oferta
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-base font-semibold text-text-dark-primary leading-tight">
+                              {nombre}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-5 text-center">
+                        <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-dark-primary border border-border-dark-subtle text-lg font-bold text-accent-cyan">
+                          {detalle.cantidad}
+                        </span>
+                      </td>
+                      <td className="px-6 py-5 text-right">
+                        {tipo === 'promocion' ? (
+                          (() => {
+                            const promocionPricing = getPromocionPricing(detalle);
+                            if (promocionPricing && promocionPricing.precioOriginal > 0) {
+                              return (
+                                <div className="text-right space-y-1">
+                                  <div className="text-xs text-text-dark-secondary line-through">
+                                    ${promocionPricing.precioOriginal.toFixed(2)}
+                                  </div>
+                                  <div className="text-sm font-bold text-purple-400">
+                                    ${promocionPricing.precioFinal.toFixed(2)}
+                                  </div>
+                                  <div className="flex items-center justify-end space-x-2 text-xs">
+                                    <span className="bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">
+                                      -{promocionPricing.porcentajeDescuento}%
+                                    </span>
+                                    <span className="text-green-400">
+                                      -${promocionPricing.ahorro.toFixed(2)}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            } else {
+                              return (
+                                <div className="text-sm font-bold text-purple-400">
+                                  ${precio.toFixed(2)}
+                                </div>
+                              );
+                            }
+                          })()
+                        ) : (
+                          <div className="text-sm font-bold text-text-dark-primary">
+                            ${precio.toFixed(2)}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-6 py-5 text-right">
+                        <div className={`text-xl font-bold ${tipo === 'promocion' ? 'text-purple-400' : 'text-accent-cyan'}`}>
+                          ${subtotal.toFixed(2)}
+                        </div>
+                      </td>
+                    </tr>
                   );
                 })}
+              </tbody>
+            </table>
+
+            {/* Total en footer */}
+            {pedido && (
+              <div className="bg-dark-primary border-t-2 border-accent-cyan px-6 py-5">
+                <div className="flex justify-between items-center">
+                  <span className="text-xl font-bold text-text-dark-primary">TOTAL DEL PEDIDO:</span>
+                  <span className="text-2xl font-bold text-accent-cyan">${Number(pedido.total).toFixed(2)}</span>
+                </div>
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>

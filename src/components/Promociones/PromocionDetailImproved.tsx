@@ -131,7 +131,14 @@ export const PromocionDetailImproved: React.FC<PromocionDetailImprovedProps> = (
   const calculateSavings = () => {
     const totalOriginal = calculateTotalOriginal();
     const precioPromo = promocion?.precioPromocional || 0;
-    return totalOriginal - precioPromo;
+
+    if (promocion?.tipoPromocion === 'DESCUENTO') {
+      // Para descuentos, precioPromo es el porcentaje de descuento
+      return (totalOriginal * precioPromo) / 100;
+    } else {
+      // Para precio fijo, ahorro = precio original - precio promocional
+      return totalOriginal - precioPromo;
+    }
   };
 
   const getSucursalInfo = () => {

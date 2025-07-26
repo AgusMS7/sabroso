@@ -54,9 +54,16 @@ export class PromocionService {
         detallesCompletos: data.detalles,
       });
 
-      // Clean data before sending - only include defined, non-null, non-empty values
+      // Clean data before sending - handle null sucursalId for general promotions
       const cleanedData = Object.keys(data).reduce((acc, key) => {
         const value = (data as any)[key];
+
+        // Special handling for sucursalId to allow null values
+        if (key === 'sucursalId' && value === null) {
+          console.log('✅ Including sucursalId as null (general promotion)');
+          acc[key] = null;
+          return acc;
+        }
 
         // Include the field only if it has a valid value
         if (value !== undefined && value !== null && value !== '') {
@@ -123,9 +130,16 @@ export class PromocionService {
         detallesCount: data.detalles?.length || 0,
       });
 
-      // Clean data before sending - only include defined, non-null, non-empty values
+      // Clean data before sending - handle null sucursalId for general promotions
       const cleanedData = Object.keys(data).reduce((acc, key) => {
         const value = (data as any)[key];
+
+        // Special handling for sucursalId to allow null values
+        if (key === 'sucursalId' && value === null) {
+          console.log('✅ Including sucursalId as null (general promotion)');
+          acc[key] = null;
+          return acc;
+        }
 
         // Include the field only if it has a valid value
         if (value !== undefined && value !== null && value !== '') {
@@ -373,7 +387,11 @@ export class PromocionService {
 
         // Special handling for sucursalId
         if (key === 'sucursalId') {
-          if (
+          // Allow null values for general promotions (all branches)
+          if (value === null) {
+            console.log('✅ Including sucursalId as null (general promotion)');
+            acc[key] = null;
+          } else if (
             value &&
             typeof value === 'string' &&
             value !== 'null' &&
@@ -388,11 +406,9 @@ export class PromocionService {
             console.log('❌ Excluding sucursalId:', {
               value,
               type: typeof value,
-              reason:
-                value === '11111111-1111-1111-1111-111111111111' ? 'dummy UUID' : 'invalid format',
+              reason: value === '11111111-1111-1111-1111-111111111111' ? 'dummy UUID' : 'invalid format',
             });
           }
-          // Skip if null, undefined, empty string, dummy UUID, or invalid format
           return acc;
         }
 
@@ -478,9 +494,16 @@ export class PromocionService {
         detallesCount: data.detalles?.length || 0,
       });
 
-      // Clean data before sending - only include defined, non-null values
+      // Clean data before sending - handle null sucursalId for general promotions
       const cleanedData = Object.keys(data).reduce((acc, key) => {
         const value = (data as any)[key];
+
+        // Special handling for sucursalId to allow null values
+        if (key === 'sucursalId' && value === null) {
+          console.log('✅ Including sucursalId as null (general promotion)');
+          acc[key] = null;
+          return acc;
+        }
 
         // Include the field only if it has a valid value
         if (value !== undefined && value !== null) {

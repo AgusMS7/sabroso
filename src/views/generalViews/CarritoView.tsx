@@ -136,20 +136,23 @@ export const CarritoView = () => {
         const itemId = (promocionItem as any).idPromocion || promocionData?.id;
 
         if (promocionData && itemId) {
+          const precioPromocion = (promocionItem as any).precioUnitario ||
+                                  promocionData.precio ||
+                                  promocionData.precioPromocional ||
+                                  promocionData.precioVenta || 0;
+
           const itemPromocion: CartArticuloManufacturado = {
             id: itemId,
             idPromocion: itemId,
             denominacion: promocionData.denominacion || 'Promoción',
             descripcion: promocionData.descripcion || '',
-            precioVenta:
-              (promocionItem as any).precioUnitario || promocionData.precioPromocional || 0,
+            precioVenta: precioPromocion,
             urlImagen: promocionData.urlImagen || '/burga.jpg',
             tiempoEstimadoCocina: 15, // Tiempo estimado para promociones
             cantidad: promocionItem.cantidad,
             esPromocion: true,
             promocion: promocionData,
-            precioUnitario:
-              (promocionItem as any).precioUnitario || promocionData.precioPromocional || 0,
+            precioUnitario: precioPromocion,
             // Propiedades requeridas por ArticuloManufacturado pero no relevantes para promociones
             fechaAlta: '',
             fechaBaja: '',
@@ -157,7 +160,7 @@ export const CarritoView = () => {
             categoria: null,
             detalles: [],
             imagenes: [],
-            idArticuloManufacturado: itemId,
+            idArticuloManufacturado: `promo-${itemId}`, // Usar prefijo para evitar conflictos
           };
           itemsCompletos.push(itemPromocion);
           console.log('✅ Promoción procesada:', itemPromocion.denominacion);
@@ -882,187 +885,144 @@ export const CarritoView = () => {
                   title="Vaciar todo el carrito"
                 />
               </div>
-              {/* Renderizar productos normales */}
-              {cartItems.map((item) => (
-                <div
-                  key={String(item.idArticuloManufacturado)}
-                  className="flex items-center rounded-xl bg-dark-surface p-4 shadow-md transition-shadow duration-300 hover:shadow-card-dark"
-                >
-                  <img
-                    src={item.urlImagen || '/burga.jpg'}
-                    alt={item.denominacion || 'Imagen de producto'}
-                    className="mr-4 h-24 w-24 rounded-lg border-2 border-accent-cyan/50 object-cover md:h-28 md:w-28"
-                    onError={(e) => (e.currentTarget.src = '/burga.jpg')}
-                  />
-                  <div className="flex-grow">
-                    <h3 className="mb-1 text-lg font-semibold text-text-dark-primary md:text-xl">
-                      {item.denominacion}
-                    </h3>
-                    <p className="mb-2 text-sm text-text-dark-secondary">
-                      Tiempo estimado: {item.tiempoEstimadoCocina || 'N/A'} min.
-                    </p>
-                    <div className="my-2 flex items-center space-x-3">
-                      <Button
-                        type="button"
-                        callback={() => handleReduceAmountFromCart(item.idArticuloManufacturado!)}
-                        content={<FontAwesomeIcon icon={faMinus} />}
-                        className="aspect-square rounded-md bg-red-600 p-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        title={`Quitar uno de ${item.denominacion}`}
-                        disabled={
-                          (cart.find(
-                            (p) =>
-                              String(p.idArticuloManufacturado) ===
-                              String(item.idArticuloManufacturado)
-                          )?.cantidad || 0) <= 1
-                        }
-                      />
-                      <span className="w-8 text-center text-lg font-semibold text-accent-cyan">
-                        {cart.find(
-                          (p) =>
-                            String(p.idArticuloManufacturado) ===
-                            String(item.idArticuloManufacturado)
-                        )?.cantidad || 0}
-                      </span>
-                      <Button
-                        type="button"
-                        callback={() => handleAddToCart(item)}
-                        content={<FontAwesomeIcon icon={faPlus} />}
-                        className="aspect-square rounded-md bg-green-600 p-2 text-white hover:bg-green-700"
-                        title={`Agregar uno de ${item.denominacion}`}
-                      />
-                    </div>
-                  </div>
-                  <div className="ml-4 flex h-full flex-col items-end justify-between text-right">
-                    <p className="text-xl font-bold text-accent-cyan md:text-2xl">
-                      $
-                      {(
-                        (item.precioVenta || 0) *
-                        (cart.find(
-                          (p) =>
-                            String(p.idArticuloManufacturado) ===
-                            String(item.idArticuloManufacturado)
-                        )?.cantidad || 0)
-                      ).toFixed(2)}
-                    </p>
-                    <Button
-                      type="button"
-                      callback={() => handleRemoveFromCart(item.idArticuloManufacturado!)}
-                      content={<FontAwesomeIcon icon={faTrashCan} className="text-sm" />}
-                      className="rounded-md bg-gray-700 p-1.5 text-white transition-colors hover:bg-red-600 hover:text-red-400"
-                      title={`Eliminar ${item.denominacion} del carrito`}
-                    />
-                  </div>
-                </div>
-              ))}
+              {/* Renderizar todos los items (productos y promociones) */}
+              {cartItems.map((item) => {
+                const isPromocion = item.esPromocion || item.idPromocion;
+                const itemCartData = cart.find(
+                  (p) => {
+                    if (isPromocion) {
+                      return String(p.idPromocion) === String(item.idPromocion) ||
+                             String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado);
+                    } else {
+                      return String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado);
+                    }
+                  }
+                );
 
-              {/* Renderizar promociones */}
-              {cart
-                .filter((item) => item.esPromocion && item.idPromocion)
-                .map((promocionItem) => (
+                const cantidad = itemCartData?.cantidad || 0;
+
+                return (
                   <div
-                    key={promocionItem.idPromocion}
-                    className="flex items-center rounded-xl border border-green-500/30 bg-gradient-to-r from-green-500/10 to-emerald-500/10 p-4 shadow-md transition-shadow duration-300 hover:shadow-card-dark"
+                    key={isPromocion ? String(item.idPromocion) : String(item.idArticuloManufacturado)}
+                    className={`flex items-center rounded-xl p-4 shadow-md transition-shadow duration-300 hover:shadow-card-dark ${
+                      isPromocion
+                        ? 'border border-green-500/30 bg-gradient-to-r from-green-500/10 to-emerald-500/10'
+                        : 'bg-dark-surface'
+                    }`}
                   >
-                    <div className="relative mr-4 h-24 w-24 md:h-28 md:w-28">
+                    <div className={`relative mr-4 h-24 w-24 md:h-28 md:w-28`}>
                       <img
-                        src={promocionItem.promocion?.urlImagen || '/burga.jpg'}
-                        alt={promocionItem.promocion?.denominacion || 'Promoción'}
-                        className="h-full w-full rounded-lg border-2 border-green-500/50 object-cover"
+                        src={item.urlImagen || '/burga.jpg'}
+                        alt={item.denominacion || (isPromocion ? 'Promoción' : 'Imagen de producto')}
+                        className={`h-full w-full rounded-lg object-cover ${
+                          isPromocion
+                            ? 'border-2 border-green-500/50'
+                            : 'border-2 border-accent-cyan/50'
+                        }`}
                         onError={(e) => (e.currentTarget.src = '/burga.jpg')}
                       />
-                      <div className="absolute -right-2 -top-2 rounded-full bg-green-500 px-2 py-1 text-xs font-bold text-white">
-                        🎉 PROMO
-                      </div>
+                      {isPromocion && (
+                        <div className="absolute -right-2 -top-2 rounded-full bg-green-500 px-2 py-1 text-xs font-bold text-white">
+                          🎉 PROMO
+                        </div>
+                      )}
                     </div>
                     <div className="flex-grow">
-                      <h3 className="mb-1 flex items-center text-lg font-semibold text-text-dark-primary md:text-xl">
-                        <FontAwesomeIcon icon={faTag} className="mr-2 text-green-400" />
-                        {promocionItem.promocion?.denominacion || 'Promoción'}
+                      <h3 className={`mb-1 text-lg font-semibold md:text-xl ${
+                        isPromocion ? 'text-text-dark-primary flex items-center' : 'text-text-dark-primary'
+                      }`}>
+                        {isPromocion && <FontAwesomeIcon icon={faTag} className="mr-2 text-green-400" />}
+                        {item.denominacion}
                       </h3>
-                      {promocionItem.descuentoInfo?.mensaje && (
-                        <p className="mb-1 text-sm font-medium text-green-400">
-                          {promocionItem.descuentoInfo.mensaje}
-                        </p>
-                      )}
-                      {promocionItem.promocion?.detalles && (
+                      {isPromocion && item.promocion?.detalles && (
                         <p className="mb-2 text-xs text-text-dark-secondary">
                           Incluye:{' '}
-                          {promocionItem.promocion.detalles
+                          {item.promocion.detalles
                             .map((d) => `${d.cantidad}x ${d.articulo}`)
                             .join(', ')}
+                        </p>
+                      )}
+                      {!isPromocion && (
+                        <p className="mb-2 text-sm text-text-dark-secondary">
+                          Tiempo estimado: {item.tiempoEstimadoCocina || 'N/A'} min.
                         </p>
                       )}
                       <div className="my-2 flex items-center space-x-3">
                         <Button
                           type="button"
-                          callback={() =>
-                            reduceAmountFromCart({
-                              tipo: 'PROMOCION',
-                              idPromocion: promocionItem.idPromocion,
-                              cantidad: 1,
-                            } as any)
-                          }
+                          callback={() => {
+                            if (isPromocion) {
+                              reduceAmountFromCart({
+                                tipo: 'PROMOCION',
+                                idPromocion: item.idPromocion,
+                                cantidad: 1,
+                              } as any);
+                            } else {
+                              handleReduceAmountFromCart(item.idArticuloManufacturado!);
+                            }
+                          }}
                           content={<FontAwesomeIcon icon={faMinus} />}
                           className="aspect-square rounded-md bg-red-600 p-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                          title={`Quitar una promoción ${promocionItem.promocion?.denominacion}`}
-                          disabled={(promocionItem.cantidad || 0) <= 1}
+                          title={`Quitar uno de ${item.denominacion}`}
+                          disabled={cantidad <= 1}
                         />
-                        <span className="w-8 text-center text-lg font-semibold text-green-400">
-                          {promocionItem.cantidad || 0}
+                        <span className={`w-8 text-center text-lg font-semibold ${
+                          isPromocion ? 'text-green-400' : 'text-accent-cyan'
+                        }`}>
+                          {cantidad}
                         </span>
                         <Button
                           type="button"
-                          callback={() =>
-                            addToCart({
-                              tipo: 'PROMOCION',
-                              idPromocion: promocionItem.idPromocion,
-                              cantidad: 1,
-                              esPromocion: true,
-                              promocion: promocionItem.promocion,
-                              precioUnitario: promocionItem.precioUnitario,
-                            } as any)
-                          }
+                          callback={() => {
+                            if (isPromocion) {
+                              addToCart({
+                                tipo: 'PROMOCION',
+                                idPromocion: item.idPromocion,
+                                cantidad: 1,
+                                esPromocion: true,
+                                promocion: item.promocion,
+                                precioUnitario: item.precioUnitario,
+                              } as any);
+                            } else {
+                              handleAddToCart(item);
+                            }
+                          }}
                           content={<FontAwesomeIcon icon={faPlus} />}
                           className="aspect-square rounded-md bg-green-600 p-2 text-white hover:bg-green-700"
-                          title={`Agregar otra promoción ${promocionItem.promocion?.denominacion}`}
+                          title={`Agregar uno de ${item.denominacion}`}
                         />
                       </div>
                     </div>
                     <div className="ml-4 flex h-full flex-col items-end justify-between text-right">
-                      <div className="text-right">
-                        <p className="text-xl font-bold text-green-400 md:text-2xl">
-                          $
-                          {(
-                            (promocionItem.precioUnitario || promocionItem.promocion?.precio || 0) *
-                            (promocionItem.cantidad || 0)
-                          ).toFixed(2)}
-                        </p>
-                        {promocionItem.descuentoInfo?.ahorro &&
-                          promocionItem.descuentoInfo.ahorro > 0 && (
-                            <p className="text-sm text-green-400">
-                              Ahorras: $
-                              {(
-                                promocionItem.descuentoInfo.ahorro * (promocionItem.cantidad || 0)
-                              ).toFixed(2)}
-                            </p>
-                          )}
-                      </div>
+                      <p className={`text-xl font-bold md:text-2xl ${
+                        isPromocion ? 'text-green-400' : 'text-accent-cyan'
+                      }`}>
+                        $
+                        {(
+                          (item.precioVenta || 0) * cantidad
+                        ).toFixed(2)}
+                      </p>
                       <Button
                         type="button"
-                        callback={() =>
-                          removeFromCart({
-                            tipo: 'PROMOCION',
-                            idPromocion: promocionItem.idPromocion,
-                            cantidad: 0,
-                          } as any)
-                        }
+                        callback={() => {
+                          if (isPromocion) {
+                            removeFromCart({
+                              tipo: 'PROMOCION',
+                              idPromocion: item.idPromocion,
+                              cantidad: 0,
+                            } as any);
+                          } else {
+                            handleRemoveFromCart(item.idArticuloManufacturado!);
+                          }
+                        }}
                         content={<FontAwesomeIcon icon={faTrashCan} className="text-sm" />}
                         className="rounded-md bg-gray-700 p-1.5 text-white transition-colors hover:bg-red-600 hover:text-red-400"
-                        title={`Eliminar promoción ${promocionItem.promocion?.denominacion} del carrito`}
+                        title={`Eliminar ${item.denominacion} del carrito`}
                       />
                     </div>
                   </div>
-                ))}
+                );
+              })}
             </div>
 
             <div className="lg:col-span-1">
@@ -1090,7 +1050,7 @@ export const CarritoView = () => {
                   <div className="mb-4 rounded-lg border border-accent-magenta/30 bg-accent-magenta/10 p-3 text-sm text-accent-magenta">
                     <p className="mb-1 flex items-center font-semibold">
                       <FontAwesomeIcon icon={faInfoCircle} className="mr-2" />
-                      ¡Atención!
+                      ��Atención!
                     </p>
                     <ul className="list-inside list-disc pl-5 text-xs">
                       {productosSinStock.map((nombre) => (

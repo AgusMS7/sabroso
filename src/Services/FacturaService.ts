@@ -171,25 +171,25 @@ class FacturaService {
   async getFacturas(params?: GetFacturasQueryDto): Promise<PaginatedFacturasResponse> {
     try {
       console.log('🔍 Obteniendo facturas con parámetros:', params);
-      
+
       const response: AxiosResponse<PaginatedFacturasResponse> = await axios.get(
-        `${this.baseURL}${this.endpoint}`,
+        `${this.baseURL}${this.endpoint}/list`,
         { params }
       );
-      
+
       console.log('✅ Facturas obtenidas:', response.data);
       return response.data;
-      
+
     } catch (error: any) {
       console.error('❌ Error obteniendo facturas:', error);
-      
+
       if (error.response?.status === 404) {
         throw new Error('Endpoint de facturas no encontrado. Verifica que el backend esté funcionando.');
       }
-      
+
       throw new Error(
-        error.response?.data?.message || 
-        error.message || 
+        error.response?.data?.message ||
+        error.message ||
         'Error al obtener facturas'
       );
     }
@@ -413,4 +413,4 @@ class FacturaService {
 // ================================
 
 export const facturaService = new FacturaService();
-export default facturaService; 
+export default facturaService;

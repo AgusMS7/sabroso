@@ -206,7 +206,11 @@ export const ABMFacturas: React.FC = () => {
 
     } catch (err: any) {
       console.error('❌ Error descargando PDF:', err);
-      notify(err.message || 'Error al descargar PDF', 'error');
+      if (err.response?.status === 501) {
+        notify('La generación de PDF no está implementada aún', 'warning');
+      } else {
+        notify(err.message || 'Error al descargar PDF', 'error');
+      }
     } finally {
       setDownloadingPdf(null);
     }
@@ -651,7 +655,7 @@ export const ABMFacturas: React.FC = () => {
                           
                           {/* Ver Detalle */}
                           <Link
-                            to={`/employee/ABM/Facturas/${factura.id}`}
+                            to={`/employee/ABM/Facturas/detail/${factura.id}`}
                             className="text-blue-400 hover:text-blue-300 p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
                             title="Ver Detalle"
                           >

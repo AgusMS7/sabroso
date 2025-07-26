@@ -1,8 +1,8 @@
 export enum SystemRole {
-  ADMINISTRADOR = 'ADMINISTRADOR',
-  EMPLEADO = 'EMPLEADO',
-  CLIENTE = 'CLIENTE',
-  // Podríamos añadir otros roles específicos si el backend los gestiona a este nivel
+  ADMINISTRADOR = 'administrador',
+  EMPLEADO = 'empleado',
+  DELIVERY = 'delivery',
+  CLIENTE = 'cliente'
 }
 
 export interface UsuarioDto {
@@ -40,4 +40,54 @@ export interface PaginatedUsuariosResponse {
   total: number;
   page: number;
   limit: number;
-} 
+}
+
+// Interfaces para información adicional según el rol
+export interface ClienteInfo {
+  nombre?: string;
+  apellido?: string;
+  telefono?: string;
+  email?: string;
+  fechaNacimiento?: string;
+}
+
+export interface DeliveryInfo {
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  dni: string;
+  email: string;
+  estado: 'DISPONIBLE' | 'OCUPADO' | 'INACTIVO';
+  vehiculo?: string;
+  patente?: string;
+  fechaInicio: string;
+}
+
+// DTO para crear usuario con información adicional
+export interface CreateUsuarioCompletoDto {
+  // Datos del usuario base
+  auth0Id: string;
+  username: string;
+  role: SystemRole;
+
+  // Datos adicionales según el rol
+  clienteInfo?: ClienteInfo;
+  deliveryInfo?: DeliveryInfo;
+}
+
+// DTO para actualizar usuario con información adicional
+export interface UpdateUsuarioCompletoDto {
+  // Datos del usuario base
+  username?: string;
+  role?: SystemRole;
+
+  // Datos adicionales según el rol
+  clienteInfo?: ClienteInfo;
+  deliveryInfo?: DeliveryInfo;
+}
+
+// Respuesta completa con información del usuario
+export interface UsuarioCompletoDto extends UsuarioDto {
+  clienteInfo?: ClienteInfo;
+  deliveryInfo?: DeliveryInfo;
+}

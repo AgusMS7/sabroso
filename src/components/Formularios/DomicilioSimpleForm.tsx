@@ -86,7 +86,7 @@ export const DomicilioSimpleForm = ({
       }
       
       const response = await axios.post(
-        `${backend_url}/domicilios/cliente?auth0Id=${currentAuth0Id}`,
+        `${backend_url}/domicilios/cliente/auth?auth0Id=${currentAuth0Id}`,
         domicilioDto,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );

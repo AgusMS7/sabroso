@@ -5,8 +5,9 @@ import { MoonLoader } from 'react-spinners';
 import { PromocionProductoDto } from '../../Interfaces/ABM/Promocion';
 import { ItemCarrito } from '../../Interfaces/ClientSide/CarritoItem';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
-import { TarjetaPromocion } from './TarjetaPromocion';
+import { TarjetaPromocionCliente } from './TarjetaPromocionCliente';
 import { notify } from '../Toast/ToastAlert';
+import { esPromocionVigente, calcularTiempoRestante } from '../../Utils/PromocionUtils';
 
 interface SeccionPromocionesProps {
   sucursalId?: string;
@@ -20,7 +21,7 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
   sucursalId,
   onAgregarCarrito,
   className = '',
-  title = '🎉 Promociones Especiales',
+  title = '🎉 ¡Ofertas Irresistibles!',
   limit,
 }) => {
   const [promociones, setPromociones] = useState<PromocionProductoDto[]>([]);
@@ -35,40 +36,84 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
       try {
         const data = await PromocionService.getPromocionesComoProductos(sucursalId);
 
-        // Adaptar si no trae los campos de producto
-        const promocionesAdaptadas = data.map((promo: any) => ({
-          ...promo,
-          precio: promo.precioPromocional ?? 0,
-          precioOriginal: promo.precioPromocional ?? 0,
-          descuento: {
-            porcentaje: 0,
-            mensaje: '',
-            ahorro: 0,
-            precioOriginal: promo.precioPromocional ?? 0,
-            precioPromocional: promo.precioPromocional ?? 0,
-          },
-          stock: {
-            disponible: true,
-            cantidad: 999,
-            articulosSinStock: [],
-          },
-          vigencia: {
-            fechaDesde: promo.fechaDesde,
-            fechaHasta: promo.fechaHasta,
-            horaDesde: promo.horaDesde,
-            horaHasta: promo.horaHasta,
-            vigente: true,
-            enHorario: true,
-            diasRestantes: 1,
-          },
-          detalles: (promo.detalles || []).map((d: any) => ({
-            articulo: d.articuloManufacturado?.denominacion || 'Producto',
-            articuloId: d.articuloManufacturado?.id || '',
-            cantidad: d.cantidad,
-            precioUnitario: d.articuloManufacturado?.precioVenta || 0,
-            subtotal: (d.articuloManufacturado?.precioVenta || 0) * d.cantidad,
-          })),
-        }));
+        // Adaptar datos y calcular vigencia real
+        const promocionesAdaptadas = data
+          .map((promo: any) => {
+            // Calcular precio original basado en los productos incluidos
+            const precioOriginalCalculado = (promo.detalles || []).reduce((total: number, detalle: any) => {
+              return total + ((detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad);
+            }, 0);
+
+            // Verificar vigencia actual
+            const esVigente = esPromocionVigente(
+              promo.fechaDesde,
+              promo.fechaHasta,
+              promo.horaDesde,
+              promo.horaHasta
+            );
+
+            // Calcular tiempo restante
+            const tiempoRestante = calcularTiempoRestante(promo.fechaHasta, promo.horaHasta);
+
+            // Calcular descuento real según el tipo de promoción
+            let precioFinal = 0;
+            let porcentajeDescuento = 0;
+            let ahorro = 0;
+
+            if (promo.tipoPromocion === 'PRECIO_FIJO') {
+              // Precio fijo: precioPromocional es el precio final
+              precioFinal = promo.precioPromocional ?? precioOriginalCalculado;
+              ahorro = Math.max(0, precioOriginalCalculado - precioFinal);
+              porcentajeDescuento = precioOriginalCalculado > 0
+                ? Math.round((ahorro / precioOriginalCalculado) * 100)
+                : 0;
+            } else if (promo.tipoPromocion === 'DESCUENTO') {
+              // Descuento porcentual: precioPromocional es el porcentaje
+              porcentajeDescuento = Math.min(100, Math.max(0, promo.precioPromocional ?? 0));
+              ahorro = precioOriginalCalculado * (porcentajeDescuento / 100);
+              precioFinal = precioOriginalCalculado - ahorro;
+            } else {
+              // Fallback: si no hay tipo definido, usar precio original
+              precioFinal = precioOriginalCalculado;
+              porcentajeDescuento = 0;
+              ahorro = 0;
+            }
+
+            return {
+              ...promo,
+              precio: precioFinal,
+              precioOriginal: precioOriginalCalculado,
+              descuento: {
+                porcentaje: porcentajeDescuento,
+                mensaje: porcentajeDescuento > 0 ? `¡${porcentajeDescuento}% de descuento!` : '',
+                ahorro: ahorro,
+                precioOriginal: precioOriginalCalculado,
+                precioPromocional: precioFinal,
+              },
+              stock: {
+                disponible: promo.activa && esVigente && !tiempoRestante.haExpirado,
+                cantidad: 999, // TODO: Implementar verificación de stock real si se necesita
+                articulosSinStock: [],
+              },
+              vigencia: {
+                fechaDesde: promo.fechaDesde,
+                fechaHasta: promo.fechaHasta,
+                horaDesde: promo.horaDesde,
+                horaHasta: promo.horaHasta,
+                vigente: esVigente,
+                enHorario: esVigente,
+                diasRestantes: Math.max(0, tiempoRestante.dias),
+              },
+              detalles: (promo.detalles || []).map((d: any) => ({
+                articulo: d.articuloManufacturado?.denominacion || 'Producto',
+                articuloId: d.articuloManufacturado?.id || '',
+                cantidad: d.cantidad,
+                precioUnitario: d.articuloManufacturado?.precioVenta || 0,
+                subtotal: (d.articuloManufacturado?.precioVenta || 0) * d.cantidad,
+              })),
+            };
+          })
+          .filter((promo: any) => promo.activa); // Solo mostrar promociones activas
 
         setPromociones(promocionesAdaptadas);
       } catch (err) {
@@ -138,13 +183,13 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
           {title}
         </h2>
         <p className="mt-1 text-text-dark-secondary">
-          Aprovecha estas ofertas especiales disponibles ahora
+          🔥 Combos únicos con descuentos increíbles por tiempo limitado
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
         {promociones.map((promocion) => (
-          <TarjetaPromocion
+          <TarjetaPromocionCliente
             key={promocion.id}
             promocion={promocion}
             onAgregarCarrito={handleAgregarCarrito}

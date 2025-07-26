@@ -39,6 +39,14 @@ export const SucursalMultiSelector: React.FC<SucursalMultiSelectorProps> = ({
     if (selectedSucursales.length === 0) {
       return 'Seleccionar sucursales...';
     }
+
+    // Caso especial: solo hay una sucursal disponible
+    if (sucursales.length === 1) {
+      const sucursal = sucursales[0];
+      return `🏢 ${sucursal?.nombre || 'Sucursal'} (única disponible)`;
+    }
+
+    // Múltiples sucursales disponibles
     if (selectedSucursales.length === sucursales.length) {
       return `🌍 Todas las sucursales (${sucursales.length})`;
     }
@@ -152,8 +160,14 @@ export const SucursalMultiSelector: React.FC<SucursalMultiSelectorProps> = ({
       {/* Info text */}
       <div className="mt-2 rounded-lg bg-dark-surface/30 p-3">
         <p className="text-xs text-text-dark-secondary">
-          💡 <strong>Selección flexible:</strong> Puedes seleccionar una o más sucursales. Si
-          seleccionas todas, la promoción será global. Mínimo una sucursal debe estar seleccionada.
+          {sucursales.length === 1 ? (
+            <>💡 <strong>Una sucursal disponible:</strong> Selecciona la sucursal para aplicar la promoción específicamente a ella.</>
+          ) : selectedSucursales.length === 0 ? (
+            <>💡 <strong>Ninguna sucursal seleccionada:</strong> Debes seleccionar al menos una sucursal para continuar.</>
+          ) : (
+            <>💡 <strong>Alcance de promoción:</strong> Selecciona <strong>todas las sucursales</strong> para una promoción general,
+            o selecciona <strong>sucursales específicas</strong> para aplicar solo a esas ubicaciones.</>
+          )}
         </p>
       </div>
 
