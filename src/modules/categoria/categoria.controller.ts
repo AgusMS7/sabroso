@@ -82,10 +82,10 @@ export class CategoriaController {
     @Body() dto: CreateCategoriaDto,
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<SerializerCategoriaDto> {
-    if (imagen) {
-      dto.urlImagen = `https://placeholder.com/categorias/${Date.now()}`;
-    }
-    return this.service.createWithValidation(dto);
+    console.log('🎯 Controller create - DTO recibido:', JSON.stringify(dto, null, 2));
+    console.log('🖼️ Controller create - imagen recibida:', imagen ? 'SÍ' : 'NO');
+    console.log('🔗 Controller create - urlImagen:', dto.urlImagen);
+    return this.service.createUnificado(dto, imagen, dto.urlImagen);
   }
 
   @Put(':id')
@@ -103,11 +103,11 @@ export class CategoriaController {
     @Body() dto: UpdateCategoriaDto,
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<SerializerCategoriaDto> {
-    // Si hubiera procesamiento de imagen, iría aquí
-    if (imagen) {
-      dto.urlImagen = `https://placeholder.com/categorias/${id}-${Date.now()}`;
-    }
-    return this.service.updateWithValidation(id, dto);
+    console.log('🎯 Controller update - ID:', id);
+    console.log('🎯 Controller update - DTO recibido:', JSON.stringify(dto, null, 2));
+    console.log('🖼️ Controller update - imagen recibida:', imagen ? 'SÍ' : 'NO');
+    console.log('🔗 Controller update - urlImagen:', dto.urlImagen);
+    return this.service.updateUnificado(id, dto, imagen, dto.urlImagen);
   }
 
   @Delete(':id')
