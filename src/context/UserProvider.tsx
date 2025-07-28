@@ -70,7 +70,12 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       cacheMode: 'cache-first', // Priorizar cache para sesiones persistentes
       ignoreCache: false,
       }).catch(err => {
-        console.error('Error al obtener token:', err);
+        // Suprimir error en desarrollo si no hay usuario autenticado
+        if (process.env.NODE_ENV === 'development' && err.message?.includes('Missing Refresh Token')) {
+          console.debug('Info: Usuario no autenticado, usando modo público');
+        } else {
+          console.error('Error al obtener token:', err);
+        }
         return null;
       });
 

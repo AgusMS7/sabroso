@@ -35,7 +35,7 @@ export const Footer = () => {
               </div>
             </Link>
             <p className="text-text-dark-secondary text-sm leading-relaxed font-body">
-              Reinventando sabores desde 1995. Sumérgete en una experiencia culinaria CyberChic donde la tradición se encuentra con el futuro. Ingredientes frescos, calidad y pasión en cada plato.
+              Desde 1995 creando experiencias gastronómicas únicas. Combinamos tradición familiar con técnicas modernas para ofrecerte los mejores sabores de Mendoza con ingredientes frescos y de primera calidad.
             </p>
             <div className="flex space-x-3 mt-2">
               <a href="#" className="text-text-dark-secondary hover:text-accent-cyan transition-all duration-300 hover:-translate-y-0.5 p-2 rounded-full hover:bg-dark-primary" aria-label="Facebook">
@@ -114,30 +114,42 @@ export const Footer = () => {
             </ul>
           </div>
 
-          {/* Formas de servicio */}
+          {/* Horarios y servicios */}
           <div className="flex flex-col gap-5">
-            <h3 className="text-xl font-display font-bold text-text-dark-primary">Nuestro Servicio</h3>
+            <h3 className="text-xl font-display font-bold text-text-dark-primary">Horarios</h3>
             <div className="w-12 h-1 bg-accent-magenta rounded-full"></div>
-            <ul className="flex flex-col space-y-4 font-body">
-              <li className="flex items-center gap-3 text-text-dark-secondary group">
-                <span className="flex items-center justify-center w-9 h-9 rounded-full bg-dark-primary text-accent-magenta flex-shrink-0">
-                  <FontAwesomeIcon icon={faShoppingBag} className="text-sm" />
-                </span>
-                <span>Take Away</span>
+            <ul className="flex flex-col space-y-3 font-body text-sm">
+              <li className="flex justify-between text-text-dark-secondary">
+                <span>Lunes - Viernes:</span>
+                <span className="text-accent-cyan font-medium">11:00 - 23:00</span>
               </li>
-              <li className="flex items-center gap-3 text-text-dark-secondary group">
-                <span className="flex items-center justify-center w-9 h-9 rounded-full bg-dark-primary text-accent-magenta flex-shrink-0">
-                  <FontAwesomeIcon icon={faMotorcycle} className="text-sm"/>
-                </span>
-                <span>Delivery Rápido</span>
+              <li className="flex justify-between text-text-dark-secondary">
+                <span>Sábados:</span>
+                <span className="text-accent-cyan font-medium">12:00 - 00:00</span>
               </li>
-              <li className="flex items-center gap-3 text-text-dark-secondary group">
-                <span className="flex items-center justify-center w-9 h-9 rounded-full bg-dark-primary text-accent-magenta flex-shrink-0">
-                  <FontAwesomeIcon icon={faUtensils} className="text-sm" />
-                </span>
-                <span>Alimentos Frescos</span>
+              <li className="flex justify-between text-text-dark-secondary">
+                <span>Domingos:</span>
+                <span className="text-accent-cyan font-medium">12:00 - 23:00</span>
               </li>
             </ul>
+
+            <div className="mt-4">
+              <h4 className="text-sm font-semibold text-text-dark-primary mb-3">Servicios</h4>
+              <ul className="flex flex-col space-y-2 font-body text-sm">
+                <li className="flex items-center gap-2 text-text-dark-secondary">
+                  <FontAwesomeIcon icon={faShoppingBag} className="text-accent-magenta text-xs" />
+                  <span>Take Away</span>
+                </li>
+                <li className="flex items-center gap-2 text-text-dark-secondary">
+                  <FontAwesomeIcon icon={faMotorcycle} className="text-accent-magenta text-xs"/>
+                  <span>Delivery (30-45 min)</span>
+                </li>
+                <li className="flex items-center gap-2 text-text-dark-secondary">
+                  <FontAwesomeIcon icon={faUtensils} className="text-accent-magenta text-xs" />
+                  <span>Ingredientes Frescos</span>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </div>
@@ -146,7 +158,10 @@ export const Footer = () => {
       <div className="border-t border-border-dark-subtle bg-dark-primary">
         <div className="container mx-auto flex flex-col md:flex-row items-center justify-between py-5 px-6">
           <p className="text-sm text-text-dark-secondary flex items-center gap-1.5 font-body">
-            &copy; {currentYear} Sabroso. Hecho por Juliano, Leandro y Agustin.
+            &copy; {currentYear} Sabroso. Todos los derechos reservados.
+            <span className="hidden sm:inline">| Desarrollado con</span>
+            <FontAwesomeIcon icon={faHeart} className="text-accent-magenta mx-1" />
+            <span className="hidden sm:inline">por el equipo de desarrollo</span>
           </p>
         </div>
       </div>

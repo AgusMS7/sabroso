@@ -6,7 +6,8 @@ import {
   faPlus,
   faTrashCan,
   faSearch,
-  faFilter
+  faFilter,
+  faImage
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
@@ -218,6 +219,7 @@ export const ABMCategorias = () => {
                     <thead className="bg-dark-primary/50 uppercase font-semibold">
                       <tr className="border-b border-border-dark-subtle">
                         <th className="px-5 py-3">ID</th>
+                        <th className="px-5 py-3">Imagen</th>
                         <th className="px-5 py-3">Denominación</th>
                         <th className="px-5 py-3">Categoría Padre</th>
                         <th className="px-5 py-3">Fecha Alta</th>
@@ -236,8 +238,34 @@ export const ABMCategorias = () => {
                           <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">
                             {categoria.id.substring(0, 8).toUpperCase()}
                           </td>
+                          <td className="px-5 py-3">
+                            <div className="w-12 h-12 rounded-lg overflow-hidden bg-dark-primary border border-border-dark-subtle">
+                              {categoria.urlImagen ? (
+                                <img
+                                  src={categoria.urlImagen}
+                                  alt={categoria.denominacion}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    target.src = "/placeholder-category.svg";
+                                  }}
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <FontAwesomeIcon icon={faImage} className="text-text-dark-secondary text-lg" />
+                                </div>
+                              )}
+                            </div>
+                          </td>
                           <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">
-                            {categoria.denominacion}
+                            <div>
+                              <div className="font-medium">{categoria.denominacion}</div>
+                              {categoria.descripcion && (
+                                <div className="text-text-dark-secondary text-sm truncate max-w-xs">
+                                  {categoria.descripcion}
+                                </div>
+                              )}
+                            </div>
                           </td>
                           <td className="px-5 py-3 whitespace-nowrap">
                             {categoria.categoriaPadreNombre ? (
@@ -334,4 +362,4 @@ export const ABMCategorias = () => {
       <ToastAlert />
     </div>
   );
-}; 
+};

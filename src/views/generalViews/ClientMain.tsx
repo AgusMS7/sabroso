@@ -1,21 +1,157 @@
 import { Link } from 'react-router-dom';
-import routes from '../../Interfaces/NavigationInterfaces/UserRoutes.json';
 import { useState, useEffect, useRef } from 'react';
+import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowRight, faUtensils, faTruck, faHeart, faStar, faArrowDown, faBurger, faPizzaSlice, faHotdog } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faUtensils, faTruck, faHeart, faStar, faArrowDown, faTag, faGift, faPercent, faBolt, faFire } from '@fortawesome/free-solid-svg-icons';
+import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
+import { CategoriaDto, categoriaService } from '../../API/Services/CategoriaService';
+import { notify } from '../../components/Toast/ToastAlert';
 
 export const ClientMain = () => {
   const [scrollPosition, setScrollPosition] = useState(0);
   const heroRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
-  
-  // Imágenes y títulos para el carrusel
-  const heroSlides = [
-    { image: "/burgasMain.jpg", title: "HAMBURGUESAS", icon: faBurger },
-    { image: "/pizza2.jpg", title: "PIZZAS", icon: faPizzaSlice },
-    { image: "/panchos.jpg", title: "PANCHOS", icon: faHotdog }
-  ];
+  const [promociones, setPromociones] = useState<any[]>([]);
+  const [categorias, setCategorias] = useState<CategoriaDto[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Función para cargar promociones activas
+  const cargarPromociones = async () => {
+    try {
+      console.log('🔍 Cargando promociones para carrusel...');
+      
+      // Usar el mismo método que SeccionPromociones
+      const promocionesData = await PromocionService.getPromocionesComoProductos();
+      console.log('📋 Promociones encontradas:', promocionesData);
+      
+      // Filtrar solo promociones activas y vigentes
+      const promocionesActivas = promocionesData.filter(p => p.activa);
+      
+      setPromociones(promocionesActivas);
+      console.log('✅ Promociones cargadas exitosamente:', promocionesActivas.length);
+    } catch (error) {
+      console.error('❌ Error al cargar promociones:', error);
+      // No mostrar error al usuario para evitar spam, usar fallback
+    }
+  };
+
+  // Función para cargar categorías
+  const cargarCategorias = async () => {
+    try {
+      const categoriasData = await categoriaService.getCategorias();
+      setCategorias(categoriasData);
+    } catch (error) {
+      console.error('Error al cargar categorías:', error);
+      notify('Error al cargar categorías', 'error');
+    }
+  };
+
+  // Cargar datos al montar el componente
+  useEffect(() => {
+    const cargarDatos = async () => {
+      setLoading(true);
+      await Promise.all([cargarPromociones(), cargarCategorias()]);
+      setLoading(false);
+    };
+    cargarDatos();
+  }, []);
+
+  // Función para calcular precios y descuentos
+  const calcularPreciosPromocion = (promocion: any) => {
+    if (!promocion.detalles || promocion.detalles.length === 0) {
+      return {
+        precioOriginal: 0,
+        precioPromocional: promocion.precioPromocional || 0,
+        ahorro: 0,
+        porcentajeDescuento: 0
+      };
+    }
+
+    // Calcular precio original sumando todos los productos
+    const precioOriginal = promocion.detalles.reduce((total: number, detalle: any) => {
+      const precio = detalle.articuloManufacturado?.precioVenta || 0;
+      return total + (precio * detalle.cantidad);
+    }, 0);
+
+    let precioPromocional = 0;
+    let porcentajeDescuento = 0;
+
+    if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+      precioPromocional = promocion.precioPromocional || precioOriginal;
+      porcentajeDescuento = precioOriginal > 0 
+        ? Math.round(((precioOriginal - precioPromocional) / precioOriginal) * 100)
+        : 0;
+    } else if (promocion.tipoPromocion === 'DESCUENTO') {
+      porcentajeDescuento = Math.min(100, Math.max(0, promocion.precioPromocional || 0));
+      precioPromocional = precioOriginal * (1 - porcentajeDescuento / 100);
+    }
+
+    const ahorro = precioOriginal - precioPromocional;
+
+    return {
+      precioOriginal,
+      precioPromocional,
+      ahorro: Math.max(0, ahorro),
+      porcentajeDescuento
+    };
+  };
+
+  // Preparar slides dinámicos con pantalla de introducción + promociones
+  const heroSlides = React.useMemo(() => {
+    const introSlide = {
+      id: "intro-promociones",
+      image: "/burgasMain.jpg",
+      title: "OFERTAS ESPECIALES",
+      subtitle: "Los mejores precios te están esperando",
+      isIntro: true,
+      icon: faFire
+    };
+
+    if (promociones.length > 0) {
+      const promocionSlides = promociones.map(promocion => {
+        const precios = calcularPreciosPromocion(promocion);
+        
+        return {
+          id: promocion.id,
+          image: promocion.urlImagen || "/placeholder-promocion.svg",
+          title: promocion.denominacion.toUpperCase(),
+          subtitle: promocion.descripcion || "Promoción especial",
+          tipoPromocion: promocion.tipoPromocion,
+          fechaDesde: promocion.fechaDesde,
+          fechaHasta: promocion.fechaHasta,
+          activa: promocion.activa,
+          isPromocion: true,
+          icon: faGift,
+          precios: precios,
+          detalles: promocion.detalles || []
+        };
+      });
+      
+      return [introSlide, ...promocionSlides];
+    } else {
+      // Si no hay promociones, mostrar slides informativos
+      return [
+        introSlide,
+        { 
+          id: "coming-soon", 
+          image: "/pizza2.jpg", 
+          title: "PRÓXIMAMENTE", 
+          subtitle: "Nuevas promociones increíbles",
+          isComingSoon: true,
+          icon: faHeart 
+        },
+        { 
+          id: "quality", 
+          image: "/panchos.jpg", 
+          title: "CALIDAD PREMIUM", 
+          subtitle: "Siempre los mejores ingredientes",
+          isQuality: true,
+          icon: faUtensils 
+        }
+      ];
+    }
+  }, [promociones]);
 
   // Efecto para manejar el desplazamiento y crear animaciones
   useEffect(() => {
@@ -35,17 +171,30 @@ export const ClientMain = () => {
   
   // Efecto para cambiar automáticamente entre diapositivas
   useEffect(() => {
+    if (heroSlides.length === 0) return;
+
     const interval = setInterval(() => {
       setActiveIndex(prev => (prev + 1) % heroSlides.length);
     }, 6000);
-    
+
     return () => clearInterval(interval);
   }, [heroSlides.length]);
 
+  // Función para obtener el ícono según el tipo de promoción
+  const getPromocionIcon = (tipoPromocion?: string) => {
+    switch (tipoPromocion) {
+      case 'DESCUENTO':
+        return faPercent;
+      case 'PRECIO_FIJO':
+        return faTag;
+      default:
+        return faGift;
+    }
+  };
 
   return (
     <div className="page-container flex w-full flex-col">
-      {/* Hero Section con Carrusel Inmersivo */}
+      {/* Hero Section con Carrusel Comercial Rediseñado */}
       <section 
         ref={heroRef} 
         className="relative min-h-screen flex items-center overflow-hidden bg-dark-primary"
@@ -54,7 +203,7 @@ export const ClientMain = () => {
         {/* Carrusel de fondos con transición suave */}
         {heroSlides.map((slide, index) => (
           <div 
-            key={index}
+            key={slide.id || index}
             className="absolute inset-0 z-0 overflow-hidden transition-opacity duration-1500"
             style={{ 
               opacity: activeIndex === index ? 1 : 0,
@@ -64,7 +213,7 @@ export const ClientMain = () => {
             <div 
               className="absolute inset-0 transition-transform duration-10000 ease-out"
               style={{
-                transform: `scale(${activeIndex === index ? (1 + scrollPosition * 0.0003) : 1.05})`,
+                transform: `scale(${activeIndex === index ? (1 + scrollPosition * 0.0002) : 1.03})`,
                 willChange: 'transform'
               }}
             >
@@ -75,121 +224,284 @@ export const ClientMain = () => {
                 className="h-full w-full object-cover object-center"
               />
               
-              {/* Overlay gradiente dinámico CyberChic */}
-              <div className="absolute inset-0 bg-gradient-to-br from-dark-primary/90 via-dark-surface/70 to-accent-cyan/30"></div>
+              {/* Overlay más dramático para mayor contraste */}
+              <div className="absolute inset-0 bg-gradient-to-r from-dark-primary/95 via-dark-primary/80 to-dark-primary/60"></div>
+              <div className="absolute inset-0 bg-gradient-to-t from-dark-primary/90 via-transparent to-transparent"></div>
             </div>
           </div>
         ))}
         
-        {/* Contenido del Hero con animaciones por cada slide */}
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div 
-            className="max-w-3xl mx-auto sm:ml-0 text-center sm:text-left bg-dark-surface/80 rounded-xl p-8 shadow-card-dark backdrop-blur-md"
-            style={{
-              opacity: Math.max(0, 1 - scrollPosition / 600),
-              transform: `translateY(${Math.min(0, -scrollPosition / 10)}px)`,
-              transition: "opacity 0.4s ease, transform 0.4s ease"
-            }}
-          >
-            {/* Logo Sabroso pequeño animado solo en móvil (reemplazar si tienes nuevo logo) */}
-            <div className="mb-8 inline-block sm:hidden">
-              {/* Asumiendo un logo circular como en el Header para consistencia */}
-              <div className="w-20 h-20 flex items-center justify-center border-2 border-accent-cyan rounded-full bg-dark-surface/50">
-                <span className="font-display text-5xl text-accent-cyan">S</span>
+        {/* Contenido principal rediseñado */}
+        <div className="relative z-10 w-full h-full flex items-center">
+          <div className="container mx-auto px-6 lg:px-8">
+            <div className="grid lg:grid-cols-12 gap-8 items-center min-h-[80vh]">
+              
+              {/* Columna principal del contenido */}
+              <div className="lg:col-span-7 xl:col-span-6">
+                {heroSlides.map((slide, index) => (
+                  <div
+                    key={slide.id || index}
+                    className="transition-all duration-700"
+                    style={{
+                      opacity: activeIndex === index ? 1 : 0,
+                      transform: `translateX(${activeIndex === index ? 0 : -30}px)`,
+                      position: activeIndex === index ? 'relative' : 'absolute',
+                      top: activeIndex === index ? 'auto' : 0,
+                      left: activeIndex === index ? 'auto' : 0,
+                      right: activeIndex === index ? 'auto' : 0,
+                    }}
+                  >
+                    {slide.isIntro ? (
+                      // Pantalla de introducción mejorada
+                      <div className="space-y-8">
+                        <div className="space-y-4">
+                          <div className="inline-flex items-center gap-2 bg-accent-magenta/20 px-4 py-2 rounded-full">
+                            <FontAwesomeIcon icon={faFire} className="text-accent-magenta animate-pulse" />
+                            <span className="text-accent-magenta font-bold text-sm uppercase tracking-wide">
+                              Ofertas Limitadas
+                            </span>
+                          </div>
+                          
+                          <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white leading-none">
+                            <span className="block text-accent-cyan mb-2">SABROSO</span>
+                            <span className="block text-accent-magenta">{slide.title}</span>
+                          </h1>
+                          
+                          <p className="text-xl md:text-2xl text-gray-300 max-w-lg">
+                            {slide.subtitle}
+                          </p>
+                        </div>
+                        
+                        <div className="flex items-center gap-4 text-accent-cyan">
+                          <div className="flex gap-1">
+                            <div className="w-2 h-2 bg-accent-cyan rounded-full animate-pulse"></div>
+                            <div className="w-2 h-2 bg-accent-cyan rounded-full animate-pulse" style={{animationDelay: '0.3s'}}></div>
+                            <div className="w-2 h-2 bg-accent-cyan rounded-full animate-pulse" style={{animationDelay: '0.6s'}}></div>
+                          </div>
+                          <span className="text-lg font-medium">Descubre nuestras ofertas</span>
+                        </div>
+                      </div>
+                    ) : slide.isPromocion ? (
+                      // Slide de promoción completamente rediseñado
+                      <div className="space-y-8">
+                        <div className="space-y-6">
+                          <div className="inline-flex items-center gap-2 bg-green-500/20 px-4 py-2 rounded-full">
+                            <FontAwesomeIcon icon={faBolt} className="text-green-400" />
+                            <span className="text-green-400 font-bold text-sm uppercase tracking-wide">
+                              Oferta Especial
+                            </span>
+                          </div>
+                          
+                          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white leading-tight">
+                            {slide.title}
+                          </h1>
+                          
+                          <p className="text-lg md:text-xl text-gray-300 max-w-2xl">
+                            {slide.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                    ) : slide.isComingSoon ? (
+                      // Slide de próximamente mejorado
+                      <div className="space-y-8">
+                        <div className="space-y-4">
+                          <div className="inline-flex items-center gap-2 bg-accent-cyan/20 px-4 py-2 rounded-full">
+                            <FontAwesomeIcon icon={faHeart} className="text-accent-cyan animate-pulse" />
+                            <span className="text-accent-cyan font-bold text-sm uppercase tracking-wide">
+                              Muy Pronto
+                            </span>
+                          </div>
+                          
+                          <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white leading-none">
+                            <span className="block text-accent-magenta">{slide.title}</span>
+                          </h1>
+                          
+                          <p className="text-xl md:text-2xl text-gray-300 max-w-lg">
+                            {slide.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      // Slide de calidad mejorado
+                      <div className="space-y-8">
+                        <div className="space-y-4">
+                          <div className="inline-flex items-center gap-2 bg-accent-cyan/20 px-4 py-2 rounded-full">
+                            <FontAwesomeIcon icon={faUtensils} className="text-accent-cyan" />
+                            <span className="text-accent-cyan font-bold text-sm uppercase tracking-wide">
+                              Excelencia
+                            </span>
+                          </div>
+                          
+                          <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white leading-none">
+                            <span className="block mb-2">SABROSO</span>
+                            <span className="block text-accent-cyan">{slide.title}</span>
+                          </h1>
+                          
+                          <p className="text-xl md:text-2xl text-gray-300 max-w-lg">
+                            {slide.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                
+                {/* Botones de acción mejorados */}
+                <div className="mt-12 flex flex-col sm:flex-row gap-4">
+                  {heroSlides[activeIndex]?.isPromocion ? (
+                    <>
+                      <Link
+                        to="/Productos"
+                        className="group relative overflow-hidden bg-accent-magenta hover:bg-accent-magenta/90 text-white px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 hover:shadow-xl flex items-center justify-center gap-3"
+                      >
+                        <FontAwesomeIcon icon={faBolt} className="group-hover:animate-pulse" />
+                        <span>¡Ordenar Ahora!</span>
+                        <FontAwesomeIcon 
+                          icon={faArrowRight} 
+                          className="transition-transform duration-300 group-hover:translate-x-2" 
+                        />
+                      </Link>
+                      <Link
+                        to="/Productos"
+                        className="group relative overflow-hidden border-2 border-accent-cyan text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 flex items-center justify-center gap-3"
+                      >
+                        <span>Ver Menú Completo</span>
+                      </Link>
+                    </>
+                  ) : (
+                    <Link
+                      to="/Productos"
+                      className="group relative overflow-hidden bg-accent-cyan hover:bg-accent-cyan/90 text-dark-primary px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 hover:shadow-xl flex items-center justify-center gap-3"
+                    >
+                      <span>Explorar Productos</span>
+                      <FontAwesomeIcon 
+                        icon={faArrowRight} 
+                        className="transition-transform duration-300 group-hover:translate-x-2" 
+                      />
+                    </Link>
+                  )}
+                </div>
               </div>
-            </div>
-            
-            {/* Icono animado del slide actual */}
-            <div className="hidden sm:flex items-center justify-center w-16 h-16 mb-6 rounded-full bg-accent-cyan/30 backdrop-blur-sm border border-accent-cyan/50">
-              <FontAwesomeIcon 
-                icon={heroSlides[activeIndex].icon} 
-                className="text-text-dark-primary text-2xl animate-bounce-slow"
-              />
-            </div>
-            
-            {/* Título principal con animación */}
-            <div className="relative h-48">
-              {heroSlides.map((slide, index) => (
-                <h1 
-                  key={index}
-                  className="font-display absolute inset-0 text-6xl md:text-7xl lg:text-7xl font-bold text-text-dark-primary leading-none tracking-tight mb-6 transition-all duration-700"
-                  style={{
-                    opacity: activeIndex === index ? 1 : 0,
-                    transform: `translateY(${activeIndex === index ? 0 : 20}px)`,
-                  }}
-                >
-                  <span className="block mb-2">SABROSO</span>
-                  <span className="text-accent-cyan block">{slide.title}</span>
-                </h1>
-              ))}
-            </div>
-            
-            {/* Línea decorativa animada */}
-            <div className="w-20 h-1 bg-accent-cyan mb-8 mx-auto sm:mx-0"></div>
-            
-            {/* Descripción refinada */}
-            <p className="mb-10 text-lg md:text-xl text-text-dark-secondary max-w-xl font-body leading-relaxed mx-auto sm:mx-0">
-              Donde cada <span className="text-accent-magenta font-semibold">bocado</span> es una <span className="text-accent-magenta font-semibold">experiencia única</span>. Sabores auténticos, ingredientes frescos y pasión por la buena comida.
-            </p>
-
-            {/* Botones de llamada a la acción con efectos mejorados */}
-            <div className="flex flex-col space-y-4 sm:flex-row sm:space-y-0 sm:space-x-6 justify-center sm:justify-start">
-              <Link
-                to="/Productos"
-                className="group relative overflow-hidden flex items-center justify-center gap-2 rounded-md bg-accent-cyan px-8 py-4 text-base font-medium text-dark-primary transition-all hover:bg-accent-cyan-hover shadow-md hover:shadow-lg transform hover:-translate-y-px"
-              >
-                <span className="relative z-10">Nuestros productos</span>
-                <FontAwesomeIcon 
-                  icon={faArrowRight} 
-                  className="relative z-10 transition-transform duration-300 group-hover:translate-x-2" 
-                />
-              </Link>
-
+              
+              {/* Columna de precio (solo para promociones) */}
+              {heroSlides[activeIndex]?.isPromocion && (
+                <div className="lg:col-span-5 xl:col-span-6 flex justify-center lg:justify-end">
+                  <div
+                    className="transition-all duration-700"
+                    style={{
+                      opacity: activeIndex < heroSlides.length && heroSlides[activeIndex]?.isPromocion ? 1 : 0,
+                      transform: `translateX(${activeIndex < heroSlides.length && heroSlides[activeIndex]?.isPromocion ? 0 : 30}px)`,
+                    }}
+                  >
+                    {heroSlides[activeIndex] && heroSlides[activeIndex].precios && (
+                      <div className="bg-dark-surface/90 backdrop-blur-xl rounded-2xl p-8 border border-accent-cyan/30 shadow-2xl max-w-md">
+                        {/* Badge de descuento */}
+                        {heroSlides[activeIndex].precios.porcentajeDescuento > 0 && (
+                          <div className="absolute -top-4 -right-4 bg-accent-magenta text-white rounded-full w-16 h-16 flex items-center justify-center font-bold text-lg shadow-lg">
+                            -{heroSlides[activeIndex].precios.porcentajeDescuento}%
+                          </div>
+                        )}
+                        
+                        <div className="text-center space-y-6">
+                          <div>
+                            <p className="text-gray-400 text-sm uppercase tracking-wide mb-2">Precio Normal</p>
+                            <p className="text-gray-500 text-2xl font-bold line-through">
+                              ${heroSlides[activeIndex].precios.precioOriginal.toFixed(2)}
+                            </p>
+                          </div>
+                          
+                          <div>
+                            <p className="text-accent-cyan text-sm uppercase tracking-wide mb-2">Precio Promocional</p>
+                            <p className="text-accent-cyan text-4xl md:text-5xl font-bold">
+                              ${heroSlides[activeIndex].precios.precioPromocional.toFixed(2)}
+                            </p>
+                          </div>
+                          
+                          {heroSlides[activeIndex].precios.ahorro > 0 && (
+                            <div className="bg-green-500/20 rounded-xl p-4 border border-green-500/30">
+                              <p className="text-green-400 font-bold text-lg">
+                                ¡Ahorras ${heroSlides[activeIndex].precios.ahorro.toFixed(2)}!
+                              </p>
+                            </div>
+                          )}
+                          
+                          {/* Productos incluidos */}
+                          {heroSlides[activeIndex].detalles && heroSlides[activeIndex].detalles.length > 0 && (
+                            <div className="border-t border-gray-600 pt-6">
+                              <p className="text-gray-400 text-sm uppercase tracking-wide mb-3">Incluye:</p>
+                              <div className="space-y-2">
+                                {heroSlides[activeIndex].detalles.slice(0, 3).map((detalle: any, idx: number) => (
+                                  <div key={idx} className="flex justify-between text-sm">
+                                    <span className="text-gray-300">
+                                      {detalle.cantidad}x {detalle.articuloManufacturado?.denominacion}
+                                    </span>
+                                    <span className="text-gray-400">
+                                      ${(detalle.articuloManufacturado?.precioVenta * detalle.cantidad).toFixed(2)}
+                                    </span>
+                                  </div>
+                                ))}
+                                {heroSlides[activeIndex].detalles.length > 3 && (
+                                  <p className="text-accent-cyan text-sm font-medium">
+                                    +{heroSlides[activeIndex].detalles.length - 3} productos más
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
         
-        {/* Indicador de slide actual */}
+        {/* Indicadores de slide rediseñados */}
         <div 
-          className="absolute bottom-32 left-0 right-0 z-10 flex justify-center gap-2"
+          className="absolute bottom-8 left-1/2 transform -translate-x-1/2 z-10 flex gap-3"
           style={{
-            opacity: isVisible ? 0.8 : 0,
-            transform: `translateY(${isVisible ? '0' : '20px'})`,
-            transition: "opacity 0.5s ease, transform 0.5s ease"
+            opacity: isVisible ? 1 : 0,
+            transition: "opacity 0.5s ease"
           }}
         >
           {heroSlides.map((_, index) => (
             <button 
               key={index}
-              className={`w-3 h-3 rounded-full transition-all duration-300 ${activeIndex === index ? 'bg-accent-cyan w-8' : 'bg-dark-surface/50 hover:bg-accent-cyan/70'}`}
+              className={`transition-all duration-300 ${
+                activeIndex === index 
+                  ? 'w-8 h-3 bg-accent-cyan rounded-full' 
+                  : 'w-3 h-3 bg-white/30 hover:bg-white/60 rounded-full'
+              }`}
               onClick={() => setActiveIndex(index)}
               aria-label={`Ver slide ${index + 1}`}
             />
           ))}
         </div>
         
-        {/* Indicador de scroll */}
+        {/* Indicador de scroll rediseñado */}
         <div 
-          className="absolute bottom-10 left-0 right-0 z-10 flex justify-center"
+          className="absolute bottom-8 right-8 z-10"
           style={{
             opacity: isVisible ? 0.8 : 0,
-            transform: `translateY(${isVisible ? '0' : '20px'})`,
-            transition: "opacity 0.5s ease, transform 0.5s ease"
+            transition: "opacity 0.5s ease"
           }}
         >
           <button
             aria-label="Scroll para ver más"
-            className="flex flex-col items-center text-text-dark-secondary hover:text-accent-cyan transition-colors duration-300"
+            className="group flex flex-col items-center text-white/80 hover:text-accent-cyan transition-colors duration-300"
             onClick={() => window.scrollTo({top: window.innerHeight, behavior: 'smooth'})}
           >
-            <span className="text-sm font-body mb-2">Descubre más</span>
-            <div className="p-2 rounded-full bg-dark-surface/30 backdrop-blur-sm hover:bg-accent-cyan/20 transition-all animate-bounce-slow border border-text-dark-secondary/30">
-              <FontAwesomeIcon icon={faArrowDown} className="h-5 w-5" />
+            <span className="text-sm font-medium mb-2 group-hover:text-accent-cyan">Continuar</span>
+            <div className="p-3 rounded-full bg-white/10 backdrop-blur-sm hover:bg-accent-cyan/20 transition-all animate-bounce group-hover:animate-none border border-white/20">
+              <FontAwesomeIcon icon={faArrowDown} className="h-4 w-4" />
             </div>
           </button>
         </div>
       </section>
 
+      {/* Resto del contenido sin cambios... */}
       {/* Categorías de productos */}
       <section className="py-24 bg-dark-primary">
         <div className="mx-auto max-w-screen-xl px-4 md:px-8">
@@ -204,38 +516,74 @@ export const ClientMain = () => {
             </p>
           </div>
           
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {routes.map((route) => (
-              <Link
-                to={`/Productos?filtro=${route.name}`}
-                key={route.name}
-                className="group relative flex h-80 items-end overflow-hidden rounded-lg shadow-card-dark transition-all hover:-translate-y-1.5 hover:shadow-xl ring-1 ring-border-dark-subtle hover:ring-accent-cyan/70"
-              >
-                <img
-                  src={route.imagen}
-                  loading="lazy"
-                  alt={route.name}
-                  className="absolute inset-0 h-full w-full object-cover object-center transition duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-dark-primary/90 via-dark-surface/50 to-transparent"></div>
+          {loading ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="animate-spin rounded-full h-16 w-16 border-4 border-accent-cyan border-t-transparent"></div>
+            </div>
+          ) : categorias.length > 0 ? (
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              {categorias.map((categoria) => (
+                <Link
+                  to={`/Productos?filtro=${categoria.denominacion}`}
+                  key={categoria.id}
+                  className="group relative flex h-80 items-end overflow-hidden rounded-lg shadow-card-dark transition-all hover:-translate-y-1.5 hover:shadow-xl ring-1 ring-border-dark-subtle hover:ring-accent-cyan/70"
+                >
+                  <img
+                    src={categoria.urlImagen || "/placeholder-category.svg"}
+                    loading="lazy"
+                    alt={categoria.denominacion}
+                    className="absolute inset-0 h-full w-full object-cover object-center transition duration-700 group-hover:scale-105"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.src = "/placeholder-category.svg";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-dark-primary/90 via-dark-surface/50 to-transparent"></div>
 
-                <div className="relative p-6 transition-all duration-300 group-hover:translate-y-[-8px]">
-                  <h3 className="font-display text-3xl font-bold capitalize text-text-dark-primary">
-                    {route.name}
-                  </h3>
-                  <div className="mt-2 flex items-center">
-                    <p className="text-sm font-medium text-accent-cyan">
-                      Ver productos
-                    </p>
-                    <FontAwesomeIcon 
-                      icon={faArrowRight} 
-                      className="ml-2 h-3 w-3 text-accent-cyan transition-transform group-hover:translate-x-2" 
-                    />
+                  <div className="relative p-6 transition-all duration-300 group-hover:translate-y-[-8px]">
+                    <h3 className="font-display text-3xl font-bold capitalize text-text-dark-primary">
+                      {categoria.denominacion}
+                    </h3>
+                    {categoria.descripcion && (
+                      <p className="text-sm text-text-dark-secondary mt-1">
+                        {categoria.descripcion}
+                      </p>
+                    )}
+                    <div className="mt-2 flex items-center">
+                      <p className="text-sm font-medium text-accent-cyan">
+                        Ver productos
+                      </p>
+                      <FontAwesomeIcon
+                        icon={faArrowRight}
+                        className="ml-2 h-3 w-3 text-accent-cyan transition-transform group-hover:translate-x-2"
+                      />
+                    </div>
                   </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-16">
+              <div className="flex justify-center mb-6">
+                <div className="w-20 h-20 flex items-center justify-center border-2 border-accent-cyan/30 rounded-full bg-dark-surface/50">
+                  <FontAwesomeIcon icon={faUtensils} className="text-3xl text-accent-cyan/50" />
                 </div>
+              </div>
+              <h3 className="text-2xl font-display font-bold text-text-dark-primary mb-4">
+                Próximamente Categorías
+              </h3>
+              <p className="text-text-dark-secondary max-w-md mx-auto">
+                Estamos preparando nuestro menú. Mientras tanto, puedes explorar nuestros productos disponibles.
+              </p>
+              <Link
+                to="/Productos"
+                className="inline-flex items-center gap-2 mt-6 px-6 py-3 bg-accent-cyan text-dark-primary font-medium rounded-md hover:bg-accent-cyan-hover transition-colors"
+              >
+                Ver Productos
+                <FontAwesomeIcon icon={faArrowRight} />
               </Link>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       </section>
       
@@ -283,7 +631,6 @@ export const ClientMain = () => {
           </div>
         </div>
       </section>
-      
       
       {/* Call to Action */}
       <section className="relative py-28 flex items-center justify-center min-h-[420px]">

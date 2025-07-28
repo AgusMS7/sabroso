@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faTags, 
-  faArrowLeft, 
-  faPenToSquare, 
-  faTrashCan, 
-  faCalendar, 
+import {
+  faTags,
+  faArrowLeft,
+  faPenToSquare,
+  faTrashCan,
+  faCalendar,
   faUsers,
   faBoxes,
-  faLayerGroup
+  faLayerGroup,
+  faImage
 } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../Botones/Button';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
@@ -157,13 +158,36 @@ export const CategoriaDetail = () => {
         </div>
 
         {/* Título y estado */}
-        <div className="flex items-center gap-4 mb-8">
-          <FontAwesomeIcon icon={faTags} className="text-5xl text-accent-cyan drop-shadow-lg" />
-          <div>
+        <div className="flex items-start gap-6 mb-8">
+          {/* Imagen de la categoría */}
+          <div className="w-24 h-24 rounded-xl overflow-hidden bg-dark-surface border border-border-dark-subtle flex-shrink-0">
+            {categoria.urlImagen ? (
+              <img
+                src={categoria.urlImagen}
+                alt={categoria.denominacion}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  target.src = "/placeholder-category.svg";
+                }}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <FontAwesomeIcon icon={faImage} className="text-2xl text-text-dark-secondary" />
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1">
             <h1 className="text-3xl font-display font-bold text-text-dark-primary">
               {categoria.denominacion}
             </h1>
-            <div className="flex items-center gap-2 mt-2">
+            {categoria.descripcion && (
+              <p className="text-text-dark-secondary mt-2 text-lg">
+                {categoria.descripcion}
+              </p>
+            )}
+            <div className="flex items-center gap-2 mt-3">
               {categoria.eliminado ? (
                 <span className="px-3 py-1 bg-red-900/50 text-red-300 rounded-full text-sm font-medium">
                   Eliminada
@@ -208,6 +232,56 @@ export const CategoriaDetail = () => {
                   <p className="text-text-dark-primary bg-dark-primary/50 px-3 py-2 rounded-lg">
                     {categoria.denominacion}
                   </p>
+                </div>
+
+                {categoria.descripcion && (
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-text-dark-secondary mb-1">
+                      Descripción
+                    </label>
+                    <p className="text-text-dark-primary bg-dark-primary/50 px-3 py-2 rounded-lg">
+                      {categoria.descripcion}
+                    </p>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-medium text-text-dark-secondary mb-1">
+                    Imagen
+                  </label>
+                  <div className="bg-dark-primary/50 px-3 py-2 rounded-lg">
+                    {categoria.urlImagen ? (
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-lg overflow-hidden bg-dark-surface border border-border-dark-subtle">
+                          <img
+                            src={categoria.urlImagen}
+                            alt={categoria.denominacion}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              target.src = "/placeholder-category.svg";
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <p className="text-text-dark-primary text-sm font-medium">Imagen configurada</p>
+                          <a
+                            href={categoria.urlImagen}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-accent-cyan text-xs hover:underline"
+                          >
+                            Ver imagen completa
+                          </a>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 text-text-dark-secondary">
+                        <FontAwesomeIcon icon={faImage} />
+                        <span className="text-sm">Sin imagen configurada</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div>
@@ -332,4 +406,4 @@ export const CategoriaDetail = () => {
       <ToastAlert />
     </div>
   );
-}; 
+};

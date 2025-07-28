@@ -6,6 +6,8 @@
 export interface CreateCategoriaDto {
   denominacion: string;
   categoriaId?: string; // Para subcategorías
+  descripcion?: string;
+  urlImagen?: string;
 }
 
 export interface CategoriaDto {
@@ -17,11 +19,15 @@ export interface CategoriaDto {
   eliminado?: boolean;
   subcategorias?: CategoriaDto[];
   categoria?: CategoriaDto; // Categoría padre
+  descripcion?: string;
+  urlImagen?: string;
 }
 
 export interface UpdateCategoriaDto {
   denominacion?: string;
   categoriaId?: string;
+  descripcion?: string;
+  urlImagen?: string;
 }
 
 export interface GetCategoriasQueryDto {

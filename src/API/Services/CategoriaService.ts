@@ -34,6 +34,35 @@ class CategoriaService {
   }
 
   /**
+   * Crear una nueva categoría con imagen
+   */
+  async createCategoriaWithImage(categoriaData: CreateCategoriaDto, imagen: File, token?: string): Promise<CategoriaDto> {
+    try {
+      const formData = new FormData();
+      formData.append('denominacion', categoriaData.denominacion);
+      if (categoriaData.descripcion) {
+        formData.append('descripcion', categoriaData.descripcion);
+      }
+      if (categoriaData.categoriaId) {
+        formData.append('categoriaId', categoriaData.categoriaId);
+      }
+      formData.append('imagen', imagen);
+
+      const response = await apiService.postFormData<CategoriaDto>(
+        this.endpoint,
+        formData,
+        { token }
+      );
+      notify('Categoría creada exitosamente', 'success');
+      return response;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al crear categoría';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
    * Obtener todas las categorías
    */
   async getCategorias(nombre?: string, token?: string): Promise<CategoriaDto[]> {
@@ -132,6 +161,70 @@ class CategoriaService {
       const response = await apiService.put<CategoriaDto>(
         `${this.endpoint}/${id}`,
         categoriaData,
+        { token }
+      );
+      notify('Categoría actualizada exitosamente', 'success');
+      return response;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al actualizar categoría';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Actualizar categoría con imagen
+   */
+  async updateCategoriaWithImage(
+    id: string,
+    categoriaData: UpdateCategoriaDto,
+    imagen?: File,
+    token?: string
+  ): Promise<CategoriaDto> {
+    try {
+      console.log('🔧 UpdateCategoriaWithImage - Datos recibidos:', {
+        id,
+        categoriaData,
+        hasImage: !!imagen,
+        imageName: imagen?.name
+      });
+
+      const formData = new FormData();
+
+      // Siempre agregar denominación (requerida)
+      if (categoriaData.denominacion) {
+        formData.append('denominacion', categoriaData.denominacion);
+      }
+
+      // Agregar descripción si está presente
+      if (categoriaData.descripcion !== undefined) {
+        formData.append('descripcion', categoriaData.descripcion || '');
+      }
+
+      // Agregar categoriaId si está presente
+      if (categoriaData.categoriaId !== undefined) {
+        formData.append('categoriaId', categoriaData.categoriaId || '');
+      }
+
+      // Agregar urlImagen si está presente
+      if (categoriaData.urlImagen !== undefined) {
+        formData.append('urlImagen', categoriaData.urlImagen || '');
+      }
+
+      // Agregar imagen si se seleccionó una nueva
+      if (imagen) {
+        formData.append('imagen', imagen);
+      }
+
+      // Debug: mostrar FormData
+      console.log('📨 FormData siendo enviado:');
+      for (let [key, value] of formData.entries()) {
+        console.log(`  ${key}:`, value);
+      }
+
+      const response = await apiService.putFormData<CategoriaDto>(
+        `${this.endpoint}/${id}`,
+        formData,
         { token }
       );
       notify('Categoría actualizada exitosamente', 'success');
