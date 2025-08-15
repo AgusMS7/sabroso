@@ -87,7 +87,7 @@ export class QueueService {
   /**
    * Obtiene estadísticas de la cola de pedidos
    */
-  public async getQueueStats(useCache: boolean = true): Promise<QueueStatsResponse> {
+  public async getQueueStats(token?: string, useCache: boolean = true): Promise<QueueStatsResponse> {
     const cacheKey = 'queue-stats';
     
     if (useCache) {
@@ -96,7 +96,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueueStatsResponse>(`${this.baseUrl}queue/stats`);
+      const response = await axios.get<QueueStatsResponse>(`${this.baseUrl}queue/stats`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       this.setCache(cacheKey, response.data);
       return response.data;
     } catch (error) {
@@ -108,7 +110,7 @@ export class QueueService {
   /**
    * Obtiene lista de pedidos activos en cola
    */
-  public async getActivePedidos(useCache: boolean = true): Promise<QueuePedidoResponse[]> {
+  public async getActivePedidos(token?: string, useCache: boolean = true): Promise<QueuePedidoResponse[]> {
     const cacheKey = 'active-pedidos';
     
     if (useCache) {
@@ -117,7 +119,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueuePedidoResponse[]>(`${this.baseUrl}queue/active`);
+      const response = await axios.get<QueuePedidoResponse[]>(`${this.baseUrl}queue/active`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       this.setCache(cacheKey, response.data);
       return response.data;
     } catch (error) {
@@ -129,7 +133,7 @@ export class QueueService {
   /**
    * Obtiene información completa de la cola (estadísticas + pedidos)
    */
-  public async getCompleteQueueInfo(useCache: boolean = true): Promise<QueueCompleteResponse> {
+  public async getCompleteQueueInfo(token?: string, useCache: boolean = true): Promise<QueueCompleteResponse> {
     const cacheKey = 'complete-queue';
     
     if (useCache) {
@@ -138,7 +142,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueueCompleteResponse>(`${this.baseUrl}queue/complete`);
+      const response = await axios.get<QueueCompleteResponse>(`${this.baseUrl}queue/complete`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       this.setCache(cacheKey, response.data);
       return response.data;
     } catch (error) {
@@ -150,7 +156,7 @@ export class QueueService {
   /**
    * Obtiene información de capacidad de la cocina
    */
-  public async getKitchenCapacity(useCache: boolean = true): Promise<KitchenCapacityResponse> {
+  public async getKitchenCapacity(token?: string, useCache: boolean = true): Promise<KitchenCapacityResponse> {
     const cacheKey = 'kitchen-capacity';
     
     if (useCache) {
@@ -159,7 +165,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<KitchenCapacityResponse>(`${this.baseUrl}kitchen/capacity`);
+      const response = await axios.get<KitchenCapacityResponse>(`${this.baseUrl}kitchen/capacity`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       this.setCache(cacheKey, response.data);
       return response.data;
     } catch (error) {
@@ -216,9 +224,9 @@ export class QueueService {
   /**
    * Obtiene solo el número de pedidos activos
    */
-  public async getActiveOrdersCount(): Promise<number> {
+  public async getActiveOrdersCount(token?: string): Promise<number> {
     try {
-      const stats = await this.getQueueStats();
+      const stats = await this.getQueueStats(token);
       return stats.totalActivePedidos;
     } catch (error) {
       console.error('Error obteniendo número de pedidos activos:', error);
@@ -229,9 +237,9 @@ export class QueueService {
   /**
    * Verifica si es horario pico
    */
-  public async isPeakTime(): Promise<boolean> {
+  public async isPeakTime(token?: string): Promise<boolean> {
     try {
-      const stats = await this.getQueueStats();
+      const stats = await this.getQueueStats(token);
       return stats.esPeriodoPico;
     } catch (error) {
       console.error('Error verificando horario pico:', error);
@@ -242,9 +250,9 @@ export class QueueService {
   /**
    * Obtiene tiempo estimado de espera
    */
-  public async getEstimatedWaitTime(): Promise<number> {
+  public async getEstimatedWaitTime(token?: string): Promise<number> {
     try {
-      const stats = await this.getQueueStats();
+      const stats = await this.getQueueStats(token);
       return stats.tiempoEstimadoEspera;
     } catch (error) {
       console.error('Error obteniendo tiempo de espera:', error);
@@ -255,9 +263,9 @@ export class QueueService {
   /**
    * Obtiene eficiencia de la cocina
    */
-  public async getKitchenEfficiency(): Promise<number> {
+  public async getKitchenEfficiency(token?: string): Promise<number> {
     try {
-      const capacity = await this.getKitchenCapacity();
+      const capacity = await this.getKitchenCapacity(token);
       return capacity.eficienciaPromedio;
     } catch (error) {
       console.error('Error obteniendo eficiencia de cocina:', error);
@@ -305,7 +313,7 @@ export class QueueService {
   /**
    * Obtiene estadísticas resumidas para dashboard
    */
-  public async getDashboardStats(): Promise<{
+  public async getDashboardStats(token?: string): Promise<{
     activeOrders: number;
     averageTime: number;
     kitchenUtilization: number;
@@ -314,8 +322,8 @@ export class QueueService {
   }> {
     try {
       const [queueStats, kitchenCapacity] = await Promise.all([
-        this.getQueueStats(),
-        this.getKitchenCapacity()
+        this.getQueueStats(token),
+        this.getKitchenCapacity(token)
       ]);
 
       return {

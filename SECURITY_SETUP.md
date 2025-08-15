@@ -46,8 +46,10 @@ exports.onExecutePostLogin = async (event, api) => {
     userRole = 'administrador';
   } else if (event.user.email.includes('delivery@')) {
     userRole = 'delivery';
-  } else if (event.user.email.includes('empleado@')) {
-    userRole = 'empleado';
+  } else if (event.user.email.includes('cajero@')) {
+    userRole = 'cajero';
+  } else if (event.user.email.includes('cocinero@')) {
+    userRole = 'cocinero';
   }
   
   // O usar app_metadata si tienes roles configurados
@@ -74,7 +76,8 @@ exports.onExecutePostLogin = async (event, api) => {
 Opción A - **Via Email Pattern** (más simple):
 - `admin@tudominio.com` → rol 'administrador'
 - `delivery@tudominio.com` → rol 'delivery' 
-- `empleado@tudominio.com` → rol 'empleado'
+- `cajero@tudominio.com` → rol 'cajero'
+- `cocinero@tudominio.com` → rol 'cocinero'
 - Cualquier otro → rol 'cliente'
 
 Opción B - **Via User Metadata** (más flexible):
@@ -96,7 +99,8 @@ Opción B - **Via User Metadata** (más flexible):
 ```typescript
 const ROLES = {
   ADMINISTRADOR: 'administrador',  // Acceso total
-  EMPLEADO: 'empleado',           // ABM completo
+  CAJERO: 'cajero',               // Funciones de caja
+  COCINERO: 'cocinero',           // Funciones de cocina
   DELIVERY: 'delivery',           // Solo pedidos delivery
   CLIENTE: 'cliente'              // Solo vistas públicas
 };

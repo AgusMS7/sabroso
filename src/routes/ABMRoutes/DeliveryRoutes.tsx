@@ -16,13 +16,13 @@ export const DeliveryRoutes = [
   {
     path: '/employee/deliveries/abm',
     element: (
-      <AuthenticationGuard component={ABMDeliveries} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.EMPLEADO]} />
+      <AuthenticationGuard component={ABMDeliveries} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO]} />
     ),
   },
   {
     path: '/employee/deliveries/asignacion',
     element: (
-      <AuthenticationGuard component={ABMAsignacionDeliveries} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.EMPLEADO]} />
+      <AuthenticationGuard component={ABMAsignacionDeliveries} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO]} />
     ),
   },
   {

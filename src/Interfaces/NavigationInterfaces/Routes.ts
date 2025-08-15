@@ -31,7 +31,7 @@ export const ABMRoutes: Route[] = [
     route: 'Ingredientes',
     dropdown: 'Artículos Insumos',
     type: 'ABM',
-    allowedRoles: ['administrador', 'empleado'], // Admin y empleado
+    allowedRoles: ['administrador', 'cajero', 'cocinero'], // Admin, cajero y cocinero
   },
   {
     name: 'Artículos Manufacturados | Productos',
@@ -39,7 +39,7 @@ export const ABMRoutes: Route[] = [
     route: 'Productos',
     dropdown: 'Artículos Manufacturados',
     type: 'ABM',
-    allowedRoles: ['administrador', 'empleado'], // Admin y empleado
+    allowedRoles: ['administrador', 'cajero', 'cocinero'], // Admin, cajero y cocinero
   },
   {
     name: 'Unidad De Medida',
@@ -47,7 +47,7 @@ export const ABMRoutes: Route[] = [
     route: 'UnidadDeMedida',
     dropdown: 'Unidades de Medida',
     type: 'ABM',
-    allowedRoles: ['administrador', 'empleado'], // Admin y empleado
+    allowedRoles: ['administrador', 'cajero', 'cocinero'], // Admin, cajero y cocinero
   },
   {
     name: 'Gestión de Usuarios | Usuarios',
@@ -71,7 +71,7 @@ export const ABMRoutes: Route[] = [
     route: 'Promociones',
     dropdown: 'Gestión de Promociones',
     type: 'ABM',
-    allowedRoles: ['administrador', 'empleado'], // Admin y empleado
+    allowedRoles: ['administrador', 'cajero', 'cocinero'], // Admin, cajero y cocinero
   },
 ];
 
@@ -82,7 +82,7 @@ export const PlanillaRoutes: Route[] = [
     route: 'ABM/Pedidos',
     dropdown: 'Pedidos',
     type: 'Planilla',
-    allowedRoles: ['administrador', 'empleado', 'delivery'], // Admin, empleado y delivery
+    allowedRoles: ['administrador', 'cajero', 'cocinero', 'delivery'], // Admin, cajero, cocinero y delivery
   },
   {
     name: 'Facturas',
@@ -90,7 +90,7 @@ export const PlanillaRoutes: Route[] = [
     route: 'ABM/Facturas',
     dropdown: 'Facturas',
     type: 'Planilla',
-    allowedRoles: ['administrador', 'empleado', 'delivery'], // Admin, empleado y delivery
+    allowedRoles: ['administrador', 'cajero', 'cocinero', 'delivery'], // Admin, cajero, cocinero y delivery
   },
   {
     name: 'Ranking Productos',
@@ -98,7 +98,7 @@ export const PlanillaRoutes: Route[] = [
     route: 'Ranking/Productos',
     dropdown: 'Ranking Productos',
     type: 'Ranking',
-    allowedRoles: ['administrador', 'empleado'], // Admin y empleado
+    allowedRoles: ['administrador', 'cajero', 'cocinero'], // Admin, cajero y cocinero
   },
 ];
 

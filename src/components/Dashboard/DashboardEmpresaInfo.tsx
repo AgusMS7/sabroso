@@ -167,13 +167,16 @@ const DashboardEmpresaInfo: React.FC = () => {
           )}
           <h2 className="text-xl font-bold text-text-dark-primary">Información de Empresa</h2>
         </div>
-        <Button
-          type="button"
-          content={<FontAwesomeIcon icon={faEdit} />}
-          callback={handleEditEmpresa}
-          className="rounded-lg p-2 text-accent-cyan hover:bg-dark-primary/50"
-          title="Editar Empresa"
-        />
+
+        {userRole === 'administrador' && <Button
+
+type="button"
+content={<FontAwesomeIcon icon={faEdit} />}
+callback={handleEditEmpresa}
+className="rounded-lg p-2 text-accent-cyan hover:bg-dark-primary/50"
+title="Editar Empresa"
+/>}
+        
       </div>
 
       <div className="space-y-4">

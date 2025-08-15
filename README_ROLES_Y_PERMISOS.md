@@ -102,7 +102,7 @@ Este documento describe la implementación completa del sistema de roles y permi
 },
 {
   name: 'Pedidos',
-  allowedRoles: ['administrador', 'empleado', 'delivery'], // Múltiples roles
+  allowedRoles: ['administrador', 'cajero', 'cocinero', 'delivery'], // Múltiples roles
 }
 ```
 

@@ -3,6 +3,7 @@ import EbCard from '../../components/EbCard/EbCard';
 import EbButton from '../../components/EbButton/EbButton';
 import { notify } from '../../components/Toast/ToastAlert';
 import { cajeroService } from '../../services/cajeroService';
+import { useAuth0Enhanced } from '../../components/Auth0/Auth0ProviderWithNavigate';
 import { CajeroExtendidoService } from '../../API/Services/CajeroExtendidoService';
 import { DeliveryService } from '../../API/Services/DeliveryService';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
@@ -28,6 +29,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 
 const CajeroExtendidoView: React.FC = () => {
+  const { isAuthenticated, getAccessTokenSilently } = useAuth0Enhanced();
   // Estados para pedidos pendientes de pago
   const [pedidosPendientes, setPedidosPendientes] = useState<PedidoCompleto[]>([]);
   const [confirmandoPedido, setConfirmandoPedido] = useState<string | null>(null);
@@ -74,7 +76,8 @@ const CajeroExtendidoView: React.FC = () => {
   };
   const cargarPedidosPendientes = async () => {
     try {
-      const pedidos = await cajeroService.getPedidosPendientes();
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const pedidos = await cajeroService.getPedidosPendientes(token);
       setPedidosPendientes(pedidos);
     } catch (error) {
       console.error('Error al cargar pedidos pendientes:', error);
@@ -107,7 +110,8 @@ const CajeroExtendidoView: React.FC = () => {
   const validarConfirmacion = async (pedidoId: string) => {
     try {
       setValidandoPedido(pedidoId);
-      const validacion = await cajeroService.validarConfirmacion(pedidoId);
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const validacion = await cajeroService.validarConfirmacion(pedidoId, token);
 
       if (!validacion.esValido) {
         const erroresTexto = validacion.errores.map((error: any) => error.mensaje).join('\n');
@@ -142,7 +146,8 @@ const CajeroExtendidoView: React.FC = () => {
       console.log('🔄 Iniciando confirmación de pedido:', pedidoId);
       setConfirmandoPedido(pedidoId);
       
-      const resultado = await cajeroService.confirmarPedido(pedidoId);
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const resultado = await cajeroService.confirmarPedido(pedidoId, token);
       console.log('✅ Pedido confirmado exitosamente:', resultado);
 
       notify('¡Pedido confirmado exitosamente! Stock descontado automáticamente.', 'success');

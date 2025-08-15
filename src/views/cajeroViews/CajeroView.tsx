@@ -3,6 +3,7 @@ import EbCard from '../../components/EbCard/EbCard';
 import EbButton from '../../components/EbButton/EbButton';
 import { notify } from '../../components/Toast/ToastAlert';
 import { cajeroService } from '../../services/cajeroService';
+import { useAuth0Enhanced } from '../../components/Auth0/Auth0ProviderWithNavigate';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
 import { PedidoCard } from '../../components/Dashboard/PedidoCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -19,6 +20,7 @@ import {
 
 const CajeroView: React.FC = () => {
   const [pedidosPendientes, setPedidosPendientes] = useState<PedidoCompleto[]>([]);
+  const { isAuthenticated, getAccessTokenSilently } = useAuth0Enhanced();
   const [loading, setLoading] = useState(true);
   const [confirmandoPedido, setConfirmandoPedido] = useState<string | null>(null);
   const [validandoPedido, setValidandoPedido] = useState<string | null>(null);
@@ -30,7 +32,8 @@ const CajeroView: React.FC = () => {
   const cargarPedidosPendientes = async () => {
     try {
       setLoading(true);
-      const pedidos = await cajeroService.getPedidosPendientes();
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const pedidos = await cajeroService.getPedidosPendientes(token);
       setPedidosPendientes(pedidos);
     } catch (error) {
       console.error('Error al cargar pedidos pendientes:', error);
@@ -43,7 +46,8 @@ const CajeroView: React.FC = () => {
   const validarConfirmacion = async (pedidoId: string) => {
     try {
       setValidandoPedido(pedidoId);
-      const validacion = await cajeroService.validarConfirmacion(pedidoId);
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const validacion = await cajeroService.validarConfirmacion(pedidoId, token);
 
       if (!validacion.esValido) {
         const erroresTexto = validacion.errores.map((error: any) => error.mensaje).join('\n');
@@ -70,7 +74,8 @@ const CajeroView: React.FC = () => {
   const confirmarPedido = async (pedidoId: string) => {
     try {
       setConfirmandoPedido(pedidoId);
-      await cajeroService.confirmarPedido(pedidoId);
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      await cajeroService.confirmarPedido(pedidoId, token);
 
       notify('¡Pedido confirmado exitosamente! Stock descontado automáticamente.', 'success');
 

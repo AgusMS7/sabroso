@@ -34,7 +34,8 @@ import {
 
 const roleDisplayNames = {
   [SystemRole.ADMINISTRADOR]: 'Administrador',
-  [SystemRole.EMPLEADO]: 'Empleado',
+  [SystemRole.CAJERO]: 'Cajero',
+  [SystemRole.COCINERO]: 'Cocinero',
   [SystemRole.DELIVERY]: 'Delivery',
   [SystemRole.CLIENTE]: 'Cliente'
 };
@@ -678,11 +679,11 @@ export const UsuarioManagementForm = () => {
                   ))}
                 </select>
                 
-                {(formData.role === SystemRole.ADMINISTRADOR || formData.role === SystemRole.EMPLEADO) && (
+                {(formData.role === SystemRole.ADMINISTRADOR || formData.role === SystemRole.CAJERO || formData.role === SystemRole.COCINERO) && (
                   <div className="mt-3 rounded-lg bg-blue-500/10 border border-blue-500/20 p-3">
                     <p className="flex items-center text-sm text-blue-400">
                       <FontAwesomeIcon icon={faInfoCircle} className="mr-2" />
-                      Los roles {formData.role === SystemRole.ADMINISTRADOR ? 'Administrador' : 'Empleado'} no requieren información adicional.
+                      Los roles {formData.role === SystemRole.ADMINISTRADOR ? 'Administrador' : (formData.role === SystemRole.CAJERO ? 'Cajero' : 'Cocinero')} no requieren información adicional.
                     </p>
                   </div>
                 )}

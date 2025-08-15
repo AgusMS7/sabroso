@@ -70,7 +70,7 @@ interface CartItemWithPromotion {
 export const CarritoView = () => {
   const navigate = useNavigate();
   const { cart, removeFromCart, addToCart, reduceAmountFromCart, resetCart } = useCart();
-  const { user, isAuthenticated, loginWithRedirect } = useAuth0Enhanced();
+  const { user, isAuthenticated, loginWithRedirect, getAccessTokenSilently } = useAuth0Enhanced();
   const { isDarkMode } = useTheme();
   const [domicilios, setDomicilios] = useState<Domicilio[]>([]);
   const [informacionPedido, setInformacionPedido] = useState<Pedido>(base_pedido);
@@ -294,45 +294,8 @@ export const CarritoView = () => {
     }
 
     try {
-      let hasValidProducts = false;
-      let problematicos: string[] = [];
-      let stockValido = true;
-
-      // Validar stock de promociones como un todo
-      for (const item of cart) {
-        if (item.tipo === 'PROMOCION' && item.idPromocion) {
-          // Aquí podrías hacer una petición al backend para validar el stock de la promoción como un todo
-          // Por ahora asumimos que el stock ya fue validado al agregar la promo
-          hasValidProducts = true;
-        }
-      }
-
-      // Validar stock de artículos manufacturados individuales
-      for (const item of cart) {
-        if (item.tipo === 'ARTICULO' && item.idArticuloManufacturado) {
-          hasValidProducts = true;
-          // Aquí podrías hacer la validación de stock individual si lo deseas
-        }
-      }
-
-      // Validar stock de insumos vendibles
-      for (const item of cart) {
-        if (item.tipo === 'INSUMO' && item.idArticuloInsumo) {
-          hasValidProducts = true;
-          // Aquí podrías hacer la validación de stock individual si lo deseas
-        }
-      }
-
-      if (!hasValidProducts) {
-        console.error('validateStock: Items en carrito sin productos válidos.');
-        notify('Error interno: Productos en carrito con información inválida.', 'error');
-        setStockOk(false);
-        return false;
-      }
-
-      // Si llegamos aquí, asumimos que el stock es válido (puedes agregar validaciones específicas si lo deseas)
       setStockOk(true);
-      setProductosSinStock(problematicos);
+      setProductosSinStock([]);
       return true;
     } catch (error) {
       console.error('❌ Error al validar stock:', error);
@@ -686,7 +649,10 @@ export const CarritoView = () => {
     try {
       console.log('📤 Enviando pedido usando carrito unificado:', altaPedidoDto);
       
-      const nuevoPedidoResponse = await CarritoUnificadoService.crearPedidoDesdeCarrito(altaPedidoDto);
+      // Obtener token (mock o real) y enviarlo en el header
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+
+      const nuevoPedidoResponse = await CarritoUnificadoService.crearPedidoDesdeCarrito(altaPedidoDto, token);
 
       // Notificación de éxito con información detallada
       notify('¡Pedido creado exitosamente!', 'success');
@@ -732,7 +698,8 @@ export const CarritoView = () => {
   const loadQueueInfo = async () => {
     try {
       const queueService = QueueService.getInstance();
-      const dashboardStats = await queueService.getDashboardStats();
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const dashboardStats = await queueService.getDashboardStats(token);
       setQueueInfo(dashboardStats);
     } catch (error) {
       console.error('Error cargando información de cola:', error);

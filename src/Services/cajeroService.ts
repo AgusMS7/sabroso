@@ -23,12 +23,13 @@ export class CajeroService {
   /**
    * Obtiene todos los pedidos pendientes para el cajero
    */
-  async getPedidosPendientes(): Promise<PedidoCompleto[]> {
+  async getPedidosPendientes(token?: string): Promise<PedidoCompleto[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/pedidos/cajero/pendientes`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       });
 
@@ -47,12 +48,13 @@ export class CajeroService {
   /**
    * Valida si un pedido puede ser confirmado (verifica stock)
    */
-  async validarConfirmacion(pedidoId: string): Promise<ValidacionConfirmacion> {
+  async validarConfirmacion(pedidoId: string, token?: string): Promise<ValidacionConfirmacion> {
     try {
       const response = await fetch(`${API_BASE_URL}/pedidos/${pedidoId}/validar-confirmacion`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       });
 
@@ -71,12 +73,13 @@ export class CajeroService {
   /**
    * Confirma un pedido (cambia estado a PREPARACIÓN y descuenta stock)
    */
-  async confirmarPedido(pedidoId: string): Promise<any> {
+  async confirmarPedido(pedidoId: string, token?: string): Promise<any> {
     try {
       const response = await fetch(`${API_BASE_URL}/pedidos/${pedidoId}/confirmar`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       });
 

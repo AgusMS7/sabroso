@@ -15,12 +15,13 @@ export class CarritoUnificadoService {
   /**
    * Validar carrito antes de crear pedido
    */
-  static async validarCarrito(carrito: CarritoUnificado): Promise<ValidacionCarrito> {
+  static async validarCarrito(carrito: CarritoUnificado, token?: string): Promise<ValidacionCarrito> {
     try {
       const response = await fetch(`${this.BASE_URL}/validar-carrito`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(carrito)
       });
@@ -40,12 +41,13 @@ export class CarritoUnificadoService {
   /**
    * Crear pedido desde carrito
    */
-  static async crearPedidoDesdeCarrito(datos: AltaPedidoDesdeCarrito): Promise<any> {
+  static async crearPedidoDesdeCarrito(datos: AltaPedidoDesdeCarrito, token?: string): Promise<any> {
     try {
       const response = await fetch(`${this.BASE_URL}/alta-desde-carrito`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(datos)
       });

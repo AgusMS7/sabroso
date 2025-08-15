@@ -7,7 +7,7 @@ export interface CreateUsuarioDto {
   auth0Id: string;
   username: string;
   email: string;
-  role: 'cliente' | 'admin' | 'empleado';
+  role: 'cliente' | 'administrador' | 'cajero' | 'cocinero' | 'delivery';
 }
 
 export interface UsuarioDto {
@@ -30,5 +30,5 @@ export interface GetUsuariosQueryDto {
 export interface UpdateUsuarioDto {
   username?: string;
   email?: string;
-  role?: 'cliente' | 'admin' | 'empleado';
+  role?: 'cliente' | 'administrador' | 'cajero' | 'cocinero' | 'delivery';
 }
