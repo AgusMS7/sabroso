@@ -372,6 +372,7 @@ export const ProductsView = () => {
   useEffect(() => {
     console.log('🚀 ProductsView montado, iniciando carga de datos...');
     cargarProductosConCapacidad();
+    cargarInsumosVendibles(); // Agregar carga de insumos vendibles
     getCategorias(); // Cargar categorías al montar el componente
   }, []);
 
@@ -389,6 +390,7 @@ export const ProductsView = () => {
     aplicarFiltrosYPaginacion();
   }, [
     todosLosProductos,
+    todosLosInsumos, // Agregar dependencia de insumos vendibles
     currentPage,
     inputValue,
     filtros,

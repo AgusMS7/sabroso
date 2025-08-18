@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturado';
+import { InsumoVendibleParaProducto } from '../../API/Services/InsumosVendiblesService';
 import { useCart } from '../../context/CarritoProvider';
 import { notify } from '../Toast/ToastAlert';
 import { useAuth0 } from '@auth0/auth0-react';
@@ -7,10 +8,10 @@ import { ShoppingCartIcon, HeartIcon } from '@heroicons/react/24/outline';
 import { StarIcon } from '@heroicons/react/24/solid';
 
 interface ProductCardProps {
-  producto: ArticuloManufacturado & {
+  producto: (ArticuloManufacturado & {
     esPromocion?: boolean;
     promocion?: any;
-  };
+  }) | InsumoVendibleParaProducto;
 }
 
 export const ProductCard = ({ producto }: ProductCardProps) => {
@@ -22,13 +23,15 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
     return null;
   }
 
-  const esPromocion = producto.esPromocion || String(producto.id).startsWith('promo-');
+  // Determinar si es un insumo vendible
+  const esInsumoVendible = 'stockActual' in producto && 'unidadMedida' in producto;
+  const esPromocion = !esInsumoVendible && ('esPromocion' in producto ? producto.esPromocion : false) || String(producto.id).startsWith('promo-');
 
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (esPromocion && producto.promocion) {
+    if (esPromocion && 'promocion' in producto && producto.promocion) {
       // Manejar promociones
       addToCart({
         tipo: 'PROMOCION',
@@ -39,24 +42,37 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
         precioUnitario: producto.precioVenta,
       } as any);
       notify(`Promoción "${producto.denominacion}" añadida al carrito!`, 'success');
+    } else if (esInsumoVendible) {
+      // Manejar insumos vendibles
+      const insumoVendible = producto as InsumoVendibleParaProducto;
+      addToCart({
+        idArticuloInsumo: insumoVendible.id,
+        cantidad: 1,
+        insumo: insumoVendible,
+      } as any);
+      notify(`${producto.denominacion} añadido al carrito!`, 'success');
     } else {
-      // Manejar productos normales
+      // Manejar productos manufacturados normales
+      const productoManufacturado = producto as ArticuloManufacturado;
       const idProducto = String(producto.id);
 
       addToCart({
         idArticuloManufacturado: idProducto,
         cantidad: 1,
-        producto: producto,
+        producto: productoManufacturado,
       });
       notify(`${producto.denominacion} añadido al carrito!`, 'success');
     }
   };
 
+  // Determinar el tiempo de preparación
+  const tiempoPreparacion = esInsumoVendible ? 0 : (producto as ArticuloManufacturado).tiempoEstimadoCocina || 15;
+
   return (
     <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gray-100/50 bg-white/95 shadow-sm backdrop-blur-sm transition-all duration-500 hover:-translate-y-1 hover:border-amber-200/30 hover:shadow-xl hover:shadow-amber-100/20">
       <Link
         to={
-          esPromocion && producto.promocion
+          esPromocion && 'promocion' in producto && producto.promocion
             ? `/Promociones/Detalle/${producto.promocion.id}`
             : `/Productos/Detalle/${producto.id}`
         }
@@ -78,6 +94,13 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
         {esPromocion && (
           <div className="absolute right-2 top-2 rounded-full bg-gradient-to-r from-red-500 to-pink-500 px-2 py-1 text-xs font-bold text-white shadow-lg">
             PROMO
+          </div>
+        )}
+
+        {/* Indicador de insumo vendible */}
+        {esInsumoVendible && (
+          <div className="absolute right-2 top-2 rounded-full bg-gradient-to-r from-green-500 to-blue-500 px-2 py-1 text-xs font-bold text-white shadow-lg">
+            INSUMO
           </div>
         )}
       </Link>
@@ -106,7 +129,7 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
                 d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
-            <span>{producto.tiempoEstimadoCocina || 15} min</span>
+            <span>{esInsumoVendible ? 'Disponible' : `${tiempoPreparacion} min`}</span>
           </div>
 
           <span className="text-lg font-bold text-gray-900">

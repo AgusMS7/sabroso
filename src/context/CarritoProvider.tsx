@@ -138,7 +138,55 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
       return;
     }
 
-    // Manejar productos normales
+    // Manejar insumos vendibles
+    if (detalle.tipo === 'INSUMO' && detalle.idArticuloInsumo) {
+      const idInsumo = String(detalle.idArticuloInsumo);
+
+      if (idInsumo.trim() === '') {
+        console.error('Error: ID de insumo vacío');
+        return;
+      }
+
+      // Verificar si el insumo ya existe en el carrito
+      const existingInsumoIndex = cart.findIndex(
+        (item) => item.idArticuloInsumo && String(item.idArticuloInsumo) === idInsumo
+      );
+
+      if (existingInsumoIndex !== -1) {
+        // Si el insumo ya existe, incrementar la cantidad
+        const updatedCart = [...cart];
+        const existingItem = updatedCart[existingInsumoIndex];
+
+        updatedCart[existingInsumoIndex] = {
+          ...existingItem,
+          cantidad: (existingItem.cantidad || 0) + (detalle.cantidad || 1),
+        };
+
+        setCart(updatedCart);
+      } else {
+        // Si es un insumo nuevo, agregarlo
+        const newDetalle: DetalleCarrito = {
+          ...detalle,
+          cantidad: detalle.cantidad || 1,
+          tipo: 'INSUMO',
+        };
+
+        // Guardar el insumo completo si está disponible
+        if (detalle.insumo) {
+          const detalleConInsumo = {
+            ...newDetalle,
+            insumo: detalle.insumo,
+          };
+          setCart([...cart, detalleConInsumo]);
+        } else {
+          // Si no hay insumo completo, agregarlo sin datos adicionales
+          setCart([...cart, newDetalle]);
+        }
+      }
+      return;
+    }
+
+    // Manejar productos manufacturados normales
     if (!detalle.idArticuloManufacturado) {
       console.error('Intento de añadir producto sin ID:', detalle);
       return;
@@ -244,7 +292,17 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
       return;
     }
 
-    // Manejar eliminación de productos normales
+    // Manejar eliminación de insumos vendibles
+    if (detalle.tipo === 'INSUMO' && detalle.idArticuloInsumo) {
+      const idInsumo = String(detalle.idArticuloInsumo);
+      const updatedCart = cart.filter(
+        (item) => !(item.idArticuloInsumo && String(item.idArticuloInsumo) === idInsumo)
+      );
+      setCart(updatedCart);
+      return;
+    }
+
+    // Manejar eliminación de productos manufacturados normales
     if (!detalle.idArticuloManufacturado) {
       console.error('Intento de eliminar producto sin ID:', detalle);
       return;
@@ -291,16 +349,48 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
       return;
     }
 
-    // Manejar reducción de productos normales
+    // Manejar reducción de insumos vendibles
+    if (detalle.tipo === 'INSUMO' && detalle.idArticuloInsumo) {
+      const idInsumo = String(detalle.idArticuloInsumo);
+
+      const itemToReduce = cart.find(
+        (item) => item.idArticuloInsumo && String(item.idArticuloInsumo) === idInsumo
+      );
+
+      if (!itemToReduce) {
+        console.error(
+          'No se encontró el insumo en el carrito para reducir su cantidad. ID:',
+          idInsumo
+        );
+        return;
+      }
+
+      if (itemToReduce.cantidad === 1) {
+        // Si solo queda 1, eliminar el insumo
+        removeFromCart(detalle);
+      } else {
+        // Reducir la cantidad en 1
+        const updatedCart = cart.map((item) =>
+          item.idArticuloInsumo && String(item.idArticuloInsumo) === idInsumo
+            ? { ...item, cantidad: (item.cantidad || 0) - 1 }
+            : item
+        );
+        setCart(updatedCart);
+      }
+      return;
+    }
+
+    // Manejar reducción de productos manufacturados normales
     if (!detalle.idArticuloManufacturado) {
       console.error('Intento de reducir producto sin ID:', detalle);
       return;
     }
 
-    // Asegurarnos de que el ID sea un string
     const idArticulo = String(detalle.idArticuloManufacturado);
 
-    const itemToReduce = cart.find((item) => String(item.idArticuloManufacturado) === idArticulo);
+    const itemToReduce = cart.find(
+      (detallePedido) => String(detallePedido.idArticuloManufacturado) === idArticulo
+    );
 
     if (!itemToReduce) {
       console.error(
