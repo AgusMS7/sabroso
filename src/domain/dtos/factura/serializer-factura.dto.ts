@@ -35,14 +35,38 @@ export class SerializerFacturaDto {
   @Expose()
   totalVenta: number;
 
-  @ApiProperty({ 
-    description: 'Información básica del pedido asociado.', 
-    example: { id: 'uuid-pedido', numero: 'Pedido-001' } 
+  @ApiProperty({
+    description: 'Información del pedido asociado con sucursal.',
+    example: {
+      id: 'uuid-pedido',
+      numero: 'Pedido-001',
+      sucursal: {
+        id: 'uuid-sucursal',
+        nombre: 'Sucursal Principal',
+        horarioApertura: '08:00:00',
+        horarioCierre: '23:00:00'
+      }
+    }
   })
   @Expose()
   pedido: {
     id: string;
     numero: string;
+    sucursal?: {
+      id: string;
+      nombre: string;
+      horarioApertura: string;
+      horarioCierre: string;
+      domicilio?: {
+        calle: string;
+        numero: string;
+        localidad: string;
+        codigoPostal?: string;
+      };
+      empresa?: {
+        nombre: string;
+      };
+    };
   };
 
   @ApiProperty({ description: 'Estado de la factura.' })

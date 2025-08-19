@@ -31,27 +31,30 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   /**
    * Crea un nuevo RubroArticulo
    * @param createDto DTO con los datos para crear el rubro
+   * @param sucursalId ID de la sucursal
    * @returns DTO del rubro creado con datos completos
    */
-  async createRubro(createDto: CreateRubroArticuloDto): Promise<SerializerRubroArticuloDto> {
+  async createRubro(createDto: CreateRubroArticuloDto, sucursalId: string): Promise<SerializerRubroArticuloDto> {
     const rubro = this.rubroArticuloRepository.create({
       ...createDto,
+      idSucursal: sucursalId,
       rubroPadre: createDto.rubroPadreId ? { id: createDto.rubroPadreId } : undefined
     });
 
     const savedRubro = await this.rubroArticuloRepository.save(rubro);
-    return this.getOne(savedRubro.id);
+    return this.getOneWithSucursal(savedRubro.id, sucursalId);
   }
 
   /**
    * Actualiza un RubroArticulo existente
    * @param id ID del rubro a actualizar
    * @param updateDto DTO con los datos para actualizar
+   * @param sucursalId ID de la sucursal
    * @returns DTO del rubro actualizado con datos completos
    */
-  async updateRubro(id: string, updateDto: UpdateRubroArticuloDto): Promise<SerializerRubroArticuloDto> {
-    const rubro = await this.findOne(id);
-    
+  async updateRubro(id: string, updateDto: UpdateRubroArticuloDto, sucursalId: string): Promise<SerializerRubroArticuloDto> {
+    const rubro = await this.findOneBySucursal(id, sucursalId);
+
     if (updateDto.rubroPadreId === id) {
       throw new BadRequestException('Un rubro no puede ser su propio padre');
     }
@@ -62,16 +65,17 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
       rubroPadre: updateDto.rubroPadreId ? { id: updateDto.rubroPadreId } : undefined
     });
 
-    return this.getOne(updatedRubro.id);
+    return this.getOneWithSucursal(updatedRubro.id, sucursalId);
   }
 
   /**
    * Elimina un RubroArticulo y sus subrubros (borrado lógico)
    * @param id ID del rubro a eliminar
+   * @param sucursalId ID de la sucursal
    * @returns true si la operación fue exitosa
    */
-  async deleteRubro(id: string): Promise<boolean> {
-    const rubro = await this.findOne(id);
+  async deleteRubro(id: string, sucursalId: string): Promise<boolean> {
+    const rubro = await this.findOneBySucursal(id, sucursalId);
     await this.rubroArticuloRepository.softDelete(id);
     return true;
   }
@@ -89,14 +93,36 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   }
 
   /**
-   * Obtiene un RubroArticulo por su ID y lo transforma a DTO
+   * Obtiene un RubroArticulo por su ID y sucursal, y lo transforma a DTO
+   * @param id ID del rubro
+   * @param sucursalId ID de la sucursal
+   * @returns DTO del rubro con datos completos
+   */
+  async getOneWithSucursal(id: string, sucursalId: string): Promise<SerializerRubroArticuloDto> {
+    const rubro = await this.rubroArticuloRepository.findOne({
+      where: { id, idSucursal: sucursalId, deletedAt: IsNull() },
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+    });
+
+    if (!rubro) {
+      throw new NotFoundException(`Rubro con ID ${id} no encontrado en la sucursal especificada`);
+    }
+
+    return toDto(SerializerRubroArticuloDto, {
+      ...rubro,
+      cantidadArticulos: rubro.articulosInsumo?.length || 0
+    });
+  }
+
+  /**
+   * Obtiene un RubroArticulo por su ID y lo transforma a DTO (mantener compatibilidad)
    * @param id ID del rubro
    * @returns DTO del rubro con datos completos
    */
   async getOne(id: string): Promise<SerializerRubroArticuloDto> {
     const rubro = await this.rubroArticuloRepository.findOne({
       where: { id, deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros', 'articulosInsumo']
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
     });
 
     if (!rubro) {
@@ -110,13 +136,14 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   }
 
   /**
-   * Obtiene todos los RubroArticulo de nivel superior (sin padre)
+   * Obtiene todos los RubroArticulo de nivel superior (sin padre) filtrados por sucursal
+   * @param sucursalId ID de la sucursal
    * @returns Lista de DTOs de rubros raíz
    */
-  async getAllParents(): Promise<SerializerRubroArticuloDto[]> {
+  async getAllParentsBySucursal(sucursalId: string): Promise<SerializerRubroArticuloDto[]> {
     const rubros = await this.rubroArticuloRepository.find({
-      where: { rubroPadre: IsNull(), deletedAt: IsNull() },
-      relations: ['subRubros', 'articulosInsumo']
+      where: { rubroPadre: IsNull(), idSucursal: sucursalId, deletedAt: IsNull() },
+      relations: ['subRubros', 'articulosInsumo', 'sucursal']
     });
 
     return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
@@ -126,7 +153,44 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   }
 
   /**
-   * Obtiene todos los RubroArticulo en formato simple
+   * Obtiene todos los RubroArticulo de nivel superior (sin padre) - mantener compatibilidad
+   * @returns Lista de DTOs de rubros raíz
+   */
+  async getAllParents(): Promise<SerializerRubroArticuloDto[]> {
+    const rubros = await this.rubroArticuloRepository.find({
+      where: { rubroPadre: IsNull(), deletedAt: IsNull() },
+      relations: ['subRubros', 'articulosInsumo', 'sucursal']
+    });
+
+    return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
+      ...rubro,
+      cantidadArticulos: rubro.articulosInsumo?.length || 0
+    })));
+  }
+
+  /**
+   * Obtiene todos los RubroArticulo en formato simple filtrados por sucursal
+   * @param sucursalId ID de la sucursal
+   * @returns Lista de DTOs de todos los rubros
+   */
+  async getAllSimpleBySucursal(sucursalId: string): Promise<SimpleRubroArticuloDto[]> {
+    try {
+      const rubros = await this.rubroArticuloRepository.find({
+        where: { idSucursal: sucursalId, deletedAt: IsNull() },
+        order: { denominacion: 'ASC' }
+      });
+
+      return rubros.map(rubro => ({
+        id: rubro.id,
+        denominacion: rubro.denominacion
+      }));
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Obtiene todos los RubroArticulo en formato simple - mantener compatibilidad
    * @returns Lista de DTOs de todos los rubros
    */
   async getAllSimple(): Promise<SimpleRubroArticuloDto[]> {
@@ -146,13 +210,30 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   }
 
   /**
-   * Obtiene la estructura jerárquica completa de rubros
+   * Obtiene la estructura jerárquica completa de rubros filtrados por sucursal
+   * @param sucursalId ID de la sucursal
+   * @returns Árbol de rubros
+   */
+  async getRubroTreeBySucursal(sucursalId: string): Promise<SerializerRubroArticuloDto[]> {
+    const rubros = await this.rubroArticuloRepository.find({
+      where: { idSucursal: sucursalId, deletedAt: IsNull() },
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+    });
+
+    return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
+      ...rubro,
+      cantidadArticulos: rubro.articulosInsumo?.length || 0
+    })));
+  }
+
+  /**
+   * Obtiene la estructura jerárquica completa de rubros - mantener compatibilidad
    * @returns Árbol de rubros
    */
   async getRubroTree(): Promise<SerializerRubroArticuloDto[]> {
     const rubros = await this.rubroArticuloRepository.find({
       where: { deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros', 'articulosInsumo']
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
     });
 
     return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
@@ -164,15 +245,40 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   /**
    * Verifica si un rubro tiene artículos insumo asociados
    * @param id ID del rubro
+   * @param sucursalId ID de la sucursal
+   * @returns true si tiene artículos insumo asociados
+   */
+  async hasArticulosBySucursal(id: string, sucursalId: string): Promise<boolean> {
+    try {
+      const count = await this.rubroArticuloRepository.count({
+        where: {
+          id,
+          idSucursal: sucursalId,
+          articulosInsumo: {
+            id: Not(IsNull())
+          },
+          deletedAt: IsNull()
+        },
+        relations: ['articulosInsumo']
+      });
+      return count > 0;
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Verifica si un rubro tiene artículos insumo asociados - mantener compatibilidad
+   * @param id ID del rubro
    * @returns true si tiene artículos insumo asociados
    */
   async hasArticulos(id: string): Promise<boolean> {
     try {
       const count = await this.rubroArticuloRepository.count({
-        where: { 
-          id, 
-          articulosInsumo: { 
-            id: Not(IsNull()) 
+        where: {
+          id,
+          articulosInsumo: {
+            id: Not(IsNull())
           },
           deletedAt: IsNull()
         },
@@ -275,6 +381,25 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   }
 
   /**
+   * Busca un rubro por ID y sucursal
+   * @param id ID del rubro
+   * @param sucursalId ID de la sucursal
+   * @returns Entidad RubroArticulo
+   */
+  private async findOneBySucursal(id: string, sucursalId: string): Promise<RubroArticulo> {
+    const rubro = await this.rubroArticuloRepository.findOne({
+      where: { id, idSucursal: sucursalId, deletedAt: IsNull() },
+      relations: ['rubroPadre', 'subRubros']
+    });
+
+    if (!rubro) {
+      throw new NotFoundException(`Rubro con ID ${id} no encontrado en la sucursal especificada`);
+    }
+
+    return rubro;
+  }
+
+  /**
    * Verifica si asignar un nuevo padre crearía un ciclo en la jerarquía
    * @param rubroId ID del rubro a actualizar
    * @param newParentId ID del nuevo padre
@@ -282,29 +407,29 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    */
   private async checkForHierarchyCycles(rubroId: string, newParentId: string): Promise<boolean> {
     let currentParentId = newParentId;
-    
+
     // Recorrer hacia arriba en la jerarquía para detectar ciclos
     while (currentParentId) {
       // Si encontramos el ID original, hay un ciclo
       if (currentParentId === rubroId) {
         return true;
       }
-      
+
       // Obtener el padre del padre actual
       const parent = await this.rubroArticuloRepository.findOne({
         where: { id: currentParentId, deletedAt: IsNull() },
         relations: ['rubroPadre']
       });
-      
+
       if (!parent || !parent.rubroPadre) {
         // Llegamos a un nodo raíz, no hay ciclo
         return false;
       }
-      
+
       // Continuar con el siguiente nivel
       currentParentId = parent.rubroPadre.id;
     }
-    
+
     return false;
   }
 }

@@ -79,6 +79,12 @@ export class CreateArticuloManufacturadoDto {
     insumoId: string;
     cantidad: number;
   }[];
+
+  @ApiPropertyOptional({ description: 'ID de la sucursal del artículo manufacturado' })
+  @IsOptional()
+  @IsUUID('4', { message: 'El ID de la sucursal debe ser un UUID válido' })
+  @Transform(({ value }) => value?.trim())
+  sucursalId?: string;
 }
 
 export class UpdateArticuloManufacturadoDto extends PartialType(CreateArticuloManufacturadoDto) {}

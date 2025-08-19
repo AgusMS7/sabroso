@@ -38,46 +38,65 @@ export class SimplePdfService {
 
     const cliente = factura.pedido?.cliente || factura.cliente;
     const pedido = factura.pedido;
+    const empresa = factura.pedido?.sucursal?.empresa || factura.sucursal?.empresa;
+    const sucursal = factura.pedido?.sucursal || factura.sucursal;
+    const domicilioSucursal = sucursal?.domicilios?.[0];
 
     return `
 ===============================================
-               BUEN SABOR
+           ${empresa?.nombre || 'SABROSO'}
+         ${empresa?.razonSocial || 'Sabroso S.A.'}
          Restaurante & Delivery
+===============================================
+📍 ${domicilioSucursal ? `${domicilioSucursal.calle} ${domicilioSucursal.numero}, ${domicilioSucursal.localidad}` : 'Buenos Aires, Argentina'}
+📞 ${empresa?.telefono || 'Tel: (011) 1234-5678'}
+✉️ ${empresa?.email || 'info@sabroso.com'}
+🌐 ${empresa?.sitioWeb || 'www.sabroso.com'}
 ===============================================
 
 FACTURA: #${factura.id.substring(0, 8).toUpperCase()}
 Fecha: ${fechaFacturacion}
 Estado: ${factura.estado.toUpperCase()}
 
+${sucursal ? `
 -----------------------------------------------
-INFORMACIÓN DEL CLIENTE
+📍 INFORMACIÓN DE LA SUCURSAL
+-----------------------------------------------
+Sucursal: ${sucursal.nombre}
+Horario: ${sucursal.horarioApertura} - ${sucursal.horarioCierre}
+${domicilioSucursal ? `Dirección: ${domicilioSucursal.calle} ${domicilioSucursal.numero}
+Localidad: ${domicilioSucursal.localidad} (CP: ${domicilioSucursal.codigoPostal})` : ''}
+` : ''}
+
+-----------------------------------------------
+👤 INFORMACIÓN DEL CLIENTE
 -----------------------------------------------
 ${cliente ? `
 Nombre: ${cliente.nombre} ${cliente.apellido || ''}
 ${cliente.email ? `Email: ${cliente.email}` : ''}
 ${cliente.telefono ? `Teléfono: ${cliente.telefono}` : ''}
-ID Cliente: ${cliente.id.substring(0, 8).toUpperCase()}
+ID Cliente: #${cliente.id.substring(0, 8).toUpperCase()}
 ` : 'Información del cliente no disponible'}
 
 -----------------------------------------------
-INFORMACIÓN DEL PEDIDO
+📦 INFORMACIÓN DEL PEDIDO
 -----------------------------------------------
 ${pedido ? `
 Pedido ID: #${pedido.id.substring(0, 8).toUpperCase()}
 Fecha Pedido: ${new Date(pedido.fechaPedido).toLocaleDateString('es-AR')}
-Tipo: ${pedido.tipoEnvio === 'DELIVERY' ? 'Delivery' : 'Retiro en Local'}
+Tipo: ${pedido.tipoEnvio === 'DELIVERY' ? '🚚 Delivery' : '🏪 Retiro en Local'}
 Estado: ${pedido.estado.replace('_', ' ')}
 ` : 'Información del pedido no disponible'}
 
 -----------------------------------------------
-INFORMACIÓN DE PAGO
+💳 INFORMACIÓN DE PAGO
 -----------------------------------------------
 Forma de Pago: ${factura.formaPago.replace('_', ' ')}
 ${factura.mpPaymentId ? `ID Pago MercadoPago: ${factura.mpPaymentId}` : ''}
 ${factura.mpPaymentType ? `Tipo de Pago MP: ${factura.mpPaymentType}` : ''}
 
 -----------------------------------------------
-PRODUCTOS/SERVICIOS
+🍽️ PRODUCTOS/SERVICIOS
 -----------------------------------------------
 ${pedido?.detallesPedido && pedido.detallesPedido.length > 0 
   ? pedido.detallesPedido.map(detalle => {
@@ -105,12 +124,12 @@ Subtotal: ${subtotalFormatted}`;
 }
 
 ===============================================
-TOTAL FACTURADO: ${totalVenta}
+💰 TOTAL FACTURADO: ${totalVenta}
 ===============================================
 
 ${pedido?.domicilioEntrega && pedido.tipoEnvio === 'DELIVERY' ? `
 -----------------------------------------------
-DIRECCIÓN DE ENTREGA
+🚚 DIRECCIÓN DE ENTREGA
 -----------------------------------------------
 ${pedido.domicilioEntrega.calle} ${pedido.domicilioEntrega.numero}
 ${pedido.domicilioEntrega.pisoDpto ? `Piso ${pedido.domicilioEntrega.pisoDpto}` : ''}
@@ -120,11 +139,14 @@ ${pedido.domicilioEntrega.codigoPostal ? `CP: ${pedido.domicilioEntrega.codigoPo
 ` : ''}
 
 ===============================================
-Gracias por su compra - Buen Sabor ${new Date().getFullYear()}
-Este documento es una representación de una 
+¡Gracias por elegirnos!
+${empresa?.nombre || 'SABROSO'} - ${new Date().getFullYear()}
+===============================================
+Este documento es una representación de una
 factura electrónica
 
 Generado el: ${new Date().toLocaleString('es-AR')}
+Sistema de Facturación ${empresa?.nombre || 'SABROSO'}
 ===============================================
     `;
   }

@@ -29,4 +29,15 @@ export class SerializerCategoriaDto {
   @ApiPropertyOptional({ description: 'Cantidad de artículos manufacturados asociados' })
   @Expose()
   cantidadArticulosManufacturados?: number;
+
+  @ApiPropertyOptional({ description: 'ID de la sucursal asociada' })
+  @Expose()
+  idSucursal?: string;
+
+  @ApiPropertyOptional({ description: 'Datos de la sucursal asociada' })
+  @Expose()
+  sucursal?: {
+    id: string;
+    nombre: string;
+  };
 }

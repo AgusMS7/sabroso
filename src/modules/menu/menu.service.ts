@@ -327,4 +327,300 @@ export class MenuService extends BaseService<
       menuItems: undefined,
     };
   }
+
+  // =============== MÉTODOS ESPECÍFICOS POR SUCURSAL ===============
+
+  async obtenerMenusBySucursal(
+    sucursalId: string,
+    query: GetMenusQueryDto,
+  ): Promise<{
+    data: SerializerMenuDto[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    try {
+      const {
+        page = 1,
+        limit = 10,
+        tipo,
+        estado,
+        diaSemana,
+        soloDisponibles,
+      } = query;
+
+      // Build filter conditions with sucursal filter
+      const whereConditions: any = {
+        deletedAt: IsNull(),
+        sucursalId: sucursalId
+      };
+
+      if (tipo) {
+        whereConditions.tipo = tipo;
+      }
+
+      if (estado) {
+        whereConditions.estado = estado;
+      }
+
+      if (soloDisponibles) {
+        whereConditions.disponible = true;
+      }
+
+      // Get menus with basic pagination
+      const [menus, total] = await this.menuRepository.findAndCount({
+        where: whereConditions,
+        take: limit,
+        skip: (page - 1) * limit,
+        order: { orden: 'ASC', createdAt: 'DESC' },
+        relations: ['sucursal'],
+      });
+
+      // Filter by diaSemana if provided
+      let filteredMenus = menus;
+      if (diaSemana) {
+        filteredMenus = menus.filter((menu) =>
+          menu.diasSemana.includes(diaSemana as DiaSemana),
+        );
+      }
+
+      const data = filteredMenus.map((menu) => this.convertirASerializerDto(menu));
+
+      return {
+        data,
+        total: filteredMenus.length,
+        page,
+        limit,
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async obtenerMenuPorIdBySucursal(
+    sucursalId: string,
+    id: string,
+  ): Promise<SerializerMenuDto> {
+    try {
+      const menu = await this.menuRepository.findOne({
+        where: {
+          id,
+          sucursalId,
+          deletedAt: IsNull()
+        },
+        relations: ['sucursal', 'menuItems', 'menuItems.articuloManufacturado'],
+      });
+
+      if (!menu) {
+        throw new NotFoundException(
+          `Menú con ID ${id} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      return this.convertirASerializerDto(menu);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async actualizarMenuBySucursal(
+    sucursalId: string,
+    id: string,
+    updateMenuDto: UpdateMenuDto,
+  ): Promise<SerializerMenuDto> {
+    try {
+      const menu = await this.menuRepository.findOne({
+        where: {
+          id,
+          sucursalId,
+          deletedAt: IsNull()
+        },
+      });
+
+      if (!menu) {
+        throw new NotFoundException(
+          `Menú con ID ${id} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      if (updateMenuDto.fechaInicio || updateMenuDto.fechaFin) {
+        this.validateDateRange(
+          updateMenuDto.fechaInicio || menu.fechaInicio,
+          updateMenuDto.fechaFin || menu.fechaFin || undefined,
+        );
+      }
+
+      if (updateMenuDto.horaInicio || updateMenuDto.horaFin) {
+        this.validateTimeRange(
+          updateMenuDto.horaInicio || menu.horaInicio,
+          updateMenuDto.horaFin || menu.horaFin,
+        );
+      }
+
+      Object.assign(menu, updateMenuDto);
+      const updatedMenu = await this.menuRepository.save(menu);
+      return this.convertirASerializerDto(updatedMenu);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async eliminarMenuBySucursal(sucursalId: string, id: string): Promise<void> {
+    try {
+      const menu = await this.menuRepository.findOne({
+        where: {
+          id,
+          sucursalId,
+          deletedAt: IsNull()
+        },
+      });
+
+      if (!menu) {
+        throw new NotFoundException(
+          `Menú con ID ${id} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      await this.menuRepository.softRemove(menu);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async agregarItemAlMenuBySucursal(
+    sucursalId: string,
+    createMenuItemDto: CreateMenuItemDto,
+  ): Promise<MenuItem> {
+    try {
+      // Verify the menu belongs to the sucursal
+      const menu = await this.menuRepository.findOne({
+        where: {
+          id: createMenuItemDto.menuId,
+          sucursalId,
+          deletedAt: IsNull()
+        },
+      });
+
+      if (!menu) {
+        throw new NotFoundException(
+          `Menú con ID ${createMenuItemDto.menuId} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      // Check if the item already exists in this menu
+      const existingItem = await this.menuItemRepository.findOne({
+        where: {
+          menuId: createMenuItemDto.menuId,
+          articuloManufacturadoId: createMenuItemDto.articuloManufacturadoId,
+          deletedAt: IsNull(),
+        },
+      });
+
+      if (existingItem) {
+        throw new BadRequestException(
+          'El artículo ya está agregado a este menú',
+        );
+      }
+
+      const menuItem = this.menuItemRepository.create({
+        ...createMenuItemDto,
+        disponible: createMenuItemDto.disponible ?? true,
+        orden: createMenuItemDto.orden || 0,
+      });
+
+      return await this.menuItemRepository.save(menuItem);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async obtenerItemsDelMenuBySucursal(
+    sucursalId: string,
+    menuId: string,
+  ): Promise<MenuItem[]> {
+    try {
+      // Verify the menu belongs to the sucursal
+      const menu = await this.menuRepository.findOne({
+        where: {
+          id: menuId,
+          sucursalId,
+          deletedAt: IsNull()
+        },
+      });
+
+      if (!menu) {
+        throw new NotFoundException(
+          `Menú con ID ${menuId} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      return await this.menuItemRepository.find({
+        where: { menuId, deletedAt: IsNull() },
+        relations: ['articuloManufacturado'],
+        order: { orden: 'ASC' },
+      });
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async actualizarItemDelMenuBySucursal(
+    sucursalId: string,
+    itemId: string,
+    updateMenuItemDto: UpdateMenuItemDto,
+  ): Promise<MenuItem> {
+    try {
+      const menuItem = await this.menuItemRepository.findOne({
+        where: { id: itemId, deletedAt: IsNull() },
+        relations: ['menu'],
+      });
+
+      if (!menuItem) {
+        throw new NotFoundException(
+          `Item del menú con ID ${itemId} no encontrado`,
+        );
+      }
+
+      // Verify the menu belongs to the sucursal
+      if (menuItem.menu.sucursalId !== sucursalId) {
+        throw new NotFoundException(
+          `Item del menú con ID ${itemId} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      Object.assign(menuItem, updateMenuItemDto);
+      return await this.menuItemRepository.save(menuItem);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async eliminarItemDelMenuBySucursal(
+    sucursalId: string,
+    itemId: string,
+  ): Promise<void> {
+    try {
+      const menuItem = await this.menuItemRepository.findOne({
+        where: { id: itemId, deletedAt: IsNull() },
+        relations: ['menu'],
+      });
+
+      if (!menuItem) {
+        throw new NotFoundException(
+          `Item del menú con ID ${itemId} no encontrado`,
+        );
+      }
+
+      // Verify the menu belongs to the sucursal
+      if (menuItem.menu.sucursalId !== sucursalId) {
+        throw new NotFoundException(
+          `Item del menú con ID ${itemId} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      await this.menuItemRepository.softRemove(menuItem);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
 }

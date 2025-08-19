@@ -12,20 +12,24 @@ import { ArticuloInsumoModule } from '../articulo-insumo/articulo-insumo.module'
 import { FacturaModule } from '../factura/factura.module';
 import { DetallePedidoModule } from '../detalle-pedido/detalle-pedido.module';
 import { MercadoPagoModule } from '../mercadopago/mercadopago.module';
+import { SucursalGuard } from 'src/common/guards/sucursal.guard';
+import { Sucursal } from 'src/domain/entities/sucursal.entity';
+import { SucursalModule } from '../sucursal/sucursal.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Pedido, DetallePedido, DetalleArticuloManufacturado]),
+    TypeOrmModule.forFeature([Pedido, DetallePedido, DetalleArticuloManufacturado, Sucursal]),
     ClienteModule,
     DomicilioModule,
     ArticuloManufacturadoModule,
     ArticuloInsumoModule,
     FacturaModule,
     DetallePedidoModule,
-    forwardRef(() => MercadoPagoModule)
+    forwardRef(() => MercadoPagoModule),
+    forwardRef(() => SucursalModule)
   ],
   controllers: [PedidoController],
-  providers: [PedidoService],
+  providers: [PedidoService, SucursalGuard],
   exports: [PedidoService],
 })
 export class PedidoModule {}

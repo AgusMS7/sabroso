@@ -7,7 +7,7 @@ import {
   } from 'typeorm';
   import { ArticuloInsumo } from './articulo-insumo.entity';
   import { ArticuloManufacturado } from './articulo-manufacturado.entity';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
   
   /**
    * Representa la relación entre un artículo manufacturado y sus ingredientes (insumos)

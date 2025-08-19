@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, MaxLength, IsUUID } from 'class-validator';
 
 export class CreateCategoriaDto {
   @ApiProperty({ description: 'Denominación de la categoría', maxLength: 255, example: 'Bebidas' })
@@ -18,6 +18,11 @@ export class CreateCategoriaDto {
   @IsString()
   @IsOptional()
   urlImagen?: string;
+
+  @ApiPropertyOptional({ description: 'ID de la sucursal asociada' })
+  @IsUUID('4', { message: 'El ID de sucursal debe ser un UUID válido' })
+  @IsOptional()
+  idSucursal?: string;
 }
 
 export class UpdateCategoriaDto extends PartialType(CreateCategoriaDto) {}

@@ -97,6 +97,7 @@ export class ArticuloInsumoService extends BaseService<
         stockMaximo: dto.stockMaximo,
         esParaElaborar: dto.esParaElaborar || false,
         precioVenta: dto.precioVenta, // Solo para insumos vendibles
+        idSucursal: dto.idSucursal, // Asignar sucursal
         unidadMedida,
         rubroArticulo,
         urlImagen: null
@@ -249,6 +250,176 @@ export class ArticuloInsumoService extends BaseService<
       // Mapear a DTO
       return this.mapEntityToDto(updatedEntity);
     } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Método unificado para actualizar un artículo insumo con manejo de sucursal
+   * @param id ID del artículo insumo
+   * @param dto Datos a actualizar
+   * @param imagen Archivo de imagen (opcional)
+   * @param sucursalId ID de la sucursal
+   * @returns Artículo insumo actualizado
+   */
+  async updateUnificado(
+    id: string,
+    dto: UpdateArticuloInsumoDto,
+    imagen?: Express.Multer.File,
+    sucursalId?: string
+  ): Promise<SerializerArticuloInsumoDto> {
+    try {
+      console.log('🔄 Servicio updateUnificado - ID:', id);
+      console.log('🔄 Servicio updateUnificado - sucursalId:', sucursalId);
+      console.log('🔄 Servicio updateUnificado - DTO:', JSON.stringify(dto, null, 2));
+
+      // Buscar el artículo insumo existente por ID
+      const articuloInsumo = await this.articuloInsumoRepository.findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: ['rubroArticulo', 'unidadMedida', 'sucursal'],
+      });
+
+      if (!articuloInsumo) {
+        throw new NotFoundException(`Artículo insumo con ID ${id} no encontrado`);
+      }
+
+      console.log('✅ Artículo insumo encontrado para actualizar:', articuloInsumo.id);
+      console.log('🔍 idSucursal actual del insumo:', articuloInsumo.idSucursal);
+
+      // Si el insumo no tiene sucursal asignada y proporcionamos una, asignarla
+      if (!articuloInsumo.idSucursal && sucursalId) {
+        console.log('🔧 Asignando sucursal a insumo legacy:', sucursalId);
+        articuloInsumo.idSucursal = sucursalId;
+      }
+
+      // Guardar costo previo para comparar después
+      const costoPrevio = articuloInsumo.precioCompra;
+
+      // Actualizar relaciones si cambiaron
+      if (dto.rubroArticuloId) {
+        const rubroArticulo = await this.rubroArticuloService.findOne(dto.rubroArticuloId.toString());
+        articuloInsumo.rubroArticulo = rubroArticulo;
+      }
+
+      if (dto.unidadMedidaId) {
+        const unidadMedida = await this.unidadMedidaService.findOne(dto.unidadMedidaId.toString());
+        articuloInsumo.unidadMedida = unidadMedida;
+      }
+
+      // Actualizar propiedades básicas (excluyendo urlImagen que se maneja por separado)
+      if (dto.denominacion !== undefined) {
+        articuloInsumo.denominacion = dto.denominacion;
+      }
+      if (dto.precioCompra !== undefined) {
+        articuloInsumo.precioCompra = dto.precioCompra;
+      }
+      if (dto.stockActual !== undefined) {
+        articuloInsumo.stockActual = dto.stockActual;
+      }
+      if (dto.stockMinimo !== undefined) {
+        articuloInsumo.stockMinimo = dto.stockMinimo;
+      }
+      if (dto.stockMaximo !== undefined) {
+        articuloInsumo.stockMaximo = dto.stockMaximo;
+      }
+      if (dto.esParaElaborar !== undefined) {
+        articuloInsumo.esParaElaborar = dto.esParaElaborar;
+      }
+      if (dto.precioVenta !== undefined) {
+        articuloInsumo.precioVenta = dto.precioVenta;
+      }
+
+      // IMPORTANTE: Usar update en lugar de save para evitar crear nueva entidad
+      console.log('💾 DEBUG - Actualizando insumo con ID:', id);
+      const updateResult = await this.articuloInsumoRepository.update(id, {
+        denominacion: articuloInsumo.denominacion,
+        precioCompra: articuloInsumo.precioCompra,
+        stockActual: articuloInsumo.stockActual,
+        stockMinimo: articuloInsumo.stockMinimo,
+        stockMaximo: articuloInsumo.stockMaximo,
+        esParaElaborar: articuloInsumo.esParaElaborar,
+        precioVenta: articuloInsumo.precioVenta,
+        idSucursal: articuloInsumo.idSucursal,
+        rubroArticulo: articuloInsumo.rubroArticulo,
+        unidadMedida: articuloInsumo.unidadMedida,
+      });
+
+      console.log('✅ Update result affected rows:', updateResult.affected);
+
+      // Obtener la entidad actualizada
+      const updatedEntity = await this.articuloInsumoRepository.findOne({
+        where: { id },
+        relations: ['rubroArticulo', 'unidadMedida', 'sucursal'],
+      });
+
+      if (!updatedEntity) {
+        throw new NotFoundException('Error al recuperar el insumo actualizado');
+      }
+
+      console.log('✅ Artículo insumo actualizado correctamente con ID:', updatedEntity.id);
+
+      // Si el costo cambió, actualizar los artículos manufacturados
+      if (costoPrevio !== updatedEntity.precioCompra) {
+        await this.updateCosto(updatedEntity, costoPrevio);
+      }
+
+      // Actualizar imagen si se proporcionó archivo o URL
+      if (imagen || dto.urlImagen !== undefined) {
+        try {
+          if (imagen) {
+            // Si ya tenía una imagen, intentar eliminar la anterior (no crítico si falla)
+            if (updatedEntity.urlImagen) {
+              try {
+                await Promise.race([
+                  this.imagenService.deleteImage(updatedEntity.id, this.CLOUDINARY_FOLDER),
+                  new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('Timeout eliminando imagen anterior')), 5000)
+                  )
+                ]);
+                console.log('✅ Imagen anterior eliminada de Cloudinary');
+              } catch (deleteError) {
+                console.warn(`⚠️ No se pudo eliminar la imagen anterior de Cloudinary (continuando): ${(deleteError as Error).message}`);
+                // No hacer throw aquí - continuar con la subida de la nueva imagen
+              }
+            }
+
+            // Subir nueva imagen
+            try {
+              const uploadResult = await Promise.race([
+                this.imagenService.uploadImage(imagen, updatedEntity.id, this.CLOUDINARY_FOLDER),
+                new Promise<never>((_, reject) =>
+                  setTimeout(() => reject(new Error('Timeout subiendo nueva imagen')), 10000)
+                )
+              ]);
+              await this.articuloInsumoRepository.update(id, { urlImagen: uploadResult.url });
+              updatedEntity.urlImagen = uploadResult.url;
+              console.log('✅ Nueva imagen subida correctamente a Cloudinary');
+            } catch (uploadError) {
+              console.error(`❌ Error al subir nueva imagen: ${(uploadError as Error).message}`);
+              throw new Error(`Error al subir imagen: ${(uploadError as Error).message}`);
+            }
+
+          } else if (dto.urlImagen !== undefined) {
+            // Manejar URL de imagen
+            const imageUrl = (dto.urlImagen && dto.urlImagen.trim() !== '') ? dto.urlImagen : null;
+            await this.articuloInsumoRepository.update(id, { urlImagen: imageUrl });
+            updatedEntity.urlImagen = imageUrl;
+            console.log('✅ URL de imagen actualizada');
+          }
+        } catch (imageError) {
+          // Si hay error en el manejo de imágenes, log pero no hacer fallar toda la operación
+          console.error(`❌ Error en manejo de imagen (insumo actualizado correctamente): ${(imageError as Error).message}`);
+          // Solo hacer throw si es un error de subida de nueva imagen, no de eliminación
+          if (imagen && (imageError as Error).message.includes('Error al subir imagen')) {
+            throw imageError;
+          }
+        }
+      }
+
+      // Mapear a DTO
+      return this.mapEntityToDto(updatedEntity);
+    } catch (error) {
+      console.error('❌ Error en updateUnificado:', error);
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -439,11 +610,26 @@ export class ArticuloInsumoService extends BaseService<
    * @param idInsumo ID del insumo
    * @param stock Cantidad a añadir/restar al stock (negativo para restar)
    * @param precio Nuevo precio (opcional)
+   * @param sucursalId ID de la sucursal
    * @returns Insumo actualizado
    */
-  async updateStock(idInsumo: string, stock: number, precio?: number): Promise<SerializerArticuloInsumoDto> {
+  async updateStock(idInsumo: string, stock: number, precio?: number, sucursalId?: string): Promise<SerializerArticuloInsumoDto> {
     try {
-      const articuloInsumo = await this.findOne(idInsumo);
+      // Buscar insumo con filtro de sucursal
+      const where: any = { id: idInsumo, deletedAt: IsNull() };
+
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
+      const articuloInsumo = await this.articuloInsumoRepository.findOne({
+        where,
+        relations: ['rubroArticulo', 'unidadMedida', 'sucursal']
+      });
+
+      if (!articuloInsumo) {
+        throw new NotFoundException(`Artículo insumo con ID ${idInsumo} no encontrado en la sucursal especificada`);
+      }
       
       // Asegurar que stockActual es un número
       articuloInsumo.stockActual = Number(articuloInsumo.stockActual) || 0;
@@ -473,13 +659,20 @@ export class ArticuloInsumoService extends BaseService<
 
   /**
    * Obtiene todos los artículos insumo activos
+   * @param sucursalId Filtro opcional por sucursal
    * @returns Lista de artículos insumo
    */
-  async findAllActive(): Promise<SerializerArticuloInsumoDto[]> {
+  async findAllActive(sucursalId?: string): Promise<SerializerArticuloInsumoDto[]> {
     try {
+      const where: any = { deletedAt: IsNull() };
+
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
       const entities = await this.articuloInsumoRepository.find({
-        where: { deletedAt: IsNull() },
-        relations: ['rubroArticulo', 'unidadMedida']
+        where,
+        relations: ['rubroArticulo', 'unidadMedida', 'sucursal']
       });
 
       const validEntities = entities.filter(entity => {
@@ -504,6 +697,35 @@ export class ArticuloInsumoService extends BaseService<
         throw error;
       }
       console.error("Error inesperado en findAllActive:", error);
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Encuentra un artículo insumo por su ID y carga sus relaciones
+   * @param id ID del artículo insumo
+   * @param sucursalId Filtro opcional por sucursal
+   * @returns Artículo insumo serializado con datos adicionales
+   */
+  async findOneWithRelations(id: string, sucursalId?: string): Promise<SerializerArticuloInsumoDto> {
+    try {
+      const where: any = { id, deletedAt: IsNull() };
+
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
+      const articuloInsumo = await this.articuloInsumoRepository.findOne({
+        where,
+        relations: ['rubroArticulo', 'unidadMedida', 'sucursal'],
+      });
+
+      if (!articuloInsumo) {
+        throw new BadRequestException(`Artículo insumo con ID ${id} no encontrado en la sucursal especificada`);
+      }
+
+      return this.mapEntityToDto(articuloInsumo);
+    } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -567,13 +789,20 @@ export class ArticuloInsumoService extends BaseService<
 
   /**
    * Verifica si hay insumos con stock por debajo del mínimo
+   * @param sucursalId Filtro opcional por sucursal
    * @returns Array de insumos con stock bajo
    */
-  async verificarStockBajo(): Promise<SerializerArticuloInsumoDto[]> {
+  async verificarStockBajo(sucursalId?: string): Promise<SerializerArticuloInsumoDto[]> {
     try {
+      const where: any = { deletedAt: IsNull() };
+
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
       const insumos = await this.articuloInsumoRepository.find({
-        where: { deletedAt: IsNull() },
-        relations: ['rubroArticulo', 'unidadMedida']
+        where,
+        relations: ['rubroArticulo', 'unidadMedida', 'sucursal']
       });
       
       const insumosStockBajo = insumos.filter(insumo => 
@@ -589,16 +818,23 @@ export class ArticuloInsumoService extends BaseService<
   /**
    * Obtiene todos los artículos insumo que no son para elaborar (esParaElaborar = false)
    * Estos son productos que se pueden vender directamente al cliente
+   * @param sucursalId Filtro opcional por sucursal
    * @returns Lista de artículos insumo vendibles
    */
-  async findInsumosVendibles(): Promise<SerializerArticuloInsumoDto[]> {
+  async findInsumosVendibles(sucursalId?: string): Promise<SerializerArticuloInsumoDto[]> {
     try {
+      const where: any = {
+        deletedAt: IsNull(),
+        esParaElaborar: false // Solo insumos que NO son para elaborar
+      };
+
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
       const entities = await this.articuloInsumoRepository.find({
-        where: { 
-          deletedAt: IsNull(),
-          esParaElaborar: false // Solo insumos que NO son para elaborar
-        },
-        relations: ['rubroArticulo', 'unidadMedida']
+        where,
+        relations: ['rubroArticulo', 'unidadMedida', 'sucursal']
       });
 
       const validEntities = entities.filter(entity => {

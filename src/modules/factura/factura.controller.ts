@@ -292,7 +292,8 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
           horaEstimadaFinalizacion: factura.pedido.horaEstimadaFinalizacion,
           cliente: factura.pedido.cliente,
           domicilioEntrega: factura.pedido.domicilioEntrega,
-          detallesPedido: factura.pedido.detallesPedido
+          detallesPedido: factura.pedido.detallesPedido,
+          sucursal: (factura.pedido as any).sucursal
         } : null
       };
     } catch (error) {
@@ -320,45 +321,21 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
         return;
       }
 
-      let pdfBuffer: Buffer;
-      let isSimplePdf = false;
-
-      try {
-        // Intentar generar PDF con PDFKit (más confiable)
-        console.log('🔧 Intentando generar PDF con PDFKit...');
-        pdfBuffer = await this.reliablePdfService.generateFacturaPdf(factura);
-        console.log('✅ PDF generado con PDFKit');
-      } catch (pdfKitError) {
-        console.warn('⚠️ Error con PDFKit, intentando Puppeteer:', pdfKitError.message);
-
-        try {
-          // Segundo intento con Puppeteer
-          console.log('🔧 Intentando generar PDF con Puppeteer...');
-          pdfBuffer = await this.pdfService.generateFacturaPdf(factura);
-          console.log('✅ PDF generado con Puppeteer');
-        } catch (puppeteerError) {
-          console.warn('⚠️ Error con Puppeteer, usando PDF simple:', puppeteerError.message);
-
-          // Último fallback: usar PDF simple
-          pdfBuffer = await this.simplePdfService.generateSimpleFacturaPdf(factura);
-          isSimplePdf = true;
-          console.log('✅ PDF simple generado como último fallback');
-        }
-      }
+      // Generar PDF usando ReliablePdfService
+      const pdfBuffer = await this.reliablePdfService.generateFacturaPdf(factura);
 
       // Configurar headers para descarga
-      const filename = `factura_${factura.id.substring(0, 8)}${isSimplePdf ? '_simple.txt' : '.pdf'}`;
+      const filename = `factura_${factura.id.substring(0, 8)}.pdf`;
 
-      res.setHeader('Content-Type', isSimplePdf ? 'text/plain; charset=utf-8' : 'application/pdf');
+      res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       res.setHeader('Content-Length', pdfBuffer.length);
 
       // Log para debugging
       console.log('📄 Headers configurados:', {
         filename,
-        contentType: isSimplePdf ? 'text/plain; charset=utf-8' : 'application/pdf',
-        bufferLength: pdfBuffer.length,
-        isSimplePdf
+        contentType: 'application/pdf',
+        bufferLength: pdfBuffer.length
       });
 
       // Enviar archivo

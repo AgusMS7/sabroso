@@ -15,6 +15,9 @@ import { RolesGuard } from "../auth/decorator/roles.guard";
 import { ImagenService } from "src/common/services/imagen.service";
 import { Categoria } from "src/domain/entities/categoria.entity";
 import { DetalleArticuloManufacturadoModule } from "../detalle-articulo-manufacturado/detalle-articulo-manufacturado.module";
+import { SucursalGuard } from "src/common/guards/sucursal.guard";
+import { Sucursal } from "src/domain/entities/sucursal.entity";
+import { SucursalModule } from "../sucursal/sucursal.module";
 
 @Module({
     imports: [
@@ -25,17 +28,20 @@ import { DetalleArticuloManufacturadoModule } from "../detalle-articulo-manufact
             RubroArticulo,
             DetallePedido,
             Pedido,
-            Categoria
+            Categoria,
+            Sucursal
         ]),
         forwardRef(() => ArticuloInsumoModule),
         forwardRef(() => RubroArticuloModule),
-        forwardRef(() => DetalleArticuloManufacturadoModule)
+        forwardRef(() => DetalleArticuloManufacturadoModule),
+        forwardRef(() => SucursalModule)
     ],
     controllers: [ArticuloManufacturadoController],
     providers: [
         ArticuloManufacturadoService,
         JwtAuthGuard,
         RolesGuard,
+        SucursalGuard,
         ImagenService
     ],
     exports: [ArticuloManufacturadoService]

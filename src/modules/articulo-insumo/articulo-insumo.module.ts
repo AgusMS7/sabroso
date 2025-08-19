@@ -1,6 +1,8 @@
 import { Module, forwardRef } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ArticuloInsumo } from "src/domain/entities/articulo-insumo.entity";
+import { Sucursal } from "src/domain/entities/sucursal.entity";
+import { DomicilioSucursal } from "src/domain/entities/domicilio-sucursal.entity";
 import { ArticuloInsumoController } from "./articulo-insumo.controller";
 import { ArticuloInsumoService } from "./articulo-insumo.service";
 import { UnidadMedida } from "src/domain/entities/unidad-medida.entity";
@@ -12,6 +14,8 @@ import { RubroArticuloModule } from "../rubro-articulo/rubro-articulo.module";
 import { UnidadMedidaModule } from "../unidad-medida/unidad-medida.module";
 import { CargaStockInsumoService } from "../carga-stock-insumo/carga-stock-insumo.service";
 import { ImagenService } from "src/common/services/imagen.service";
+import { SucursalGuard } from "src/common/guards/sucursal.guard";
+import { SucursalService } from "../sucursal/sucursal.service";
 
 @Module({
     imports: [
@@ -21,13 +25,15 @@ import { ImagenService } from "src/common/services/imagen.service";
             RubroArticulo,
             ArticuloManufacturado,
             DetalleArticuloManufacturado,
-            CargaStockInsumo
+            CargaStockInsumo,
+            Sucursal,
+            DomicilioSucursal
         ]),
         forwardRef(() => RubroArticuloModule),
         forwardRef(() => UnidadMedidaModule)
     ],
     controllers: [ArticuloInsumoController],
-    providers: [ArticuloInsumoService, CargaStockInsumoService, ImagenService],
+    providers: [ArticuloInsumoService, CargaStockInsumoService, ImagenService, SucursalGuard, SucursalService],
     exports: [ArticuloInsumoService]
 })
 export class ArticuloInsumoModule {}

@@ -1,4 +1,3 @@
-import { BaseController } from 'src/common/bases/base.controller';
 import {
   Controller,
   Post,
@@ -10,8 +9,8 @@ import {
   UploadedFile,
   UseInterceptors,
   Query,
-  Patch,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -22,6 +21,7 @@ import {
   ApiParam,
   ApiQuery,
   ApiBody,
+  ApiHeader,
 } from '@nestjs/swagger';
 import {
   CreateArticuloManufacturadoDto,
@@ -36,34 +36,42 @@ import {
 import { SerializerArticuloManufacturadoDto } from 'src/domain/dtos/articulo-manufacturado/serializer-articulo-manufacturado.dto';
 import { PaginationDto } from 'src/common/dtos/pagination-common.dto';
 import { memoryStorage } from 'multer';
-import { CreateArticuloManufacturadoCompletoDto } from 'src/domain/dtos/articulo-manufacturado/create-articulo-manufacturado-completo.dto';
-import { UpdateArticuloManufacturadoCompletoDto } from 'src/domain/dtos/articulo-manufacturado/update-articulo-manufacturado-completo.dto';
+import { SucursalGuard } from 'src/common/guards/sucursal.guard';
+import { SucursalId } from 'src/common/decorators/sucursal-id.decorator';
 
 @ApiTags('Articulos Manufacturados')
 @Controller('articulos-manufacturados')
+@UseGuards(SucursalGuard)
+@ApiHeader({
+  name: 'X-Sucursal-Id',
+  description: 'ID de la sucursal',
+  required: true,
+})
 export class ArticuloManufacturadoController {
   constructor(protected readonly service: ArticuloManufacturadoService) {}
 
   @Get('ranking')
-  @ApiOperation({ summary: 'Obtener ranking de productos más vendidos' })
+  @ApiOperation({ summary: 'Obtener ranking de productos más vendidos de la sucursal' })
   @ApiQuery({ name: 'desde', required: false, type: Date })
   @ApiQuery({ name: 'hasta', required: false, type: Date })
   async getRanking(
+    @SucursalId() sucursalId: string,
     @Query('desde') desde?: Date,
     @Query('hasta') hasta?: Date,
   ): Promise<ArticuloManufacturadoRankingDto[]> {
-    return this.service.ranking(desde, hasta);
+    return this.service.rankingBySucursal(sucursalId, desde, hasta);
   }
 
   @Get('ranking/excel')
-  @ApiOperation({ summary: 'Descargar ranking de productos en formato Excel' })
+  @ApiOperation({ summary: 'Descargar ranking de productos de la sucursal en formato Excel' })
   @ApiQuery({ name: 'desde', required: false, type: Date })
   @ApiQuery({ name: 'hasta', required: false, type: Date })
   async getRankingExcel(
+    @SucursalId() sucursalId: string,
     @Query('desde') desde?: Date,
     @Query('hasta') hasta?: Date,
   ) {
-    const ranking = await this.service.ranking(desde, hasta);
+    const ranking = await this.service.rankingBySucursal(sucursalId, desde, hasta);
 
     // Crear Excel perfectamente estructurado en columnas y filas
     const fechaDesde = desde
@@ -101,6 +109,7 @@ export class ArticuloManufacturadoController {
       `Fechas;${fechaDesde};${fechaHasta};`,
       `Fecha de Generación;${fechaGeneracion};;⏰`,
       `Total de Productos;${ranking.length};;📦`,
+      `Sucursal;${sucursalId};;🏪`,
       ';;;',
 
       // SECCIÓN 2: RESUMEN EJECUTIVO (4 columnas)
@@ -173,11 +182,11 @@ export class ArticuloManufacturadoController {
   @Get('production-capacity/all')
   @ApiOperation({
     summary:
-      'Obtener todos los productos con su capacidad de producción basada en stock de insumos',
+      'Obtener todos los productos de la sucursal con su capacidad de producción basada en stock de insumos',
   })
   @ApiResponse({
     status: 200,
-    description: 'Lista de productos con capacidad de producción calculada',
+    description: 'Lista de productos de la sucursal con capacidad de producción calculada',
     schema: {
       type: 'array',
       items: {
@@ -203,15 +212,15 @@ export class ArticuloManufacturadoController {
       },
     },
   })
-  async getAllWithProductionCapacity(): Promise<
-    (ArticuloManufacturado & { capacidadProduccion: CapacidadProduccion })[]
-  > {
-    return this.service.getAllWithProductionCapacity();
+  async getAllWithProductionCapacity(
+    @SucursalId() sucursalId: string,
+  ): Promise<any[]> {
+    return this.service.getAllWithProductionCapacityBySucursal(sucursalId);
   }
 
   @Post('production-capacity/batch')
   @ApiOperation({
-    summary: 'Calcular capacidad de producción para múltiples productos',
+    summary: 'Calcular capacidad de producción para múltiples productos de la sucursal',
   })
   @ApiBody({
     schema: {
@@ -226,16 +235,18 @@ export class ArticuloManufacturadoController {
     },
   })
   async getBatchProductionCapacity(
+    @SucursalId() sucursalId: string,
     @Body() body: { articulosManufacturadosIds: string[] },
   ) {
-    return this.service.calculateBatchProductionCapacity(
+    return this.service.calculateBatchProductionCapacityBySucursal(
+      sucursalId,
       body.articulosManufacturadosIds,
     );
   }
 
   @Post('production/simulate')
   @ApiOperation({
-    summary: 'Simular un plan de producción y verificar viabilidad',
+    summary: 'Simular un plan de producción de la sucursal y verificar viabilidad',
   })
   @ApiBody({
     schema: {
@@ -256,22 +267,24 @@ export class ArticuloManufacturadoController {
     },
   })
   async simulateProduction(
+    @SucursalId() sucursalId: string,
     @Body()
     body: {
       productionPlan: { articuloManufacturadoId: string; cantidad: number }[];
     },
   ) {
-    return this.service.simulateProduction(body.productionPlan);
+    return this.service.simulateProductionBySucursal(sucursalId, body.productionPlan);
   }
 
   @Get()
   @ApiOperation({
-    summary: 'Obtener todos los artículos manufacturados activos',
+    summary: 'Obtener todos los artículos manufacturados activos de la sucursal',
   })
   @ApiQuery({ name: 'nombre', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async findAllActive(
+    @SucursalId() sucursalId: string,
     @Query('nombre') nombre?: string,
     @Query() paginationDto?: PaginationDto,
   ): Promise<{
@@ -280,7 +293,7 @@ export class ArticuloManufacturadoController {
     page: number;
     limit: number;
   }> {
-    const result = await this.service.findAllActive(nombre, paginationDto);
+    const result = await this.service.findAllActiveBySucursal(sucursalId, nombre, paginationDto);
     return {
       data: result.data.map((item) => this.service.mapEntityToDto(item)),
       total: result.total,
@@ -305,7 +318,7 @@ export class ArticuloManufacturadoController {
     }),
   )
   @ApiOperation({
-    summary: 'Crear un artículo manufacturado (con o sin insumos)',
+    summary: 'Crear un artículo manufacturado en la sucursal (con o sin insumos)',
   })
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiBody({
@@ -334,23 +347,37 @@ export class ArticuloManufacturadoController {
     },
   })
   async create(
+    @SucursalId() sucursalId: string,
     @Body() dto: CreateArticuloManufacturadoDto,
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<SerializerArticuloManufacturadoDto> {
+    console.log('🔍 [ArticuloController] Create - SucursalId del decorador:', sucursalId);
+    console.log('🔍 [ArticuloController] Create - DTO recibido:', dto);
+
+    // Asignar sucursalId del header al DTO
+    dto.sucursalId = sucursalId;
+
+    console.log('🔍 [ArticuloController] Create - DTO con sucursalId asignado:', dto);
+
     // Llama al método unificado
-    return this.service.createUnificado(dto, imagen, dto.urlImagen);
+    const result = await this.service.createUnificado(dto, imagen, dto.urlImagen);
+
+    console.log('✅ [ArticuloController] Create - Resultado:', result);
+
+    return result;
   }
 
   @Get(':id/production-capacity')
   @ApiOperation({
     summary:
-      'Calcular capacidad de producción para un artículo manufacturado específico',
+      'Calcular capacidad de producción para un artículo manufacturado específico de la sucursal',
   })
   @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
   async getProductionCapacity(
+    @SucursalId() sucursalId: string,
     @Param('id') id: string,
   ): Promise<CapacidadProduccion> {
-    return this.service.calculateProductionCapacity(id);
+    return this.service.calculateProductionCapacityBySucursal(sucursalId, id);
   }
 
   @Get(':id/details')
@@ -360,32 +387,15 @@ export class ArticuloManufacturadoController {
   })
   @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
   async getDetails(
+    @SucursalId() sucursalId: string,
     @Param('id') id: string,
   ): Promise<SerializerArticuloManufacturadoDto> {
-    console.log('🔍 GET /details endpoint llamado para ID:', id);
     try {
-      const result = await this.service.getWithInsumos(id);
-      console.log('✅ GET /details exitoso para ID:', id);
+      const result = await this.service.getWithInsumosBySucursal(sucursalId, id);
       return result;
     } catch (error) {
-      console.error('❌ Error en GET /details para ID:', id, error);
       throw error;
     }
-  }
-
-  @Get('test-details/:id')
-  @ApiOperation({
-    summary: 'Endpoint de prueba para diagnosticar problemas de routing',
-  })
-  @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
-  async getTestDetails(@Param('id') id: string): Promise<any> {
-    console.log('🔍 GET /test-details endpoint llamado para ID:', id);
-    return {
-      success: true,
-      message: 'Endpoint test-details funciona correctamente',
-      id: id,
-      timestamp: new Date().toISOString(),
-    };
   }
 
   @Get(':id')
@@ -394,6 +404,7 @@ export class ArticuloManufacturadoController {
       'Obtener un artículo manufacturado por ID, incluyendo detalles/insumos',
   })
   async findById(
+    @SucursalId() sucursalId: string,
     @Param('id') id: string,
   ): Promise<SerializerArticuloManufacturadoDto> {
     // Validar formato UUID antes de proceder
@@ -401,7 +412,8 @@ export class ArticuloManufacturadoController {
       throw new BadRequestException(`ID de artículo manufacturado inválido: "${id}". Debe ser un UUID válido.`);
     }
 
-    // Usa el método público del servicio para obtener el artículo con insumos
+    // Usa el método que no filtra por sucursal para permitir acceso desde carrito
+    // El filtro por sucursal se aplicará en otros endpoints específicos
     return this.service.getWithInsumos(id);
   }
 
@@ -428,7 +440,7 @@ export class ArticuloManufacturadoController {
       },
     }),
   )
-  @ApiOperation({ summary: 'Actualizar un artículo manufacturado' })
+  @ApiOperation({ summary: 'Actualizar un artículo manufacturado de la sucursal' })
   @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiBody({
@@ -457,10 +469,14 @@ export class ArticuloManufacturadoController {
     },
   })
   async update(
+    @SucursalId() sucursalId: string,
     @Param('id') id: string,
     @Body() dto: UpdateArticuloManufacturadoDto,
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<SerializerArticuloManufacturadoDto> {
+    // Asignar sucursalId del header al DTO
+    dto.sucursalId = sucursalId;
+
     // DETECCIÓN AUTOMÁTICA: Si hay insumos, usar updateCompleto, sino updateUnificado
     if (dto.insumos && Array.isArray(dto.insumos)) {
       // Convertir DTO a formato completo para manejar insumos
@@ -472,6 +488,7 @@ export class ArticuloManufacturadoController {
         costo: dto.costo,
         categoriaId: dto.categoriaId,
         insumos: dto.insumos,
+        sucursalId: sucursalId,
       };
 
       return this.service.updateCompleto(
@@ -486,88 +503,13 @@ export class ArticuloManufacturadoController {
     }
   }
 
-  @Put(':id/with-url')
-  @ApiOperation({
-    summary: 'Actualizar artículo manufacturado con URL de imagen',
-  })
-  @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
-  @ApiConsumes('application/json')
-  async updateWithUrl(
-    @Param('id') id: string,
-    @Body() dto: UpdateArticuloManufacturadoDto & { urlImagen?: string },
-  ): Promise<SerializerArticuloManufacturadoDto> {
-    // Si hay URL de imagen, usar el método de actualización de imagen
-    if (dto.urlImagen !== undefined) {
-      await this.service.updateImage(id, undefined, dto.urlImagen);
-    }
-    // Crear DTO sin urlImagen para la actualización básica
-    const { urlImagen, ...updateDto } = dto;
-    const updatedEntity = await this.service.update(id, updateDto);
-    return this.service.mapEntityToDto(updatedEntity);
-  }
-
-  @Put('upload/:id')
-  @UseInterceptors(
-    FileInterceptor('imagen', {
-      storage: memoryStorage(),
-      fileFilter: (req, file, callback) => {
-        if (file && !file.originalname.match(/\.(jpg|jpeg|png|gif)$/)) {
-          return callback(
-            new Error('Solo se permiten archivos de imagen'),
-            false,
-          );
-        }
-        callback(null, true);
-      },
-    }),
-  )
-  @ApiOperation({
-    summary: 'Actualizar artículo manufacturado con imagen y datos',
-  })
-  @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        denominacion: { type: 'string' },
-        descripcion: { type: 'string' },
-        tiempoEstimadoCocina: { type: 'number' },
-        precioVenta: { type: 'number' },
-        categoriaId: { type: 'string', format: 'uuid' },
-        imagen: { type: 'string', format: 'binary' },
-      },
-    },
-  })
-  async updateImageUpload(
-    @Param('id') id: string,
-    @Body() dto: UpdateArticuloManufacturadoDto,
-    @UploadedFile() imagen?: Express.Multer.File,
-  ): Promise<SerializerArticuloManufacturadoDto> {
-    // Actualizar imagen si está presente
-    if (imagen) {
-      await this.service.updateImage(id, imagen);
-    }
-    // Actualizar los datos básicos
-    const updatedEntity = await this.service.update(id, dto);
-    return this.service.mapEntityToDto(updatedEntity);
-  }
-
-  @Put('upload-url/:id')
-  @ApiOperation({ summary: 'Actualizar imagen con URL' })
-  @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
-  @ApiConsumes('application/json')
-  async updateImageUrl(
-    @Param('id') id: string,
-    @Body() body: { urlImagen: string },
-  ): Promise<SerializerArticuloManufacturadoDto> {
-    return this.service.updateImage(id, undefined, body.urlImagen);
-  }
-
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar artículo manufacturado (soft delete)' })
   @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
-  async delete(@Param('id') id: string): Promise<void> {
+  async delete(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<void> {
     await this.service.softDelete(id);
   }
 }

@@ -7,9 +7,10 @@ import {
 } from 'typeorm';
 import { RubroArticulo } from './rubro-articulo.entity';
 import { UnidadMedida } from './unidad-medida.entity';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import { Articulo } from './articulo.entity';
 import { DetalleArticuloManufacturado } from './detalle-articulo-manufacturado.entity';
+import { Sucursal } from './sucursal.entity';
 
 @Entity('articulo_insumo')
 export class ArticuloInsumo extends Articulo{
@@ -45,5 +46,13 @@ export class ArticuloInsumo extends Articulo{
 
   @OneToMany(() => DetalleArticuloManufacturado, detalle => detalle.articuloInsumo)
   detallesManufacturados: DetalleArticuloManufacturado[];
+
+  // Relación con sucursal
+  @Column({ name: 'id_sucursal', nullable: true })
+  idSucursal: string;
+
+  @ManyToOne(() => Sucursal, (sucursal) => sucursal.articulosInsumo, { nullable: true })
+  @JoinColumn({ name: 'id_sucursal' })
+  sucursal: Sucursal;
 
 }

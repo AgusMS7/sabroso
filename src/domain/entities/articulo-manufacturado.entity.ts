@@ -1,4 +1,4 @@
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import {
   Entity,
   Column,
@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { Articulo } from './articulo.entity';
 import { Categoria } from './categoria.entity';
+import { Sucursal } from './sucursal.entity';
 
 @Entity('articulo_manufacturado')
 export class ArticuloManufacturado extends Articulo{
@@ -38,4 +39,12 @@ export class ArticuloManufacturado extends Articulo{
   @ManyToOne(() => Categoria, (categoria) => categoria.articulosManufacturados)
   @JoinColumn({ name: 'id_categoria' })
   categoria: Categoria;
+
+  // Relación con sucursal
+  @Column({ name: 'id_sucursal', nullable: true })
+  idSucursal: string;
+
+  @ManyToOne(() => Sucursal, (sucursal) => sucursal.articulosManufacturados, { nullable: true })
+  @JoinColumn({ name: 'id_sucursal' })
+  sucursal: Sucursal;
 }

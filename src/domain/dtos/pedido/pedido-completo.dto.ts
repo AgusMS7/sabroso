@@ -49,4 +49,12 @@ export class PedidoCompletoDto {
 
   @ApiProperty({ description: 'Detalles del pedido', type: [DetallePedidoSimpleDto] })
   detalles: DetallePedidoSimpleDto[];
-} 
+
+  @ApiProperty({ description: 'Información de la sucursal del pedido', required: false })
+  sucursal?: {
+    id: string;
+    nombre: string;
+    horarioApertura: string;
+    horarioCierre: string;
+  };
+}

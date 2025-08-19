@@ -8,7 +8,7 @@ import {
 import { ArticuloInsumo } from './articulo-insumo.entity';
 import { ArticuloManufacturado } from './articulo-manufacturado.entity';
 import { Factura } from './factura.entity';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 
 /**
  * Entidad que representa cada línea de una factura, vinculada a un artículo 

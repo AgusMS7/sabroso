@@ -98,6 +98,12 @@ export class CreateArticuloInsumoDto extends FullBaseDto{
   @IsUUID('4', { message: 'El ID del rubro debe ser un UUID válido' })
   @Transform(({ value }) => value?.trim())
   rubroArticuloId: string;
+
+  @ApiPropertyOptional({ description: 'ID de la sucursal a la que pertenece el insumo', example: 'uuid-sucursal' })
+  @IsOptional()
+  @IsUUID('4', { message: 'El ID de sucursal debe ser un UUID válido' })
+  @Transform(({ value }) => value?.trim())
+  idSucursal?: string;
 }
 
 export class UpdateArticuloInsumoDto extends PartialType(CreateArticuloInsumoDto) {}

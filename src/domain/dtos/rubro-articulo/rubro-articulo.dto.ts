@@ -16,6 +16,11 @@ export class CreateRubroArticuloDto {
   @IsOptional()
   @IsUUID('4', { message: 'El ID del rubro padre debe ser un UUID válido' })
   rubroPadreId?: string;
+
+  @ApiPropertyOptional({ description: 'ID de la sucursal a la que pertenece el rubro.', example: 'uuid-sucursal' })
+  @IsOptional()
+  @IsUUID('4', { message: 'El ID de sucursal debe ser un UUID válido' })
+  idSucursal?: string;
 }
 
 export class UpdateRubroArticuloDto extends PartialType(CreateRubroArticuloDto) {}

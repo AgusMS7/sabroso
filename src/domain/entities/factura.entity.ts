@@ -10,7 +10,7 @@ import {
 } from 'typeorm';
 import { Pedido } from './pedido.entity';
 import { FormaPago } from '../enums/forma-pago.enum';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 
 @Entity('factura')
 export class Factura extends Base{

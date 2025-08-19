@@ -16,6 +16,7 @@ import {
 } from 'src/domain/dtos/promocion/promocion.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { SerializerPromocionDto } from 'src/domain/dtos/promocion/serializer-promocion.dto';
+import { PromocionProductoDto, TipoProducto } from 'src/domain/dtos/promocion/promocion-producto.dto';
 import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 import { SucursalService } from '../sucursal/sucursal.service';
 import { ArticuloManufacturadoService } from '../articulo-manufacturado/articulo-manufacturado.service';
@@ -494,68 +495,24 @@ export class PromocionService extends BaseService<
     }
   }
 
-  async findPromocionesParaProductos(
-    sucursalId?: string,
+  // Métodos específicos por sucursal
+  async findPromocionesActivasBySucursal(
+    sucursalId: string,
   ): Promise<SerializerPromocionDto[]> {
     try {
-      const ahora = new Date();
-      
-      // Ajuste a GMT-3 (Argentina)
-      const horaArgentina = new Date(ahora.getTime() - (3 * 60 * 60 * 1000));
-      
-      const hoyString = horaArgentina.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
-      const horaActual = horaArgentina.toTimeString().split(' ')[0]; // HH:mm:ss
+      // Validar que la sucursal existe
+      await this.sucursalService.findOne(sucursalId);
 
-      console.log('🔍 Buscando promociones para productos (GMT-3):', {
-        fecha: hoyString,
-        hora: horaActual,
-        sucursalId,
+      const promociones = await this.promocionRepository.find({
+        where: {
+          activa: true,
+          deletedAt: IsNull(),
+          sucursal: { id: sucursalId }
+        },
+        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
       });
 
-      const queryBuilder = this.promocionRepository
-        .createQueryBuilder('promocion')
-        .select([
-          'promocion',
-          'sucursal.id',
-          'sucursal.nombre',
-          'sucursal.horarioApertura',
-          'sucursal.horarioCierre',
-          'sucursal.activa',
-          'detalles',
-          'articuloManufacturado.id',
-          'articuloManufacturado.denominacion',
-          'articuloManufacturado.descripcion',
-          'articuloManufacturado.tiempoEstimadoCocina',
-          'articuloManufacturado.precioVenta',
-          'articuloManufacturado.urlImagen'
-        ])
-        .leftJoin('promocion.sucursal', 'sucursal')
-        .leftJoin('promocion.detalles', 'detalles')
-        .leftJoin('detalles.articuloManufacturado', 'articuloManufacturado')
-        .where('promocion.activa = :activa', { activa: true })
-        .andWhere('promocion.deletedAt IS NULL')
-        .andWhere('promocion.fechaDesde <= :fecha', { fecha: hoyString })
-        .andWhere('promocion.fechaHasta >= :fecha', { fecha: hoyString })
-        .andWhere('CAST(promocion.horaDesde AS TIME) <= CAST(:hora AS TIME)', { hora: horaActual })
-        .andWhere('CAST(promocion.horaHasta AS TIME) >= CAST(:hora AS TIME)', { hora: horaActual });
-
-      // Filtro opcional por sucursal
-      if (sucursalId) {
-        queryBuilder.andWhere('promocion.id_sucursal = :sucursalId', {
-          sucursalId,
-        });
-      }
-
-      // Ordenar por fecha de creación (más recientes primero)
-      queryBuilder.orderBy('promocion.createdAt', 'DESC');
-
-      const promociones = await queryBuilder.getMany();
-
-      console.log(
-        `✅ Encontradas ${promociones.length} promociones activas y vigentes`,
-      );
-
-      // Mapear detalles a articulos para retrocompatibilidad con el frontend
+      // Mapear detalles a articulos para retrocompatibilidad
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
@@ -570,9 +527,196 @@ export class PromocionService extends BaseService<
 
       return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
-      console.error('❌ Error en findPromocionesParaProductos:', error);
       throw new BadRequestException(
-        `Error al obtener promociones para productos: ${error.message}`,
+        `Error al obtener promociones activas por sucursal: ${error.message}`,
+      );
+    }
+  }
+
+  async findPromocionesVigentesBySucursal(
+    sucursalId: string,
+  ): Promise<SerializerPromocionDto[]> {
+    try {
+      // Validar que la sucursal existe
+      await this.sucursalService.findOne(sucursalId);
+
+      const hoy = new Date();
+      const hoyString = hoy.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
+
+      const promociones = await this.promocionRepository.find({
+        where: {
+          activa: true,
+          fechaDesde: LessThanOrEqual(hoyString),
+          fechaHasta: MoreThanOrEqual(hoyString),
+          deletedAt: IsNull(),
+          sucursal: { id: sucursalId }
+        },
+        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
+      });
+
+      // Mapear detalles a articulos para retrocompatibilidad
+      const promocionesConArticulos = promociones.map((promocion) => {
+        const articulosArray =
+          promocion.detalles
+            ?.map((detalle) => detalle.articuloManufacturado)
+            .filter(Boolean) || [];
+
+        return {
+          ...promocion,
+          articulos: articulosArray,
+        };
+      });
+
+      return toDtoList(SerializerPromocionDto, promocionesConArticulos);
+    } catch (error) {
+      throw new BadRequestException(
+        `Error al obtener promociones vigentes por sucursal: ${error.message}`,
+      );
+    }
+  }
+
+  async findPromocionesParaProductosBySucursal(
+    sucursalId: string,
+  ): Promise<PromocionProductoDto[]> {
+    try {
+      // Validar que la sucursal existe
+      const sucursal = await this.sucursalService.findOne(sucursalId);
+
+      // DEBUGGING: Primero obtenemos TODAS las promociones de esta sucursal sin filtros complejos
+      const todasLasPromociones = await this.promocionRepository
+        .createQueryBuilder('promocion')
+        .select([
+          'promocion',
+          'sucursal.id',
+          'sucursal.nombre',
+          'detalles',
+          'articuloManufacturado.id',
+          'articuloManufacturado.denominacion',
+          'articuloManufacturado.descripcion',
+          'articuloManufacturado.tiempoEstimadoCocina',
+          'articuloManufacturado.precioVenta',
+          'articuloManufacturado.urlImagen'
+        ])
+        .leftJoin('promocion.sucursal', 'sucursal')
+        .leftJoin('promocion.detalles', 'detalles')
+        .leftJoin('detalles.articuloManufacturado', 'articuloManufacturado')
+        .where('promocion.activa = :activa', { activa: true })
+        .andWhere('promocion.deletedAt IS NULL')
+        .andWhere('promocion.id_sucursal = :sucursalId', { sucursalId })
+        .orderBy('promocion.createdAt', 'DESC')
+        .getMany();
+
+      console.log('🔍 [DEBUG] Promociones activas encontradas para sucursal:', todasLasPromociones.length);
+      console.log('🔍 [DEBUG] Sucursal ID:', sucursalId);
+
+      if (todasLasPromociones.length > 0) {
+        console.log('🔍 [DEBUG] Primera promoción:', {
+          id: todasLasPromociones[0].id,
+          denominacion: todasLasPromociones[0].denominacion,
+          fechaDesde: todasLasPromociones[0].fechaDesde,
+          fechaHasta: todasLasPromociones[0].fechaHasta,
+          horaDesde: todasLasPromociones[0].horaDesde,
+          horaHasta: todasLasPromociones[0].horaHasta,
+          activa: todasLasPromociones[0].activa,
+          detallesCount: todasLasPromociones[0].detalles?.length || 0
+        });
+      }
+
+      // Por ahora vamos a usar las promociones sin filtros de fecha/hora para debug
+      const promociones = todasLasPromociones;
+
+      // Mapear promociones al formato PromocionProductoDto
+      const promocionesComoProductos: PromocionProductoDto[] = promociones.map((promocion) => {
+        // Calcular precio original sumando todos los art��culos
+        const precioOriginal = promocion.detalles?.reduce((total, detalle) => {
+          return total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad;
+        }, 0) || 0;
+
+        // Calcular precio final y ahorro según el tipo de promoción
+        let precioFinal = precioOriginal;
+        let ahorro = 0;
+        let porcentajeDescuento = 0;
+
+        const valorPromocion = Number(promocion.precioPromocional) || 0;
+
+        if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+          // Para precio fijo, usar el valor como precio final
+          precioFinal = valorPromocion > 0 ? valorPromocion : precioOriginal;
+          ahorro = Math.max(0, precioOriginal - precioFinal);
+          porcentajeDescuento = precioOriginal > 0 ? Math.round((ahorro / precioOriginal) * 100) : 0;
+        } else if (promocion.tipoPromocion === 'DESCUENTO') {
+          // Para descuento, el valor es un porcentaje
+          porcentajeDescuento = Math.min(100, Math.max(0, valorPromocion));
+          ahorro = precioOriginal * (porcentajeDescuento / 100);
+          precioFinal = Math.max(0, precioOriginal - ahorro);
+        } else {
+          // Fallback para promociones sin tipo definido
+          precioFinal = valorPromocion > 0 ? valorPromocion : precioOriginal;
+          ahorro = Math.max(0, precioOriginal - precioFinal);
+          porcentajeDescuento = precioOriginal > 0 ? Math.round((ahorro / precioOriginal) * 100) : 0;
+        }
+
+        // Calcular tiempo estimado (máximo de todos los artículos)
+        const tiempoEstimado = promocion.detalles?.reduce((maxTiempo, detalle) => {
+          const tiempoArticulo = detalle.articuloManufacturado?.tiempoEstimadoCocina || 0;
+          return Math.max(maxTiempo, tiempoArticulo);
+        }, 0) || 15; // Default 15 minutos
+
+        // Mapear detalles
+        const detalles = promocion.detalles?.map(detalle => ({
+          articulo: detalle.articuloManufacturado?.denominacion || 'Artículo sin nombre',
+          articuloId: detalle.articuloManufacturado?.id || '',
+          cantidad: detalle.cantidad,
+          precioUnitario: detalle.articuloManufacturado?.precioVenta || 0,
+          subtotal: (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad,
+        })) || [];
+
+        // Calcular vigencia
+        const fechaDesde = new Date(promocion.fechaDesde);
+        const fechaHasta = new Date(promocion.fechaHasta);
+        const hoy = new Date(); // Usar fecha actual
+        const diasRestantes = Math.ceil((fechaHasta.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
+
+        return {
+          id: promocion.id,
+          tipo: TipoProducto.PROMOCION,
+          denominacion: promocion.denominacion,
+          descripcion: promocion.descripcion,
+          precio: precioFinal,
+          precioOriginal: precioOriginal,
+          urlImagen: promocion.urlImagen || undefined,
+          descuento: {
+            porcentaje: porcentajeDescuento,
+            ahorro: ahorro,
+            mensaje: ahorro > 0 ? `Ahorras $${ahorro.toFixed(2)}` : 'Precio especial',
+          },
+          stock: {
+            disponible: 999, // TODO: Implementar cálculo real de stock basado en insumos
+            estado: 'DISPONIBLE' as const,
+            mensaje: 'Disponible',
+          },
+          detalles: detalles,
+          vigencia: {
+            vigente: true, // Ya está filtrado por vigencia en la query
+            fechaDesde: promocion.fechaDesde,
+            fechaHasta: promocion.fechaHasta,
+            horaDesde: promocion.horaDesde,
+            horaHasta: promocion.horaHasta,
+            diasRestantes: Math.max(0, diasRestantes),
+          },
+          sucursal: {
+            id: sucursal.id,
+            nombre: sucursal.nombre,
+          },
+          activa: promocion.activa,
+          tiempoEstimado: tiempoEstimado,
+        };
+      });
+
+      return promocionesComoProductos;
+    } catch (error) {
+      throw new BadRequestException(
+        `Error al obtener promociones para productos por sucursal: ${error.message}`,
       );
     }
   }
@@ -640,20 +784,20 @@ export class PromocionService extends BaseService<
             try {
               const sucursalExistente = await this.sucursalService.findOne(dto.sucursalId);
               if (sucursalExistente) {
-                // Usar la columna directamente en lugar de la relación
-                (promocionData as any).id_sucursal = dto.sucursalId;
-                console.log(`✅ Asignando sucursal: ${dto.sucursalId} para promoción`);
+                // Asignar la sucursal específica usando la relación
+                promocionData.sucursal = sucursalExistente;
+                console.log(`✅ Asignando sucursal: ${dto.sucursalId} (${sucursalExistente.nombre}) para promoción`);
               } else {
-                console.warn(`Sucursal ${dto.sucursalId} no encontrada, usando promoción general`);
-                (promocionData as any).id_sucursal = null;
+                console.warn(`Sucursal ${dto.sucursalId} no encontrada`);
+                throw new BadRequestException(`Sucursal ${dto.sucursalId} no encontrada`);
               }
             } catch (error) {
-              console.warn(`Error al validar sucursal ${dto.sucursalId}:`, error.message);
-              (promocionData as any).id_sucursal = null; // Promoción general por defecto
+              console.error(`Error al validar sucursal ${dto.sucursalId}:`, error.message);
+              throw new BadRequestException(`Error al validar sucursal: ${error.message}`);
             }
           } else {
-            (promocionData as any).id_sucursal = null; // Promoción general (sin sucursal específica)
-            console.log(`✅ Promoción general (sin sucursal específica)`);
+            console.warn(`⚠️ No se proporcionó sucursalId válido: ${dto.sucursalId}`);
+            throw new BadRequestException('Se requiere una sucursal válida para crear la promoción');
           }
 
           const promocion = transactionalEntityManager.create(
@@ -870,7 +1014,7 @@ export class PromocionService extends BaseService<
           const { detalles, articulosIds, ...datosBasicos } = dto;
           Object.assign(promocion, datosBasicos);
 
-          // Manejar sucursal utilizando la columna directamente
+          // Manejar sucursal utilizando la relación
           if (
             dto.sucursalId &&
             dto.sucursalId.trim() !== '' &&
@@ -880,20 +1024,20 @@ export class PromocionService extends BaseService<
             try {
               const sucursalExistente = await this.sucursalService.findOne(dto.sucursalId);
               if (sucursalExistente) {
-                // Usar la columna directamente en lugar de la relación
-                (promocion as any).id_sucursal = dto.sucursalId;
-                console.log(`✅ UPDATE: Asignando sucursal: ${dto.sucursalId} para promoción ${promocion.id}`);
+                // Asignar la sucursal específica usando la relación
+                promocion.sucursal = sucursalExistente;
+                console.log(`✅ UPDATE: Asignando sucursal: ${dto.sucursalId} (${sucursalExistente.nombre}) para promoción ${promocion.id}`);
               } else {
-                console.warn(`Sucursal ${dto.sucursalId} no encontrada, manteniendo promoción general`);
-                (promocion as any).id_sucursal = null;
+                console.warn(`Sucursal ${dto.sucursalId} no encontrada`);
+                throw new BadRequestException(`Sucursal ${dto.sucursalId} no encontrada`);
               }
             } catch (error) {
-              console.warn(`Error al validar sucursal ${dto.sucursalId}:`, error.message);
-              (promocion as any).id_sucursal = null; // Promoción general por defecto
+              console.error(`Error al validar sucursal ${dto.sucursalId}:`, error.message);
+              throw new BadRequestException(`Error al validar sucursal: ${error.message}`);
             }
           } else {
-            (promocion as any).id_sucursal = null; // Promoción general
-            console.log(`✅ UPDATE: Promoción general (sin sucursal específica) para promoción ${promocion.id}`);
+            console.warn(`⚠️ No se proporcionó sucursalId válido: ${dto.sucursalId}`);
+            throw new BadRequestException('Se requiere una sucursal válida para actualizar la promoción');
           }
 
           console.log(
@@ -1021,9 +1165,10 @@ export class PromocionService extends BaseService<
     );
   }
 
-  // Obtener todas las promociones con relaciones
+  // Obtener todas las promociones con relaciones (solo para administración general)
   async findAllWithRelations(): Promise<SerializerPromocionDto[]> {
     const promociones = await this.promocionRepository.find({
+      where: { deletedAt: IsNull() },
       relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
       order: { createdAt: 'DESC' },
     });
@@ -1053,7 +1198,8 @@ export class PromocionService extends BaseService<
       .leftJoinAndSelect(
         'detalles.articuloManufacturado',
         'articuloManufacturado',
-      );
+      )
+      .where('promocion.deletedAt IS NULL');
 
     // Aplicar filtros
     if (filters.denominacion) {

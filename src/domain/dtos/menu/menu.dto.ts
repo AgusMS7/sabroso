@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsInt,
   IsArray,
+  IsUUID,
   ValidateNested,
 } from 'class-validator';
 import { Type, Expose } from 'class-transformer';
@@ -146,6 +147,11 @@ export class UpdateMenuDto {
   @IsOptional()
   @IsInt()
   orden?: number;
+
+  @ApiPropertyOptional({ description: 'ID de la sucursal' })
+  @IsOptional()
+  @IsUUID('4', { message: 'El ID de la sucursal debe ser un UUID válido' })
+  sucursalId?: string;
 }
 
 export class GetMenusQueryDto {
@@ -186,6 +192,11 @@ export class GetMenusQueryDto {
   @Type(() => Number)
   @IsInt()
   limit?: number = 10;
+
+  @ApiPropertyOptional({ description: 'ID de la sucursal' })
+  @IsOptional()
+  @IsUUID('4', { message: 'El ID de la sucursal debe ser un UUID válido' })
+  sucursalId?: string;
 }
 
 // DTOs para MenuItem

@@ -9,6 +9,7 @@ import { PromocionService } from './promocion.service';
 import { SucursalModule } from '../sucursal/sucursal.module';
 import { ArticuloManufacturadoModule } from '../articulo-manufacturado/articulo-manufacturado.module';
 import { ImagenService } from 'src/common/services/imagen.service';
+import { SucursalGuard } from 'src/common/guards/sucursal.guard';
 
 @Module({
   imports: [
@@ -22,7 +23,7 @@ import { ImagenService } from 'src/common/services/imagen.service';
     forwardRef(() => ArticuloManufacturadoModule)
   ],
   controllers: [PromocionController],
-  providers: [PromocionService, ImagenService],
+  providers: [PromocionService, ImagenService, SucursalGuard],
   exports: [PromocionService],
 })
 export class PromocionModule {}

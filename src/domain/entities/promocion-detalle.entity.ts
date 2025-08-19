@@ -1,5 +1,5 @@
 import { Entity, Column, ManyToOne, JoinColumn, PrimaryGeneratedColumn } from 'typeorm';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import { Promocion } from './promocion.entity';
 import { ArticuloManufacturado } from './articulo-manufacturado.entity';
 
@@ -15,4 +15,4 @@ export class PromocionDetalle extends Base {
   @ManyToOne(() => ArticuloManufacturado, { nullable: false })
   @JoinColumn({ name: 'id_articulo_manufacturado' })
   articuloManufacturado: ArticuloManufacturado;
-} 
+}

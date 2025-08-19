@@ -19,18 +19,18 @@ import {
   ApiResponse,
   ApiConsumes,
   ApiBody,
+  ApiHeader,
 } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
-import { Promocion } from 'src/domain/entities/promocion.entity';
 import {
   CreatePromocionDto,
   UpdatePromocionDto,
 } from 'src/domain/dtos/promocion/promocion.dto';
 import { PromocionService } from './promocion.service';
 import { SerializerPromocionDto } from 'src/domain/dtos/promocion/serializer-promocion.dto';
-import { Roles } from '../auth/decorator/roles.decorator';
-import { RolesGuard } from '../auth/decorator/roles.guard';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PromocionProductoDto } from 'src/domain/dtos/promocion/promocion-producto.dto';
+import { SucursalGuard } from 'src/common/guards/sucursal.guard';
+import { SucursalId } from 'src/common/decorators/sucursal-id.decorator';
 
 // Interceptor personalizado para procesar articulosIds
 import {
@@ -49,113 +49,44 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
     // Procesar detalles (nuevo formato con cantidades)
     if (request.body && request.body.detalles) {
       const detalles = request.body.detalles;
-      console.log(
-        '🔧 Interceptor - detalles antes de procesar:',
-        detalles,
-        'tipo:',
-        typeof detalles,
-      );
-
+      
       if (typeof detalles === 'string') {
         try {
           const parsed = JSON.parse(detalles);
-          if (Array.isArray(parsed)) {
-            request.body.detalles = parsed;
-            console.log(
-              '✅ Interceptor - detalles parseado exitosamente:',
-              parsed,
-            );
-          } else {
-            request.body.detalles = [parsed];
-            console.log(
-              '⚠️ Interceptor - detalles no era array, convertido a:',
-              [parsed],
-            );
-          }
+          request.body.detalles = Array.isArray(parsed) ? parsed : [parsed];
         } catch (error) {
-          console.log('⚠ Interceptor - error parseando detalles JSON:', error);
           request.body.detalles = [];
         }
       } else if (!Array.isArray(detalles)) {
-        console.log(
-          '⚠️ Interceptor - detalles no es string ni array, convirtiendo:',
-          [detalles],
-        );
         request.body.detalles = [detalles];
       }
 
       // Verificar que cada detalle tenga articuloManufacturadoId válido
       if (Array.isArray(request.body.detalles)) {
-        request.body.detalles = request.body.detalles.map((detalle, index) => {
-          console.log(
-            `🔍 Interceptor - Verificando detalle ${index}:`,
-            detalle,
-          );
-
+        request.body.detalles = request.body.detalles.map((detalle) => {
           // Asegurar que articuloManufacturadoId esté presente
           if (!detalle.articuloManufacturadoId && detalle.articuloId) {
-            console.log(
-              `🔄 Interceptor - Mapeando articuloId a articuloManufacturadoId:`,
-              detalle.articuloId,
-            );
             detalle.articuloManufacturadoId = detalle.articuloId;
           }
-
           return detalle;
         });
       }
-
-      console.log(
-        '🎯 Interceptor - detalles después de procesar:',
-        request.body.detalles,
-      );
     }
 
     // Procesar articulosIds (formato legacy para retrocompatibilidad)
     if (request.body && request.body.articulosIds) {
       const articulosIds = request.body.articulosIds;
-      console.log(
-        '🔧 Interceptor - articulosIds antes de procesar:',
-        articulosIds,
-        'tipo:',
-        typeof articulosIds,
-      );
-
+      
       if (typeof articulosIds === 'string') {
         try {
           const parsed = JSON.parse(articulosIds);
-          if (Array.isArray(parsed)) {
-            request.body.articulosIds = parsed;
-            console.log(
-              '✅ Interceptor - articulosIds parseado exitosamente:',
-              parsed,
-            );
-          } else {
-            request.body.articulosIds = [parsed];
-            console.log(
-              '⚠️ Interceptor - articulosIds no era array, convertido a:',
-              [parsed],
-            );
-          }
+          request.body.articulosIds = Array.isArray(parsed) ? parsed : [parsed];
         } catch (error) {
-          console.log(
-            '⚠️ Interceptor - error parseando JSON, convirtiendo a array:',
-            [articulosIds],
-          );
           request.body.articulosIds = [articulosIds];
         }
       } else if (!Array.isArray(articulosIds)) {
-        console.log(
-          '⚠️ Interceptor - articulosIds no es string ni array, convirtiendo:',
-          [articulosIds],
-        );
         request.body.articulosIds = [articulosIds];
       }
-
-      console.log(
-        '🎯 Interceptor - articulosIds después de procesar:',
-        request.body.articulosIds,
-      );
     }
 
     return next.handle();
@@ -164,6 +95,12 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
 
 @ApiTags('Promocion')
 @Controller('promocion')
+@UseGuards(SucursalGuard)
+@ApiHeader({
+  name: 'X-Sucursal-Id',
+  description: 'ID de la sucursal',
+  required: true,
+})
 export class PromocionController {
   constructor(private readonly service: PromocionService) {}
 
@@ -173,17 +110,14 @@ export class PromocionController {
       storage: memoryStorage(),
       fileFilter: (req, file, callback) => {
         try {
-          // Si no hay archivo, permitir la operación
-          if (!file || file === null || file === undefined) {
+          if (!file) {
             return callback(null, true);
           }
 
-          // Verificar que el archivo tenga las propiedades necesarias
           if (!file.originalname || typeof file.originalname !== 'string') {
-            return callback(null, true); // Permitir si no hay nombre de archivo
+            return callback(null, true);
           }
 
-          // Si hay archivo, verificar que sea una imagen
           if (!file.originalname.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i)) {
             return callback(
               new Error(
@@ -196,7 +130,7 @@ export class PromocionController {
           callback(null, true);
         } catch (error) {
           console.error('Error en fileFilter:', error);
-          callback(null, true); // En caso de error, permitir la operación
+          callback(null, true);
         }
       },
     }),
@@ -221,36 +155,25 @@ export class PromocionController {
         descripcion: { type: 'string' },
         precioPromocional: { type: 'number' },
         tipoPromocion: { type: 'string' },
-        sucursalId: { type: 'string' },
-        articulosIds: { type: 'array', items: { type: 'string' } },
+        detalles: { type: 'array', items: { type: 'object' } },
         imagen: { type: 'string', format: 'binary' },
         urlImagen: { type: 'string' },
       },
     },
   })
   async create(
+    @SucursalId() sucursalId: string,
     @Body() createDto: CreatePromocionDto,
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<SerializerPromocionDto> {
-    console.log(
-      '🎯 Controller create - DTO recibido:',
-      JSON.stringify(createDto, null, 2),
+    // Asignar sucursalId del header al DTO
+    createDto.sucursalId = sucursalId;
+    
+    return await this.service.createUnificado(
+      createDto,
+      imagen,
+      createDto.urlImagen,
     );
-    console.log(
-      '🖼️ Controller create - imagen recibida:',
-      imagen ? 'SÍ' : 'NO',
-    );
-
-    try {
-      return await this.service.createUnificado(
-        createDto,
-        imagen,
-        createDto.urlImagen,
-      );
-    } catch (error) {
-      console.error('❌ Error en controller create:', error);
-      throw error;
-    }
   }
 
   @Put(':id')
@@ -259,17 +182,14 @@ export class PromocionController {
       storage: memoryStorage(),
       fileFilter: (req, file, callback) => {
         try {
-          // Si no hay archivo, permitir la operación
-          if (!file || file === null || file === undefined) {
+          if (!file) {
             return callback(null, true);
           }
 
-          // Verificar que el archivo tenga las propiedades necesarias
           if (!file.originalname || typeof file.originalname !== 'string') {
-            return callback(null, true); // Permitir si no hay nombre de archivo
+            return callback(null, true);
           }
 
-          // Si hay archivo, verificar que sea una imagen
           if (!file.originalname.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i)) {
             return callback(
               new Error(
@@ -282,7 +202,7 @@ export class PromocionController {
           callback(null, true);
         } catch (error) {
           console.error('Error en fileFilter:', error);
-          callback(null, true); // En caso de error, permitir la operación
+          callback(null, true);
         }
       },
     }),
@@ -307,18 +227,21 @@ export class PromocionController {
         descripcion: { type: 'string' },
         precioPromocional: { type: 'number' },
         tipoPromocion: { type: 'string' },
-        sucursalId: { type: 'string' },
-        articulosIds: { type: 'array', items: { type: 'string' } },
+        detalles: { type: 'array', items: { type: 'object' } },
         imagen: { type: 'string', format: 'binary' },
         urlImagen: { type: 'string' },
       },
     },
   })
   async update(
+    @SucursalId() sucursalId: string,
     @Param('id') id: string,
     @Body() updateDto: UpdatePromocionDto,
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<SerializerPromocionDto> {
+    // Asignar sucursalId del header al DTO
+    updateDto.sucursalId = sucursalId;
+    
     return this.service.updateUnificado(
       id,
       updateDto,
@@ -328,76 +251,67 @@ export class PromocionController {
   }
 
   @Get('activas')
-  @ApiOperation({ summary: 'Obtener promociones activas' })
+  @ApiOperation({ summary: 'Obtener promociones activas de la sucursal' })
   @ApiResponse({
     status: 200,
-    description: 'Lista de promociones activas',
+    description: 'Lista de promociones activas de la sucursal',
     type: [SerializerPromocionDto],
   })
-  async getPromocionesActivas(): Promise<SerializerPromocionDto[]> {
-    return this.service.findPromocionesActivas();
+  async getPromocionesActivas(
+    @SucursalId() sucursalId: string,
+  ): Promise<SerializerPromocionDto[]> {
+    return this.service.findPromocionesActivasBySucursal(sucursalId);
   }
 
   @Get('vigentes')
-  @ApiOperation({ summary: 'Obtener promociones vigentes' })
+  @ApiOperation({ summary: 'Obtener promociones vigentes de la sucursal' })
   @ApiResponse({
     status: 200,
-    description: 'Lista de promociones vigentes',
+    description: 'Lista de promociones vigentes de la sucursal',
     type: [SerializerPromocionDto],
   })
-  async getPromocionesVigentes(): Promise<SerializerPromocionDto[]> {
-    return this.service.findPromocionesVigentes();
+  async getPromocionesVigentes(
+    @SucursalId() sucursalId: string,
+  ): Promise<SerializerPromocionDto[]> {
+    return this.service.findPromocionesVigentesBySucursal(sucursalId);
   }
 
   @Get('productos')
-  @ApiOperation({
-    summary:
-      'Obtener promociones activas y vigentes para el apartado de productos',
-    description:
-      'Devuelve promociones que están activas y vigentes (dentro del rango de fechas y horarios), optimizadas para mostrar en el apartado de productos',
-  })
+  @ApiOperation({ summary: 'Obtener promociones como productos de la sucursal' })
   @ApiResponse({
     status: 200,
-    description: 'Lista de promociones disponibles para productos',
-    type: [SerializerPromocionDto],
+    description: 'Lista de promociones en formato de producto para la sucursal',
+    type: [PromocionProductoDto],
   })
   async getPromocionesParaProductos(
-    @Query('sucursalId') sucursalId?: string,
-  ): Promise<SerializerPromocionDto[]> {
-    return this.service.findPromocionesParaProductos(sucursalId);
+    @SucursalId() sucursalId: string,
+  ): Promise<PromocionProductoDto[]> {
+    return this.service.findPromocionesParaProductosBySucursal(sucursalId);
   }
 
   @Get()
   @ApiOperation({
-    summary: 'Obtener todas las promociones con filtros opcionales',
+    summary: 'Obtener todas las promociones de la sucursal con filtros opcionales',
   })
   @ApiResponse({
     status: 200,
-    description: 'Lista de promociones filtradas',
+    description: 'Lista de promociones de la sucursal filtradas',
     type: [SerializerPromocionDto],
   })
   async findAll(
+    @SucursalId() sucursalId: string,
     @Query('denominacion') denominacion?: string,
     @Query('fechaDesde') fechaDesde?: string,
     @Query('fechaHasta') fechaHasta?: string,
     @Query('activa') activa?: string,
-    @Query('sucursalId') sucursalId?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
   ): Promise<SerializerPromocionDto[]> {
-    // Si no hay filtros, devolver todas las promociones
-    if (!denominacion && !fechaDesde && !fechaHasta && !activa && !sucursalId) {
-      return this.service.findAllWithRelations();
-    }
-
-    // Si hay filtros, aplicarlos
-    const filters: any = {};
+    const filters: any = { sucursalId };
+    
     if (denominacion) filters.denominacion = denominacion;
     if (fechaDesde) filters.fechaDesde = fechaDesde;
     if (fechaHasta) filters.fechaHasta = fechaHasta;
     if (activa === 'true') filters.activa = true;
     else if (activa === 'false') filters.activa = false;
-    if (sucursalId) filters.sucursalId = sucursalId;
 
     return this.service.findWithFilters(filters);
   }
@@ -409,21 +323,11 @@ export class PromocionController {
     description: 'Promoción encontrada',
     type: SerializerPromocionDto,
   })
-  async findOne(@Param('id') id: string): Promise<SerializerPromocionDto> {
+  async findOne(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<SerializerPromocionDto> {
     return this.service.findOneWithRelations(id);
-  }
-
-  @Get('sucursal/:sucursalId')
-  @ApiOperation({ summary: 'Obtener promociones por sucursal' })
-  @ApiResponse({
-    status: 200,
-    description: 'Lista de promociones de la sucursal',
-    type: [SerializerPromocionDto],
-  })
-  async getPromocionesBySucursal(
-    @Param('sucursalId') sucursalId: string,
-  ): Promise<SerializerPromocionDto[]> {
-    return this.service.findBySucursal(sucursalId);
   }
 
   @Get(':id/verificar-produccion')
@@ -456,7 +360,10 @@ export class PromocionController {
       },
     },
   })
-  async verificarViabilidadProduccion(@Param('id') id: string) {
+  async verificarViabilidadProduccion(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ) {
     return this.service.verificarViabilidadProduccion(id);
   }
 
@@ -471,8 +378,8 @@ export class PromocionController {
     status: 400,
     description: 'No se puede activar la promoción por problemas de producción',
   })
-  //@Roles('admin')
   async activarPromocion(
+    @SucursalId() sucursalId: string,
     @Param('id') id: string,
   ): Promise<SerializerPromocionDto> {
     // Verificar viabilidad de producción antes de activar
@@ -494,8 +401,8 @@ export class PromocionController {
     description: 'Promoción desactivada exitosamente',
     type: SerializerPromocionDto,
   })
-  //@Roles('admin')
   async desactivarPromocion(
+    @SucursalId() sucursalId: string,
     @Param('id') id: string,
   ): Promise<SerializerPromocionDto> {
     return this.service.desactivarPromocion(id);
@@ -504,7 +411,10 @@ export class PromocionController {
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar promoción' })
   @ApiResponse({ status: 200, description: 'Promoción eliminada exitosamente' })
-  async remove(@Param('id') id: string): Promise<void> {
+  async remove(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<void> {
     return this.service.softDeletePromocion(id);
   }
 
@@ -514,7 +424,10 @@ export class PromocionController {
     status: 200,
     description: 'Promoción eliminada permanentemente',
   })
-  async hardDelete(@Param('id') id: string): Promise<void> {
+  async hardDelete(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<void> {
     return this.service.hardDeleteWithImage(id);
-  }
+  }
 }

@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Pedido } from 'src/domain/entities/pedido.entity';
@@ -73,6 +73,7 @@ export interface GetPedidosFilterDto {
   limit?: number;
   sortBy?: string;
   order?: 'ASC' | 'DESC';
+  sucursalId?: string; // Agregado para filtro por sucursal
 }
 
 // Respuesta paginada
@@ -147,7 +148,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
    * IMPORTANTE: El stock NO se descuenta aquí, solo se valida.
    * El stock se descontará cuando el cajero confirme el pedido.
    */
-  async altaPedido(altaPedidoDto: AltaPedidoDto): Promise<SerializerPedidoDto> {
+  async altaPedido(altaPedidoDto: AltaPedidoDto, sucursalId?: string): Promise<SerializerPedidoDto> {
     try {
       // Variables para totales
       let total = 0;
@@ -225,7 +226,8 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       if (!estadoInicial) throw new BadRequestException('Estado inicial requerido');
       if (total === undefined || total === null) throw new BadRequestException('Total requerido');
       if (totalCosto === undefined || totalCosto === null) throw new BadRequestException('Total costo requerido');
-      
+      if (!sucursalId) throw new BadRequestException('Sucursal ID requerido');
+
       // Crear objeto con valores garantizados
       const pedidoData = {
         cliente: cliente,
@@ -236,6 +238,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         totalCosto: Number(totalCosto),
         total: Number(total),
         estado: estadoInicial,
+        idSucursal: sucursalId, // Corregir: usar idSucursal en lugar de sucursalId
         ...(domicilio && { domicilioEntrega: domicilio })
       };
       
@@ -527,7 +530,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
     formaPago: FormaPago,
     tipoEnvio: TipoEnvio
   ): void {
-    // Esta función simula el comportamiento del método isValidNextState() en Java
+    // Esta funci��n simula el comportamiento del método isValidNextState() en Java
     // Aquí se implementarían todas las reglas de validación de transiciones
     
     // Ejemplo simplificado de validación:
@@ -1104,6 +1107,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         relations: [
           'cliente',
           'domicilioEntrega',
+          'sucursal',
           'detallesPedido',
           'detallesPedido.articuloManufacturado',
           'detallesPedido.articuloInsumo',
@@ -1177,7 +1181,54 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         };
       }
 
+      // Mapear información de la sucursal
+      if (pedido.sucursal) {
+        dto.sucursal = {
+          id: pedido.sucursal.id,
+          nombre: pedido.sucursal.nombre,
+          horarioApertura: pedido.sucursal.horarioApertura,
+          horarioCierre: pedido.sucursal.horarioCierre
+        };
+      }
+
       return dto;
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Obtener pedido completo validando que pertenece al usuario
+   */
+  async getPedidoCompletoByUser(id: string, auth0Id: string): Promise<PedidoCompletoDto> {
+    try {
+      const pedido = await this.pedidoRepository.findOne({
+        where: { id },
+        relations: [
+          'cliente',
+          'cliente.usuario',
+          'domicilioEntrega',
+          'sucursal',
+          'detallesPedido',
+          'detallesPedido.articuloManufacturado',
+          'detallesPedido.articuloInsumo',
+          'detallesPedido.promocion',
+          'detallesPedido.promocion.detalles',
+          'detallesPedido.promocion.detalles.articuloManufacturado'
+        ]
+      });
+
+      if (!pedido) {
+        throw new NotFoundException(`Pedido con ID ${id} no encontrado`);
+      }
+
+      // Validar que el pedido pertenece al usuario autenticado
+      if (!pedido.cliente || !pedido.cliente.usuario || pedido.cliente.usuario.auth0Id !== auth0Id) {
+        throw new ForbiddenException(`No tienes permisos para ver este pedido`);
+      }
+
+      // Usar el método existente para mapear el DTO
+      return this.getPedidoCompleto(id);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -1199,6 +1250,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         .createQueryBuilder('pedido')
         .leftJoinAndSelect('pedido.cliente', 'cliente')
         .leftJoinAndSelect('pedido.domicilioEntrega', 'domicilioEntrega')
+        .leftJoinAndSelect('pedido.sucursal', 'sucursal')
         .leftJoinAndSelect('pedido.detallesPedido', 'detallesPedido')
         .leftJoinAndSelect('detallesPedido.articuloManufacturado', 'articuloManufacturado')
         .leftJoinAndSelect('detallesPedido.articuloInsumo', 'articuloInsumo')
@@ -1220,6 +1272,11 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
 
       if (filters.formaPago) {
         queryBuilder.andWhere('pedido.formaPago = :formaPago', { formaPago: filters.formaPago });
+      }
+
+      // Filtrar por sucursal si se proporciona
+      if (filters.sucursalId) {
+        queryBuilder.andWhere('pedido.sucursal.id = :sucursalId', { sucursalId: filters.sucursalId });
       }
 
       // Filtros de fecha
@@ -1613,7 +1670,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
 
   /**
    * Determina si es horario pico según las especificaciones
-   * ⚠️ COMENTADO TEMPORALMENTE - FUNCIONAMIENTO 24 HORAS
+   * ��️ COMENTADO TEMPORALMENTE - FUNCIONAMIENTO 24 HORAS
    */
   private isPeakTime(fecha: Date): boolean {
     // ⚠️ DETECCIÓN DE HORARIO PICO COMENTADA - FUNCIONAMIENTO 24 HORAS
@@ -1676,18 +1733,26 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
   // =============== MÉTODOS ESPECÍFICOS PARA CAJERO ===============
 
   /**
-   * Obtener pedidos pendientes para el cajero
+   * Obtener pedidos pendientes para el cajero filtrados por sucursal
    */
-  async getPedidosPendientesCajero(): Promise<PedidoCompletoDto[]> {
+  async getPedidosPendientesCajero(sucursalId?: string): Promise<PedidoCompletoDto[]> {
     try {
+      const whereCondition: any = {
+        estado: EstadoPedido.PENDIENTE_PAGO,
+        deletedAt: IsNull()
+      };
+
+      // Filtrar por sucursal si se proporciona
+      if (sucursalId) {
+        whereCondition.sucursal = { id: sucursalId };
+      }
+
       const pedidos = await this.pedidoRepository.find({
-        where: { 
-          estado: EstadoPedido.PENDIENTE_PAGO,
-          deletedAt: IsNull()
-        },
+        where: whereCondition,
         relations: [
           'cliente',
           'domicilioEntrega',
+          'sucursal',
           'factura',
           'detallesPedido',
           'detallesPedido.articuloManufacturado'
@@ -1970,7 +2035,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
             const cantidadDescontar = -Math.abs(Number(detalle.cantidad));
             if (isNaN(cantidadDescontar)) {
               console.error(`[ERROR] cantidad a descontar no es un número válido para insumo ${insumo.id}:`, detalle.cantidad);
-              throw new BadRequestException(`Cantidad inválida para descontar stock del insumo ${insumo.denominacion}`);
+              throw new BadRequestException(`Cantidad inv��lida para descontar stock del insumo ${insumo.denominacion}`);
             }
             await this.articuloInsumoService.updateStock(insumo.id, cantidadDescontar);
             break;
@@ -2048,7 +2113,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
 
   /**
    * Validar carrito unificado con todos los tipos de productos
-   * Este método proporciona una validación completa y escalable
+   * Este método proporciona una validaci��n completa y escalable
    */
   async validarCarritoUnificado(carritoDto: CarritoUnificadoDto): Promise<ValidacionCarritoDto> {
     try {
@@ -2349,18 +2414,26 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
   // =============== MÉTODOS PARA FUNCIONALIDADES DE DELIVERY ===============
 
   /**
-   * Obtener pedidos en estado PENDIENTE_ENTREGA
+   * Obtener pedidos en estado PENDIENTE_ENTREGA filtrados por sucursal
    */
-  async getPedidosPendienteEntrega(): Promise<PedidoCompletoDto[]> {
+  async getPedidosPendienteEntrega(sucursalId?: string): Promise<PedidoCompletoDto[]> {
     try {
+      const whereCondition: any = {
+        estado: EstadoPedido.PENDIENTE_ENTREGA,
+        deletedAt: IsNull()
+      };
+
+      // Filtrar por sucursal si se proporciona
+      if (sucursalId) {
+        whereCondition.sucursal = { id: sucursalId };
+      }
+
       const pedidos = await this.pedidoRepository.find({
-        where: { 
-          estado: EstadoPedido.PENDIENTE_ENTREGA,
-          deletedAt: IsNull()
-        },
+        where: whereCondition,
         relations: [
           'cliente',
           'domicilioEntrega',
+          'sucursal',
           'factura',
           'detallesPedido',
           'detallesPedido.articuloManufacturado',

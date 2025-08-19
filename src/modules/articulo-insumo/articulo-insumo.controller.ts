@@ -10,10 +10,13 @@ import {
   UseInterceptors,
   ParseUUIDPipe,
   Query,
-  Patch
+  Patch,
+  UseGuards
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiConsumes, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiConsumes, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody, ApiHeader } from '@nestjs/swagger';
+import { SucursalGuard } from 'src/common/guards/sucursal.guard';
+import { SucursalId } from 'src/common/decorators/sucursal-id.decorator';
 import { ArticuloInsumoService } from './articulo-insumo.service';
 import { CreateArticuloInsumoDto, UpdateArticuloInsumoDto } from '../../domain/dtos/articulo-insumo/articulo-insumo.dto';
 import { SerializerArticuloInsumoDto } from '../../domain/dtos/articulo-insumo/articulo-insumo-serializer.dto';
@@ -25,6 +28,12 @@ import { memoryStorage } from 'multer';
 
 @ApiTags('Articulos Insumo')
 @Controller('articulos-insumo')
+@UseGuards(SucursalGuard)
+@ApiHeader({
+  name: 'X-Sucursal-Id',
+  description: 'ID de la sucursal',
+  required: true,
+})
 export class ArticuloInsumoController {
   constructor(
     private readonly service: ArticuloInsumoService,
@@ -79,8 +88,18 @@ export class ArticuloInsumoController {
   async create(
     @Body() dto: CreateArticuloInsumoDto,
     @UploadedFile() imagen?: Express.Multer.File,
+    @SucursalId() sucursalId?: string,
   ): Promise<SerializerArticuloInsumoDto> {
-    // Llama al método unificado igual que artículos manufacturados
+    console.log('🎯 ArticuloInsumo Controller create - DTO recibido:', JSON.stringify(dto, null, 2));
+    console.log('🖼️ ArticuloInsumo Controller create - imagen recibida:', imagen ? 'SÍ' : 'NO');
+    console.log('🔗 ArticuloInsumo Controller create - urlImagen:', dto.urlImagen);
+    console.log('🏢 ArticuloInsumo Controller create - sucursalId:', sucursalId);
+
+    // Asignar sucursal al DTO si no viene especificada
+    if (!dto.idSucursal && sucursalId) {
+      dto.idSucursal = sucursalId;
+    }
+
     return this.service.createUnificado(dto, imagen, dto.urlImagen);
   }
 
@@ -89,23 +108,28 @@ export class ArticuloInsumoController {
   @ApiResponse({ status: 201, description: 'Artículo insumo creado exitosamente', type: SerializerArticuloInsumoDto })
   @ApiConsumes('application/json')
   async createWithUrl(
-    @Body() dto: CreateArticuloInsumoDto & { urlImagen?: string }
+    @Body() dto: CreateArticuloInsumoDto & { urlImagen?: string },
+    @SucursalId() sucursalId?: string,
   ): Promise<SerializerArticuloInsumoDto> {
+    // Asignar sucursal al DTO si no viene especificada
+    if (!dto.idSucursal && sucursalId) {
+      dto.idSucursal = sucursalId;
+    }
     return this.service.saveWithImageOrUrl(dto, undefined, dto.urlImagen);
   }
 
   @Get()
   @ApiOperation({ summary: 'Obtener todos los artículos insumo activos' })
   @ApiResponse({ status: 200, description: 'Lista de artículos insumo', type: [SerializerArticuloInsumoDto] })
-  async findAll(): Promise<SerializerArticuloInsumoDto[]> {
-    return this.service.findAllActive();
+  async findAll(@SucursalId() sucursalId?: string): Promise<SerializerArticuloInsumoDto[]> {
+    return this.service.findAllActive(sucursalId);
   }
 
   @Get('vendibles')
   @ApiOperation({ summary: 'Obtener artículos insumo vendibles (no para elaborar)' })
   @ApiResponse({ status: 200, description: 'Lista de artículos insumo vendibles al cliente', type: [SerializerArticuloInsumoDto] })
-  async findInsumosVendibles(): Promise<SerializerArticuloInsumoDto[]> {
-    return this.service.findInsumosVendibles();
+  async findInsumosVendibles(@SucursalId() sucursalId?: string): Promise<SerializerArticuloInsumoDto[]> {
+    return this.service.findInsumosVendibles(sucursalId);
   }
 
   @Get(':id')
@@ -113,9 +137,11 @@ export class ArticuloInsumoController {
   @ApiParam({ name: 'id', description: 'ID del artículo insumo' })
   @ApiResponse({ status: 200, description: 'Artículo insumo encontrado', type: SerializerArticuloInsumoDto })
   @ApiResponse({ status: 404, description: 'Artículo insumo no encontrado' })
-  async findOne(@Param('id') id: string): Promise<SerializerArticuloInsumoDto> {
-    const articulo = await this.service.findOne(id);
-    return this.service.mapEntityToDto(articulo);
+  async findOne(
+    @Param('id') id: string,
+    @SucursalId() sucursalId?: string,
+  ): Promise<SerializerArticuloInsumoDto> {
+    return this.service.findOneWithRelations(id, sucursalId);
   }
 
   @Put(':id')
@@ -153,8 +179,13 @@ export class ArticuloInsumoController {
     @Param('id') id: string,
     @Body() dto: UpdateArticuloInsumoDto,
     @UploadedFile() imagen?: Express.Multer.File,
+    @SucursalId() sucursalId?: string,
   ): Promise<SerializerArticuloInsumoDto> {
-    return this.service.updateWithImage(id, dto, imagen);
+    console.log('🎯 ArticuloInsumo Controller update - ID:', id);
+    console.log('🎯 ArticuloInsumo Controller update - DTO recibido:', JSON.stringify(dto, null, 2));
+    console.log('🖼️ ArticuloInsumo Controller update - imagen recibida:', imagen ? 'SÍ' : 'NO');
+    console.log('🏢 ArticuloInsumo Controller update - sucursalId:', sucursalId);
+    return this.service.updateUnificado(id, dto, imagen, sucursalId);
   }
 
   @Put(':id/with-url')
@@ -227,11 +258,13 @@ export class ArticuloInsumoController {
   @ApiResponse({ status: 404, description: 'Artículo insumo no encontrado' })
   async cargarStock(
     @Param('id') articuloInsumoId: string,
-    @Body() dto: Omit<CreateCargaStockInsumoDto, 'articuloInsumoId'>
+    @Body() dto: Omit<CreateCargaStockInsumoDto, 'articuloInsumoId'>,
+    @SucursalId() sucursalId?: string,
   ): Promise<CargaStockInsumoSerializerDto> {
     const cargaStockDto: CreateCargaStockInsumoDto = {
       ...dto,
-      articuloInsumoId
+      articuloInsumoId,
+      idSucursal: sucursalId // Asignar sucursal a la carga de stock
     };
     const result = await this.cargaStockService.create(cargaStockDto);
     return plainToClass(CargaStockInsumoSerializerDto, result, { excludeExtraneousValues: true });
@@ -246,9 +279,10 @@ export class ArticuloInsumoController {
   async updateStock(
     @Param('id') id: string,
     @Query('cantidad') cantidad: number,
-    @Query('precio') precio?: number
+    @Query('precio') precio?: number,
+    @SucursalId() sucursalId?: string,
   ): Promise<SerializerArticuloInsumoDto> {
-    return this.service.updateStock(id, cantidad, precio);
+    return this.service.updateStock(id, cantidad, precio, sucursalId);
   }
 
   @Delete(':id')

@@ -28,11 +28,12 @@ export class CategoriaService extends BaseService<
   }
 
   /**
-   * Obtiene todas las categorías activas con filtro opcional por nombre
+   * Obtiene todas las categorías activas con filtro opcional por nombre y sucursal
    * @param nombre Filtro opcional por nombre (búsqueda parcial)
+   * @param sucursalId Filtro opcional por sucursal
    * @returns Lista de categorías que coinciden con los criterios
    */
-  async findAllActive(nombre?: string): Promise<SerializerCategoriaDto[]> {
+  async findAllActive(nombre?: string, sucursalId?: string): Promise<SerializerCategoriaDto[]> {
     try {
       const where: any = { deletedAt: IsNull() };
 
@@ -40,9 +41,13 @@ export class CategoriaService extends BaseService<
         where.denominacion = Like(`%${nombre}%`);
       }
 
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
       const categorias = await this.categoriaRepository.find({
         where,
-        relations: ['articulosManufacturados'],
+        relations: ['articulosManufacturados', 'sucursal'],
         order: { denominacion: 'ASC' },
       });
 
@@ -55,13 +60,20 @@ export class CategoriaService extends BaseService<
   /**
    * Encuentra una categoría por su ID y carga sus relaciones
    * @param id ID de la categoría
+   * @param sucursalId Filtro opcional por sucursal
    * @returns Categoría serializada con datos adicionales
    */
-  async findOneWithRelations(id: string): Promise<SerializerCategoriaDto> {
+  async findOneWithRelations(id: string, sucursalId?: string): Promise<SerializerCategoriaDto> {
     try {
+      const where: any = { id, deletedAt: IsNull() };
+      
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
       const categoria = await this.categoriaRepository.findOne({
-        where: { id, deletedAt: IsNull() },
-        relations: ['articulosManufacturados'],
+        where,
+        relations: ['articulosManufacturados', 'sucursal'],
       });
 
       if (!categoria) {
@@ -118,6 +130,14 @@ export class CategoriaService extends BaseService<
     dto.cantidadArticulosManufacturados =
       entity.articulosManufacturados?.length || 0;
 
+    // Agregar datos de sucursal si está disponible
+    if (entity.sucursal) {
+      dto.sucursal = {
+        id: entity.sucursal.id,
+        nombre: entity.sucursal.nombre,
+      };
+    }
+
     return dto;
   }
 
@@ -147,7 +167,40 @@ export class CategoriaService extends BaseService<
   }
 
   /**
-   * Sobrescribe el método create para agregar validación de denominación única
+   * Verifica si ya existe una categoría con la misma denominación en una sucursal específica
+   * @param denominacion Nombre de la categoría
+   * @param sucursalId ID de la sucursal (opcional)
+   * @param excludeId ID opcional a excluir de la verificación (para actualizaciones)
+   * @returns true si existe, false si no
+   */
+  async existsByDenominacionAndSucursal(
+    denominacion: string,
+    sucursalId?: string,
+    excludeId?: string,
+  ): Promise<boolean> {
+    const query = this.categoriaRepository
+      .createQueryBuilder('categoria')
+      .where('LOWER(categoria.denominacion) = LOWER(:denominacion)', {
+        denominacion,
+      })
+      .andWhere('categoria.deletedAt IS NULL');
+
+    if (sucursalId) {
+      query.andWhere('categoria.idSucursal = :sucursalId', { sucursalId });
+    } else {
+      query.andWhere('categoria.idSucursal IS NULL');
+    }
+
+    if (excludeId) {
+      query.andWhere('categoria.id != :id', { id: excludeId });
+    }
+
+    const count = await query.getCount();
+    return count > 0;
+  }
+
+  /**
+   * Sobrescribe el método create para agregar validación de denominación única por sucursal
    * @param dto DTO de creación de categoría
    * @returns Categoría creada
    */
@@ -155,16 +208,23 @@ export class CategoriaService extends BaseService<
     dto: CreateCategoriaDto,
   ): Promise<SerializerCategoriaDto> {
     try {
-      // Verificar denominación única
-      const exists = await this.existsByDenominacion(dto.denominacion);
+      // Verificar denominación única en la sucursal
+      const exists = await this.existsByDenominacionAndSucursal(dto.denominacion, dto.idSucursal);
       if (exists) {
         throw new BadRequestException(
-          `Ya existe una categoría con la denominación: ${dto.denominacion}`,
+          `Ya existe una categoría con la denominación: ${dto.denominacion} en esta sucursal`,
         );
       }
 
       const entity = await super.create(dto);
-      return this.mapEntityToDto(entity);
+      
+      // Cargar relaciones para el mapeo
+      const entityWithRelations = await this.categoriaRepository.findOne({
+        where: { id: entity.id },
+        relations: ['sucursal', 'articulosManufacturados'],
+      });
+      
+      return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
@@ -184,18 +244,30 @@ export class CategoriaService extends BaseService<
     dto: UpdateCategoriaDto,
   ): Promise<SerializerCategoriaDto> {
     try {
-      // Si viene denominación, verificar que sea única
+      // Si viene denominación, verificar que sea única en la sucursal
       if (dto.denominacion) {
-        const exists = await this.existsByDenominacion(dto.denominacion, id);
+        const currentEntity = await this.categoriaRepository.findOne({
+          where: { id, deletedAt: IsNull() },
+        });
+        
+        const sucursalIdToCheck = dto.idSucursal !== undefined ? dto.idSucursal : currentEntity?.idSucursal;
+        const exists = await this.existsByDenominacionAndSucursal(dto.denominacion, sucursalIdToCheck, id);
         if (exists) {
           throw new BadRequestException(
-            `Ya existe otra categoría con la denominación: ${dto.denominacion}`,
+            `Ya existe otra categoría con la denominación: ${dto.denominacion} en esta sucursal`,
           );
         }
       }
 
       const entity = await super.update(id, dto);
-      return this.mapEntityToDto(entity);
+      
+      // Cargar relaciones para el mapeo
+      const entityWithRelations = await this.categoriaRepository.findOne({
+        where: { id: entity.id },
+        relations: ['sucursal', 'articulosManufacturados'],
+      });
+      
+      return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
@@ -255,11 +327,11 @@ export class CategoriaService extends BaseService<
     try {
       console.log(`🆕 Creando categoría: ${dto.denominacion}`);
 
-      // Verificar denominación única
-      const exists = await this.existsByDenominacion(dto.denominacion);
+      // Verificar denominación única en la sucursal
+      const exists = await this.existsByDenominacionAndSucursal(dto.denominacion, dto.idSucursal);
       if (exists) {
         throw new BadRequestException(
-          `Ya existe una categoría con la denominación: ${dto.denominacion}`,
+          `Ya existe una categoría con la denominación: ${dto.denominacion} en esta sucursal`,
         );
       }
 
@@ -281,10 +353,16 @@ export class CategoriaService extends BaseService<
       if (finalImageUrl) {
         savedEntity.urlImagen = finalImageUrl;
         savedEntity = await this.categoriaRepository.save(savedEntity);
-        console.log(`🖼�� Imagen actualizada para categoría ${savedEntity.id}`);
+        console.log(`🖼️ Imagen actualizada para categoría ${savedEntity.id}`);
       }
 
-      return this.mapEntityToDto(savedEntity);
+      // Cargar con relaciones para el mapeo final
+      const entityWithRelations = await this.categoriaRepository.findOne({
+        where: { id: savedEntity.id },
+        relations: ['sucursal', 'articulosManufacturados'],
+      });
+
+      return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
@@ -319,12 +397,13 @@ export class CategoriaService extends BaseService<
         throw new BadRequestException(`Categoría con ID ${id} no encontrada`);
       }
 
-      // Si viene denominación, verificar que sea única
+      // Si viene denominación, verificar que sea única en la sucursal
       if (dto.denominacion) {
-        const exists = await this.existsByDenominacion(dto.denominacion, id);
+        const sucursalIdToCheck = dto.idSucursal !== undefined ? dto.idSucursal : categoriaExistente.idSucursal;
+        const exists = await this.existsByDenominacionAndSucursal(dto.denominacion, sucursalIdToCheck, id);
         if (exists) {
           throw new BadRequestException(
-            `Ya existe otra categoría con la denominación: ${dto.denominacion}`,
+            `Ya existe otra categoría con la denominación: ${dto.denominacion} en esta sucursal`,
           );
         }
       }
@@ -345,10 +424,10 @@ export class CategoriaService extends BaseService<
         console.log(`🖼️ Imagen actualizada para categoría ${id}`);
       }
 
-      // Obtener entidad actualizada
+      // Obtener entidad actualizada con relaciones
       const updatedEntity = await this.categoriaRepository.findOne({
         where: { id, deletedAt: IsNull() },
-        relations: ['articulosManufacturados'],
+        relations: ['articulosManufacturados', 'sucursal'],
       });
 
       return this.mapEntityToDto(updatedEntity!);

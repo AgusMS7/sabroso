@@ -20,10 +20,14 @@ export const AppDataSource = new DataSource({
 export const databaseProviders = [
   TypeOrmModule.forRootAsync({
     useFactory: () => ({
-      type: 'sqlite',
-      database: ':memory:',
+      type: 'postgres',
+      host: envConfig.HOST,
+      port: envConfig.DB_PORT,
+      username: envConfig.DB_USERNAME,
+      password: envConfig.DB_PASSWORD,
+      database: envConfig.DB_NAME,
       autoLoadEntities: true,
-      synchronize: true,
+      synchronize: false, // Usar migraciones en lugar de sincronización automática
       logging: true,
       dropSchema: false,
     }),

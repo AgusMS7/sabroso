@@ -37,15 +37,18 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
   }
 
   /**
-   * Sobrescribir findOne para incluir todas las relaciones necesarias
+   * Sobrescribir findOne para incluir todas las relaciones necesarias y transformar domicilios
    */
   async findOne(id: string): Promise<Factura> {
     const factura = await this.facturaRepository.findOne({
       where: { id },
       relations: [
         'pedido',
-        'pedido.cliente', 
+        'pedido.cliente',
         'pedido.domicilioEntrega',
+        'pedido.sucursal',
+        'pedido.sucursal.domicilios',
+        'pedido.sucursal.empresa',
         'pedido.detallesPedido',
         'pedido.detallesPedido.articuloManufacturado',
         'pedido.detallesPedido.articuloInsumo'
@@ -54,6 +57,17 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
 
     if (!factura) {
       throw new Error(`Factura con ID ${id} no encontrada`);
+    }
+
+    // Transformar domicilios array a domicilio objeto para compatibilidad con frontend
+    if (factura.pedido?.sucursal?.domicilios && factura.pedido.sucursal.domicilios.length > 0) {
+      const primerDomicilio = factura.pedido.sucursal.domicilios[0];
+      (factura.pedido.sucursal as any).domicilio = {
+        calle: primerDomicilio.calle,
+        numero: primerDomicilio.numero,
+        localidad: primerDomicilio.localidad,
+        codigoPostal: primerDomicilio.codigoPostal
+      };
     }
 
     return factura;
@@ -181,7 +195,7 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
     try {
       const factura = await this.facturaRepository.findOne({
         where: { pedido: { id: pedido.id } },
-        relations: ['pedido']
+        relations: ['pedido', 'pedido.sucursal', 'pedido.sucursal.domicilios', 'pedido.sucursal.empresa']
       });
       
       if (!factura) {
@@ -199,7 +213,22 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
         ...factura,
         pedido: {
           id: factura.pedido.id,
-          numero: factura.pedido.id.toString().substring(0, 8)
+          numero: factura.pedido.id.toString().substring(0, 8),
+          sucursal: factura.pedido.sucursal ? {
+            id: factura.pedido.sucursal.id,
+            nombre: factura.pedido.sucursal.nombre,
+            horarioApertura: factura.pedido.sucursal.horarioApertura,
+            horarioCierre: factura.pedido.sucursal.horarioCierre,
+            domicilio: factura.pedido.sucursal.domicilios && factura.pedido.sucursal.domicilios.length > 0 ? {
+              calle: factura.pedido.sucursal.domicilios[0].calle,
+              numero: factura.pedido.sucursal.domicilios[0].numero,
+              localidad: factura.pedido.sucursal.domicilios[0].localidad,
+              codigoPostal: factura.pedido.sucursal.domicilios[0].codigoPostal
+            } : undefined,
+            empresa: factura.pedido.sucursal.empresa ? {
+              nombre: factura.pedido.sucursal.empresa.nombre
+            } : undefined
+          } : undefined
         }
       });
     } catch (error) {
@@ -210,14 +239,14 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
   async findFacturasByEstado(estado: string): Promise<Factura[]> {
     return this.facturaRepository.find({
       where: { estado },
-      relations: ['pedido']
+      relations: ['pedido', 'pedido.sucursal', 'pedido.sucursal.domicilios', 'pedido.sucursal.empresa']
     });
   }
 
   async findFacturasByPedido(pedidoId: string): Promise<Factura[]> {
     return this.facturaRepository.find({
       where: { pedido: { id: pedidoId } },
-      relations: ['pedido']
+      relations: ['pedido', 'pedido.sucursal', 'pedido.sucursal.domicilios', 'pedido.sucursal.empresa']
     });
   }
 
@@ -522,6 +551,9 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
         .leftJoinAndSelect('factura.pedido', 'pedido')
         .leftJoinAndSelect('pedido.cliente', 'cliente')
         .leftJoinAndSelect('pedido.domicilioEntrega', 'domicilioEntrega')
+        .leftJoinAndSelect('pedido.sucursal', 'sucursal')
+        .leftJoinAndSelect('sucursal.domicilios', 'sucursalDomicilios')
+        .leftJoinAndSelect('sucursal.empresa', 'sucursalEmpresa')
         .leftJoinAndSelect('pedido.detallesPedido', 'detallesPedido')
         .leftJoinAndSelect('detallesPedido.articuloManufacturado', 'articuloManufacturado')
         .leftJoinAndSelect('detallesPedido.articuloInsumo', 'articuloInsumo');
@@ -562,6 +594,19 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
         .skip(skip)
         .take(limit)
         .getMany();
+
+      // Transformar domicilios array a domicilio objeto para compatibilidad con frontend
+      facturas.forEach(factura => {
+        if (factura.pedido?.sucursal?.domicilios && factura.pedido.sucursal.domicilios.length > 0) {
+          const primerDomicilio = factura.pedido.sucursal.domicilios[0];
+          (factura.pedido.sucursal as any).domicilio = {
+            calle: primerDomicilio.calle,
+            numero: primerDomicilio.numero,
+            localidad: primerDomicilio.localidad,
+            codigoPostal: primerDomicilio.codigoPostal
+          };
+        }
+      });
 
       const totalPages = Math.ceil(totalItems / limit);
 

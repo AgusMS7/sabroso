@@ -10,6 +10,7 @@ import {
   UseInterceptors,
   UploadedFile,
   ParseUUIDPipe,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -18,8 +19,11 @@ import {
   ApiParam,
   ApiQuery,
   ApiConsumes,
+  ApiHeader,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { SucursalGuard } from 'src/common/guards/sucursal.guard';
+import { SucursalId } from 'src/common/decorators/sucursal-id.decorator';
 import { CategoriaService } from './categoria.service';
 import {
   CreateCategoriaDto,
@@ -33,7 +37,13 @@ export class CategoriaController {
   constructor(protected readonly service: CategoriaService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Obtener todas las categorías' })
+  @UseGuards(SucursalGuard)
+  @ApiOperation({ summary: 'Obtener todas las categorías de una sucursal' })
+  @ApiHeader({
+    name: 'X-Sucursal-Id',
+    description: 'ID de la sucursal',
+    required: true,
+  })
   @ApiQuery({
     name: 'nombre',
     required: false,
@@ -46,12 +56,19 @@ export class CategoriaController {
   })
   async findAll(
     @Query('nombre') nombre?: string,
+    @SucursalId() sucursalId?: string,
   ): Promise<SerializerCategoriaDto[]> {
-    return this.service.findAllActive(nombre);
+    return this.service.findAllActive(nombre, sucursalId);
   }
 
   @Get(':id')
+  @UseGuards(SucursalGuard)
   @ApiOperation({ summary: 'Obtener una categoría por ID' })
+  @ApiHeader({
+    name: 'X-Sucursal-Id',
+    description: 'ID de la sucursal',
+    required: true,
+  })
   @ApiParam({ name: 'id', description: 'ID de la categoría' })
   @ApiResponse({
     status: 200,
@@ -61,12 +78,19 @@ export class CategoriaController {
   @ApiResponse({ status: 404, description: 'Categoría no encontrada' })
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
+    @SucursalId() sucursalId?: string,
   ): Promise<SerializerCategoriaDto> {
-    return this.service.findOneWithRelations(id);
+    return this.service.findOneWithRelations(id, sucursalId);
   }
 
   @Post()
+  @UseGuards(SucursalGuard)
   @ApiOperation({ summary: 'Crear una nueva categoría' })
+  @ApiHeader({
+    name: 'X-Sucursal-Id',
+    description: 'ID de la sucursal',
+    required: true,
+  })
   @ApiResponse({
     status: 201,
     description: 'Categoría creada',
@@ -81,15 +105,29 @@ export class CategoriaController {
   async create(
     @Body() dto: CreateCategoriaDto,
     @UploadedFile() imagen?: Express.Multer.File,
+    @SucursalId() sucursalId?: string,
   ): Promise<SerializerCategoriaDto> {
     console.log('🎯 Controller create - DTO recibido:', JSON.stringify(dto, null, 2));
     console.log('🖼️ Controller create - imagen recibida:', imagen ? 'SÍ' : 'NO');
     console.log('🔗 Controller create - urlImagen:', dto.urlImagen);
+    console.log('🏢 Controller create - sucursalId:', sucursalId);
+
+    // Asignar sucursal al DTO si no viene especificada
+    if (!dto.idSucursal && sucursalId) {
+      dto.idSucursal = sucursalId;
+    }
+
     return this.service.createUnificado(dto, imagen, dto.urlImagen);
   }
 
   @Put(':id')
+  @UseGuards(SucursalGuard)
   @ApiOperation({ summary: 'Actualizar una categoría' })
+  @ApiHeader({
+    name: 'X-Sucursal-Id',
+    description: 'ID de la sucursal',
+    required: true,
+  })
   @ApiParam({ name: 'id', description: 'ID de la categoría' })
   @ApiResponse({
     status: 200,
@@ -102,28 +140,45 @@ export class CategoriaController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCategoriaDto,
     @UploadedFile() imagen?: Express.Multer.File,
+    @SucursalId() sucursalId?: string,
   ): Promise<SerializerCategoriaDto> {
     console.log('🎯 Controller update - ID:', id);
     console.log('🎯 Controller update - DTO recibido:', JSON.stringify(dto, null, 2));
     console.log('🖼️ Controller update - imagen recibida:', imagen ? 'SÍ' : 'NO');
     console.log('🔗 Controller update - urlImagen:', dto.urlImagen);
+    console.log('🏢 Controller update - sucursalId:', sucursalId);
     return this.service.updateUnificado(id, dto, imagen, dto.urlImagen);
   }
 
   @Delete(':id')
+  @UseGuards(SucursalGuard)
   @ApiOperation({ summary: 'Eliminar una categoría' })
+  @ApiHeader({
+    name: 'X-Sucursal-Id',
+    description: 'ID de la sucursal',
+    required: true,
+  })
   @ApiParam({ name: 'id', description: 'ID de la categoría' })
   @ApiResponse({ status: 200, description: 'Categoría eliminada' })
   @ApiResponse({
     status: 400,
     description: 'No se puede eliminar porque tiene productos asociados',
   })
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @SucursalId() sucursalId?: string,
+  ): Promise<void> {
     return this.service.softDelete(id);
   }
 
   @Get('check-name/:nombre')
-  @ApiOperation({ summary: 'Verificar si un nombre de categoría ya existe' })
+  @UseGuards(SucursalGuard)
+  @ApiOperation({ summary: 'Verificar si un nombre de categoría ya existe en la sucursal' })
+  @ApiHeader({
+    name: 'X-Sucursal-Id',
+    description: 'ID de la sucursal',
+    required: true,
+  })
   @ApiParam({ name: 'nombre', description: 'Nombre de categoría a verificar' })
   @ApiQuery({
     name: 'excludeId',
@@ -138,7 +193,8 @@ export class CategoriaController {
   async checkNameExists(
     @Param('nombre') nombre: string,
     @Query('excludeId') excludeId?: string,
+    @SucursalId() sucursalId?: string,
   ): Promise<boolean> {
-    return this.service.existsByDenominacion(nombre, excludeId);
+    return this.service.existsByDenominacionAndSucursal(nombre, sucursalId, excludeId);
   }
 }

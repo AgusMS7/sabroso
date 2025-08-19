@@ -244,6 +244,9 @@ export class ArticuloManufacturadoService extends BaseService<
       // Validar y obtener la categoría
       const categoria = await this.validateAndGetCategoria(dto.categoriaId);
       // Crear el artículo manufacturado
+      console.log('🔍 [ArticuloService] createCompleto - DTO recibido:', dto);
+      console.log('🔍 [ArticuloService] createCompleto - sucursalId del DTO:', (dto as any).sucursalId);
+
       const articuloManufacturado = this.articuloManufacturadoRepository.create(
         {
           denominacion: dto.denominacion,
@@ -253,8 +256,11 @@ export class ArticuloManufacturadoService extends BaseService<
           precioVenta: dto.precioVenta,
           categoria,
           urlImagen: null,
+          idSucursal: (dto as any).sucursalId, // ✅ CORREGIDO: usar idSucursal (campo de la entidad)
         },
       );
+
+      console.log('🔍 [ArticuloService] createCompleto - Entidad a guardar:', articuloManufacturado);
       let savedEntity = await this.articuloManufacturadoRepository.save(
         articuloManufacturado,
       );
@@ -465,6 +471,9 @@ export class ArticuloManufacturadoService extends BaseService<
       return this.createCompleto({ ...dto, insumos } as any, imagen, imageUrl);
     }
     try {
+      console.log('🔍 [ArticuloService] createUnificado - DTO recibido:', dto);
+      console.log('🔍 [ArticuloService] createUnificado - sucursalId del DTO:', dto.sucursalId);
+
       const categoria = await this.validateAndGetCategoria(dto.categoriaId);
       const articuloManufacturado = this.articuloManufacturadoRepository.create(
         {
@@ -475,8 +484,11 @@ export class ArticuloManufacturadoService extends BaseService<
           precioVenta: dto.precioVenta,
           categoria,
           urlImagen: null,
+          idSucursal: dto.sucursalId, // ✅ CORREGIDO: usar idSucursal (campo de la entidad)
         },
       );
+
+      console.log('🔍 [ArticuloService] createUnificado - Entidad a guardar:', articuloManufacturado);
       let savedEntity = await this.articuloManufacturadoRepository.save(
         articuloManufacturado,
       );
@@ -1078,5 +1090,478 @@ export class ArticuloManufacturadoService extends BaseService<
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
+  }
+
+  // ==================== MÉTODOS ESPECÍFICOS POR SUCURSAL ====================
+
+  async rankingBySucursal(
+    sucursalId: string,
+    desde?: Date,
+    hasta?: Date,
+  ): Promise<ArticuloManufacturadoRankingDto[]> {
+    try {
+      desde = desde || new Date(0); // 1970-01-01
+      hasta = hasta || new Date(); // Fecha actual
+
+      // Convertir a inicios/fin de día
+      const desdeInicio = new Date(desde);
+      desdeInicio.setHours(0, 0, 0, 0);
+
+      const hastaFin = new Date(hasta);
+      hastaFin.setHours(23, 59, 59, 999);
+
+      // Consulta filtrada por sucursal
+      const result = await this.articuloManufacturadoRepository
+        .createQueryBuilder('am')
+        .select('am.id', 'id')
+        .addSelect('am.denominacion', 'denominacion')
+        .addSelect('am.precioVenta', 'precioVenta')
+        .addSelect('am.costo', 'costo')
+        .addSelect('SUM(dp.cantidad)', 'cantidadVendida')
+        .addSelect('SUM(dp.subtotal)', 'ventaTotal')
+        .addSelect('SUM(dp.subtotalCosto)', 'costoTotal')
+        .addSelect('SUM(dp.subtotal) - SUM(dp.subtotalCosto)', 'utilidadTotal')
+        .innerJoin(
+          'detalle_pedido',
+          'dp',
+          'dp.id_articulo_manufacturado = am.id',
+        )
+        .innerJoin('pedido', 'p', 'p.id = dp.id_pedido')
+        .where('p.created_at BETWEEN :desde AND :hasta', {
+          desde: desdeInicio,
+          hasta: hastaFin,
+        })
+        .andWhere('am.deleted_at IS NULL')
+        .andWhere('dp.deleted_at IS NULL')
+        .andWhere('p.deleted_at IS NULL')
+        .andWhere('am.id_sucursal = :sucursalId', { sucursalId })
+        .andWhere('p.id_sucursal = :sucursalId', { sucursalId })
+        .groupBy('am.id, am.denominacion, am.precioVenta, am.costo')
+        .orderBy('"cantidadVendida"', 'DESC')
+        .getRawMany();
+
+      // Si no hay datos reales, generar datos de demostración de la sucursal
+      if (result.length === 0) {
+        const articulosManufacturados =
+          await this.articuloManufacturadoRepository.find({
+            where: {
+              deletedAt: IsNull(),
+              sucursal: { id: sucursalId }
+            },
+            take: 5,
+            relations: ['categoria'],
+          });
+
+        return articulosManufacturados
+          .map((articulo) => {
+            const cantidadDemo = Math.floor(Math.random() * 20) + 5;
+            const ventaTotal = cantidadDemo * (articulo.precioVenta || 25);
+            const costoTotal = cantidadDemo * (articulo.costo || 10);
+
+            return {
+              id: articulo.id,
+              denominacion: articulo.denominacion,
+              cantidadVendida: cantidadDemo,
+              precioVenta: articulo.precioVenta || 25,
+              costo: articulo.costo || 10,
+              ventaTotal: ventaTotal,
+              costoTotal: costoTotal,
+              utilidadTotal: ventaTotal - costoTotal,
+            };
+          })
+          .sort((a, b) => b.cantidadVendida - a.cantidadVendida);
+      }
+
+      return result.map((item) => ({
+        id: item.id,
+        denominacion: item.denominacion,
+        cantidadVendida: Number(item.cantidadVendida || 0),
+        precioVenta: Number(item.precioVenta || 0),
+        costo: Number(item.costo || 0),
+        ventaTotal: Number(item.ventaTotal || 0),
+        costoTotal: Number(item.costoTotal || 0),
+        utilidadTotal: Number(item.utilidadTotal || 0),
+      }));
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async getAllWithProductionCapacityBySucursal(
+    sucursalId: string,
+  ): Promise<any[]> {
+    try {
+      const articulos = await this.articuloManufacturadoRepository.find({
+        where: {
+          deletedAt: IsNull(),
+          sucursal: { id: sucursalId }
+        },
+        relations: ['categoria'],
+      });
+
+      const result: any[] = [];
+      for (const articulo of articulos) {
+        const capacidadProduccion = await this.calculateProductionCapacityBySucursal(
+          sucursalId,
+          articulo.id,
+        );
+        result.push({ ...articulo, capacidadProduccion });
+      }
+
+      return result;
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async calculateBatchProductionCapacityBySucursal(
+    sucursalId: string,
+    articulosManufacturadosIds: string[],
+  ) {
+    try {
+      const productos: CapacidadProduccion[] = [];
+      const errores: string[] = [];
+
+      for (const id of articulosManufacturadosIds) {
+        try {
+          // Verificar que el artículo pertenece a la sucursal
+          const articulo = await this.articuloManufacturadoRepository.findOne({
+            where: {
+              id,
+              sucursal: { id: sucursalId }
+            },
+          });
+
+          if (!articulo) {
+            errores.push(`Artículo ${id} no encontrado en la sucursal ${sucursalId}`);
+            continue;
+          }
+
+          const capacidad = await this.calculateProductionCapacityBySucursal(sucursalId, id);
+          productos.push(capacidad);
+        } catch (error) {
+          errores.push(`Error calculando capacidad para ${id}: ${(error as Error).message}`);
+        }
+      }
+
+      return {
+        sucursalId,
+        productos,
+        errores,
+        resumen: {
+          totalProductos: articulosManufacturadosIds.length,
+          productosCalculados: productos.length,
+          productosConErrores: errores.length,
+        },
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async simulateProductionBySucursal(
+    sucursalId: string,
+    productionPlan: { articuloManufacturadoId: string; cantidad: number }[],
+  ) {
+    try {
+      const simulationResult: SimulacionProduccion = {
+        viable: true,
+        conflictos: [],
+        stockResultante: new Map<string, StockResultante>(),
+        productosProducidos: productionPlan.length,
+      };
+
+      // Crear un mapa de consumo de insumos total
+      const totalConsumo = new Map<string, number>();
+
+      // Calcular el consumo total de cada insumo
+      for (const plan of productionPlan) {
+        // Verificar que el artículo pertenece a la sucursal
+        const articulo = await this.articuloManufacturadoRepository.findOne({
+          where: {
+            id: plan.articuloManufacturadoId,
+            sucursal: { id: sucursalId }
+          },
+        });
+
+        if (!articulo) {
+          simulationResult.conflictos.push(
+            `Artículo ${plan.articuloManufacturadoId} no encontrado en la sucursal ${sucursalId}`
+          );
+          simulationResult.viable = false;
+          continue;
+        }
+
+        const detalles = await this.detalleArticuloManufacturadoRepository.find({
+          where: {
+            articuloManufacturado: { id: plan.articuloManufacturadoId },
+          },
+          relations: ['articuloInsumo'],
+        });
+
+        for (const detalle of detalles) {
+          const insumoId = detalle.articuloInsumo.id;
+          const consumoTotal = detalle.cantidad * plan.cantidad;
+
+          if (totalConsumo.has(insumoId)) {
+            totalConsumo.set(
+              insumoId,
+              (totalConsumo.get(insumoId) || 0) + consumoTotal,
+            );
+          } else {
+            totalConsumo.set(insumoId, consumoTotal);
+          }
+        }
+      }
+
+      // Verificar disponibilidad y calcular stock resultante (filtrado por sucursal)
+      for (const [insumoId, consumo] of totalConsumo) {
+        const insumo = await this.articuloInsumoRepository.findOne({
+          where: {
+            id: insumoId,
+            sucursal: { id: sucursalId }
+          },
+        });
+
+        if (!insumo) {
+          simulationResult.conflictos.push(
+            `Insumo ${insumoId} no encontrado en la sucursal ${sucursalId}`
+          );
+          simulationResult.viable = false;
+          continue;
+        }
+
+        const stockActual = insumo.stockActual || 0;
+        const stockResultante = stockActual - consumo;
+
+        if (stockResultante < 0) {
+          simulationResult.conflictos.push(
+            `${insumo.denominacion}: Stock insuficiente. Disponible: ${stockActual}, Requerido: ${consumo}`,
+          );
+          simulationResult.viable = false;
+        }
+
+        simulationResult.stockResultante.set(insumoId, {
+          nombre: insumo.denominacion,
+          stockActual,
+          consumo,
+          stockResultante: Math.max(0, stockResultante),
+        });
+      }
+
+      return {
+        sucursalId,
+        viable: simulationResult.viable,
+        conflictos: simulationResult.conflictos,
+        stockResultante: Array.from(simulationResult.stockResultante.values()),
+        productosProducidos: simulationResult.productosProducidos,
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async findAllActiveBySucursal(
+    sucursalId: string,
+    nombre?: string,
+    paginationDto?: PaginationDto,
+  ): Promise<{
+    data: ArticuloManufacturado[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    try {
+      const { page = 1, limit = 10 } = paginationDto || {};
+      const skip = (page - 1) * limit;
+
+      const queryBuilder = this.articuloManufacturadoRepository
+        .createQueryBuilder('articulo')
+        .leftJoinAndSelect('articulo.categoria', 'categoria')
+        .where('articulo.deletedAt IS NULL')
+        .andWhere('articulo.id_sucursal = :sucursalId', { sucursalId });
+
+      if (nombre) {
+        queryBuilder.andWhere('articulo.denominacion ILIKE :nombre', {
+          nombre: `%${nombre}%`,
+        });
+      }
+
+      const [data, total] = await queryBuilder
+        .orderBy('articulo.denominacion', 'ASC')
+        .skip(skip)
+        .take(limit)
+        .getManyAndCount();
+
+      return {
+        data,
+        total,
+        page,
+        limit,
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async calculateProductionCapacityBySucursal(
+    sucursalId: string,
+    articuloManufacturadoId: string,
+  ): Promise<CapacidadProduccion> {
+    try {
+      // Verificar que el artículo pertenece a la sucursal
+      const articulo = await this.articuloManufacturadoRepository.findOne({
+        where: {
+          id: articuloManufacturadoId,
+          sucursal: { id: sucursalId }
+        },
+        relations: ['categoria'],
+      });
+
+      if (!articulo) {
+        throw new NotFoundException(
+          `Artículo manufacturado ${articuloManufacturadoId} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      // Obtener los detalles de insumos
+      const detalles = await this.detalleArticuloManufacturadoRepository.find({
+        where: {
+          articuloManufacturado: { id: articuloManufacturadoId },
+        },
+        relations: ['articuloInsumo', 'articuloInsumo.unidadMedida'],
+      });
+
+      if (!detalles || detalles.length === 0) {
+        return {
+          articuloManufacturadoId,
+          nombre: articulo.denominacion,
+          maxProduccion: 0,
+          puedeSerFabricado: false,
+          insumos: [],
+          insumosLimitantes: [],
+          mensaje: 'El artículo no tiene insumos definidos',
+        };
+      }
+
+      const insumosProduccion: InsumoProduccion[] = [];
+      let maxProduccionGlobal = Infinity;
+      let puedeSerFabricado = true;
+
+      for (const detalle of detalles) {
+        // Verificar que el insumo pertenece a la misma sucursal
+        const insumo = await this.articuloInsumoRepository.findOne({
+          where: {
+            id: detalle.articuloInsumo.id,
+            sucursal: { id: sucursalId }
+          },
+          relations: ['unidadMedida'],
+        });
+
+        if (!insumo) {
+          puedeSerFabricado = false;
+          insumosProduccion.push({
+            articuloInsumoId: detalle.articuloInsumo.id,
+            nombre: detalle.articuloInsumo.denominacion,
+            cantidadRequerida: detalle.cantidad,
+            cantidadDisponible: 0,
+            unidadMedida: detalle.articuloInsumo.unidadMedida?.denominacion || 'u',
+            maxProduccionPorInsumo: 0,
+            esLimitante: true,
+          });
+          continue;
+        }
+
+        const stockDisponible = insumo.stockActual || 0;
+        const cantidadRequerida = detalle.cantidad;
+        const maxProduccionPorInsumo =
+          cantidadRequerida > 0 ? Math.floor(stockDisponible / cantidadRequerida) : 0;
+
+        if (maxProduccionPorInsumo < maxProduccionGlobal) {
+          maxProduccionGlobal = maxProduccionPorInsumo;
+        }
+
+        if (stockDisponible < cantidadRequerida) {
+          puedeSerFabricado = false;
+        }
+
+        insumosProduccion.push({
+          articuloInsumoId: insumo.id,
+          nombre: insumo.denominacion,
+          cantidadRequerida,
+          cantidadDisponible: stockDisponible,
+          unidadMedida: insumo.unidadMedida?.denominacion || 'u',
+          maxProduccionPorInsumo,
+          esLimitante: maxProduccionPorInsumo === maxProduccionGlobal,
+        });
+      }
+
+      const insumosLimitantes = insumosProduccion.filter(i => i.esLimitante);
+      const maxProduccion = maxProduccionGlobal === Infinity ? 0 : maxProduccionGlobal;
+
+      return {
+        articuloManufacturadoId,
+        nombre: articulo.denominacion,
+        maxProduccion,
+        puedeSerFabricado: puedeSerFabricado && maxProduccion > 0,
+        insumos: insumosProduccion,
+        insumosLimitantes,
+        mensaje: this.generateCapacityMessage(maxProduccion, puedeSerFabricado, insumosLimitantes),
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  async getWithInsumosBySucursal(
+    sucursalId: string,
+    id: string,
+  ): Promise<SerializerArticuloManufacturadoDto> {
+    try {
+      // Verificar que el artículo pertenece a la sucursal
+      const articulo = await this.articuloManufacturadoRepository.findOne({
+        where: {
+          id,
+          sucursal: { id: sucursalId }
+        },
+        relations: ['categoria'],
+      });
+
+      if (!articulo) {
+        throw new NotFoundException(
+          `Artículo manufacturado con ID ${id} no encontrado en la sucursal ${sucursalId}`,
+        );
+      }
+
+      // Obtener detalles de insumos
+      const detalles = await this.detalleArticuloManufacturadoService
+        .getByIdArticuloManufacturado(id);
+
+      return { ...this.mapEntityToDto(articulo), detalles };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  // Método helper para generar mensajes de capacidad
+  private generateCapacityMessage(
+    maxProduccion: number,
+    puedeSerFabricado: boolean,
+    insumosLimitantes: InsumoProduccion[],
+  ): string {
+    if (maxProduccion === 0) {
+      return 'No se puede producir por falta de insumos';
+    }
+
+    if (!puedeSerFabricado) {
+      return 'Stock insuficiente para producir al menos una unidad';
+    }
+
+    if (insumosLimitantes.length > 0) {
+      const limitanteNombres = insumosLimitantes.map(i => i.nombre).join(', ');
+      return `Máximo ${maxProduccion} unidades. Limitado por: ${limitanteNombres}`;
+    }
+
+    return `Se pueden producir hasta ${maxProduccion} unidades`;
   }
 }

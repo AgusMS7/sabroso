@@ -17,6 +17,7 @@ import {
   ApiParam,
   ApiQuery,
   ApiBearerAuth,
+  ApiHeader,
 } from '@nestjs/swagger';
 import { MenuService } from './menu.service';
 import {
@@ -28,19 +29,24 @@ import {
   SerializerMenuDto,
 } from '../../domain/dtos/menu/menu.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/decorator/roles.guard';
-import { Roles } from '../auth/decorator/roles.decorator';
-import { Role } from '../../domain/enums';
+import { SucursalGuard } from 'src/common/guards/sucursal.guard';
+import { SucursalId } from 'src/common/decorators/sucursal-id.decorator';
 
 @ApiTags('Menu')
 @Controller('menu')
+@UseGuards(SucursalGuard)
+@ApiHeader({
+  name: 'X-Sucursal-Id',
+  description: 'ID de la sucursal',
+  required: true,
+})
 export class MenuController {
   constructor(private readonly menuService: MenuService) {}
 
   @Post()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Crear un nuevo menú' })
+  @ApiOperation({ summary: 'Crear un nuevo menú en la sucursal' })
   @ApiResponse({
     status: HttpStatus.CREATED,
     description: 'Menú creado exitosamente',
@@ -51,16 +57,19 @@ export class MenuController {
     description: 'Datos inválidos',
   })
   async crearMenu(
+    @SucursalId() sucursalId: string,
     @Body() createMenuDto: CreateMenuDto,
   ): Promise<SerializerMenuDto> {
+    // Asignar sucursalId del header al DTO
+    createMenuDto.sucursalId = sucursalId;
     return await this.menuService.crearMenu(createMenuDto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Obtener lista de menús con filtros' })
+  @ApiOperation({ summary: 'Obtener lista de menús de la sucursal con filtros' })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Lista de menús obtenida exitosamente',
+    description: 'Lista de menús de la sucursal obtenida exitosamente',
   })
   @ApiQuery({
     name: 'tipo',
@@ -95,12 +104,17 @@ export class MenuController {
     type: Number,
     description: 'Límite por página (default: 10)',
   })
-  async obtenerMenus(@Query() query: GetMenusQueryDto) {
-    return await this.menuService.obtenerMenus(query);
+  async obtenerMenus(
+    @SucursalId() sucursalId: string,
+    @Query() query: GetMenusQueryDto,
+  ) {
+    // Agregar filtro por sucursal
+    query.sucursalId = sucursalId;
+    return await this.menuService.obtenerMenusBySucursal(sucursalId, query);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Obtener un menú por ID' })
+  @ApiOperation({ summary: 'Obtener un menú por ID de la sucursal' })
   @ApiParam({ name: 'id', description: 'ID del menú' })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -109,15 +123,19 @@ export class MenuController {
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Menú no encontrado',
+    description: 'Menú no encontrado en la sucursal',
   })
-  async obtenerMenuPorId(@Param('id') id: string): Promise<SerializerMenuDto> {
-    return await this.menuService.obtenerMenuPorId(id);
+  async obtenerMenuPorId(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<SerializerMenuDto> {
+    return await this.menuService.obtenerMenuPorIdBySucursal(sucursalId, id);
   }
+
   @Put(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Actualizar un menú' })
+  @ApiOperation({ summary: 'Actualizar un menú de la sucursal' })
   @ApiParam({ name: 'id', description: 'ID del menú' })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -126,22 +144,26 @@ export class MenuController {
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Menú no encontrado',
+    description: 'Menú no encontrado en la sucursal',
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
     description: 'Datos inválidos',
   })
   async actualizarMenu(
+    @SucursalId() sucursalId: string,
     @Param('id') id: string,
     @Body() updateMenuDto: UpdateMenuDto,
   ): Promise<SerializerMenuDto> {
-    return await this.menuService.actualizarMenu(id, updateMenuDto);
+    // Asignar sucursalId del header al DTO
+    updateMenuDto.sucursalId = sucursalId;
+    return await this.menuService.actualizarMenuBySucursal(sucursalId, id, updateMenuDto);
   }
+
   @Delete(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Eliminar un menú' })
+  @ApiOperation({ summary: 'Eliminar un menú de la sucursal' })
   @ApiParam({ name: 'id', description: 'ID del menú' })
   @ApiResponse({
     status: HttpStatus.NO_CONTENT,
@@ -149,16 +171,19 @@ export class MenuController {
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Menú no encontrado',
+    description: 'Menú no encontrado en la sucursal',
   })
-  async eliminarMenu(@Param('id') id: string): Promise<void> {
-    return await this.menuService.eliminarMenu(id);
+  async eliminarMenu(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<void> {
+    return await this.menuService.eliminarMenuBySucursal(sucursalId, id);
   }
 
   @Post(':menuId/items')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Agregar un item al menú' })
+  @ApiOperation({ summary: 'Agregar un item al menú de la sucursal' })
   @ApiParam({ name: 'menuId', description: 'ID del menú' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -166,34 +191,39 @@ export class MenuController {
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Menú no encontrado',
+    description: 'Menú no encontrado en la sucursal',
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
     description: 'El artículo ya está en el menú o datos inválidos',
   })
   async agregarItemAlMenu(
+    @SucursalId() sucursalId: string,
     @Param('menuId') menuId: string,
     @Body() createMenuItemDto: Omit<CreateMenuItemDto, 'menuId'>,
   ) {
     const createDto = { ...createMenuItemDto, menuId };
-    return await this.menuService.agregarItemAlMenu(createDto);
+    return await this.menuService.agregarItemAlMenuBySucursal(sucursalId, createDto);
   }
 
   @Get(':menuId/items')
-  @ApiOperation({ summary: 'Obtener items de un menú' })
+  @ApiOperation({ summary: 'Obtener items de un menú de la sucursal' })
   @ApiParam({ name: 'menuId', description: 'ID del menú' })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Items del menú obtenidos exitosamente',
   })
-  async obtenerItemsDelMenu(@Param('menuId') menuId: string) {
-    return await this.menuService.obtenerItemsDelMenu(menuId);
+  async obtenerItemsDelMenu(
+    @SucursalId() sucursalId: string,
+    @Param('menuId') menuId: string,
+  ) {
+    return await this.menuService.obtenerItemsDelMenuBySucursal(sucursalId, menuId);
   }
+
   @Put('items/:itemId')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Actualizar un item del menú' })
+  @ApiOperation({ summary: 'Actualizar un item del menú de la sucursal' })
   @ApiParam({ name: 'itemId', description: 'ID del item del menú' })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -201,21 +231,24 @@ export class MenuController {
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Item del menú no encontrado',
+    description: 'Item del menú no encontrado en la sucursal',
   })
   async actualizarItemDelMenu(
+    @SucursalId() sucursalId: string,
     @Param('itemId') itemId: string,
     @Body() updateMenuItemDto: UpdateMenuItemDto,
   ) {
-    return await this.menuService.actualizarItemDelMenu(
+    return await this.menuService.actualizarItemDelMenuBySucursal(
+      sucursalId,
       itemId,
       updateMenuItemDto,
     );
   }
+
   @Delete('items/:itemId')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Eliminar un item del menú' })
+  @ApiOperation({ summary: 'Eliminar un item del menú de la sucursal' })
   @ApiParam({ name: 'itemId', description: 'ID del item del menú' })
   @ApiResponse({
     status: HttpStatus.NO_CONTENT,
@@ -223,9 +256,12 @@ export class MenuController {
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Item del menú no encontrado',
+    description: 'Item del menú no encontrado en la sucursal',
   })
-  async eliminarItemDelMenu(@Param('itemId') itemId: string): Promise<void> {
-    return await this.menuService.eliminarItemDelMenu(itemId);
+  async eliminarItemDelMenu(
+    @SucursalId() sucursalId: string,
+    @Param('itemId') itemId: string,
+  ): Promise<void> {
+    return await this.menuService.eliminarItemDelMenuBySucursal(sucursalId, itemId);
   }
 }

@@ -1,6 +1,6 @@
 // src/modules/domicilio.entity.ts
 import { Entity, Column, ManyToOne, JoinColumn } from 'typeorm';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import { Cliente } from './cliente.entity';
 import { Pedido } from './pedido.entity';
 

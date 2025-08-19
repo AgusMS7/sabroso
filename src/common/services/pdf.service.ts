@@ -143,6 +143,10 @@ export class PdfService {
     const cliente = factura.pedido?.cliente || factura.cliente;
     const pedido = factura.pedido;
 
+    const empresa = factura.pedido?.sucursal?.empresa || factura.sucursal?.empresa;
+    const sucursal = factura.pedido?.sucursal || factura.sucursal;
+    const domicilioSucursal = sucursal?.domicilios?.[0];
+
     return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -157,84 +161,155 @@ export class PdfService {
         }
 
         body {
-            font-family: Arial, sans-serif;
-            line-height: 1.4;
-            color: #333;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.5;
+            color: #2d3748;
             background: white;
-            padding: 20px;
+            padding: 40px;
         }
 
         .container {
             max-width: 100%;
             width: 100%;
         }
-            
+
         .header {
-            margin-bottom: 30px;
-            border-bottom: 2px solid #333;
-            padding-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 40px;
+            border-bottom: 3px solid #00D2FF;
+            padding-bottom: 30px;
+        }
+
+        .company-info {
+            flex: 1;
         }
 
         .company-name {
-            font-size: 24px;
+            font-size: 32px;
             font-weight: bold;
-            color: #333;
-            margin-bottom: 10px;
+            color: #00D2FF;
+            margin-bottom: 8px;
+        }
+
+        .company-tagline {
+            font-size: 16px;
+            color: #718096;
+            margin-bottom: 15px;
+        }
+
+        .company-details {
+            font-size: 12px;
+            color: #4a5568;
+            line-height: 1.6;
+        }
+
+        .invoice-box {
+            background: linear-gradient(135deg, #00D2FF, #004466);
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            min-width: 200px;
         }
 
         .invoice-title {
-            font-size: 20px;
+            font-size: 24px;
             font-weight: bold;
-            margin: 10px 0;
+            margin-bottom: 10px;
         }
 
         .invoice-number {
             font-size: 16px;
-            font-weight: bold;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
+            opacity: 0.9;
         }
-            
+
+        .invoice-date {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
         .section {
-            margin-bottom: 25px;
+            margin-bottom: 30px;
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 20px;
+            border-left: 4px solid #00D2FF;
         }
 
         .section-title {
-            font-size: 16px;
+            font-size: 18px;
             font-weight: bold;
-            margin-bottom: 10px;
-            border-bottom: 1px solid #ccc;
-            padding-bottom: 5px;
+            margin-bottom: 15px;
+            color: #0369a1;
+            display: flex;
+            align-items: center;
+        }
+
+        .section-title:before {
+            content: '';
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: #00D2FF;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
         }
 
         .info-item {
-            margin-bottom: 5px;
+            margin-bottom: 8px;
             font-size: 14px;
+            display: flex;
         }
 
         .info-label {
-            font-weight: bold;
+            font-weight: 600;
+            color: #2d3748;
+            min-width: 120px;
         }
-            
+
+        .info-value {
+            color: #4a5568;
+        }
+
         table {
             width: 100%;
             border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
             margin-bottom: 20px;
             border: 1px solid #333;
         }
 
         th {
-            background-color: #f0f0f0;
+            background: linear-gradient(135deg, #e0f2fe, #b3e5fc);
             font-weight: bold;
-            padding: 10px;
+            padding: 15px;
             text-align: left;
-            border-bottom: 1px solid #333;
+            border-bottom: 2px solid #00D2FF;
             font-size: 14px;
+            color: #01579b;
         }
 
         td {
-            padding: 10px;
-            border-bottom: 1px solid #ccc;
+            padding: 12px 15px;
+            border-bottom: 1px solid #e5e7eb;
             font-size: 14px;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f8fafc;
         }
 
         .text-right {
@@ -244,137 +319,195 @@ export class PdfService {
         .text-center {
             text-align: center;
         }
-            
-            .total-section {
-                display: flex;
-                justify-content: flex-end;
-                margin-bottom: 30px;
-            }
-            
-            .total-table {
-                border-collapse: collapse;
-                min-width: 300px;
-            }
-            
-            .total-table td {
-                padding: 8px 12px;
-                border-bottom: 1px solid #e5e7eb;
-                font-size: 14px;
-            }
-            
-            .total-label {
-                font-weight: bold;
-                color: #4b5563;
-                text-align: right;
-            }
-            
-            .total-amount {
-                text-align: right;
-                font-weight: bold;
-            }
-            
-            .final-total {
-                background-color: #2563eb;
-                color: white;
-                font-size: 18px;
-                font-weight: bold;
-            }
-            
-            .payment-info {
-                background-color: #f0f9ff;
-                border: 1px solid #0ea5e9;
-                border-radius: 8px;
-                padding: 15px;
-                margin-bottom: 20px;
-            }
-            
-            .payment-title {
-                font-weight: bold;
-                color: #0369a1;
-                margin-bottom: 8px;
-            }
-            
-            .estado-badge {
-                display: inline-block;
-                padding: 6px 12px;
-                border-radius: 20px;
-                font-size: 12px;
-                font-weight: bold;
-                text-transform: uppercase;
-            }
-            
-            .estado-pagada {
-                background-color: #dcfce7;
-                color: #166534;
-            }
-            
-            .estado-pendiente {
-                background-color: #fef3c7;
-                color: #92400e;
-            }
-            
-            .estado-anulada {
-                background-color: #fee2e2;
-                color: #991b1b;
-            }
-            
-            .footer {
-                text-align: center;
-                margin-top: 40px;
-                padding-top: 20px;
-                border-top: 1px solid #e5e7eb;
-                color: #6b7280;
-                font-size: 12px;
-            }
+
+        .total-section {
+            background: linear-gradient(135deg, #00D2FF, #004466);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 30px 0;
+            text-align: center;
+        }
+
+        .total-amount {
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .address-section {
+            background: #fff5f5;
+            border-left: 4px solid #f56565;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 50px;
+            padding-top: 30px;
+            border-top: 2px solid #00D2FF;
+            color: #718096;
+            font-size: 12px;
+        }
+
+        .company-details {
+            font-size: 12px;
+            color: #718096;
+            margin-top: 5px;
+        }
         </style>
     </head>
     <body>
         <div class="container">
         <!-- Header -->
         <div class="header">
-            <div class="company-name">BUEN SABOR</div>
-            <div>Restaurante & Delivery - Buenos Aires, Argentina - Tel: (011) 1234-5678</div>
-            <br>
-            <div class="invoice-title">FACTURA</div>
-            <div class="invoice-number">#${factura.id.substring(0, 8).toUpperCase()}</div>
-            <div><strong>Fecha:</strong> ${fechaFacturacion}</div>
-            <div><strong>Estado:</strong> ${factura.estado.toUpperCase()}</div>
+            <div class="company-info">
+                <div class="company-name">${empresa?.nombre || 'SABROSO'}</div>
+                <div class="company-tagline">Restaurante & Delivery</div>
+                <div class="company-details">
+                    🏢 ${empresa?.razonSocial || 'Sabroso S.A.'}<br>
+                    📍 ${domicilioSucursal ? `${domicilioSucursal.calle} ${domicilioSucursal.numero}, ${domicilioSucursal.localidad}` : 'Buenos Aires, Argentina'}<br>
+                    📞 ${empresa?.telefono || 'Tel: (011) 1234-5678'}<br>
+                    ✉️ ${empresa?.email || 'info@sabroso.com'}<br>
+                    🌐 ${empresa?.sitioWeb || 'www.sabroso.com'}
+                </div>
+            </div>
+            <div class="invoice-box">
+                <div class="invoice-title">FACTURA</div>
+                <div class="invoice-number">#${factura.id.substring(0, 8).toUpperCase()}</div>
+                <div class="invoice-date">Fecha: ${fechaFacturacion}</div>
+                <div class="invoice-date">Estado: ${factura.estado.toUpperCase()}</div>
+            </div>
         </div>
+
+        <!-- Información de la Sucursal -->
+        ${sucursal ? `
+        <div class="section">
+            <div class="section-title">📍 INFORMACIÓN DE LA SUCURSAL</div>
+            <div class="info-grid">
+                <div>
+                    <div class="info-item">
+                        <span class="info-label">Sucursal:</span>
+                        <span class="info-value">${sucursal.nombre}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Horario:</span>
+                        <span class="info-value">${sucursal.horarioApertura} - ${sucursal.horarioCierre}</span>
+                    </div>
+                </div>
+                ${domicilioSucursal ? `
+                <div>
+                    <div class="info-item">
+                        <span class="info-label">Dirección:</span>
+                        <span class="info-value">${domicilioSucursal.calle} ${domicilioSucursal.numero}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Localidad:</span>
+                        <span class="info-value">${domicilioSucursal.localidad} (CP: ${domicilioSucursal.codigoPostal})</span>
+                    </div>
+                </div>
+                ` : ''}
+            </div>
+        </div>
+        ` : ''}
 
         <!-- Información del Cliente -->
         <div class="section">
-            <div class="section-title">INFORMACIÓN DEL CLIENTE</div>
+            <div class="section-title">👤 INFORMACIÓN DEL CLIENTE</div>
             ${cliente ? `
-                <div class="info-item"><span class="info-label">Nombre:</span> ${cliente.nombre} ${cliente.apellido || ''}</div>
-                ${cliente.email ? `<div class="info-item"><span class="info-label">Email:</span> ${cliente.email}</div>` : ''}
-                ${cliente.telefono ? `<div class="info-item"><span class="info-label">Teléfono:</span> ${cliente.telefono}</div>` : ''}
-                <div class="info-item"><span class="info-label">ID Cliente:</span> ${cliente.id.substring(0, 8).toUpperCase()}</div>
+                <div class="info-grid">
+                    <div>
+                        <div class="info-item">
+                            <span class="info-label">Nombre:</span>
+                            <span class="info-value">${cliente.nombre} ${cliente.apellido || ''}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">ID Cliente:</span>
+                            <span class="info-value">#${cliente.id.substring(0, 8).toUpperCase()}</span>
+                        </div>
+                    </div>
+                    <div>
+                        ${cliente.email ? `
+                        <div class="info-item">
+                            <span class="info-label">Email:</span>
+                            <span class="info-value">${cliente.email}</span>
+                        </div>
+                        ` : ''}
+                        ${cliente.telefono ? `
+                        <div class="info-item">
+                            <span class="info-label">Teléfono:</span>
+                            <span class="info-value">${cliente.telefono}</span>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
             ` : '<div class="info-item">No disponible</div>'}
         </div>
 
         <!-- Información del Pedido -->
         <div class="section">
-            <div class="section-title">INFORMACIÓN DEL PEDIDO</div>
+            <div class="section-title">📦 INFORMACIÓN DEL PEDIDO</div>
             ${pedido ? `
-                <div class="info-item"><span class="info-label">Pedido ID:</span> #${pedido.id.substring(0, 8).toUpperCase()}</div>
-                <div class="info-item"><span class="info-label">Fecha Pedido:</span> ${new Date(pedido.fechaPedido).toLocaleDateString('es-AR')}</div>
-                <div class="info-item"><span class="info-label">Tipo:</span> ${pedido.tipoEnvio === 'DELIVERY' ? 'Delivery' : 'Retiro en Local'}</div>
-                <div class="info-item"><span class="info-label">Estado:</span> ${pedido.estado.replace('_', ' ')}</div>
+                <div class="info-grid">
+                    <div>
+                        <div class="info-item">
+                            <span class="info-label">Pedido ID:</span>
+                            <span class="info-value">#${pedido.id.substring(0, 8).toUpperCase()}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Fecha Pedido:</span>
+                            <span class="info-value">${new Date(pedido.fechaPedido).toLocaleDateString('es-AR')}</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="info-item">
+                            <span class="info-label">Tipo:</span>
+                            <span class="info-value">${pedido.tipoEnvio === 'DELIVERY' ? '🚚 Delivery' : '🏪 Retiro en Local'}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Estado:</span>
+                            <span class="info-value">${pedido.estado.replace('_', ' ')}</span>
+                        </div>
+                    </div>
+                </div>
             ` : '<div class="info-item">No disponible</div>'}
         </div>
 
         <!-- Información de Pago -->
         <div class="section">
-            <div class="section-title">INFORMACIÓN DE PAGO</div>
-            <div class="info-item"><span class="info-label">Forma de Pago:</span> ${factura.formaPago.replace('_', ' ')}</div>
-            ${factura.mpPaymentId ? `<div class="info-item"><span class="info-label">ID Pago MercadoPago:</span> ${factura.mpPaymentId}</div>` : ''}
-            ${factura.mpPaymentType ? `<div class="info-item"><span class="info-label">Tipo de Pago MP:</span> ${factura.mpPaymentType}</div>` : ''}
+            <div class="section-title">💳 INFORMACIÓN DE PAGO</div>
+            <div class="info-grid">
+                <div>
+                    <div class="info-item">
+                        <span class="info-label">Forma de Pago:</span>
+                        <span class="info-value">${factura.formaPago.replace('_', ' ')}</span>
+                    </div>
+                </div>
+                ${factura.mpPaymentId || factura.mpPaymentType ? `
+                <div>
+                    ${factura.mpPaymentId ? `
+                    <div class="info-item">
+                        <span class="info-label">ID Pago MP:</span>
+                        <span class="info-value">${factura.mpPaymentId}</span>
+                    </div>
+                    ` : ''}
+                    ${factura.mpPaymentType ? `
+                    <div class="info-item">
+                        <span class="info-label">Tipo de Pago:</span>
+                        <span class="info-value">${factura.mpPaymentType}</span>
+                    </div>
+                    ` : ''}
+                </div>
+                ` : ''}
+            </div>
         </div>
 
         <!-- Productos/Servicios -->
         ${pedido?.detallesPedido && pedido.detallesPedido.length > 0 ? `
             <div class="section">
-                <div class="section-title">PRODUCTOS/SERVICIOS</div>
+                <div class="section-title">🍽️ PRODUCTOS/SERVICIOS</div>
                 <table>
                     <thead>
                         <tr>
@@ -390,14 +523,14 @@ export class PdfService {
                             const precioUnitario = detalle.articuloManufacturado?.precioVenta || detalle.articuloInsumo?.precioVenta || 0;
                             const subtotalFormatted = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(detalle.subtotal);
                             const precioFormatted = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(precioUnitario);
-                            
+
                             return `
                                 <tr>
                                     <td>
                                         <strong>${articulo?.denominacion || 'Producto no especificado'}</strong>
-                                        ${detalle.articuloManufacturado?.descripcion ? `<br><small style="color: #666;">${detalle.articuloManufacturado.descripcion}</small>` : ''}
+                                        ${detalle.articuloManufacturado?.descripcion ? `<br><small style="color: #718096; font-style: italic;">${detalle.articuloManufacturado.descripcion}</small>` : ''}
                                     </td>
-                                    <td class="text-center">${detalle.cantidad}</td>
+                                    <td class="text-center"><strong>${detalle.cantidad}</strong></td>
                                     <td class="text-right">${precioFormatted}</td>
                                     <td class="text-right"><strong>${subtotalFormatted}</strong></td>
                                 </tr>
@@ -405,50 +538,21 @@ export class PdfService {
                         }).join('')}
                     </tbody>
                 </table>
-            ` : factura.detallesFactura && factura.detallesFactura.length > 0 ? `
-                <table class="items-table">
-                    <thead>
-                        <tr>
-                            <th>Descripción</th>
-                            <th class="text-center">Cantidad</th>
-                            <th class="text-right">Precio Unitario</th>
-                            <th class="text-right">Subtotal</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${factura.detallesFactura.map(detalle => {
-                            const subtotalFormatted = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(detalle.subtotal);
-                            const precioFormatted = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(detalle.precioUnitario);
-                            
-                            return `
-                                <tr>
-                                    <td><strong>${detalle.descripcionArticulo}</strong></td>
-                                    <td class="text-center">${detalle.cantidad}</td>
-                                    <td class="text-right">${precioFormatted}</td>
-                                    <td class="text-right"><strong>${subtotalFormatted}</strong></td>
-                                </tr>
-                            `;
-                        }).join('')}
-                    </tbody>
-                </table>
+            </div>
             ` : ''}
 
             <!-- Totales -->
             <div class="total-section">
-                <table class="total-table">
-                    <tr class="final-total">
-                        <td class="total-label">TOTAL FACTURADO:</td>
-                        <td class="total-amount">${totalVenta}</td>
-                    </tr>
-                </table>
+                <div style="font-size: 18px; margin-bottom: 10px;">💰 TOTAL FACTURADO</div>
+                <div class="total-amount">${totalVenta}</div>
             </div>
 
             <!-- Dirección de Entrega -->
             ${pedido?.domicilioEntrega && pedido.tipoEnvio === 'DELIVERY' ? `
-                <div class="payment-info">
-                    <div class="payment-title">Dirección de Entrega</div>
-                    <div>
-                        ${pedido.domicilioEntrega.calle} ${pedido.domicilioEntrega.numero}
+                <div class="address-section">
+                    <div class="section-title">🚚 DIRECCIÓN DE ENTREGA</div>
+                    <div style="font-size: 14px; line-height: 1.6;">
+                        <strong>${pedido.domicilioEntrega.calle} ${pedido.domicilioEntrega.numero}</strong>
                         ${pedido.domicilioEntrega.pisoDpto ? `, Piso ${pedido.domicilioEntrega.pisoDpto}` : ''}
                         ${pedido.domicilioEntrega.numeroDpto ? `, Depto ${pedido.domicilioEntrega.numeroDpto}` : ''}
                         <br>
@@ -460,8 +564,13 @@ export class PdfService {
 
             <!-- Footer -->
             <div class="footer">
-                <p>Gracias por su compra | Buen Sabor - ${new Date().getFullYear()}</p>
-                <p>Este documento es una representación impresa de una factura electrónica</p>
+                <div style="color: #00D2FF; font-weight: bold; font-size: 14px; margin-bottom: 10px;">
+                    ¡Gracias por elegirnos! | ${empresa?.nombre || 'SABROSO'} - ${new Date().getFullYear()}
+                </div>
+                <div>Este documento es una representación impresa de una factura electrónica</div>
+                <div style="margin-top: 10px; font-size: 11px;">
+                    Generado el: ${new Date().toLocaleString('es-AR')} | Sistema de Facturación ${empresa?.nombre || 'SABROSO'}
+                </div>
             </div>
         </div>
     </body>

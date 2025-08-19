@@ -15,10 +15,11 @@ import { TipoEnvio } from '../enums/tipo-envio.enum';
 import { FormaPago } from '../enums/forma-pago.enum';
 import { Domicilio } from './domicilio.entity';
 import { Cliente } from './cliente.entity';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import { DetallePedido } from './detalle-pedido.entity';
 import { Factura } from './factura.entity';
 import { Delivery } from './delivery.entity';
+import { Sucursal } from './sucursal.entity';
 
 @Entity('pedido')
 export class Pedido extends Base{
@@ -61,4 +62,12 @@ export class Pedido extends Base{
   @ManyToOne(() => Delivery, { nullable: true })
   @JoinColumn({ name: 'id_delivery' })
   delivery: Delivery;
+
+  // Relación con sucursal
+  @Column({ name: 'id_sucursal', nullable: true })
+  idSucursal: string;
+
+  @ManyToOne(() => Sucursal, (sucursal) => sucursal.pedidos, { nullable: true })
+  @JoinColumn({ name: 'id_sucursal' })
+  sucursal: Sucursal;
 }

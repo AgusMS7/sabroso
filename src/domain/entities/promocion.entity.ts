@@ -1,5 +1,5 @@
 import { Entity, Column, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
-import { Base } from 'src/common/bases/base.entity';
+import { Base } from '../../common/bases/base.entity';
 import { Sucursal } from './sucursal.entity';
 import { TipoPromocion } from '../enums/tipo-promocion.enum';
 import { PromocionDetalle } from './promocion-detalle.entity';
