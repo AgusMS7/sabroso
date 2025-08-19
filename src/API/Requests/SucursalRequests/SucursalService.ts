@@ -1,6 +1,6 @@
-import axios, { AxiosError } from 'axios';
-import { backend_url } from '../../../Utils/ConstUtils';
+import { apiService } from '../../Services/ApiService';
 import { notify } from '../../../components/Toast/ToastAlert';
+import { AxiosError } from 'axios';
 import {
   SucursalDto,
   CreateSucursalDto,
@@ -10,16 +10,14 @@ import {
 } from '../../../Interfaces/ABM/Sucursal';
 
 export class SucursalService {
-  // Fixed base URL to match actual backend implementation
-  private static baseUrl = `${backend_url}/sucursales`;
+  private static api = apiService;
+  private static endpoint = 'sucursales';
 
   static async createSucursal(data: CreateSucursalDto): Promise<SucursalDto> {
     try {
       console.log('🚀 Frontend CREATE SUCURSAL - Datos:', data);
 
-      const response = await axios.post<SucursalDto>(this.baseUrl, data, {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      const response = await this.api.post<SucursalDto>(this.endpoint, data);
 
       console.log('✅ Respuesta del backend CREATE SUCURSAL:', response.data);
       notify('Sucursal creada correctamente', 'success');
@@ -46,26 +44,28 @@ export class SucursalService {
     try {
       console.log('🔍 Frontend GET SUCURSALES - Filtros:', filters);
 
-      const response = await axios.get<{ data: SucursalDto[]; count?: number } | SucursalDto[]>(
-        this.baseUrl,
-        { params: filters }
+      // Obtener sucursales SIN header de sucursal (es un endpoint público)
+      const response = await this.api.get<{ data: SucursalDto[]; count?: number } | SucursalDto[]>(
+        'sucursales',
+        filters,
+        { skipSucursalHeader: true }
       );
 
-      console.log('✅ Respuesta del backend GET SUCURSALES:', response.data);
+      console.log('✅ Respuesta del backend GET SUCURSALES:', response);
 
       // Handle both wrapped ({data: [...], count: n}) and direct array responses
       let sucursalesData: SucursalDto[] = [];
       let total = 0;
 
-      if (Array.isArray(response.data)) {
+      if (Array.isArray(response)) {
         // Direct array response
-        sucursalesData = response.data;
-        total = response.data.length;
-      } else if (response.data && typeof response.data === 'object' && 'data' in response.data) {
+        sucursalesData = response;
+        total = response.length;
+      } else if (response && typeof response === 'object' && 'data' in response) {
         // Wrapped response {data: [...], count: n}
-        sucursalesData = (response.data as { data: SucursalDto[]; count?: number }).data || [];
+        sucursalesData = (response as { data: SucursalDto[]; count?: number }).data || [];
         total =
-          (response.data as { data: SucursalDto[]; count?: number }).count || sucursalesData.length;
+          (response as { data: SucursalDto[]; count?: number }).count || sucursalesData.length;
       }
 
       // Clean up data - handle empty objects in nested properties
@@ -88,17 +88,9 @@ export class SucursalService {
         page: filters?.page || 1,
         totalPages: Math.ceil(total / (filters?.limit || 10)),
       };
-    } catch (err) {
-      const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al obtener sucursales';
-      console.error('❌ Error al obtener sucursales:', {
-        status: error.response?.status,
-        data: error.response?.data,
-        message: error.message,
-      });
+    } catch (error) {
+      console.error('❌ Error al obtener sucursales:', error);
+      const errorMsg = 'Error al obtener sucursales';
       notify(errorMsg, 'error');
       throw error;
     }
@@ -108,7 +100,7 @@ export class SucursalService {
     try {
       console.log('🔍 Frontend GET SUCURSAL BY ID - ID:', id);
 
-      const response = await axios.get<SucursalDto>(`${this.baseUrl}/${id}`);
+      const response = await this.api.get<SucursalDto>(`${this.endpoint}/${id}`);
 
       console.log('✅ Respuesta del backend GET SUCURSAL BY ID:', response.data);
       return response.data;
@@ -132,9 +124,7 @@ export class SucursalService {
     try {
       console.log('🔄 Frontend UPDATE SUCURSAL - ID:', id, 'Datos:', data);
 
-      const response = await axios.put<SucursalDto>(`${this.baseUrl}/${id}`, data, {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      const response = await this.api.put<SucursalDto>(`${this.endpoint}/${id}`, data);
 
       console.log('✅ Respuesta del backend UPDATE SUCURSAL:', response.data);
       notify('Sucursal actualizada correctamente', 'success');
@@ -160,7 +150,7 @@ export class SucursalService {
       console.log('⏸️ Frontend DEACTIVATE SUCURSAL - ID:', id);
 
       // Use regular PUT endpoint to update activa field
-      const response = await axios.put<SucursalDto>(`${this.baseUrl}/${id}`, { activa: false });
+      const response = await this.api.put<SucursalDto>(`${this.endpoint}/${id}`, { activa: false });
 
       console.log('✅ Respuesta del backend DEACTIVATE SUCURSAL:', response.data);
       notify('Sucursal desactivada correctamente', 'success');
@@ -199,7 +189,7 @@ export class SucursalService {
       console.log('▶️ Frontend ACTIVATE SUCURSAL - ID:', id);
 
       // Use regular PUT endpoint to update activa field
-      const response = await axios.put<SucursalDto>(`${this.baseUrl}/${id}`, { activa: true });
+      const response = await this.api.put<SucursalDto>(`${this.endpoint}/${id}`, { activa: true });
 
       console.log('✅ Respuesta del backend ACTIVATE SUCURSAL:', response.data);
       notify('Sucursal activada correctamente', 'success');
@@ -237,7 +227,7 @@ export class SucursalService {
     try {
       console.log('🗑️ Frontend DELETE SUCURSAL - ID:', id);
 
-      await axios.delete(`${this.baseUrl}/${id}`);
+      await this.api.delete(`${this.endpoint}/${id}`);
 
       console.log('✅ Sucursal eliminada exitosamente');
       notify('Sucursal eliminada correctamente', 'success');
@@ -292,7 +282,7 @@ export class SucursalService {
     try {
       console.log('🗑️ Frontend HARD DELETE SUCURSAL - ID:', id);
 
-      await axios.delete(`${this.baseUrl}/${id}/hard`);
+      await this.api.delete(`${this.endpoint}/${id}/hard`);
 
       console.log('✅ Sucursal eliminada permanentemente');
       notify('Sucursal eliminada permanentemente', 'success');

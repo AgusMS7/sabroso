@@ -1,6 +1,7 @@
 import { PedidoCompleto } from '../API/Types/pedido.types';
+import { API_CONFIG } from '../API/config/ApiConfig';
 
-const API_BASE_URL = import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000/api';
+const API_BASE_URL = API_CONFIG.BASE_URL;
 
 export interface ValidacionConfirmacion {
   esValido: boolean;
@@ -21,6 +22,24 @@ export interface ValidacionConfirmacion {
 
 export class CajeroService {
   /**
+   * Obtener sucursal activa desde localStorage
+   */
+  private getSucursalHeader(): Record<string, string> {
+    try {
+      const stored = localStorage.getItem('sucursalActiva');
+      if (stored) {
+        const sucursal = JSON.parse(stored);
+        if (sucursal?.id) {
+          return { 'X-Sucursal-Id': sucursal.id };
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error obteniendo sucursal para header:', error);
+    }
+    return {};
+  }
+
+  /**
    * Obtiene todos los pedidos pendientes para el cajero
    */
   async getPedidosPendientes(token?: string): Promise<PedidoCompleto[]> {
@@ -30,6 +49,7 @@ export class CajeroService {
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...this.getSucursalHeader(), // Incluir header de sucursal
         },
       });
 
@@ -55,6 +75,7 @@ export class CajeroService {
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...this.getSucursalHeader(), // Incluir header de sucursal
         },
       });
 
@@ -80,6 +101,7 @@ export class CajeroService {
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...this.getSucursalHeader(), // Incluir header de sucursal
         },
       });
 

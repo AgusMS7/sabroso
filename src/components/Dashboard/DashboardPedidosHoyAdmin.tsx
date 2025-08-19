@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import DashboardKPICard from './DashboardKPICard';
 import { EstadosSelect, PedidoStatus } from '../../Utils/PlanillaUtils';
 import { Button } from '../Botones/Button';
+import { useSucursal } from '../../context/SucursalProvider';
 
 // Simulación de pedidos, reemplazar por fetch real
 const pedidosSimulados = [
@@ -50,6 +51,7 @@ const pedidosSimulados = [
 ];
 
 export const DashboardPedidosHoyAdmin: React.FC = () => {
+  const { sucursalActiva } = useSucursal();
   const [pedidos, setPedidos] = useState(pedidosSimulados);
 
   // Simulación de cambio de estado
@@ -64,9 +66,16 @@ export const DashboardPedidosHoyAdmin: React.FC = () => {
 
   return (
     <div className="rounded-xl bg-dark-surface shadow-card-dark p-6 min-h-[220px]">
-      <h2 className="text-xl font-bold font-display mb-4 text-text-dark-primary border-b border-border-dark-subtle pb-3">
-        Seguimiento de Pedidos Activos
-      </h2>
+      <div className="flex flex-col gap-2 mb-4 border-b border-border-dark-subtle pb-3">
+        <h2 className="text-xl font-bold font-display text-text-dark-primary">
+          Seguimiento de Pedidos Activos
+        </h2>
+        {sucursalActiva && (
+          <div className="text-sm text-text-dark-secondary">
+            📍 Sucursal: <span className="text-accent-cyan font-medium">{sucursalActiva.nombre}</span>
+          </div>
+        )}
+      </div>
       {pedidos.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm text-left text-text-dark-secondary">

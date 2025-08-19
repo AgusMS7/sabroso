@@ -169,12 +169,15 @@ export class PedidoService {
 
   /**
    * Obtener pedido completo (con todos los datos relacionados)
+   * Requiere auth0Id del usuario autenticado
    */
-  async getPedidoCompleto(id: string, token?: string): Promise<PedidoDto> {
+  async getPedidoCompleto(id: string, auth0Id: string, token?: string): Promise<PedidoDto> {
     try {
-      return await apiService.get<PedidoDto>(`${this.endpoint}/${id}/completo`, undefined, {
-        token,
-      });
+      return await apiService.get<PedidoDto>(
+        `${this.endpoint}/${id}/completo`,
+        { auth0Id }, // Enviar auth0Id como query parameter
+        { token }
+      );
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener pedido completo';
       notify(message, 'error');

@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { backend_url } from '../Utils/ConstUtils';
+import ApiService from '../API/Services/ApiService';
 
 // Interfaces para las respuestas del backend
 export interface QueueStatsResponse {
@@ -69,12 +68,11 @@ export interface HistoricalMetricsResponse {
  */
 export class QueueService {
   private static instance: QueueService;
-  private baseUrl: string;
   private cache: Map<string, { data: any; timestamp: number }> = new Map();
   private readonly cacheTimeout = 30000; // 30 segundos
 
   private constructor() {
-    this.baseUrl = `${backend_url}/pedidos/`;
+    // No necesitamos baseUrl con ApiService
   }
 
   public static getInstance(): QueueService {
@@ -96,11 +94,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueueStatsResponse>(`${this.baseUrl}queue/stats`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<QueueStatsResponse>('pedidos/queue/stats', undefined, { token });
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo estadísticas de cola:', error);
       throw new Error('No se pudieron obtener las estadísticas de cola');
@@ -119,11 +115,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueuePedidoResponse[]>(`${this.baseUrl}queue/active`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<QueuePedidoResponse[]>('pedidos/queue/active', undefined, { token });
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo pedidos activos:', error);
       throw new Error('No se pudieron obtener los pedidos activos');
@@ -142,11 +136,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueueCompleteResponse>(`${this.baseUrl}queue/complete`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<QueueCompleteResponse>('pedidos/queue/complete', undefined, { token });
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo información completa de cola:', error);
       throw new Error('No se pudo obtener la información completa de la cola');
@@ -165,11 +157,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<KitchenCapacityResponse>(`${this.baseUrl}kitchen/capacity`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<KitchenCapacityResponse>('pedidos/kitchen/capacity', undefined, { token });
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo capacidad de cocina:', error);
       throw new Error('No se pudo obtener la información de capacidad de cocina');
@@ -185,13 +175,11 @@ export class QueueService {
     useCache: boolean = false // No cachear pronósticos por ser específicos
   ): Promise<DeliveryForecastResponse> {
     try {
-      const response = await axios.get<DeliveryForecastResponse>(`${this.baseUrl}forecast`, {
-        params: {
-          productos: numeroProductos,
-          tipoEnvio
-        }
+      const data = await ApiService.get<DeliveryForecastResponse>('pedidos/forecast', {
+        productos: numeroProductos,
+        tipoEnvio
       });
-      return response.data;
+      return data;
     } catch (error) {
       console.error('Error obteniendo pronóstico de entrega:', error);
       throw new Error('No se pudo obtener el pronóstico de entrega');
@@ -210,9 +198,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<HistoricalMetricsResponse>(`${this.baseUrl}metrics/historical`);
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<HistoricalMetricsResponse>('pedidos/metrics/historical');
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo métricas históricas:', error);
       throw new Error('No se pudieron obtener las métricas históricas');
@@ -344,4 +332,4 @@ export class QueueService {
       };
     }
   }
-} 
+}

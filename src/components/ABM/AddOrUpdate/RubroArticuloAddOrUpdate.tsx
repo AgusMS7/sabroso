@@ -8,11 +8,13 @@ import {
 import { RubroArticulo } from '../../../Interfaces/ABM/RubroArticulo';
 import { base_category } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { CategoryModal } from './Modal/CategoriaModal';
-import { notify } from '../../Toast/ToastAlert';
+import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { ClipLoader, MoonLoader } from 'react-spinners';
 import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { useAuth0 } from '@auth0/auth0-react';
+import { AxiosError } from 'axios';
 
 export const RubroArticuloAddOrUpdate = () => {
   const { id } = useParams<{ id?: string }>();
@@ -21,6 +23,7 @@ export const RubroArticuloAddOrUpdate = () => {
   const [isLoadingPage, setIsLoadingPage] = useState(false);
   const navigate = useNavigate();
   const [isNew, setIsNew] = useState(true);
+  const { getAccessTokenSilently } = useAuth0();
 
   useEffect(() => {
     if (id && id !== 'undefined' && id !== 'null') {
@@ -33,25 +36,28 @@ export const RubroArticuloAddOrUpdate = () => {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setIsSubmitting(true);
-    
+
     try {
+      const token = await getAccessTokenSilently();
       const dataToSend = {
         denominacion: categoria.denominacion || '',
         rubroPadreId: categoria.idRubroPadre ? String(categoria.idRubroPadre) : undefined,
         activo: categoria.activo === undefined ? true : categoria.activo
       };
-      
+
       if (!isNew && id) {
         await updateThrottled({
           endpoint: 'rubros-articulos',
           object: dataToSend as any,
-          id: id
+          id: id,
+          token
         });
         notify('Categoría actualizada correctamente', 'success');
       } else {
         await saveThrottled({
           endpoint: 'rubros-articulos',
-          object: dataToSend as any
+          object: dataToSend as any,
+          token
         });
         notify('Categoría creada correctamente', 'success');
       }
@@ -80,12 +86,14 @@ export const RubroArticuloAddOrUpdate = () => {
 
   const setPropsOfExistentCategoria = async () => {
     if (!id || id === 'undefined' || id === 'null') return;
-    
+
     setIsLoadingPage(true);
     try {
+      const token = await getAccessTokenSilently();
       const response = await getOne({
         endpoint: 'rubros-articulos',
-        id: id
+        id: id,
+        token
       });
       if (response) {
         setCategoria(response);
@@ -110,7 +118,7 @@ export const RubroArticuloAddOrUpdate = () => {
       setPropsOfExistentCategoria();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isNew, id]); // Añadir id a dependencias
+  }, [isNew, id]); // A��adir id a dependencias
 
   if (isLoadingPage) {
     return (

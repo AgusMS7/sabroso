@@ -1,7 +1,7 @@
-import axios, { AxiosError } from 'axios';
+import { AxiosError } from 'axios';
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
-import { backend_url } from '../../../Utils/ConstUtils';
 import { notify } from '../../../components/Toast/ToastAlert';
+import { apiService } from '../../Services/ApiService';
 
 interface DetalleProductoRequestProps {
   detalle?: DetalleProducto;
@@ -17,7 +17,7 @@ export const getDetalles = async ({ id }: DetalleProductoRequestProps) => {
     const url = `${backend_url}/detalles-articulos-manufacturados/by-articulo-manufacturado/${id}`;
     console.log(`Obteniendo detalles para artículo manufacturado: ${id}`);
     
-    const response = await axios.get(url);
+    const response = await apiService.get(`detalles-articulos-manufacturados/by-articulo-manufacturado/${id}`);
     
     // Normalizar los datos para que siempre tengan la misma estructura
     let detalles = response.data;
@@ -95,7 +95,7 @@ export const createDetalle = async ({ detalle }: DetalleProductoRequestProps) =>
     
     console.log('Datos enviados al backend:', detalleData);
     
-    const response = await axios.post(url, detalleData);
+    const response = await apiService.post('detalles-articulos-manufacturados', detalleData);
     console.log('Detalle creado:', response.data);
     
     return response.data;
@@ -139,7 +139,7 @@ export const updateDetalle = async ({ detalle }: DetalleProductoRequestProps) =>
     
     console.log(`Actualizando detalle ${detalle.id}:`, detalleData);
     
-    const response = await axios.put(url, detalleData);
+    const response = await apiService.put(`detalles-articulos-manufacturados/${detalle.id}`, detalleData);
     console.log('Detalle actualizado:', response.data);
     
     return response.data;
@@ -159,7 +159,7 @@ export const deleteDetalle = async ({ id }: DetalleProductoRequestProps) => {
     const url = `${backend_url}/detalles-articulos-manufacturados/hard/${id}`;
     console.log(`Eliminando detalle con ID: ${id}`);
     
-    const response = await axios.delete(url);
+    const response = await apiService.delete(`detalles-articulos-manufacturados/${id}`);
     console.log('Detalle eliminado:', response.data);
     
     notify('Detalle eliminado correctamente', 'success');
@@ -182,7 +182,7 @@ export const deleteAllDetalles = async ({ id }: DetalleProductoRequestProps) => 
     
     // Primero verificamos si hay detalles para eliminar
     try {
-      const detallesActuales = await axios.get(`${backend_url}/detalles-articulos-manufacturados/by-articulo-manufacturado/${id}`);
+      const detallesActuales = await apiService.get(`detalles-articulos-manufacturados/by-articulo-manufacturado/${id}`);
       
       if (!detallesActuales.data || detallesActuales.data.length === 0) {
         console.log(`No se encontraron detalles para el artículo manufacturado ${id}, no es necesario eliminar`);
@@ -195,7 +195,7 @@ export const deleteAllDetalles = async ({ id }: DetalleProductoRequestProps) => 
       console.warn('Error al verificar detalles existentes, continuando con la eliminación:', checkErr);
     }
     
-    const response = await axios.delete(url);
+    const response = await apiService.delete(`detalles-articulos-manufacturados/by-articulo-manufacturado/${id}`);
     console.log('Detalles eliminados exitosamente');
     
     return response.data;

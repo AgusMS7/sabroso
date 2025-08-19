@@ -1,14 +1,11 @@
-import axios, { AxiosError } from 'axios';
-import { backend_url } from '../../../Utils/ConstUtils';
+import { AxiosError } from 'axios';
 import { notify } from '../../../components/Toast/ToastAlert';
-import { getApiUrl } from '../BaseRequests';
+import { apiService } from '../../Services/ApiService';
 
-export const getAllFathers = async () => {
+export const getAllFathers = async (token?: string) => {
   try {
-    const url = getApiUrl('rubros-articulos/padres');
-    
-    const response = await axios.get(url);
-    return response.data;
+    const response = await apiService.get('rubros-articulos/padres', undefined, { token });
+    return response;
   } catch (err) {
     const error = err as AxiosError;
     console.error(`[getAllFathers] Error:`, error);
@@ -17,12 +14,10 @@ export const getAllFathers = async () => {
   }
 };
 
-export const getCategoryComplete = async (id: string | number) => {
+export const getCategoryComplete = async (id: string | number, token?: string) => {
   try {
-    const url = getApiUrl(`rubros-articulos/${id}`);
-    
-    const response = await axios.get(url);
-    return response.data;
+    const response = await apiService.get(`rubros-articulos/${id}`, undefined, { token });
+    return response;
   } catch (err) {
     const error = err as AxiosError;
     console.error(`[getCategoryComplete] Error:`, error);

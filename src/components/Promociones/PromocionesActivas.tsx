@@ -5,7 +5,7 @@ import {
   faClock,
   faCalendarAlt,
   faDollarSign,
-  faPercentage,
+  faPercent,
   faUtensils,
   faMapMarkerAlt,
   faImage,
@@ -97,6 +97,17 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
     if (!promocion.precioPromocional || !promocion.articulos?.length) return null;
 
     const precioOriginal = promocion.articulos.reduce((sum, art) => sum + art.precioVenta, 0);
+
+    if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+      // Para precio fijo, ahorro = precio original - precio promocional
+      return precioOriginal - promocion.precioPromocional;
+    } else if (promocion.tipoPromocion === 'DESCUENTO') {
+      // Para descuento, calcular el ahorro del porcentaje
+      const porcentajeDescuento = Math.min(100, Math.max(0, promocion.precioPromocional));
+      return precioOriginal * (porcentajeDescuento / 100);
+    }
+
+    // Fallback para promociones sin tipo definido
     return precioOriginal - promocion.precioPromocional;
   };
 
@@ -211,10 +222,21 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
                   <div className="mb-4 rounded-lg bg-dark-primary p-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-sm text-text-dark-secondary">Precio Promocional</span>
+                        <span className="text-sm text-text-dark-secondary">
+                          {promocion.tipoPromocion === 'DESCUENTO' ? 'Descuento' : 'Precio Promocional'}
+                        </span>
                         <div className="flex items-center text-2xl font-bold text-accent-cyan">
-                          <FontAwesomeIcon icon={faDollarSign} className="mr-1" />
-                          {formatearPrecio(promocion.precioPromocional)}
+                          {promocion.tipoPromocion === 'DESCUENTO' ? (
+                            <>
+                              <FontAwesomeIcon icon={faPercent} className="mr-1" />
+                              {promocion.precioPromocional}%
+                            </>
+                          ) : (
+                            <>
+                              <FontAwesomeIcon icon={faDollarSign} className="mr-1" />
+                              {formatearPrecio(promocion.precioPromocional)}
+                            </>
+                          )}
                         </div>
                       </div>
                       {ahorro && ahorro > 0 && (

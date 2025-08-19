@@ -1,9 +1,10 @@
-import axios, { AxiosError } from 'axios';
+import { AxiosError } from 'axios';
 import { debounce, throttle } from 'lodash';
 
 import { backend_url } from '../../Utils/ConstUtils';
 import { Base } from '../BaseAPIInterface';
 import { notify } from '../../components/Toast/ToastAlert';
+import { apiService } from '../Services/ApiService';
 
 interface RequestInterface {
   endpoint: string;
@@ -12,7 +13,7 @@ interface RequestInterface {
   token?: string;
 }
 
-// Helper function to ensure the API URL is correctly formatted
+// Helper function to ensure the API URL is correctly formatted (for backward compatibility)
 export const getApiUrl = (path: string) => {
   // Remove leading slash from path if present
   const cleanPath = path.startsWith('/') ? path.slice(1) : path;
@@ -23,10 +24,8 @@ export const getApiUrl = (path: string) => {
 
 export const getAll = async ({ endpoint, token }: RequestInterface) => {
   try {
-    const url = getApiUrl(endpoint);
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const response = await axios.get(url, { headers });
-    return response.data;
+    const response = await apiService.get(endpoint, undefined, { token });
+    return response;
   } catch (err) {
     const error = err as AxiosError;
     notify(error.message, 'error');
@@ -36,15 +35,10 @@ export const getAll = async ({ endpoint, token }: RequestInterface) => {
 
 export const getAllActive = async ({ endpoint, token }: RequestInterface) => {
   try {
-    const url = getApiUrl(endpoint);
-
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-    const response = await axios.get(url, { headers });
-    return response.data;
+    const response = await apiService.get(endpoint, undefined, { token });
+    return response;
   } catch (err) {
     const error = err as AxiosError;
-
     notify(`Error al obtener datos de ${endpoint}: ${error.message}`, 'error');
     throw error;
   }
@@ -52,9 +46,7 @@ export const getAllActive = async ({ endpoint, token }: RequestInterface) => {
 
 export const softDelete = async ({ id, endpoint, token }: RequestInterface) => {
   try {
-    const url = getApiUrl(`${endpoint}/${id}`);
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const response = await axios.delete(url, { headers });
+    const response = await apiService.delete(`${endpoint}/${id}`, { token });
     notify('Eliminado correctamente', 'success');
     return response;
   } catch (err) {
@@ -66,9 +58,7 @@ export const softDelete = async ({ id, endpoint, token }: RequestInterface) => {
 
 export const hardDelete = async ({ id, endpoint, token }: RequestInterface) => {
   try {
-    const url = getApiUrl(`${endpoint}/hard_delete/${id}`);
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const response = await axios.delete(url, { headers });
+    const response = await apiService.delete(`${endpoint}/hard_delete/${id}`, { token });
     notify('Eliminado permanentemente', 'success');
     return response;
   } catch (err) {
@@ -80,12 +70,8 @@ export const hardDelete = async ({ id, endpoint, token }: RequestInterface) => {
 
 export const getOne = async ({ id, endpoint, token }: RequestInterface) => {
   try {
-    const url = getApiUrl(`${endpoint}/${id}`);
-
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-    const response = await axios.get(url, { headers });
-    return response.data;
+    const response = await apiService.get(`${endpoint}/${id}`, undefined, { token });
+    return response;
   } catch (err) {
     const error = err as AxiosError;
     console.error(`[getOne] Error al obtener ${endpoint}/${id}:`, error);
@@ -103,15 +89,13 @@ export const update = async ({ endpoint, object, id, token }: RequestInterface) 
     if (!object) {
       throw new Error('El objeto es requerido');
     }
-    const url = getApiUrl(`${endpoint}/${id}`);
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const response = await axios.put(
-      url,
+    const response = await apiService.put(
+      `${endpoint}/${id}`,
       {
         ...object,
         id: id,
       },
-      { headers }
+      { token }
     );
     notify('Actualizado correctamente', 'success');
     return response;
@@ -127,9 +111,7 @@ export const save = async ({ endpoint, object, token }: RequestInterface) => {
     if (!object) {
       throw new Error('El objeto es requerido');
     }
-    const url = getApiUrl(endpoint);
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const response = await axios.post(url, object, { headers });
+    const response = await apiService.post(endpoint, object, { token });
     notify('Guardado correctamente', 'success');
     return response;
   } catch (err) {

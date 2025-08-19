@@ -51,7 +51,7 @@ const DeliveryView: React.FC = () => {
   const cargarDatos = async () => {
     setLoading(true);
     try {
-      console.log('🔧 [DEBUG] Cargando datos del panel delivery...');
+
 
       if (isAdmin) {
         // Para administradores, cargar datos básicos sin autenticación
@@ -69,17 +69,17 @@ const DeliveryView: React.FC = () => {
 
   const cargarDatosPublicos = async () => {
     try {
-      console.log('🔧 [DEBUG] Cargando datos desde endpoints públicos...');
+
 
       // Cargar todos los deliveries desde endpoint público
       const allDeliveries = await DeliveryService.getAllDeliveries();
-      console.log('🔧 [DEBUG] Deliveries obtenidos:', allDeliveries.length);
+
 
       if (allDeliveries.length > 0) {
         // Si no es admin, usar el primer delivery como perfil del usuario
         if (!isAdmin) {
           setPerfilDelivery(allDeliveries[0]);
-          console.log('🔧 [DEBUG] Perfil asignado:', allDeliveries[0].nombre);
+
         }
       }
 
@@ -139,13 +139,7 @@ const DeliveryView: React.FC = () => {
       if (devContext?.isDevelopmentMode && devContext.mockUser) {
         // Usar el método correcto para generar tokens mock
         token = devContext.generateMockToken(devContext.mockUser);
-        console.log('🔧 [DEBUG] Token generado para delivery:', {
-          isDev: devContext.isDevelopmentMode,
-          user: devContext.mockUser.name,
-          role: devContext.mockUser.role,
-          tokenLength: token.length,
-          tokenStart: token.substring(0, 20) + '...'
-        });
+
       } else {
         token = await getAccessTokenSilently();
       }

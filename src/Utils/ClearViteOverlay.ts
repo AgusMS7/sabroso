@@ -20,10 +20,10 @@ export const clearViteOverlay = () => {
       }
     });
 
-    // Limpiar errores en consola
-    if (typeof console.clear === 'function') {
-      console.clear();
-    }
+    // No limpiar la consola automáticamente - permite ver errores de debugging
+    // if (typeof console.clear === 'function') {
+    //   console.clear();
+    // }
   } catch (error) {
     console.warn('Error al limpiar overlay:', error);
   }

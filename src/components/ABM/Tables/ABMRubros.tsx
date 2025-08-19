@@ -6,69 +6,78 @@ import {
   faPlus,
   faTrashCan,
   faSearch,
+  faBuilding,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { getAll, softDelete } from '../../../API/Requests/BaseRequests';
-import { AxiosError } from 'axios';
+import { useEffect, useState, useCallback } from 'react';
 import { RubroArticulo } from '../../../Interfaces/ABM/RubroArticulo';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
+import { useAuth0 } from '@auth0/auth0-react';
+import { useSucursal } from '../../../context/SucursalProvider';
+import { apiService } from '../../../API/Services/ApiService';
 
 export const ABMRubroArticulos = () => {
+  const { sucursalActiva } = useSucursal();
   const [rubros, setRubros] = useState<RubroArticulo[]>([]);
   const [filteredRubros, setFilteredRubros] = useState<RubroArticulo[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
+  const { getAccessTokenSilently } = useAuth0();
 
-  const getRubros = async () => {
+  const getRubros = useCallback(async () => {
+    // No cargar si no hay sucursal activa
+    if (!sucursalActiva) {
+      console.log('⏳ ABMRubros: No hay sucursal activa, esperando...');
+      setIsLoading(false);
+      setRubros([]);
+      setFilteredRubros([]);
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const response = await getAll({
-        endpoint: 'rubros-articulos',
-      });
-      
-      if (Array.isArray(response)) {
-        setRubros(response);
-        setFilteredRubros(response);
-      } else if (response && typeof response === 'object') {
-        const dataSources = [response.data, response.content, response.items, response.results];
-        const foundArray = dataSources.find(Array.isArray);
-        const rubrosData = foundArray || [];
-        setRubros(rubrosData);
-        setFilteredRubros(rubrosData);
-      } else {
-        setRubros([]);
-        setFilteredRubros([]);
-      }
-    } catch (err) {
-      const error = err as AxiosError;
-      if (error.response?.status === 500) {
+      console.log('🔍 ABMRubros: Cargando rubros para sucursal:', sucursalActiva.nombre);
+
+      const token = await getAccessTokenSilently();
+      const response = await apiService.get<RubroArticulo[]>(
+        'rubros-articulos',
+        undefined,
+        { token }
+      );
+
+      console.log('✅ ABMRubros: Rubros cargados:', response.length);
+      setRubros(response);
+      setFilteredRubros(response);
+    } catch (err: any) {
+      console.error('❌ ABMRubros: Error al cargar rubros:', err);
+      if (err.response?.status === 500) {
         notify('Error en el servidor (500). Verifica que el backend esté funcionando.', 'error');
       } else {
-        notify(`Error al cargar rubros: ${error.message}`, 'error');
+        notify(`Error al cargar rubros: ${err.message}`, 'error');
       }
       setRubros([]);
       setFilteredRubros([]);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [sucursalActiva, getAccessTokenSilently]);
 
   const handleDeleteRegister = async (id?: string | number) => {
     if (id === undefined) return;
     try {
-      await softDelete({
-        endpoint: 'rubros-articulos',
-        id: id,
-      });
+      const token = await getAccessTokenSilently();
+      await apiService.delete<void>(
+        `rubros-articulos/${id}`,
+        { token }
+      );
       notify('Rubro eliminado (soft delete) correctamente', 'success');
       getRubros();
-    } catch (err) {
-      const error = err as AxiosError;
-      notify(error.message, 'error');
+    } catch (err: any) {
+      console.error('❌ ABMRubros: Error al eliminar rubro:', err);
+      notify(err.message || 'Error al eliminar rubro', 'error');
     }
   };
 
@@ -107,11 +116,32 @@ export const ABMRubroArticulos = () => {
             />
           </Link>
         </div>
-        <div className="flex items-center gap-3 mb-6 md:mb-8">
-          <FontAwesomeIcon icon={faTags} className="text-3xl lg:text-4xl text-accent-cyan" />
-          <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-            Gestión de Rubros CyberChic
-          </h1>
+
+        {/* Título */}
+        <div className="flex flex-col gap-3 mb-6 md:mb-8">
+          <div className="flex items-center gap-3">
+            <FontAwesomeIcon icon={faTags} className="text-3xl lg:text-4xl text-accent-cyan" />
+            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+              Gestión de Rubros CyberChic
+            </h1>
+          </div>
+
+          {/* Indicador de sucursal activa */}
+          {sucursalActiva ? (
+            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
+              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
+              <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
+              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
+              <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
+                {rubros.length} rubro{rubros.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-magenta/30">
+              <FontAwesomeIcon icon={faBuilding} className="text-accent-magenta" />
+              <span className="text-sm text-accent-magenta">No hay sucursal activa - Selecciona una sucursal</span>
+            </div>
+          )}
         </div>
 
         {/* Search Bar */}

@@ -1,4 +1,4 @@
-import axios, { AxiosError } from 'axios';
+import { AxiosError } from 'axios';
 import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufacturado';
 import { createDetalle, updateDetalle, deleteAllDetalles } from './DetalleProductoRequests';
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
@@ -8,6 +8,7 @@ import { THROTTLE_DELAY_SAVE_UPDATE, throttleConfig } from '../BaseRequests';
 import { notify } from '../../../components/Toast/ToastAlert';
 import { saveAs } from 'file-saver';
 import { calcularCostoEstimado } from '../../../Utils/CalculosUtils';
+import { apiService } from '../../Services/ApiService';
 
 interface ProductoRequestProps {
   producto: ArticuloManufacturado;
@@ -60,10 +61,8 @@ export const createProducto = async ({ producto, detalles, imagen }: ProductoReq
       urlImagen: producto.urlImagen,
     };
     if (producto.categoriaId) data.categoriaId = producto.categoriaId;
-    console.log('[createProducto] Enviando JSON a la API:', { url, data });
-    response = await axios.post(url, data, {
-      headers: { 'Content-Type': 'application/json' },
-    });
+    console.log('[createProducto] Enviando JSON a la API:', { data });
+    response = await apiService.post('articulos-manufacturados', data);
 
     idArticuloManufacturado = response?.data?.id;
     console.log('[createProducto] Producto creado con ID:', idArticuloManufacturado);
@@ -135,11 +134,7 @@ export const updateProducto = async ({
       const url = `${backend_url}/articulos-manufacturados/upload/${id}`;
       
       try {
-        const response = await axios.put(url, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        });
+        const response = await apiService.putFormData(`articulos-manufacturados/upload/${id}`, formData);
         console.log('Producto actualizado con nueva imagen:', response.data);
         
         // El endpoint de upload ya actualiza todos los datos del producto,
@@ -163,7 +158,7 @@ export const updateProducto = async ({
       
       console.log('Actualizando datos básicos del producto:', updateData);
       
-      const response = await axios.put(url, updateData);
+      const response = await apiService.put(`articulos-manufacturados/${id}`, updateData);
       console.log('Datos básicos actualizados correctamente:', response.data);
     }
 
@@ -274,8 +269,8 @@ export const getRankedProductos = async (fechas: [string, string], accessToken?:
       headers.Authorization = `Bearer ${accessToken}`;
     }
     
-    const response = await axios.get(
-      `${backend_url}/articulos-manufacturados/ranking?desde=${fechas[0]}&hasta=${fechas[1]}`,
+    const response = await apiService.get(
+      `articulos-manufacturados/ranking?desde=${fechas[0]}&hasta=${fechas[1]}`,
       {
         headers
       }
@@ -309,8 +304,8 @@ export const downloadExcelRankedProductos = async (fechas: [string, string], acc
       headers.Authorization = `Bearer ${accessToken}`;
     }
     
-    const response = await axios.get(
-      `${backend_url}/articulos-manufacturados/ranking/excel?desde=${fechas[0]}&hasta=${fechas[1]}`,
+    const response = await apiService.get(
+      `articulos-manufacturados/ranking/excel?desde=${fechas[0]}&hasta=${fechas[1]}`,
       {
         headers
       }

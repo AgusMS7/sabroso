@@ -2,14 +2,6 @@ import { Route } from './NavigationInterface';
 
 export const ABMRoutes: Route[] = [
   {
-    name: 'Gestión de Empresas | Empresas',
-    imagen: '/building.png',
-    route: 'Empresas',
-    dropdown: 'Gestión de Empresas',
-    type: 'ABM',
-    allowedRoles: ['administrador'], // Solo admin
-  },
-  {
     name: 'Rubro de los Artículos | Categorías',
     imagen: '/category.png',
     route: 'RubroArticulos',

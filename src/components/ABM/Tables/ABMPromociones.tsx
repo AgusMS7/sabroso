@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import PromocionService from '../../../API/Requests/PromocionRequests/PromocionService';
 import { PromocionDto, GetPromocionesQueryDto } from '../../../Interfaces/ABM/Promocion';
 import { SucursalDto } from '../../../Interfaces/ABM/Sucursal';
-import SucursalService from '../../../API/Requests/SucursalRequests/SucursalService';
+import { useSucursal } from '../../../context/SucursalProvider';
 import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
@@ -55,7 +55,7 @@ const initialPromocionFilters: PromocionFiltersState = {
 export const ABMPromociones = () => {
   const navigate = useNavigate();
   const [promociones, setPromociones] = useState<PromocionDto[]>([]);
-  const [sucursales, setSucursales] = useState<SucursalDto[]>([]);
+  const { sucursalActiva } = useSucursal();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,19 +70,13 @@ export const ABMPromociones = () => {
   const [modalActivacionOpen, setModalActivacionOpen] = useState(false);
   const [promocionParaActivar, setPromocionParaActivar] = useState<PromocionDto | null>(null);
 
-  const fetchSucursalesParaFiltro = useCallback(async () => {
-    try {
-      const response = await SucursalService.getSucursales({ limit: 500, activa: true });
-      setSucursales(response.data);
-    } catch (err) {
-      console.error('Error al cargar sucursales para filtro:', err);
-      notify('Error al cargar sucursales para el filtro', 'error');
-    }
-  }, []);
-
+  // Verificar que hay sucursal activa
   useEffect(() => {
-    fetchSucursalesParaFiltro();
-  }, [fetchSucursalesParaFiltro]);
+    if (!sucursalActiva) {
+      notify('Debe seleccionar una sucursal para gestionar promociones', 'error');
+      // Opcional: redirigir a una página de selección de sucursal
+    }
+  }, [sucursalActiva]);
 
   const fetchPromociones = useCallback(
     async (currentAppliedFilters: GetPromocionesQueryDto, page: number) => {
@@ -313,31 +307,24 @@ export const ABMPromociones = () => {
         </div>
         <div>
           <label
-            htmlFor="sucursalId"
+            htmlFor="sucursalActiva"
             className="mb-1 block text-sm font-medium text-text-dark-secondary"
           >
-            Sucursal
+            Sucursal Activa
           </label>
-          <select
-            name="sucursalId"
-            id="sucursalId"
-            value={filters.sucursalId || ''}
-            onChange={handleFilterChange}
-            className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/70 focus:ring-2 focus:ring-accent-cyan"
-          >
-            <option value="">Todas las Sucursales</option>
-            {sucursales && sucursales.length > 0 ? (
-              sucursales.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nombre}
-                </option>
-              ))
+          <div className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary">
+            {sucursalActiva ? (
+              <span className="flex items-center">
+                <span className="mr-2 text-accent-cyan">📍</span>
+                {sucursalActiva.nombre}
+              </span>
             ) : (
-              <option value="" disabled>
-                No hay sucursales disponibles
-              </option>
+              <span className="text-text-dark-secondary italic">Sin sucursal seleccionada</span>
             )}
-          </select>
+          </div>
+          <p className="mt-1 text-xs text-text-dark-secondary">
+            Solo se muestran promociones de la sucursal activa
+          </p>
         </div>
         <div>
           <label
@@ -567,7 +554,7 @@ export const ABMPromociones = () => {
                       </td>
                       <td className="max-w-xs whitespace-normal px-4 py-3">
                         <div className="text-sm">
-                          {promo.sucursal?.nombre || 'Sin sucursal específica'}
+                          {promo.sucursal?.nombre || sucursalActiva?.nombre || 'Sin sucursal'}
                         </div>
                         {((promo.detalles && promo.detalles.length > 0) ||
                           (promo.articulos && promo.articulos.length > 0)) && (

@@ -20,6 +20,9 @@ import { employeeRoles } from '../../Utils/Constants/UserRoles';
 import { HeaderTestUserSelector } from './HeaderTestUserSelector';
 import { useDevelopmentContext } from '../Auth0/Auth0ProviderWithNavigate';
 import { useDevMode } from '../../context/DevModeProvider';
+import { SucursalSelector } from './SucursalSelector';
+import { SucursalSelectionModal } from './SucursalSelectionModal';
+import { useSucursal } from '../../context/SucursalProvider';
 
 // Componente ThemeToggler interno
 const ThemeToggler = () => {
@@ -158,8 +161,14 @@ export const Header = () => {
   const { user, logout, isAuthenticated } = useAuth0();
   const devContext = useDevelopmentContext();
   const { isDevModeActive } = useDevMode();
+  const { sucursalActiva, isSucursalRequired } = useSucursal();
   const [scrolled, setScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Debug logging para el rol en Header
+
+  // Estado para el modal de selección de sucursal
+  const showSucursalModal = isAuthenticated && isSucursalRequired() && !sucursalActiva;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -190,8 +199,11 @@ export const Header = () => {
 
     return true;
   });
-  
+
   const isEmployeeRole = Object.values(employeeRoles).includes(userRole);
+
+  // Debug logging para navegación
+
 
   const headerBaseClass = "bg-dark-surface shadow-card-dark backdrop-blur-md";
   const headerPaddingClass = scrolled || isMobileMenuOpen ? "py-2" : "py-4";
@@ -224,6 +236,12 @@ export const Header = () => {
           {isMobileMenuOpen && (
             <div className="absolute top-full inset-x-0 p-4 mt-0 shadow-lg bg-dark-surface border-t border-border-dark-subtle">
               <div className="flex flex-col gap-2">
+                {/* Selector de Sucursal para móvil */}
+                {isAuthenticated && (
+                  <div className="px-3 py-2 border-b border-border-dark-subtle mb-2">
+                    <SucursalSelector className="w-full" />
+                  </div>
+                )}
                 {navigation.map((item) => (
                   <RouterNavLink
                     key={item.name}
@@ -278,9 +296,14 @@ export const Header = () => {
               Dashboard
             </RouterNavLink>
           )}
+
         </nav>
-        
+
         <div className="flex items-center gap-3">
+          {/* Selector de Sucursal - solo para usuarios autenticados */}
+          {isAuthenticated && (
+            <SucursalSelector className="hidden md:flex" />
+          )}
 
           {isAuthenticated && (
             <RouterNavLink to="/Carrito" className="relative text-text-dark-secondary hover:text-accent-cyan p-1.5">
@@ -306,6 +329,9 @@ export const Header = () => {
           <Login scrolled={scrolled} isMobileMenuOpen={isMobileMenuOpen} />
         </div>
       </div>
+
+      {/* Modal de selección de sucursal */}
+      <SucursalSelectionModal isOpen={showSucursalModal} />
     </header>
   );
 };

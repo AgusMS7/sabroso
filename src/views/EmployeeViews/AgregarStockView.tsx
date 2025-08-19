@@ -7,7 +7,7 @@ import { DELAYED_REDIRECT_COMMON_TIME } from '../../Utils/NavigationUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBoxesStacked, faSpinner, faArrowLeft, faShoppingCart, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
 import CargaStockService, { CreateCargaStockDto } from '../../API/Requests/IngredienteRequests/CargaStockService';
-import { IngredienteService } from '../../API/Services/IngredienteService';
+import { ingredienteService } from '../../API/Services/IngredienteService';
 import { MoonLoader } from 'react-spinners';
 
 interface IngredienteInfo {
@@ -31,7 +31,7 @@ export const AgregarStockView = () => {
   const [ingrediente, setIngrediente] = useState<IngredienteInfo | null>(null);
   const navigate = useNavigate();
 
-  const ingredienteService = IngredienteService.getInstance();
+  // Usar la instancia singleton migrada
 
   useEffect(() => {
     const cargarIngrediente = async () => {

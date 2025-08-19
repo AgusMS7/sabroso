@@ -188,7 +188,7 @@ const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
 
   // In development mode, we'll still use Auth0Provider but override some behavior
   if (devContext?.isDevelopmentMode) {
-    console.log('🔧 [DESARROLLO] Auth0Provider en modo desarrollo con usuarios mock');
+    console.log('�� [DESARROLLO] Auth0Provider en modo desarrollo con usuarios mock');
 
     // We still use the real Auth0Provider, but with mock configuration
     return (
@@ -196,12 +196,12 @@ const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
         domain={domain || 'dev-mock.auth0.com'}
         clientId={clientId || 'mock-client-id'}
         authorizationParams={{
-          audience: audience || 'https://api-test/',
           redirect_uri: redirectUri || window.location.origin,
+          scope: 'openid profile email'
         }}
         onRedirectCallback={onRedirectCallback}
         cacheLocation="localstorage"
-        useRefreshTokens={true}
+        useRefreshTokens={false} // Deshabilitar refresh tokens temporalmente
         useRefreshTokensFallback={false}
         // Override some props for development
         skipRedirectCallback={true}
@@ -217,12 +217,12 @@ const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
       domain={domain}
       clientId={clientId}
       authorizationParams={{
-        audience: audience,
         redirect_uri: redirectUri,
+        scope: 'openid profile email'
       }}
       onRedirectCallback={onRedirectCallback}
       cacheLocation="localstorage"
-      useRefreshTokens={true}
+      useRefreshTokens={false} // Deshabilitar refresh tokens temporalmente
       useRefreshTokensFallback={false}
     >
       {children}
@@ -250,27 +250,21 @@ export const useDevelopmentContext = () => {
   return useContext(DevelopmentContext);
 };
 
-// Enhanced useAuth0 hook that works with both real and mock users
+// Enhanced useAuth0 hook that prioritizes real Auth0 users
 export const useAuth0Enhanced = () => {
   const auth0 = useAuth0();
   const devContext = useContext(DevelopmentContext);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (devContext?.isDevelopmentMode) {
-      // Simulate Auth0 loading in development
-      const timer = setTimeout(() => {
-        setIsLoading(false);
-      }, 500);
-      return () => clearTimeout(timer);
-    } else {
-      setIsLoading(auth0.isLoading);
-    }
-  }, [devContext?.isDevelopmentMode, auth0.isLoading]);
+    // Always use real Auth0 loading state unless explicitly in dev mode with mock user
+    setIsLoading(auth0.isLoading);
+  }, [auth0.isLoading]);
 
-  // In development mode, override some properties
-  if (devContext?.isDevelopmentMode && devContext.mockUser) {
-    console.log('🔧 [useAuth0Enhanced] Devolviendo contexto mock para:', devContext.mockUser.name, `(${devContext.mockUser.role})`);
+  // ONLY use mock users if explicitly in development mode AND has mock user
+  // This ensures real Auth0 users take precedence
+  if (devContext?.isDevelopmentMode && devContext.mockUser && !auth0.isAuthenticated) {
+    console.log('🔧 [useAuth0Enhanced] Usando contexto mock para:', devContext.mockUser.name, `(${devContext.mockUser.role})`);
 
     return {
       ...auth0,
@@ -300,7 +294,8 @@ export const useAuth0Enhanced = () => {
     };
   }
 
-  // Return real Auth0 context in production
+  // Always return real Auth0 context by default
+  console.log('🔧 [useAuth0Enhanced] Usando Auth0 real para:', auth0.user?.name || 'usuario no autenticado');
   return auth0;
 };
 

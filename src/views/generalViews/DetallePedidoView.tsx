@@ -37,6 +37,8 @@ import {
 import { notify } from '../../components/Toast/ToastAlert';
 import { pedidoService } from '../../API/Services/PedidoService';
 import { TipoPromocion } from '../../Interfaces/ABM/Promocion';
+import { useAuth0Enhanced } from '../../components/Auth0/Auth0ProviderWithNavigate';
+import { requireAuth0Id } from '../../Utils/AuthUtils';
 
 // Tipos de datos unificados
 interface PedidoDetallado {
@@ -45,6 +47,21 @@ interface PedidoDetallado {
   total: string | number;
   estado: string;
   tipoEnvio: string;
+  sucursal?: {
+    id: string;
+    nombre: string;
+    horarioApertura: string;
+    horarioCierre: string;
+    domicilio?: {
+      calle: string;
+      numero: string;
+      localidad: string;
+      codigoPostal?: string;
+    };
+    empresa?: {
+      nombre: string;
+    };
+  };
   cliente?: {
     nombre?: string;
     email?: string;
@@ -103,6 +120,7 @@ interface EstadisticasPedido {
 export const DetallePedidoView: React.FC = () => {
   const { id: pedidoId } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth0Enhanced();
 
   // Estados principales
   const [pedido, setPedido] = useState<PedidoDetallado | null>(null);
@@ -131,8 +149,11 @@ export const DetallePedidoView: React.FC = () => {
       setLoading(true);
       setError(null);
 
-      console.log('🔍 Cargando pedido:', pedidoId);
-      const pedidoData = await pedidoService.getPedidoCompleto(pedidoId);
+      // Obtener auth0Id del usuario autenticado
+      const auth0Id = requireAuth0Id(user, isAuthenticated);
+
+      console.log('🔍 Cargando pedido:', pedidoId, 'para usuario:', auth0Id);
+      const pedidoData = await pedidoService.getPedidoCompleto(pedidoId, auth0Id);
       console.log('✅ Pedido cargado:', pedidoData);
       console.log('✅ Detalles del pedido:', pedidoData.detalles);
 
@@ -476,43 +497,75 @@ export const DetallePedidoView: React.FC = () => {
           </div>
 
           {/* Información del pedido */}
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
-              <div className="flex items-center text-text-dark-secondary text-sm mb-2">
-                <FontAwesomeIcon icon={faCalendar} className="mr-2 text-accent-cyan" />
-                Fecha del pedido
-              </div>
-              <div className="text-text-dark-primary font-semibold">
-                {new Date(pedido.fechaPedido).toLocaleDateString('es-ES', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit'
-                })}
-              </div>
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
+            <div className="flex items-center text-text-dark-secondary text-sm mb-2">
+              <FontAwesomeIcon icon={faCalendar} className="mr-2 text-accent-cyan" />
+              Fecha del pedido
             </div>
-
-            <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
-              <div className="flex items-center text-text-dark-secondary text-sm mb-2">
-                <FontAwesomeIcon icon={faTruck} className="mr-2 text-accent-cyan" />
-                Tipo de envío
-              </div>
-              <div className="text-text-dark-primary font-semibold">
-                {pedido.tipoEnvio === 'DELIVERY' ? 'Delivery' : 'Retiro en local'}
-              </div>
-            </div>
-
-            <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
-              <div className="flex items-center text-text-dark-secondary text-sm mb-2">
-                <FontAwesomeIcon icon={faShoppingBag} className="mr-2 text-accent-cyan" />
-                Total de items
-              </div>
-              <div className="text-text-dark-primary font-semibold">
-                {pedido.detalles?.length || 0} productos
-              </div>
+            <div className="text-text-dark-primary font-semibold">
+              {new Date(pedido.fechaPedido).toLocaleDateString('es-ES', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              })}
             </div>
           </div>
+
+          <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
+            <div className="flex items-center text-text-dark-secondary text-sm mb-2">
+              <FontAwesomeIcon icon={faTruck} className="mr-2 text-accent-cyan" />
+              Tipo de envío
+            </div>
+            <div className="text-text-dark-primary font-semibold">
+              {pedido.tipoEnvio === 'DELIVERY' ? 'Delivery' : 'Retiro en local'}
+            </div>
+          </div>
+
+          <div className="bg-dark-surface rounded-xl p-4 shadow-card-dark">
+            <div className="flex items-center text-text-dark-secondary text-sm mb-2">
+              <FontAwesomeIcon icon={faShoppingBag} className="mr-2 text-accent-cyan" />
+              Total de items
+            </div>
+            <div className="text-text-dark-primary font-semibold">
+              {pedido.detalles?.length || 0} productos
+            </div>
+          </div>
+        </div>
+
+        {/* Información de la sucursal */}
+        {pedido.sucursal && (
+          <div className="mt-6 bg-dark-surface rounded-xl p-4 shadow-card-dark">
+            <h3 className="text-lg font-semibold text-text-dark-primary mb-3 flex items-center">
+              <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-2 text-accent-cyan" />
+              Información de la sucursal
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <span className="text-text-dark-secondary text-sm">Sucursal:</span>
+                <p className="text-text-dark-primary font-medium">{pedido.sucursal.nombre}</p>
+              </div>
+              <div>
+                <span className="text-text-dark-secondary text-sm">Horario de atención:</span>
+                <p className="text-text-dark-primary font-medium">
+                  {pedido.sucursal.horarioApertura} - {pedido.sucursal.horarioCierre}
+                </p>
+              </div>
+              {pedido.sucursal.domicilio && (
+                <div className="md:col-span-2">
+                  <span className="text-text-dark-secondary text-sm">Dirección de la sucursal:</span>
+                  <p className="text-text-dark-primary font-medium">
+                    {pedido.sucursal.domicilio.calle} {pedido.sucursal.domicilio.numero}
+                    {pedido.sucursal.domicilio.localidad && `, ${pedido.sucursal.domicilio.localidad}`}
+                    {pedido.sucursal.domicilio.codigoPostal && ` (CP: ${pedido.sucursal.domicilio.codigoPostal})`}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
           {/* Información del cliente y domicilio */}
           {(pedido.cliente || pedido.domicilio) && (

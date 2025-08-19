@@ -24,6 +24,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
   const [isLoading, setIsLoading] = useState(false);
+  const { getAccessTokenSilently } = useAuth0();
 
   const handleNextPage = () => {
     const totalItems = filteredIngredientes.length;
@@ -55,7 +56,8 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
   const getIngredientes = async () => {
     try {
       console.log('Obteniendo lista de ingredientes...');
-      const data = await getAllActive({ endpoint: 'articulos-insumo' });
+      const token = await getAccessTokenSilently();
+      const data = await getAllActive({ endpoint: 'articulos-insumo', token });
       console.log('Ingredientes obtenidos:', data);
       setIngredientes(data);
       setFilteredIngredientes(data);

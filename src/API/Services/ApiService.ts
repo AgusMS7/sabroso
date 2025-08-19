@@ -24,6 +24,37 @@ class ApiService {
     this.setupInterceptors();
   }
 
+  /**
+   * Obtiene el header de sucursal desde localStorage
+   * @returns Objeto con el header X-Sucursal-Id si hay sucursal activa
+   */
+  private getSucursalHeader(): Record<string, string> {
+    try {
+      const stored = localStorage.getItem('sucursalActiva');
+      console.log('🔍 [API] localStorage sucursalActiva:', stored);
+
+      if (stored) {
+        const sucursal = JSON.parse(stored);
+        console.log('🔍 [API] Sucursal parseada:', sucursal);
+
+        if (sucursal?.id) {
+          const header = { 'X-Sucursal-Id': sucursal.id };
+          console.log('✅ [API] Header de sucursal generado:', header);
+          return header;
+        } else {
+          console.warn('⚠️ [API] Sucursal no tiene ID válido:', sucursal);
+        }
+      } else {
+        console.warn('⚠️ [API] No hay sucursal activa en localStorage');
+      }
+    } catch (error) {
+      console.error('❌ [API] Error obteniendo sucursal desde localStorage:', error);
+    }
+
+    console.warn('⚠️ [API] Retornando headers vacíos (sin sucursal)');
+    return {};
+  }
+
   private getBaseURL(): string {
     // Asegurar que la URL base esté correctamente formateada
     if (!backend_url) {
@@ -109,17 +140,44 @@ class ApiService {
     token?: string;
     timeout?: number;
     headers?: Record<string, string>;
+    skipSucursalHeader?: boolean;
   }): AxiosRequestConfig {
+    const sucursalHeaders = options?.skipSucursalHeader ? {} : this.getSucursalHeader();
+
     const config: AxiosRequestConfig = {
       timeout: options?.timeout || this.defaultTimeout,
       headers: {
         'Content-Type': 'application/json',
+        // Incluir header de sucursal automáticamente (excepto si se especifica lo contrario)
+        ...sucursalHeaders,
         ...options?.headers,
       },
     };
 
+    console.log('🔧 [API] Config de request generado:', {
+      skipSucursalHeader: options?.skipSucursalHeader,
+      sucursalHeaders,
+      finalHeaders: config.headers,
+      hasToken: !!options?.token
+    });
+
     if (options?.token) {
       config.headers!.Authorization = `Bearer ${options.token}`;
+
+      // Debug: Decode token to see what's being sent
+      try {
+        const payload = JSON.parse(atob(options.token.split('.')[1]));
+        console.log('🔧 [API] Token payload COMPLETO:', payload);
+        console.log('🔧 [API] Roles específicos:', {
+          'roles': payload.roles,
+          'role': payload.role,
+          'https://api-test/roles': payload['https://api-test/roles'],
+          'https://sabroso.com/roles': payload['https://sabroso.com/roles'],
+          'custom_claims': Object.keys(payload).filter(key => key.includes('role') || key.includes('Role'))
+        });
+      } catch (e) {
+        console.log('🔧 [API] Could not decode token for debugging');
+      }
     }
 
     return config;
@@ -143,11 +201,11 @@ class ApiService {
   async get<T = any>(
     endpoint: string,
     params?: QueryParams,
-    options?: { token?: string; timeout?: number; headers?: Record<string, string> }
+    options?: { token?: string; timeout?: number; headers?: Record<string, string>; skipSucursalHeader?: boolean }
   ): Promise<T> {
     try {
       const url = this.buildUrl(endpoint) + this.buildQueryString(params);
-      const config = this.buildConfig(options);
+      const config = this.buildConfig(endpoint, options);
 
       const response: AxiosResponse<T> = await axios.get(url, config);
       return response.data;
@@ -161,7 +219,7 @@ class ApiService {
   async post<T = any>(
     endpoint: string,
     data?: any,
-    options?: { token?: string; timeout?: number; headers?: Record<string, string> }
+    options?: { token?: string; timeout?: number; headers?: Record<string, string>; skipSucursalHeader?: boolean }
   ): Promise<T> {
     try {
       const url = this.buildUrl(endpoint);
@@ -206,7 +264,7 @@ class ApiService {
   async put<T = any>(
     endpoint: string,
     data?: any,
-    options?: { token?: string; timeout?: number; headers?: Record<string, string> }
+    options?: { token?: string; timeout?: number; headers?: Record<string, string>; skipSucursalHeader?: boolean }
   ): Promise<T> {
     try {
       const url = this.buildUrl(endpoint);
@@ -251,7 +309,7 @@ class ApiService {
   async patch<T = any>(
     endpoint: string,
     data?: any,
-    options?: { token?: string; timeout?: number }
+    options?: { token?: string; timeout?: number; headers?: Record<string, string>; skipSucursalHeader?: boolean }
   ): Promise<T> {
     try {
       const url = this.buildUrl(endpoint);
@@ -268,7 +326,7 @@ class ApiService {
 
   async delete<T = any>(
     endpoint: string,
-    options?: { token?: string; timeout?: number }
+    options?: { token?: string; timeout?: number; headers?: Record<string, string>; skipSucursalHeader?: boolean }
   ): Promise<T> {
     try {
       const url = this.buildUrl(endpoint);
@@ -288,7 +346,7 @@ class ApiService {
    */
   async healthCheck(): Promise<boolean> {
     try {
-      await this.get('/health');
+      await this.get('/health', undefined, { skipSucursalHeader: true });
       return true;
     } catch (error) {
       console.error('[API] Health check failed:', error);

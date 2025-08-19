@@ -43,9 +43,7 @@ class CategoriaService {
       if (categoriaData.descripcion) {
         formData.append('descripcion', categoriaData.descripcion);
       }
-      if (categoriaData.categoriaId) {
-        formData.append('categoriaId', categoriaData.categoriaId);
-      }
+      // idSucursal se maneja automáticamente via headers
       formData.append('imagen', imagen);
 
       const response = await apiService.postFormData<CategoriaDto>(
@@ -85,9 +83,9 @@ class CategoriaService {
    */
   async getCategoriasPadre(token?: string): Promise<CategoriaDto[]> {
     try {
-      // Obtenemos todas las categorías y filtramos las que no tienen padre
-      const todasLasCategorias = await this.getCategorias(undefined, token);
-      return todasLasCategorias.filter(categoria => !categoria.categoriaId);
+      // En el backend actual, no hay relación padre-hijo entre categorías
+      // Retornamos todas las categorías
+      return await this.getCategorias(undefined, token);
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener categorías padre';
       notify(message, 'error');
@@ -139,9 +137,9 @@ class CategoriaService {
    */
   async getSubcategorias(categoriaId: string, token?: string): Promise<CategoriaDto[]> {
     try {
-      // Obtenemos todas las categorías y filtramos las que tienen este ID como padre
-      const todasLasCategorias = await this.getCategorias(undefined, token);
-      return todasLasCategorias.filter(categoria => categoria.categoriaId === categoriaId);
+      // En el backend actual, no hay relación padre-hijo entre categorías
+      // Retornamos array vacío
+      return [];
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al obtener subcategorías';
       notify(message, 'error');
@@ -201,10 +199,7 @@ class CategoriaService {
         formData.append('descripcion', categoriaData.descripcion || '');
       }
 
-      // Agregar categoriaId si está presente
-      if (categoriaData.categoriaId !== undefined) {
-        formData.append('categoriaId', categoriaData.categoriaId || '');
-      }
+      // idSucursal se maneja automáticamente via headers X-Sucursal-Id
 
       // Agregar urlImagen si está presente
       if (categoriaData.urlImagen !== undefined) {

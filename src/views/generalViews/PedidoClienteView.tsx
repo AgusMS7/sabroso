@@ -16,7 +16,7 @@ import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
 import CartConstants from '../../Utils/Constants/CartConstants';
 import { formatearFecha, formatearHora } from '../../Utils/DateUtils';
 import { useAuth0 } from '@auth0/auth0-react';
-import { backend_url } from '../../Utils/ConstUtils';
+import { apiService } from '../../API/Services/ApiService';
 
 export const PedidoClienteView = () => {
   const [pedidos, setPedidos] = useState<PedidoPlanilla[]>([]);
@@ -98,28 +98,10 @@ export const PedidoClienteView = () => {
       setLoading(true);
 
       try {
-        const auth0IdParaPeticion = user.sub;
-        const url = `${backend_url}/pedidos/usuario/${auth0IdParaPeticion}`;
+        const auth0IdParaPeticion = encodeURIComponent(user.sub);
+        console.log('🔍 [PedidoClienteView] Fetching pedidos para auth0Id:', auth0IdParaPeticion);
 
-        console.log('🔍 [PedidoClienteView] Fetching desde:', url);
-
-        const response = await fetch(url, {
-          headers: {
-            'Content-Type': 'application/json',
-          }
-        });
-
-        console.log('🔍 [PedidoClienteView] Response status:', response.status, response.statusText);
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({
-            message: `Error ${response.status}: ${response.statusText}`
-          }));
-          console.error('🔍 [PedidoClienteView] Error response:', errorData);
-          throw new Error(errorData.message || `Error al cargar pedidos (${response.status})`);
-        }
-
-        const data = await response.json();
+        const data = await apiService.get<PedidoPlanilla[]>(`pedidos/usuario/${auth0IdParaPeticion}`);
         console.log('🔍 [PedidoClienteView] Datos recibidos:', data);
         setPedidos(Array.isArray(data) ? data : []);
       } catch (error: any) {

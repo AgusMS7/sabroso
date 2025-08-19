@@ -6,23 +6,27 @@ import {
   faPlus,
   faTrashCan,
   faSearch,
+  faBuilding,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
-import { getAll, softDelete } from '../../../API/Requests/BaseRequests';
 import { AxiosError } from 'axios';
-import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufacturado';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
-import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import { useAuth0 } from '@auth0/auth0-react';
+import { useSucursal } from '../../../context/SucursalProvider';
+import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
+import { ArticuloManufacturadoDto } from '../../../API/Types/articulo.types';
+import { apiService } from '../../../API/Services/ApiService';
 
 const ITEMS_PER_PAGE = 10;
 
 export const ABMProductos = () => {
-  const [productos, setProductos] = useState<ArticuloManufacturado[]>([]);
-  const [filteredProductos, setFilteredProductos] = useState<ArticuloManufacturado[]>([]);
+  const { sucursalActiva } = useSucursal();
+  const [productos, setProductos] = useState<ArticuloManufacturadoDto[]>([]);
+  const [filteredProductos, setFilteredProductos] = useState<ArticuloManufacturadoDto[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
@@ -30,26 +34,42 @@ export const ABMProductos = () => {
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
   const navigate = useNavigate();
+  const { getAccessTokenSilently } = useAuth0();
 
   const getProductos = useCallback(async (page: number = 1) => {
+    // No cargar si no hay sucursal activa
+    if (!sucursalActiva) {
+      console.log('⏳ ABMProductos: No hay sucursal activa, esperando...');
+      setIsLoading(false);
+      setProductos([]);
+      setFilteredProductos([]);
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const response = await ArticulosManufacturadosService.list({
+      console.log('🔍 ABMProductos: Cargando productos para sucursal:', sucursalActiva.nombre);
+
+      const response = await articuloManufacturadoService.getArticulos({
         page: page,
         limit: ITEMS_PER_PAGE
       });
-      
-      // La respuesta del API incluye: data, total, page, limit
-      const { data, total, page: currentPageFromAPI, limit } = response.data;
-      
+
+      const { data, total, page: currentPageFromAPI } = response;
+
+      console.log('✅ ABMProductos: Productos cargados:', data?.length || 0);
+      console.log('📊 ABMProductos: Total productos:', total);
+      console.log('📄 ABMProductos: Página actual:', currentPageFromAPI);
+
       setProductos(data || []);
       setFilteredProductos(data || []);
       setTotalItems(total || 0);
-      setTotalPages(Math.ceil((total || 0) / limit));
+      setTotalPages(Math.ceil((total || 0) / ITEMS_PER_PAGE));
       setCurrentPage(currentPageFromAPI || page);
-      
+
     } catch (err) {
       const error = err as AxiosError;
+      console.error('❌ ABMProductos: Error al cargar productos:', error);
       notify(error.message || 'Error al cargar productos', 'error');
       setProductos([]);
       setFilteredProductos([]);
@@ -58,7 +78,7 @@ export const ABMProductos = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [sucursalActiva]);
 
   const handleDeleteRegister = async (id?: number | string) => {
     if (id === undefined) {
@@ -66,16 +86,13 @@ export const ABMProductos = () => {
       return;
     }
     try {
-      await softDelete({
-        endpoint: 'articulos-manufacturados',
-        id: id,
-      });
-      notify('Producto eliminado (soft delete) correctamente', 'success');
+      const token = await getAccessTokenSilently();
+      await articuloManufacturadoService.deleteArticulo(String(id), token);
       // Recargar la página actual después de eliminar
       await getProductos(currentPage);
-    } catch (err) {
-      const error = err as AxiosError;
-      notify(error.message || 'Error al eliminar producto', 'error');
+    } catch (err: any) {
+      console.error('❌ ABMProductos: Error al eliminar producto:', err);
+      notify(err.message || 'Error al eliminar producto', 'error');
     }
   };
 
@@ -106,21 +123,23 @@ export const ABMProductos = () => {
   }, [productos, searchTerm]);
 
   useEffect(() => {
-    getAll({ endpoint: 'rubros-articulos' }).then((data) => {
-      let categoriasArray = [];
-      if (Array.isArray(data)) {
-        categoriasArray = data;
-      } else if (data && typeof data === 'object') {
-        const dataSources = [data.data, data.content, data.items, data.results];
-        const foundArray = dataSources.find(Array.isArray);
-        categoriasArray = foundArray || [];
+    const loadCategorias = async () => {
+      if (!sucursalActiva) return;
+
+      try {
+        console.log('🏷️ ABMProductos: Cargando categorías...');
+        const data = await apiService.get<{ id: string; denominacion: string }[]>('categorias');
+
+        console.log('✅ ABMProductos: Categorías cargadas:', data?.length || 0);
+        setCategorias(data || []);
+      } catch (error: any) {
+        console.error('❌ ABMProductos: Error al cargar categorías:', error);
+        notify("Error al cargar categorías: " + error.message, "error");
+        setCategorias([]);
       }
-      setCategorias(categoriasArray);
-    }).catch(error => {
-      notify("Error al cargar categorías: " + error.message, "error");
-      setCategorias([]);
-    });
-  }, []);
+    };
+    loadCategorias();
+  }, [sucursalActiva]);
 
   return (
     <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
@@ -141,11 +160,32 @@ export const ABMProductos = () => {
             />
           </Link>
         </div>
-        <div className="flex items-center gap-3 mb-6 md:mb-8">
-          <FontAwesomeIcon icon={faBoxesStacked} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-          <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-            Gestión de Productos CyberChic
-          </h1>
+
+        {/* Título */}
+        <div className="flex flex-col gap-3 mb-6 md:mb-8">
+          <div className="flex items-center gap-3">
+            <FontAwesomeIcon icon={faBoxesStacked} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
+            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+              Gestión de Productos CyberChic
+            </h1>
+          </div>
+
+          {/* Indicador de sucursal activa */}
+          {sucursalActiva ? (
+            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
+              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
+              <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
+              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
+              <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
+                {productos.length} producto{productos.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-magenta/30">
+              <FontAwesomeIcon icon={faBuilding} className="text-accent-magenta" />
+              <span className="text-sm text-accent-magenta">No hay sucursal activa - Selecciona una sucursal</span>
+            </div>
+          )}
         </div>
 
         {/* Search Bar */}

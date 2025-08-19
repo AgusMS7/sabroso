@@ -5,8 +5,7 @@
 
 import { ArticuloManufacturadoDto } from '../API/Types/articulo.types';
 import { PedidoService } from '../API/Services/PedidoService';
-import axios from 'axios';
-import { backend_url } from '../Utils/ConstUtils';
+import ApiService from '../API/Services/ApiService';
 
 export interface DeliveryTimeEstimate {
   estimatedMinutes: number;
@@ -289,8 +288,7 @@ export class DeliveryTimeCalculator {
    */
   private async calculateQueueTime(config: KitchenConfig): Promise<number> {
     try {
-      const response = await axios.get<QueueStatsResponse>(`${backend_url}/pedidos/queue/stats`);
-      const stats = response.data;
+      const stats = await ApiService.get<QueueStatsResponse>('pedidos/queue/stats');
 
       // Usar el tiempo estimado de espera calculado en el backend
       return stats.tiempoEstimadoEspera;
@@ -305,8 +303,8 @@ export class DeliveryTimeCalculator {
    */
   private async getActiveOrdersCount(): Promise<number> {
     try {
-      const response = await axios.get<QueueStatsResponse>(`${backend_url}/pedidos/queue/stats`);
-      return response.data.totalActivePedidos;
+      const stats = await ApiService.get<QueueStatsResponse>('pedidos/queue/stats');
+      return stats.totalActivePedidos;
     } catch (error) {
       console.error('❌ Error obteniendo pedidos activos desde backend:', error);
       return 2; // Valor por defecto
@@ -318,9 +316,9 @@ export class DeliveryTimeCalculator {
    */
   private async calculatePeakTimeFactor(): Promise<number> {
     try {
-      const response = await axios.get<QueueStatsResponse>(`${backend_url}/pedidos/queue/stats`);
+      const stats = await ApiService.get<QueueStatsResponse>('pedidos/queue/stats');
 
-      if (response.data.esPeriodoPico) {
+      if (stats.esPeriodoPico) {
         return 10; // 10 minutos adicionales en horario pico
       }
 
@@ -395,13 +393,10 @@ export class DeliveryTimeCalculator {
     efficiency: number;
   }> {
     try {
-      const [queueResponse, capacityResponse] = await Promise.all([
-        axios.get<QueueStatsResponse>(`${backend_url}/pedidos/queue/stats`),
-        axios.get<KitchenCapacityResponse>(`${backend_url}/pedidos/kitchen/capacity`),
+      const [queueStats, capacityStats] = await Promise.all([
+        ApiService.get<QueueStatsResponse>('pedidos/queue/stats'),
+        ApiService.get<KitchenCapacityResponse>('pedidos/kitchen/capacity'),
       ]);
-
-      const queueStats = queueResponse.data;
-      const capacityStats = capacityResponse.data;
 
       return {
         averageTime: queueStats.tiempoPromedioPreparacion,
@@ -431,17 +426,13 @@ export class DeliveryTimeCalculator {
       const totalProductos = items.reduce((sum, item) => sum + item.quantity, 0);
       const tipoEnvio = orderType === 'delivery' ? 'DELIVERY' : 'TAKE_AWAY';
 
-      const response = await axios.get<DeliveryForecastResponse>(
-        `${backend_url}/pedidos/forecast`,
+      const forecast = await ApiService.get<DeliveryForecastResponse>(
+        'pedidos/forecast',
         {
-          params: {
-            productos: totalProductos,
-            tipoEnvio,
-          },
+          productos: totalProductos,
+          tipoEnvio,
         }
       );
-
-      const forecast = response.data;
 
       // Crear factores basados en la respuesta del backend
       const factors: DeliveryTimeFactor[] = [

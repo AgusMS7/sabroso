@@ -11,8 +11,8 @@ import { Disclosure } from '@headlessui/react';
 import { ChevronUpIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PaginationControls } from '../../components/Pagination/PaginationControls';
 import { ProductionCalculatorService } from '../../API/Services/ProductionCalculatorService';
-import axios, { AxiosError } from 'axios';
-import { backend_url } from '../../Utils/ConstUtils';
+import { AxiosError } from 'axios';
+import { apiService } from '../../API/Services/ApiService';
 import { useCart } from '../../context/CarritoProvider';
 import { useAuth0 } from '@auth0/auth0-react';
 import {
@@ -114,16 +114,15 @@ export const ProductsView = () => {
   // Función para cargar categorías desde el backend
   const getCategorias = async () => {
     console.log('📂 Iniciando carga de categorías...');
-    console.log('🌐 URL de categorías:', `${backend_url}/categorias`);
     try {
-      const res = await axios.get(`${backend_url}/categorias`);
-      console.log('���� Respuesta de categorías:', res.data);
+      const res = await apiService.get<any>('categorias');
+      console.log('���� Respuesta de categorías:', res);
 
       let categoriasArray = [];
-      if (Array.isArray(res.data)) {
-        categoriasArray = res.data;
-      } else if (res.data && typeof res.data === 'object') {
-        const dataSources = [res.data.data, res.data.content, res.data.items, res.data.results];
+      if (Array.isArray(res)) {
+        categoriasArray = res;
+      } else if (res && typeof res === 'object') {
+        const dataSources = [res.data, res.content, res.items, res.results];
         const foundArray = dataSources.find(Array.isArray);
         categoriasArray = foundArray || [];
       }
@@ -144,16 +143,37 @@ export const ProductsView = () => {
     console.log('🛒 Iniciando carga de insumos vendibles...');
     try {
       console.log('📞 Llamando al servicio de insumos vendibles...');
-      insumosVendiblesService.getInsumosVendiblesParaProductos().subscribe({
+
+      // Crear una promesa para manejar el observable más fácilmente
+      const subscription = insumosVendiblesService.getInsumosVendiblesParaProductos().subscribe({
         next: (insumosData) => {
           console.log('✅ Insumos vendibles cargados exitosamente:', insumosData.length);
+          if (insumosData.length > 0) {
+            console.log('📋 Primer insumo vendible:', insumosData[0]);
+          }
           setTodosLosInsumos(insumosData);
         },
         error: (error) => {
           console.error('❌ Error en observable de insumos vendibles:', error);
+          if (error?.response?.status === 403) {
+            console.error('❌ Error 403: Problemas de autorización - verificar header de sucursal');
+          } else if (error?.response?.status === 404) {
+            console.log('ℹ️ No hay insumos vendibles disponibles en esta sucursal');
+          }
           setTodosLosInsumos([]);
         },
+        complete: () => {
+          console.log('🏁 Carga de insumos vendibles completada');
+        }
       });
+
+      // Limpiar suscripción después de 30 segundos para evitar memory leaks
+      setTimeout(() => {
+        if (subscription && !subscription.closed) {
+          subscription.unsubscribe();
+        }
+      }, 30000);
+
     } catch (error) {
       console.error('❌ Error general al cargar insumos vendibles:', error);
       setTodosLosInsumos([]);
@@ -186,18 +206,17 @@ export const ProductsView = () => {
       }
 
       console.log('📦 Cargando productos desde API básica...');
-      console.log('🌐 URL del backend:', `${backend_url}/articulos-manufacturados`);
-      const response = await axios.get(`${backend_url}/articulos-manufacturados`);
+      const response = await apiService.get<any>('articulos-manufacturados');
 
       let productos = [];
-      if (Array.isArray(response.data)) {
-        productos = response.data;
-      } else if (response.data && typeof response.data === 'object') {
+      if (Array.isArray(response)) {
+        productos = response;
+      } else if (response && typeof response === 'object') {
         const dataSources = [
-          response.data.data,
-          response.data.content,
-          response.data.items,
-          response.data.results,
+          response.data,
+          response.content,
+          response.items,
+          response.results,
         ];
         const foundArray = dataSources.find(Array.isArray);
         productos = foundArray || [];
@@ -373,6 +392,7 @@ export const ProductsView = () => {
     console.log('🚀 ProductsView montado, iniciando carga de datos...');
     cargarProductosConCapacidad();
     getCategorias(); // Cargar categorías al montar el componente
+    cargarInsumosVendibles(); // Cargar insumos vendibles
   }, []);
 
   useEffect(() => {
@@ -389,6 +409,7 @@ export const ProductsView = () => {
     aplicarFiltrosYPaginacion();
   }, [
     todosLosProductos,
+    todosLosInsumos,
     currentPage,
     inputValue,
     filtros,

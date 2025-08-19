@@ -109,26 +109,66 @@ const CajeroExtendidoView: React.FC = () => {
 
   const validarConfirmacion = async (pedidoId: string) => {
     try {
+      console.log('🔍 Iniciando validación de stock para pedido:', pedidoId);
       setValidandoPedido(pedidoId);
+
       const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      console.log('🔐 Token obtenido:', token ? 'Sí' : 'No');
+
       const validacion = await cajeroService.validarConfirmacion(pedidoId, token);
+      console.log('📦 Resultado de validación:', validacion);
+
+      if (!validacion) {
+        console.error('❌ No se recibió respuesta de validación');
+        notify('Error: No se recibió respuesta del servidor', 'error');
+        return false;
+      }
+
+      // Verificar estructura de respuesta
+      if (typeof validacion.esValido === 'undefined') {
+        console.error('❌ Respuesta de validación malformada:', validacion);
+        notify('Error: Respuesta del servidor malformada', 'error');
+        return false;
+      }
 
       if (!validacion.esValido) {
-        const erroresTexto = validacion.errores.map((error: any) => error.mensaje).join('\n');
+        console.log('⚠️ Validación fallida, errores:', validacion.errores);
+        const errores = validacion.errores || [];
+        const erroresTexto = errores.map((error: any) => error.mensaje || 'Error desconocido').join('\n');
         notify(`No se puede confirmar el pedido:\n${erroresTexto}`, 'error');
         return false;
       }
 
       if (validacion.advertencias && validacion.advertencias.length > 0) {
-        const advertenciasTexto = validacion.advertencias.map((adv: any) => adv.mensaje).join('\n');
+        console.log('⚠️ Advertencias encontradas:', validacion.advertencias);
+        const advertenciasTexto = validacion.advertencias.map((adv: any) => adv.mensaje || 'Advertencia').join('\n');
         notify(`Advertencias de stock:\n${advertenciasTexto}`, 'warning');
       }
 
-      notify('Pedido validado exitosamente. Puede proceder con la confirmación.', 'success');
+      console.log('✅ Validación exitosa');
+      notify('✅ Pedido validado exitosamente. Puede proceder con la confirmación.', 'success');
       return true;
-    } catch (error) {
-      console.error('Error al validar confirmación:', error);
-      notify('Error al validar el pedido', 'error');
+    } catch (error: any) {
+      console.error('❌ Error al validar confirmación:', error);
+
+      // Manejo específico de errores
+      let errorMessage = 'Error al validar el pedido';
+
+      if (error.message?.includes('404')) {
+        errorMessage = 'Error: Endpoint de validación no encontrado. Verifique la configuración del servidor.';
+      } else if (error.message?.includes('400')) {
+        errorMessage = 'Error: Datos del pedido inválidos para validación.';
+      } else if (error.message?.includes('401')) {
+        errorMessage = 'Error: No autorizado. Verifique su sesión.';
+      } else if (error.message?.includes('403')) {
+        errorMessage = 'Error: No tiene permisos para validar pedidos.';
+      } else if (error.message?.includes('500')) {
+        errorMessage = 'Error interno del servidor. Contacte al administrador.';
+      } else if (error.message) {
+        errorMessage = `Error: ${error.message}`;
+      }
+
+      notify(errorMessage, 'error');
       return false;
     } finally {
       setValidandoPedido(null);

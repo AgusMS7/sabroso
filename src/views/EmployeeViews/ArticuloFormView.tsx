@@ -10,7 +10,7 @@ import { RubroArticulo as Categoria } from '../../Interfaces/ABM/RubroArticulo';
 const ArticuloFormView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth0();
+  const { isAuthenticated, getAccessTokenSilently } = useAuth0();
   const isEditing = Boolean(id);
 
   // Estados principales
@@ -57,7 +57,8 @@ const ArticuloFormView: React.FC = () => {
   }, [isAuthenticated, isEditing, id]);
   const loadCategorias = async () => {
     try {
-      const response = await CategoriaRequests.getAllFathers();
+      const token = await getAccessTokenSilently();
+      const response = await CategoriaRequests.getAllFathers(token);
       setCategorias(response);
     } catch (error) {
       console.error('Error al cargar categorías:', error);

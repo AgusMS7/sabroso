@@ -26,10 +26,6 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 // Mapeo de nombres de ruta a iconos y rutas específicas
 const routeMap: { [key: string]: { icon: any; path: string } } = {
-  'Gestión de Empresas | Empresas': {
-    icon: faIndustry,
-    path: 'employee/ABM/Empresas',
-  },
   'Gestión de Sucursales | Sucursales': {
     icon: faBuilding,
     path: 'employee/ABM/Sucursales',
@@ -80,8 +76,7 @@ export const DashboardABMSection: React.FC = () => {
   const { userRole } = useUser();
   const { isDevModeActive } = useDevMode();
 
-  // Debug log para verificar el rol actual
-  console.log('🔧 [DashboardABMSection] Rol actual:', userRole);
+
 
   // Función para filtrar rutas según el rol del usuario
   const filterRoutesByRole = (routes: typeof ABMRoutes) => {
@@ -269,7 +264,7 @@ export const DashboardABMSection: React.FC = () => {
                   />
                   <div>
                     <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
-                      Cajero Extendido
+                      Cajero
                     </span>
                     <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
                       Gestiona entregas y asigna deliveries
