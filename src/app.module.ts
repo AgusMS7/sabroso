@@ -18,14 +18,13 @@ import { envConfig } from './config/envs';
         username: envConfig.DB_USERNAME,
         password: envConfig.DB_PASSWORD,
         database: envConfig.DB_NAME,
-        // Desactiva autoLoadEntities si vas a declarar manualmente entities
-        synchronize: false,
+        synchronize: true, // Crear tablas automáticamente
         autoLoadEntities: true,
         entities: [
           __dirname + '/**/*.entity{.ts,.js}', // carga todas tus entidades
         ],
         logging: true,
-        logQueries: true,
+        dropSchema: false,
       }),
     }),
 

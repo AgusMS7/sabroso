@@ -10,7 +10,7 @@ export const AppDataSource = new DataSource({
   username: 'postgres',
   password: 'lean',
   database: 'sabroso_db',
-  synchronize: false,
+  synchronize: true,
   logging: true,
   entities: [join(__dirname, '..', 'domain', 'entities', '**', '*.entity.{ts,js}')],
   migrations: [join(__dirname, '..', 'migrations', '**', '*.{ts,js}')],
@@ -27,7 +27,7 @@ export const databaseProviders = [
       password: envConfig.DB_PASSWORD,
       database: envConfig.DB_NAME,
       autoLoadEntities: true,
-      synchronize: false, // Usar migraciones en lugar de sincronización automática
+      synchronize: true, // Crear tablas automáticamente
       logging: true,
       dropSchema: false,
     }),

@@ -25,10 +25,11 @@ export class SeedingService implements OnModuleInit {
   async seedDefaultData() {
     try {
       // Check if default enterprise already exists
-      let defaultEmpresa = await this.empresaRepository.findOne({
-        where: {},
+      const empresas = await this.empresaRepository.find({
         order: { createdAt: 'ASC' },
+        take: 1,
       });
+      let defaultEmpresa = empresas.length > 0 ? empresas[0] : null;
 
       if (!defaultEmpresa) {
         this.logger.log(
@@ -56,87 +57,46 @@ export class SeedingService implements OnModuleInit {
         this.logger.log('Default enterprise already exists', 'SeedingService');
       }
 
-      // Check how many sucursales exist
+      // Check if default sucursal exists
       const existingSucursales = await this.sucursalRepository.count();
 
-      if (existingSucursales < 2) {
+      if (existingSucursales === 0) {
         this.logger.log(
-          `Creating sucursales (existing: ${existingSucursales})...`,
+          'Creating default sucursal...',
           'SeedingService',
         );
 
-        // Create first sucursal if it doesn't exist
-        if (existingSucursales === 0) {
-          // Create domicilio for first sucursal
-          const domicilio1 = this.domicilioSucursalRepository.create({
-            calle: 'Magallanes',
-            numero: '2590',
-            localidad: 'Guaymallén',
-            codigoPostal: '5519',
-            numeroDpto: 1,
-            pisoDpto: 1,
-          });
-
-          const savedDomicilio1 = await this.domicilioSucursalRepository.save(domicilio1);
-
-          // Create first sucursal
-          const sucursal1 = this.sucursalRepository.create({
-            nombre: 'Sucursal Principal',
-            horarioApertura: '08:00:00',
-            horarioCierre: '23:00:00',
-            activa: true,
-            idEmpresa: defaultEmpresa.id,
-          });
-
-          const savedSucursal1 = await this.sucursalRepository.save(sucursal1);
-
-          // Update domicilio with sucursal reference
-          savedDomicilio1.idSucursal = savedSucursal1.id;
-          await this.domicilioSucursalRepository.save(savedDomicilio1);
-
-          this.logger.log(
-            'First sucursal created successfully',
-            'SeedingService',
-          );
-        }
-
-        // Create second sucursal
-        const domicilio2 = this.domicilioSucursalRepository.create({
-          calle: 'Calleprueba',
-          numero: '12',
-          localidad: 'Mendoza',
-          codigoPostal: '5500',
-          numeroDpto: 3,
-          pisoDpto: 2,
-        });
-
-        const savedDomicilio2 = await this.domicilioSucursalRepository.save(domicilio2);
-
-        const sucursal2 = this.sucursalRepository.create({
-          nombre: 'Sucursal Segunda',
-          horarioApertura: '08:01:00',
-          horarioCierre: '21:00:00',
+        // Create sucursal FIRST
+        const sucursal = this.sucursalRepository.create({
+          nombre: 'Sucursal Principal',
+          horarioApertura: '08:00:00',
+          horarioCierre: '23:00:00',
           activa: true,
           idEmpresa: defaultEmpresa.id,
         });
 
-        const savedSucursal2 = await this.sucursalRepository.save(sucursal2);
+        const savedSucursal = await this.sucursalRepository.save(sucursal);
 
-        // Update domicilio with sucursal reference
-        savedDomicilio2.idSucursal = savedSucursal2.id;
-        await this.domicilioSucursalRepository.save(savedDomicilio2);
+        // THEN create domicilio with sucursal ID
+        const domicilio = this.domicilioSucursalRepository.create({
+          calle: 'Magallanes',
+          numero: '2590',
+          localidad: 'Guaymallén',
+          codigoPostal: '5519',
+          numeroDpto: 1,
+          pisoDpto: 1,
+          idSucursal: savedSucursal.id, // Assign sucursal ID immediately
+        });
+
+        await this.domicilioSucursalRepository.save(domicilio);
 
         this.logger.log(
-          'Second sucursal created successfully',
+          'Default sucursal and domicilio created successfully',
           'SeedingService',
         );
       } else {
-        this.logger.log(`Found ${existingSucursales} sucursales, no need to create more`, 'SeedingService');
+        this.logger.log('Default sucursal already exists', 'SeedingService');
       }
-
-      // Log final count
-      const finalCount = await this.sucursalRepository.count();
-      this.logger.log(`Total sucursales in database: ${finalCount}`, 'SeedingService');
 
     } catch (error) {
       this.logger.error(
@@ -144,7 +104,7 @@ export class SeedingService implements OnModuleInit {
         (error as Error).stack || '',
         'SeedingService',
       );
-      throw error; // Re-throw para que el endpoint devuelva error si falla
+      throw error;
     }
   }
 }

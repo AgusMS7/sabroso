@@ -8,20 +8,20 @@ export abstract class Base {
   
     @DeleteDateColumn({
       name: 'deleted_at',
-      type: 'varchar',
+      type: 'timestamp',
     })
     @ApiProperty({ example: null })
     deletedAt!: string;
-  
+
     @CreateDateColumn({
       name: 'created_at',
-      type: 'varchar',
+      type: 'timestamp',
     })
     createdAt!: string;
 
     @UpdateDateColumn({
       name: 'updated_at',
-      type: 'varchar',
+      type: 'timestamp',
     })
     @ApiProperty({ description: 'Fecha de la última actualización del registro.' })
     updatedAt!: string;
