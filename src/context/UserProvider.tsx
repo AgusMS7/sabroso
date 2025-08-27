@@ -1,7 +1,6 @@
 import React, { createContext, PropsWithChildren, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth0Enhanced, useDevelopmentContext } from '../components/Auth0/Auth0ProviderWithNavigate';
-import axios from 'axios';
-import { backend_url } from '../Utils/ConstUtils';
+// axios y backend_url removidos: no se usan directamente aquí tras refactor
 import jwtDecode from 'jwt-decode';
 import {
   verificarOCrearUsuario,
@@ -63,28 +62,52 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     }
 
     try {
-      const token = await getAccessTokenSilently({
-        cacheMode: 'cache-first',
-        ignoreCache: false
-      }).catch(async (err) => {
-        return await getAccessTokenSilently({
-          cacheMode: 'off'
-        }).catch(retryErr => {
-          return null;
-        });
-      });
+      const audience = import.meta.env.VITE_AUTH0_AUDIENCE;
+      // Secuencia de intentos con distintos parámetros
+      const intentos: any[] = [
+        { cacheMode: 'cache-first', ignoreCache: false, authorizationParams: { audience, scope: 'openid profile email' } },
+        { cacheMode: 'off', authorizationParams: { audience, scope: 'openid profile email' } },
+        // Intento sin audience (por si el login original no la incluyó) y luego con barra final
+        { cacheMode: 'off', authorizationParams: { scope: 'openid profile email' } },
+        { cacheMode: 'off', authorizationParams: { audience: audience ? `${audience.replace(/\/$/, '')}/` : undefined, scope: 'openid profile email' } }
+      ];
+
+      let token: string | null = null;
+      for (let i = 0; i < intentos.length; i++) {
+        try {
+          const rawToken: any = await getAccessTokenSilently(intentos[i]);
+          // Algunas versiones pueden devolver objeto verbose; extraer access_token
+          if (rawToken && typeof rawToken === 'object' && 'access_token' in rawToken) {
+            token = (rawToken as any).access_token as string;
+          } else {
+            token = rawToken as string;
+          }
+          if (token) {
+            console.log(`🔐 [Auth0] Access token obtenido en el intento ${i + 1}`);
+            break;
+          }
+        } catch (e: any) {
+            console.warn(`⚠️ [Auth0] Falló intento ${i + 1} de getAccessTokenSilently:`, e.error || e.message || e);
+            if (e.error === 'login_required' || e.error === 'consent_required') {
+              break; // No seguir si requiere nueva interacción
+            }
+        }
+      }
 
       if (token) {
         if (typeof token === 'string' && token.split('.').length === 3) {
           tokenRef.current = token;
           return token;
         } else {
+          console.warn('⚠️ [Auth0] Token recibido pero no parece un JWT válido.');
           return null;
         }
       } else {
+        console.warn('⚠️ [Auth0] No se obtuvo token tras múltiples intentos.');
         return null;
       }
     } catch (err) {
+      console.error('❌ [Auth0] Error inesperado al obtener token:', err);
       return null;
     }
   }, [getAccessTokenSilently]);

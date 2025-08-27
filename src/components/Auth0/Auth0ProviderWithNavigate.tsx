@@ -1,7 +1,7 @@
-import React, { createContext, useContext, ReactNode, useState, useEffect } from 'react';
+import { createContext, useContext, ReactNode, useState, useEffect } from 'react';
 import { AppState, Auth0Provider, useAuth0, User } from '@auth0/auth0-react';
 import { useNavigate } from 'react-router-dom';
-import { TestUserSelector, TEST_USERS, TestUser } from './TestUserSelector';
+import { TEST_USERS, TestUser } from './TestUserSelector';
 
 type Props = {
   children: JSX.Element;
@@ -21,7 +21,7 @@ const DevelopmentContext = createContext<DevelopmentContext | null>(null);
 class EnhancedAuth0Provider {
   private static instance: EnhancedAuth0Provider;
   private mockUser: TestUser | null = null;
-  private mockTokenCallbacks: ((token: string) => void)[] = [];
+  // Nota: callbacks eliminados por no usarse actualmente
 
   static getInstance(): EnhancedAuth0Provider {
     if (!EnhancedAuth0Provider.instance) {
@@ -188,7 +188,10 @@ const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
 
   // In development mode, we'll still use Auth0Provider but override some behavior
   if (devContext?.isDevelopmentMode) {
-    console.log('�� [DESARROLLO] Auth0Provider en modo desarrollo con usuarios mock');
+    console.log('🔧 [DESARROLLO] Auth0Provider en modo desarrollo con usuarios mock');
+    if (!audience) {
+      console.warn('⚠️ [Auth0] VITE_AUTH0_AUDIENCE no definido. El access token para la API no se podrá obtener.');
+    }
 
     // We still use the real Auth0Provider, but with mock configuration
     return (
@@ -197,6 +200,8 @@ const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
         clientId={clientId || 'mock-client-id'}
         authorizationParams={{
           redirect_uri: redirectUri || window.location.origin,
+            // Incluir audience para que Auth0 emita access_token válido para API
+          audience: audience,
           scope: 'openid profile email'
         }}
         onRedirectCallback={onRedirectCallback}
@@ -212,12 +217,17 @@ const CustomAuth0Provider = ({ children }: { children: ReactNode }) => {
   }
 
   // Production: Use real Auth0
+  if (!audience) {
+    console.warn('⚠️ [Auth0] VITE_AUTH0_AUDIENCE no definido en producción. Configure el audience para recibir access_token para la API.');
+  }
+
   return (
     <Auth0Provider
       domain={domain}
       clientId={clientId}
       authorizationParams={{
         redirect_uri: redirectUri,
+        audience: audience,
         scope: 'openid profile email'
       }}
       onRedirectCallback={onRedirectCallback}
@@ -280,14 +290,18 @@ export const useAuth0Enhanced = () => {
         [`${import.meta.env.VITE_AUTH0_AUDIENCE || 'https://api-test/'}roles`]: [devContext.mockUser.role],
         'https://sabroso.com/roles': [devContext.mockUser.role]
       } as User,
-      getAccessTokenSilently: async (options?: any) => {
-        console.log('🔧 [DESARROLLO] Generando token mock para:', devContext.mockUser!.name, `(${devContext.mockUser.role})`);
-        return devContext.generateMockToken(devContext.mockUser!);
+      getAccessTokenSilently: async () => {
+        if (devContext.mockUser) {
+          console.log('🔧 [DESARROLLO] Generando token mock para:', devContext.mockUser.name, `(${devContext.mockUser.role})`);
+          return devContext.generateMockToken(devContext.mockUser);
+        }
+        console.warn('⚠️ [DESARROLLO] Solicitud de token mock sin mockUser.');
+        return '';
       },
       loginWithRedirect: async () => {
         console.log('🔧 [DESARROLLO] Mock login - Usuario ya autenticado');
       },
-      logout: (options?: any) => {
+      logout: () => {
         console.log('🔧 [DESARROLLO] Mock logout');
         window.location.reload();
       }

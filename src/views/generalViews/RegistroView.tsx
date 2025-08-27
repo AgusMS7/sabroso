@@ -13,7 +13,7 @@ const RegistroView: React.FC = () => {
     error: userProviderError, 
     tieneClienteAsociado, 
     verificarClienteAsociado, 
-    userId,
+  // userId,
     limpiarError 
   } = useUser();
   
@@ -234,6 +234,8 @@ const RegistroView: React.FC = () => {
         },
         authorizationParams: {
           screen_hint: 'signup',
+          audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+          scope: 'openid profile email'
         },
       });
       return;
@@ -572,6 +574,8 @@ const RegistroView: React.FC = () => {
                 },
                 authorizationParams: {
                   screen_hint: 'signup',
+                  audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+                  scope: 'openid profile email'
                 },
               })
             }
