@@ -2,17 +2,6 @@ import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBuilding } from '@fortawesome/free-solid-svg-icons';
 import DashboardABMSection from './DashboardABMSection';
-import DashboardKPICard from './DashboardKPICard';
-import DashboardPedidosHoyAdmin from './DashboardPedidosHoyAdmin';
-import DashboardVentasHoy from './DashboardVentasHoy';
-import DashboardRankingProductos from './DashboardRankingProductos';
-import DashboardStockCritico from './DashboardStockCritico';
-import DashboardFacturasRecientes from './DashboardFacturasRecientes';
-import DashboardPromocionesActivas from './DashboardPromocionesActivas';
-import DashboardPedidosPendientes from './DashboardPedidosPendientes';
-import DashboardClientesNuevos from './DashboardClientesNuevos';
-import DashboardSucursalesActivas from './DashboardSucursalesActivas';
-import DashboardAlertas from './DashboardAlertas';
 import DashboardEmpresaInfo from './DashboardEmpresaInfo';
 import { useUser } from '../../context/UserProvider';
 import { useSucursal } from '../../context/SucursalProvider';
@@ -72,23 +61,7 @@ export const Dashboard: React.FC = () => {
       {/* KPIs y estadísticas - NO para delivery */}
       {!isDelivery && (
         <>
-          {/* KPIs de pedidos y ventas */}
-          <div className="mb-12 grid grid-cols-1 gap-8 md:grid-cols-2">
-            <DashboardPedidosHoyAdmin />
-            <DashboardVentasHoy />
-          </div>
-
-          {/* Paneles principales */}
-          <div className="mb-12 grid grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
-            <DashboardRankingProductos />
-            <DashboardStockCritico />
-            <DashboardFacturasRecientes />
-            <DashboardPromocionesActivas />
-            <DashboardPedidosPendientes />
-            <DashboardClientesNuevos />
-            <DashboardSucursalesActivas />
-            <DashboardAlertas />
-          </div>
+          {/* Dashboard simplificado sin métricas de ventas */}
         </>
       )}
     </section>
