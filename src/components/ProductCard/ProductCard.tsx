@@ -4,8 +4,7 @@ import { InsumoVendibleParaProducto } from '../../API/Services/InsumosVendiblesS
 import { useCart } from '../../context/CarritoProvider';
 import { notify } from '../Toast/ToastAlert';
 import { useAuth0 } from '@auth0/auth0-react';
-import { ShoppingCartIcon, HeartIcon } from '@heroicons/react/24/outline';
-import { StarIcon } from '@heroicons/react/24/solid';
+import { ShoppingCartIcon } from '@heroicons/react/24/outline';
 
 interface ProductCardProps {
   producto: (ArticuloManufacturado & {
@@ -46,9 +45,11 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
       // Manejar insumos vendibles
       const insumoVendible = producto as InsumoVendibleParaProducto;
       addToCart({
+  tipo: 'INSUMO',
         idArticuloInsumo: insumoVendible.id,
         cantidad: 1,
         insumo: insumoVendible,
+  precioUnitario: insumoVendible.precioVenta,
       } as any);
       notify(`${producto.denominacion} añadido al carrito!`, 'success');
     } else {

@@ -65,6 +65,7 @@ export const ProductsView = () => {
   // Estados principales
   const [todosLosProductos, setTodosLosProductos] = useState<ProductoConCapacidad[]>([]);
   const [todosLosInsumos, setTodosLosInsumos] = useState<InsumoVendibleParaProducto[]>([]);
+  // Productos visibles (mezclados para mantener la paginación existente)
   const [productosVisibles, setProductosVisibles] = useState<ProductoUnificado[]>([]);
   const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -97,6 +98,11 @@ export const ProductsView = () => {
   // Filtros dinámicos basados en categorías del backend
   const filtrosGenericos = useMemo(
     () => [
+      {
+        nombre: 'Tipo',
+        key: 'tipo',
+        opciones: ['Manufacturados', 'Insumos', 'Promociones'],
+      },
       {
         nombre: 'Categoría',
         key: 'categoria',
@@ -262,17 +268,34 @@ export const ProductsView = () => {
       todosLosInsumos.length
     );
 
-    // Combinar productos manufacturados e insumos vendibles (NO promociones ya que están separadas)
-    let filtrados: ProductoUnificado[] = [];
+    // 1. Filtrado base por disponibilidad real
+    //    - Manufacturados: se pueden fabricar y maxProduccion > 0
+    //    - Insumos vendibles: stockActual >= stockMinimo (si stockMinimo es 0, exigir stockActual > 0)
+    const tiposSeleccionados = filtros.tipo || [];
+    const filtroTiposActivo = tiposSeleccionados.length > 0; // cuando el usuario seleccionó algo
 
-    // Agregar productos manufacturados que se pueden fabricar
-    const productosDisponibles = todosLosProductos.filter(
-      (p) => p.capacidadProduccion.puedeSerFabricado
-    );
-    filtrados = [...productosDisponibles];
+    const incluirManufacturados = !filtroTiposActivo || tiposSeleccionados.includes('Manufacturados');
+    const incluirInsumos = !filtroTiposActivo || tiposSeleccionados.includes('Insumos');
 
-    // Agregar insumos vendibles
-    filtrados = [...filtrados, ...todosLosInsumos];
+    const manufacturadosDisponibles = incluirManufacturados
+      ? todosLosProductos.filter(
+          (p) =>
+            p.capacidadProduccion.puedeSerFabricado &&
+            (typeof p.capacidadProduccion.maxProduccion === 'number'
+              ? p.capacidadProduccion.maxProduccion > 0
+              : true)
+        )
+      : [];
+
+    const insumosDisponibles = incluirInsumos ? todosLosInsumos.filter((i) => {
+      const minimo = Number(i.stockMinimo) || 0;
+      // Mostrar sólo si tiene stock y no está por debajo del mínimo (si el mínimo es 0, basta con >0)
+      if (minimo === 0) return i.stockActual > 0;
+      return i.stockActual >= minimo;
+    }) : [];
+
+    // Combinar (el orden se ajustará luego según sort)
+    let filtrados: ProductoUnificado[] = [...manufacturadosDisponibles, ...insumosDisponibles];
 
     // Filtro por búsqueda de texto
     if (inputValue) {
@@ -345,7 +368,7 @@ export const ProductsView = () => {
     const endIndex = startIndex + ITEMS_PER_PAGE;
     const paginados = filtrados.slice(startIndex, endIndex);
 
-    setProductosVisibles(paginados);
+  setProductosVisibles(paginados);
     console.log(
       `📄 Paginación aplicada: Página ${currentPage}/${totalPagesCalc}, mostrando ${paginados.length} de ${filtrados.length} productos`
     );
@@ -654,56 +677,100 @@ export const ProductsView = () => {
           </div>
 
           {/* Sección de Promociones Separada */}
-          <div className="mb-8">
-            <SeccionPromociones
-              onAgregarCarrito={addToCart}
-              className="mb-6"
-              title="🎉 Promociones Especiales - Ofertas Limitadas"
-            />
-          </div>
+          {(() => {
+            const tiposSeleccionados = filtros.tipo || [];
+            const tiposLower = tiposSeleccionados.map((t) => t.toLowerCase());
+            const mostrarPromos = tiposLower.length === 0 || tiposLower.includes('promociones');
+            if (!mostrarPromos) return null;
+            return (
+              <div className="mb-8" data-promos-visible={mostrarPromos}>
+                <SeccionPromociones
+                  key={`promos-${tiposLower.sort().join('-') || 'all'}`}
+                  onAgregarCarrito={addToCart}
+                  className="mb-6"
+                  title="🎉 Promociones Especiales - Ofertas Limitadas"
+                />
+              </div>
+            );
+          })()}
 
           {/* Productos Manufacturados e Insumos */}
           <div className="mb-6 border-t border-border-dark-subtle pt-6">
-            <h3 className="mb-4 font-display text-2xl font-semibold text-text-dark-primary">
+            <h3 className="mb-2 font-display text-2xl font-semibold text-text-dark-primary">
               Productos Disponibles
             </h3>
+            <p className="text-sm text-text-dark-secondary">
+              Mostrando sólo items con stock suficiente (manufacturados fabricables e insumos con stock ≥ mínimo)
+            </p>
           </div>
 
-          {productosVisibles.length > 0 ? (
-            <>
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {productosVisibles.map((producto) => (
-                  <ProductCard key={producto.id} producto={producto as any} />
-                ))}
-              </div>
+          {(() => {
+            if (productosVisibles.length === 0) {
+              return (
+                <div className="py-12 text-center">
+                  <img
+                    src="/no-results.svg"
+                    alt="No hay productos"
+                    className="mx-auto mb-6 h-40 w-40 opacity-70"
+                  />
+                  <h3 className="mb-2 font-display text-2xl text-text-dark-primary">
+                    Sin Delicias CyberChic por Aquí
+                  </h3>
+                  <p className="mx-auto max-w-md text-text-dark-secondary">
+                    Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con
+                    los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!
+                  </p>
+                </div>
+              );
+            }
 
-              {/* Controles de paginación */}
-              {totalPages > 1 && (
-                <PaginationControls
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  onPageChange={handlePageChange}
-                  itemsPerPage={ITEMS_PER_PAGE}
-                  totalItems={totalItems}
-                />
-              )}
-            </>
-          ) : (
-            <div className="py-12 text-center">
-              <img
-                src="/no-results.svg"
-                alt="No hay productos"
-                className="mx-auto mb-6 h-40 w-40 opacity-70"
-              />
-              <h3 className="mb-2 font-display text-2xl text-text-dark-primary">
-                Sin Delicias CyberChic por Aquí
-              </h3>
-              <p className="mx-auto max-w-md text-text-dark-secondary">
-                Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con
-                los filtros seleccionados. ¡Intenta con otros términos o ajusta los filtros!
-              </p>
-            </div>
-          )}
+            // Separar por tipo para mostrar secciones
+            const manufacturadosPagina = productosVisibles.filter(esProductoManufacturado);
+            const insumosPagina = productosVisibles.filter(esInsumoVendible);
+
+            return (
+              <>
+                {/* Sección Manufacturados */}
+                {manufacturadosPagina.length > 0 && (
+                  <div className="mb-10">
+                    <h4 className="mb-4 text-xl font-bold text-text-dark-primary">
+                      Artículos Manufacturados ({manufacturadosPagina.length})
+                    </h4>
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {manufacturadosPagina.map((producto) => (
+                        <ProductCard key={producto.id} producto={producto as any} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Sección Insumos Vendibles */}
+                {insumosPagina.length > 0 && (
+                  <div className="mb-4">
+                    <h4 className="mb-4 text-xl font-bold text-text-dark-primary">
+                      Insumos Vendibles ({insumosPagina.length})
+                    </h4>
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {insumosPagina.map((producto) => (
+                        <ProductCard key={producto.id} producto={producto as any} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Paginación compartida (mantiene comportamiento previo) */}
+                {totalPages > 1 && (
+                  <PaginationControls
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={handlePageChange}
+                    itemsPerPage={ITEMS_PER_PAGE}
+                    totalItems={totalItems}
+                  />
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
       <ToastAlert />

@@ -12,7 +12,7 @@ export const calcularSubtotal = (
   for (let producto of productosPedido) {
     if (producto.precioVenta !== null) {
       const detalle = detalles.find(
-        (d) => String(d.idArticuloManufacturado) === String(producto.idArticuloManufacturado)
+  (d) => String(d.idArticuloManufacturado) === String((producto as any).idArticuloManufacturado || producto.id)
       );
       if (detalle) {
         subtotal += producto.precioVenta * detalle.cantidad;
@@ -25,6 +25,13 @@ export const calcularSubtotal = (
   for (let promocion of promociones) {
     const precio = promocion.precioUnitario || promocion.promocion?.precio || 0;
     subtotal += precio * promocion.cantidad;
+  }
+
+  // Calcular insumos vendibles (tipo INSUMO)
+  const insumos = detalles.filter((d: any) => d.tipo === 'INSUMO' && (d.idArticuloInsumo || d.insumo));
+  for (let insumo of insumos) {
+    const precio = (insumo as any).precioUnitario || (insumo as any).insumo?.precioVenta || 0;
+    subtotal += precio * insumo.cantidad;
   }
 
   return subtotal;

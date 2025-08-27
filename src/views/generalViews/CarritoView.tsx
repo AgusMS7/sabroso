@@ -56,17 +56,13 @@ interface CartArticuloManufacturado extends ArticuloManufacturado {
   esDescuentoPromocion?: boolean;
   promocion?: any;
   precioUnitario?: number;
+  // Campos para insumos vendibles
+  idArticuloInsumo?: string;
+  esInsumo?: boolean;
+  cantidad: number; // asegurar existencia para cálculos locales
 }
 
 // Interfaz específica para items del carrito que incluye promociones
-interface CartItemWithPromotion {
-  idArticuloManufacturado: string;
-  cantidad: number;
-  producto?: ArticuloManufacturado;
-  esPromocion?: boolean;
-  promocion?: any;
-  precioUnitario?: number;
-}
 
 export const CarritoView = () => {
   const navigate = useNavigate();
@@ -82,8 +78,7 @@ export const CarritoView = () => {
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [stockOk, setStockOk] = useState(true);
   const [productosSinStock, setProductosSinStock] = useState<string[]>([]);
-  const [queueInfo, setQueueInfo] = useState<any>(null);
-  const [showQueueInfo, setShowQueueInfo] = useState(false);
+  // const [queueInfo, setQueueInfo] = useState<any>(null); // reservado para futura UI
   const initialRender = useRef(true);
   const initialLoadRef = useRef(true);
 
@@ -94,9 +89,15 @@ export const CarritoView = () => {
       const domiciliosData = await DomicilioService.getDomiciliosByAuth0Id(user.sub);
 
       if (domiciliosData && Array.isArray(domiciliosData)) {
-        setDomicilios(domiciliosData);
+        // Adaptar tipos: convertir id string a number si es necesario
+        const adaptados = domiciliosData.map((d: any) => ({
+          ...d,
+          id: typeof d.id === 'string' ? parseInt(d.id, 10) || 0 : d.id,
+        }));
+        setDomicilios(adaptados as any);
         if (domiciliosData.length > 0 && !informacionPedido.idDomicilioEntrega) {
-          setInformacionPedido((prev) => ({ ...prev, idDomicilioEntrega: domiciliosData[0].id }));
+          const firstId = adaptados[0]?.id;
+            setInformacionPedido((prev) => ({ ...prev, idDomicilioEntrega: firstId } as any));
         }
       } else {
         setDomicilios([]);
@@ -113,26 +114,31 @@ export const CarritoView = () => {
     try {
       const itemsCompletos: CartArticuloManufacturado[] = [];
 
-      // Separar promociones y productos normales
-      const promociones = cart.filter(
+      // Separar promociones, insumos y productos manufacturados
+  const promociones = cart.filter(
         (item) =>
           (item as any).tipo === 'PROMOCION' ||
           (item as any).esPromocion === true ||
           (item as any).idPromocion
       );
-
+      const insumos = cart.filter(
+        (item) => (item as any).tipo === 'INSUMO' || (item as any).idArticuloInsumo
+      );
       const productosNormales = cart.filter(
         (item) =>
           (item as any).tipo !== 'PROMOCION' &&
           !(item as any).esPromocion &&
-          !(item as any).idPromocion
+          !(item as any).idPromocion &&
+          (item as any).tipo !== 'INSUMO' &&
+          !(item as any).idArticuloInsumo
       );
 
       console.log('🎉 Promociones encontradas:', promociones.length);
-      console.log('📦 Productos normales encontrados:', productosNormales.length);
+      console.log('🧪 Insumos encontrados:', insumos.length);
+      console.log('📦 Productos manufacturados encontrados:', productosNormales.length);
 
       // Procesar promociones
-      promociones.forEach((promocionItem) => {
+  promociones.forEach((promocionItem: any) => {
         const promocionData = (promocionItem as any).promocion;
         const itemId = (promocionItem as any).idPromocion || promocionData?.id;
 
@@ -144,25 +150,25 @@ export const CarritoView = () => {
 
           const itemPromocion: CartArticuloManufacturado = {
             id: itemId,
-            idPromocion: itemId,
+            idArticuloManufacturado: `promo-${itemId}`,
             denominacion: promocionData.denominacion || 'Promoción',
             descripcion: promocionData.descripcion || '',
             precioVenta: precioPromocion,
             urlImagen: promocionData.urlImagen || '/burga.jpg',
-            tiempoEstimadoCocina: 15, // Tiempo estimado para promociones
+            tiempoEstimadoCocina: 15,
             cantidad: promocionItem.cantidad,
             esPromocion: true,
             promocion: promocionData,
             precioUnitario: precioPromocion,
-            // Propiedades requeridas por ArticuloManufacturado pero no relevantes para promociones
-            fechaAlta: '',
-            fechaBaja: '',
+            // Campos no aplicables rellenos
+            fechaAlta: new Date(),
+            fechaBaja: new Date(),
             activo: true,
-            categoria: null,
+            categoria: null as any,
             detalles: [],
             imagenes: [],
-            idArticuloManufacturado: `promo-${itemId}`, // Usar prefijo para evitar conflictos
-          };
+            esInsumo: false,
+          } as any;
           itemsCompletos.push(itemPromocion);
           console.log('✅ Promoción procesada:', itemPromocion.denominacion);
         }
@@ -182,15 +188,18 @@ export const CarritoView = () => {
           // Usar datos del localStorage
           productosNormales.forEach((detalleCarrito) => {
             if (detalleCarrito.producto) {
+              const prod = detalleCarrito.producto as ArticuloManufacturado;
               const itemProducto: CartArticuloManufacturado = {
-                ...(detalleCarrito.producto as ArticuloManufacturado),
+                ...prod,
                 idArticuloManufacturado: String(detalleCarrito.idArticuloManufacturado),
                 cantidad: detalleCarrito.cantidad,
-                urlImagen: detalleCarrito.producto?.urlImagen?.includes('placeholder.com')
-                  ? '/placeholder-food.jpg'
-                  : detalleCarrito.producto?.urlImagen,
                 esPromocion: false,
-              };
+                esInsumo: false,
+                precioUnitario: prod.precioVenta,
+              } as any;
+              if (itemProducto.urlImagen?.includes('placeholder.com')) {
+                (itemProducto as any).urlImagen = '/placeholder-food.jpg';
+              }
               itemsCompletos.push(itemProducto);
             }
           });
@@ -260,11 +269,13 @@ export const CarritoView = () => {
                     ...productoApi,
                     idArticuloManufacturado: String(productoApi.id),
                     cantidad: itemEnCarrito.cantidad,
-                    urlImagen: productoApi.urlImagen?.includes('placeholder.com')
-                      ? '/placeholder-food.jpg'
-                      : productoApi.urlImagen,
                     esPromocion: false,
-                  };
+                    esInsumo: false,
+                    precioUnitario: productoApi.precioVenta,
+                  } as any;
+                  if (itemProducto.urlImagen?.includes('placeholder.com')) {
+                    (itemProducto as any).urlImagen = '/placeholder-food.jpg';
+                  }
                   itemsCompletos.push(itemProducto);
                   console.log('✅ Producto desde backend:', itemProducto.denominacion);
                 }
@@ -275,6 +286,51 @@ export const CarritoView = () => {
             }
           }
         }
+      }
+
+      // Procesar insumos vendibles (se hace después para no interferir con lógica existente)
+      if (insumos.length > 0) {
+        insumos.forEach((insumoItem: any) => {
+          const insumoData = insumoItem.insumo || insumoItem; // Puede venir como insumo o directamente con los campos
+          const idInsumo = String(insumoItem.idArticuloInsumo || insumoData.id);
+
+          if (!idInsumo) {
+            console.warn('⚠️ Insumo en carrito sin ID válido, se omite:', insumoItem);
+            return;
+          }
+
+          const precio =
+            insumoItem.precioUnitario ||
+            insumoData.precioVenta ||
+            insumoData.precio ||
+            0;
+
+            const itemInsumo: CartArticuloManufacturado = {
+              // Campos obligatorios de ArticuloManufacturado con valores neutros/no aplicables
+              id: idInsumo,
+              idArticuloManufacturado: undefined, // No aplica, se deja undefined para distinguir
+              idArticuloInsumo: idInsumo,
+              denominacion: insumoData.denominacion || 'Insumo',
+              descripcion: insumoData.descripcion || 'Insumo disponible',
+              precioVenta: precio,
+              urlImagen: insumoData.urlImagen || '/ingredient.png',
+              tiempoEstimadoCocina: 0,
+              cantidad: insumoItem.cantidad || 1,
+              esPromocion: false,
+              esInsumo: true,
+              precioUnitario: precio,
+              // Propiedades no relevantes pero requeridas por el tipo
+              fechaAlta: new Date(),
+              fechaBaja: new Date(),
+              activo: true,
+              categoria: null,
+              detalles: [],
+              imagenes: [],
+            } as any;
+
+            itemsCompletos.push(itemInsumo);
+            console.log('🧪 Insumo procesado:', itemInsumo.denominacion);
+        });
       }
 
       console.log('🎯 Items totales procesados:', itemsCompletos.length);
@@ -373,12 +429,7 @@ export const CarritoView = () => {
   };
 
   // Validación de ingredientes solo para artículos manufacturados individuales
-  const validateIngredients = async () => {
-    const productosParaValidacion = cart.filter(
-      (item) => item.tipo === 'ARTICULO' && !!item.idArticuloManufacturado
-    );
-    // Aquí tu lógica de validación de ingredientes solo para estos productos
-  };
+  // validateIngredients removido (no usado)
 
   const sendUserData = async () => {
     if (isAuthenticated && user?.sub && user?.email) {
@@ -563,9 +614,9 @@ export const CarritoView = () => {
     // 1. Validar horarios de negocio
     const businessHoursValidation = BusinessHoursValidator.canPlaceOrder();
     if (!businessHoursValidation.isOpen) {
-      notify(businessHoursValidation.message, 'warning', 8000);
+  notify(businessHoursValidation.message, 'warning');
       const schedule = BusinessHoursValidator.getBusinessSchedule();
-      notify(`Horarios de atención: ${schedule.join(' | ')}`, 'info', 10000);
+  notify(`Horarios de atención: ${schedule.join(' | ')}`, 'info');
       return;
     }
     console.log('✅ Horarios validados:', businessHoursValidation.message);
@@ -574,13 +625,7 @@ export const CarritoView = () => {
     console.log('📦 Validando stock de productos...');
     const stockValido = await validateStock();
     if (!stockValido) {
-      notify(
-        `Los siguientes productos no tienen stock suficiente: ${productosSinStock.join(
-          ', '
-        )}. Por favor, ajusta tu pedido.`,
-        'error',
-        10000
-      );
+  notify(`Los siguientes productos no tienen stock suficiente: ${productosSinStock.join(', ')}.`, 'error');
       return;
     }
     console.log('✅ Stock validado correctamente');
@@ -766,8 +811,7 @@ export const CarritoView = () => {
     try {
       const queueService = QueueService.getInstance();
       const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
-      const dashboardStats = await queueService.getDashboardStats(token);
-      setQueueInfo(dashboardStats);
+  await queueService.getDashboardStats(token); // ignorado por ahora
     } catch (error) {
       console.error('Error cargando información de cola:', error);
     }
@@ -840,7 +884,8 @@ export const CarritoView = () => {
 
       console.log('📤 Enviando request a MercadoPago:', pedidoDtoParaMP);
 
-      const response = await mercadoPagoService.createPreference(pedidoDtoParaMP);
+  const pedidoDtoParaMPClean = { ...pedidoDtoParaMP, tipoEnvio: pedidoDtoParaMP.tipoEnvio || 'TAKE_AWAY' } as any;
+  const response = await mercadoPagoService.createPreference(pedidoDtoParaMPClean);
 
       if (response.preferenceId) {
         setPreferenceId(response.preferenceId);
@@ -858,7 +903,7 @@ export const CarritoView = () => {
   };
 
   const totalCalculado = calcularSubtotal(cartItems, cart);
-  const tiempoEstimado = calcularTiempoEspera(cartItems);
+  // const tiempoEstimado = calcularTiempoEspera(cartItems); // no usado actualmente
 
   if (cart.length > 0 && cartItems.length === 0 && !initialRender.current) {
     return (
@@ -932,13 +977,16 @@ export const CarritoView = () => {
                 />
               </div>
               {/* Renderizar todos los items (productos y promociones) */}
-              {cartItems.map((item) => {
+              {cartItems.map((item: any) => {
                 const isPromocion = item.esPromocion || item.idPromocion;
+                const isInsumo = item.esInsumo || item.idArticuloInsumo;
                 const itemCartData = cart.find(
                   (p) => {
                     if (isPromocion) {
                       return String(p.idPromocion) === String(item.idPromocion) ||
                              String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado);
+                    } else if (isInsumo) {
+                      return String((p as any).idArticuloInsumo) === String(item.idArticuloInsumo);
                     } else {
                       return String(p.idArticuloManufacturado) === String(item.idArticuloManufacturado);
                     }
@@ -949,11 +997,13 @@ export const CarritoView = () => {
 
                 return (
                   <div
-                    key={isPromocion ? String(item.idPromocion) : String(item.idArticuloManufacturado)}
+                    key={isPromocion ? `promo-${item.idPromocion}` : isInsumo ? `insumo-${item.idArticuloInsumo}` : String(item.idArticuloManufacturado)}
                     className={`flex items-center rounded-xl p-4 shadow-md transition-shadow duration-300 hover:shadow-card-dark ${
                       isPromocion
                         ? 'border border-green-500/30 bg-gradient-to-r from-green-500/10 to-emerald-500/10'
-                        : 'bg-dark-surface'
+                        : isInsumo
+                          ? 'border border-blue-500/30 bg-gradient-to-r from-blue-500/10 to-cyan-500/10'
+                          : 'bg-dark-surface'
                     }`}
                   >
                     <div className={`relative mr-4 h-24 w-24 md:h-28 md:w-28`}>
@@ -972,26 +1022,34 @@ export const CarritoView = () => {
                           🎉 PROMO
                         </div>
                       )}
+                      {!isPromocion && isInsumo && (
+                        <div className="absolute -right-2 -top-2 rounded-full bg-blue-500 px-2 py-1 text-xs font-bold text-white">
+                          🧪 INSUMO
+                        </div>
+                      )}
                     </div>
                     <div className="flex-grow">
                       <h3 className={`mb-1 text-lg font-semibold md:text-xl ${
                         isPromocion ? 'text-text-dark-primary flex items-center' : 'text-text-dark-primary'
                       }`}>
                         {isPromocion && <FontAwesomeIcon icon={faTag} className="mr-2 text-green-400" />}
-                        {item.denominacion}
+                        {item.denominacion || (isInsumo ? 'Insumo' : 'Producto')}
                       </h3>
                       {isPromocion && item.promocion?.detalles && (
                         <p className="mb-2 text-xs text-text-dark-secondary">
                           Incluye:{' '}
                           {item.promocion.detalles
-                            .map((d) => `${d.cantidad}x ${d.articulo}`)
+                            .map((d: any) => `${d.cantidad}x ${d.articulo}`)
                             .join(', ')}
                         </p>
                       )}
-                      {!isPromocion && (
+                      {!isPromocion && !isInsumo && (
                         <p className="mb-2 text-sm text-text-dark-secondary">
                           Tiempo estimado: {item.tiempoEstimadoCocina || 'N/A'} min.
                         </p>
+                      )}
+                      {isInsumo && (
+                        <p className="mb-2 text-xs text-text-dark-secondary">Insumo disponible</p>
                       )}
                       <div className="my-2 flex items-center space-x-3">
                         <Button
@@ -1003,6 +1061,8 @@ export const CarritoView = () => {
                                 idPromocion: item.idPromocion,
                                 cantidad: 1,
                               } as any);
+                            } else if (isInsumo) {
+                              reduceAmountFromCart({ tipo: 'INSUMO', idArticuloInsumo: item.idArticuloInsumo, cantidad: 1 } as any);
                             } else {
                               handleReduceAmountFromCart(item.idArticuloManufacturado!);
                             }
@@ -1029,6 +1089,8 @@ export const CarritoView = () => {
                                 promocion: item.promocion,
                                 precioUnitario: item.precioUnitario,
                               } as any);
+                            } else if (isInsumo) {
+                              addToCart({ tipo: 'INSUMO', idArticuloInsumo: item.idArticuloInsumo, cantidad: 1, insumo: item, precioUnitario: item.precioVenta } as any);
                             } else {
                               handleAddToCart(item);
                             }
@@ -1052,11 +1114,9 @@ export const CarritoView = () => {
                         type="button"
                         callback={() => {
                           if (isPromocion) {
-                            removeFromCart({
-                              tipo: 'PROMOCION',
-                              idPromocion: item.idPromocion,
-                              cantidad: 0,
-                            } as any);
+                            removeFromCart({ tipo: 'PROMOCION', idPromocion: item.idPromocion, cantidad: 0 } as any);
+                          } else if (isInsumo) {
+                            removeFromCart({ tipo: 'INSUMO', idArticuloInsumo: item.idArticuloInsumo, cantidad: 0 } as any);
                           } else {
                             handleRemoveFromCart(item.idArticuloManufacturado!);
                           }
