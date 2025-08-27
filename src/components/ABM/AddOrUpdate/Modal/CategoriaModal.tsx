@@ -9,6 +9,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight } from '@fortawesome/free-solid-svg-icons';
 import { getAllFathers } from '../../../../API/Requests/CategoriaRequests/CategoriaRequests';
 import { MoonLoader } from 'react-spinners';
+import { useAuth0 } from '@auth0/auth0-react';
 
 export interface CategoryModalProps {
   setRubroArticuloPadre?: React.Dispatch<React.SetStateAction<RubroArticulo>>;
@@ -22,6 +23,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const itemsPerPage = 12;
+  const { getAccessTokenSilently } = useAuth0();
 
   const handleNextPage = () => {
     const totalItems = categorias.length;
@@ -38,15 +40,17 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
     try {
       console.log('Obteniendo categorías...');
       console.log('ID actual:', id);
-      
+
+      const token = await getAccessTokenSilently();
+
       // Intentar usar getAllFathers si está disponible, sino usar getAll normal
       let data;
       try {
-        data = await getAllFathers();
+        data = await getAllFathers(token);
         console.log('Categorías padres obtenidas:', data);
       } catch (error) {
         console.warn('Error al obtener categorías padre, intentando con getAll', error);
-        data = await getAll({ endpoint: 'rubros-articulos' });
+        data = await getAll({ endpoint: 'rubros-articulos', token });
         console.log('Todas las categorías obtenidas:', data);
       }
       

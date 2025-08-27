@@ -1,5 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
+import { useAuth0 } from '@auth0/auth0-react';
+import { useSucursal } from '../../../context/SucursalProvider';
 import {
   // base_category, // Podría ser innecesario si InsumoDto maneja bien los nulos
   // base_ingredient, // Reemplazado por InsumoDto o CreateInsumoDto
@@ -14,7 +16,7 @@ import { CategoryModal } from './Modal/CategoriaModal';
 // createIngredienteThrottled,
 // updateIngredienteThrottled,
 // } from '../../../API/Requests/IngredienteRequests/IngredienteRequests'; // Eliminado
-import InsumoService from '../../../API/Requests/InsumoRequests/InsumoService'; // Importado
+import { insumoService } from '../../../API/Services/InsumoService'; // Importado - servicio migrado
 import { CreateInsumoDto, InsumoDto } from '../../../Interfaces/ABM/Insumo'; // Importado
 import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
 import { Button } from '../../Botones/Button';
@@ -58,6 +60,10 @@ const initialIngredienteFormData: IngredienteFormData = {
 
 export const IngredienteAddOrUpdate = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { getAccessTokenSilently } = useAuth0();
+  const { sucursalActiva } = useSucursal();
+
   // Usar IngredienteFormData para el estado del formulario
   const [formData, setFormData] = useState<IngredienteFormData>(initialIngredienteFormData);
   // Mantener estados separados para los objetos seleccionados en los modales si es más fácil
@@ -66,11 +72,24 @@ export const IngredienteAddOrUpdate = () => {
   const [imagen, setImagen] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingPage, setIsLoadingPage] = useState(false);
-  const navigate = useNavigate();
+
+  // Verificar que hay sucursal activa
+  useEffect(() => {
+    if (!sucursalActiva) {
+      notify('Debe seleccionar una sucursal antes de gestionar insumos', 'error');
+      navigate('/employee/ABM/Ingredientes');
+    }
+  }, [sucursalActiva, navigate]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setIsSubmitting(true);
+
+    if (!sucursalActiva) {
+      notify('Debe seleccionar una sucursal antes de continuar', 'error');
+      setIsSubmitting(false);
+      return;
+    }
 
     if (!categoria?.id) {
       notify('Debes seleccionar una categoría para el ingrediente', 'error');
@@ -126,21 +145,24 @@ export const IngredienteAddOrUpdate = () => {
 
 
     try {
+      // Obtener token de Auth0
+      const token = await getAccessTokenSilently();
+
       notify(`${id ? 'Actualizando' : 'Creando'} ingrediente... Por favor espera`, 'info');
       let response: InsumoDto;
 
       if (id) {
         // Para actualizar, solo enviamos los campos que cambiaron, o todos si es más simple
-        // InsumoService.updateInsumo espera Partial<CreateInsumoDto>
+        // insumoService.updateInsumo espera Partial<CreateInsumoDto>
         // Aquí enviamos el payload completo para simplificar, el backend debería manejarlo.
-        response = await InsumoService.updateInsumo(id, insumoPayload, imagen || undefined);
+        response = await insumoService.updateInsumo(id, insumoPayload, imagen || undefined, token);
       } else {
         // Crear nuevo ingrediente
         if (imagen) {
-          response = await InsumoService.createInsumoConImagen(insumoPayload, imagen);
+          response = await insumoService.createInsumoConImagen(insumoPayload, imagen, token);
         } else {
           // Si no hay archivo de imagen, se asume que urlImagen ya está en insumoPayload si se proveyó
-          response = await InsumoService.createInsumo(insumoPayload);
+          response = await insumoService.createInsumo(insumoPayload, token);
         }
       }
       
@@ -177,7 +199,8 @@ export const IngredienteAddOrUpdate = () => {
     if (!id) return;
     setIsLoadingPage(true);
     try {
-      const insumoData = await InsumoService.getInsumoById(id);
+      const token = await getAccessTokenSilently();
+      const insumoData = await insumoService.getInsumoById(id, token);
 
       setFormData({
         denominacion: insumoData.denominacion || '',

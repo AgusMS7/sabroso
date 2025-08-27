@@ -26,10 +26,6 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 // Mapeo de nombres de ruta a iconos y rutas específicas
 const routeMap: { [key: string]: { icon: any; path: string } } = {
-  'Gestión de Empresas | Empresas': {
-    icon: faIndustry,
-    path: 'employee/ABM/Empresas',
-  },
   'Gestión de Sucursales | Sucursales': {
     icon: faBuilding,
     path: 'employee/ABM/Sucursales',
@@ -80,8 +76,7 @@ export const DashboardABMSection: React.FC = () => {
   const { userRole } = useUser();
   const { isDevModeActive } = useDevMode();
 
-  // Debug log para verificar el rol actual
-  console.log('🔧 [DashboardABMSection] Rol actual:', userRole);
+
 
   // Función para filtrar rutas según el rol del usuario
   const filterRoutesByRole = (routes: typeof ABMRoutes) => {
@@ -115,7 +110,7 @@ export const DashboardABMSection: React.FC = () => {
 
       <div className="mx-auto max-w-6xl">
         {/* Sección ABM - Solo mostrar si hay elementos */}
-        {filteredABMRoutes.length > 0 && (
+        {filteredABMRoutes.length > 0 && userRole === 'administrador' && (
           <div className="mb-10">
             <h3 className="mb-6 flex items-center border-l-4 border-accent-cyan px-3 text-xl font-semibold text-text-dark-primary">
               <FontAwesomeIcon icon={faCogs} className="mr-3 text-accent-cyan" />
@@ -205,7 +200,7 @@ export const DashboardABMSection: React.FC = () => {
             Herramientas de Producción
           </h3>
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {(userRole === 'administrador' || userRole === 'empleado') && (
+            {(userRole === 'administrador' || userRole === 'cajero' || userRole === 'cocinero') && (
               <Link
                 to="/ProductionCalculator"
                 className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
@@ -231,33 +226,7 @@ export const DashboardABMSection: React.FC = () => {
               </Link>
             )}
 
-            {(userRole === 'administrador' || userRole === 'empleado' || userRole === 'cajero') && (
-              <Link
-                to="/cajero"
-                className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
-              >
-                <div className="flex items-center space-x-4">
-                  <FontAwesomeIcon
-                    icon={faCashRegister}
-                    className="text-2xl text-accent-magenta transition-colors duration-300 group-hover:text-accent-cyan"
-                  />
-                  <div>
-                    <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
-                      Vista Cajero
-                    </span>
-                    <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
-                      Confirma pedidos y descuenta stock automáticamente
-                    </span>
-                  </div>
-                </div>
-                <FontAwesomeIcon
-                  icon={faChevronRight}
-                  className="text-sm text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan"
-                />
-              </Link>
-            )}
-
-            {(userRole === 'administrador' || userRole === 'empleado' || userRole === 'cocinero') && (
+            {(userRole === 'administrador' || userRole === 'cocinero') && (
               <Link
                 to="/cocinero"
                 className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
@@ -283,7 +252,7 @@ export const DashboardABMSection: React.FC = () => {
               </Link>
             )}
 
-            {(userRole === 'administrador' || userRole === 'empleado' || userRole === 'cajero') && (
+            {(userRole === 'administrador' || userRole === 'cajero') && (
               <Link
                 to="/employee/cajero-extendido"
                 className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
@@ -295,7 +264,7 @@ export const DashboardABMSection: React.FC = () => {
                   />
                   <div>
                     <span className="block text-sm font-semibold text-text-dark-primary transition-colors duration-300 group-hover:text-accent-cyan">
-                      Cajero Extendido
+                      Cajero
                     </span>
                     <span className="text-xs text-text-dark-secondary transition-colors duration-300 group-hover:text-accent-cyan/80">
                       Gestiona entregas y asigna deliveries

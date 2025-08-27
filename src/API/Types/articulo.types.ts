@@ -10,6 +10,7 @@ export interface CreateArticuloManufacturadoDto {
   precioVenta: number;
   categoriaId: string;
   urlImagen?: string;
+  costo?: number;
   insumos?: CreateDetalleArticuloDto[];
 }
 

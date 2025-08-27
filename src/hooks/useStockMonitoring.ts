@@ -32,7 +32,7 @@ export const useStockMonitoring = (options: UseStockMonitoringOptions = {}) => {
     if (employeeOnly) {
       const userRoles = user?.['https://el-buen-sabor.com/roles'] || [];
       const isEmployee = Array.isArray(userRoles) && 
-        userRoles.some(role => ['admin', 'cajero', 'cocinero'].includes(role));
+        userRoles.some(role => ['administrador', 'cajero', 'cocinero'].includes(role));
       
       if (!isEmployee) {
         console.log('🔍 Monitoreo de stock: Usuario no es empleado, saltando inicialización');

@@ -4,7 +4,7 @@ import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
 import { formatearFecha } from '../../Utils/DateUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faPercent, faGift } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faPercent, faGift, faClock, faMapMarkerAlt } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { backend_url } from '../../Utils/ConstUtils';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
@@ -76,7 +76,7 @@ export const DetallePedidoClienteView = () => {
       setPedido(null);
       setArticulos([]);      try {
         // Usar el endpoint optimizado que devuelve toda la información en una sola llamada
-        const pedidoResponse = await fetch(`${backend_url}/pedidos/${id}/completo`);
+        const pedidoResponse = await fetch(`${backend_url}/pedidos/${id}/completo?auth0Id=${user.sub}`);
 
         if (!pedidoResponse.ok) {
           const errorData = await pedidoResponse.json().catch(() => ({}));
@@ -221,7 +221,7 @@ export const DetallePedidoClienteView = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
             <div className="bg-dark-primary p-5 rounded-lg shadow-inner-dark">
               <h2 className="text-xl font-display text-accent-magenta mb-4 border-b border-border-dark-text-input pb-2">
                 <FontAwesomeIcon icon={faReceipt} className="mr-2" />
@@ -250,6 +250,35 @@ export const DetallePedidoClienteView = () => {
                   <p className="text-sm"><strong className="text-text-dark-tertiary">Nombre:</strong> {pedido.cliente.nombre} {pedido.cliente.apellido || ''}</p>
                   {pedido.cliente.email && <p className="text-sm"><strong className="text-text-dark-tertiary">Email:</strong> {pedido.cliente.email}</p>}
                   {pedido.cliente.telefono && <p className="text-sm"><strong className="text-text-dark-tertiary">Teléfono:</strong> {pedido.cliente.telefono}</p>}
+                </div>
+              )}
+            </div>
+
+            {/* Información de la Sucursal */}
+            <div className="bg-dark-primary p-5 rounded-lg shadow-inner-dark">
+              <h2 className="text-xl font-display text-accent-magenta mb-4 border-b border-border-dark-text-input pb-2">
+                <FontAwesomeIcon icon={faStore} className="mr-2" />
+                Sucursal del Pedido
+              </h2>
+              {pedido.sucursal ? (
+                <div className="space-y-2 text-sm">
+                  <p className="text-lg font-semibold text-accent-cyan">{pedido.sucursal.nombre}</p>
+                  <div className="flex items-center text-text-dark-secondary">
+                    <FontAwesomeIcon icon={faClock} className="mr-2 text-accent-cyan" />
+                    <span>
+                      {pedido.sucursal.horarioApertura} - {pedido.sucursal.horarioCierre}
+                    </span>
+                  </div>
+                  <p className="text-xs text-text-dark-tertiary">
+                    ID: {pedido.sucursal.id.substring(0, 8)}...
+                  </p>
+                </div>
+              ) : (
+                <div className="text-center py-3">
+                  <FontAwesomeIcon icon={faExclamationTriangle} className="text-yellow-400 text-2xl mb-2" />
+                  <p className="text-text-dark-secondary text-sm">
+                    Información de sucursal no disponible.
+                  </p>
                 </div>
               )}
             </div>

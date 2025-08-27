@@ -37,14 +37,16 @@ const ITEMS_PER_PAGE = 10;
 
 const roleIcons = {
   [SystemRole.ADMINISTRADOR]: { icon: faCrown, color: 'text-red-400', bg: 'bg-red-500/20' },
-  [SystemRole.EMPLEADO]: { icon: faUserTag, color: 'text-blue-400', bg: 'bg-blue-500/20' },
+  [SystemRole.CAJERO]: { icon: faUserTag, color: 'text-blue-400', bg: 'bg-blue-500/20' },
+  [SystemRole.COCINERO]: { icon: faUserTag, color: 'text-indigo-400', bg: 'bg-indigo-500/20' },
   [SystemRole.DELIVERY]: { icon: faTruck, color: 'text-yellow-400', bg: 'bg-yellow-500/20' },
   [SystemRole.CLIENTE]: { icon: faUser, color: 'text-green-400', bg: 'bg-green-500/20' }
 };
 
 const roleDisplayNames = {
   [SystemRole.ADMINISTRADOR]: 'Administrador',
-  [SystemRole.EMPLEADO]: 'Empleado',
+  [SystemRole.CAJERO]: 'Cajero',
+  [SystemRole.COCINERO]: 'Cocinero',
   [SystemRole.DELIVERY]: 'Delivery',
   [SystemRole.CLIENTE]: 'Cliente'
 };

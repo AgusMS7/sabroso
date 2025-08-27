@@ -19,6 +19,7 @@ import { getOne, getAll } from '../../../API/Requests/BaseRequests';
 import { Loader } from '../../Loader/Loader';
 import { calcularCostoEstimado } from '../../../Utils/CalculosUtils';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
+import { useAuth0 } from '@auth0/auth0-react';
 
 export const ProductoAddOrUpdate = () => {
   const { id } = useParams();
@@ -30,11 +31,13 @@ export const ProductoAddOrUpdate = () => {
   const [loading, setLoading] = useState(false);
   const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
   const navigate = useNavigate();
+  const { getAccessTokenSilently } = useAuth0();
 
   useEffect(() => {
-    // Obtener categorías desde /categorias
-    getAll({ endpoint: 'categorias' })
-      .then((data) => {
+    const loadCategorias = async () => {
+      try {
+        const token = await getAccessTokenSilently();
+        const data = await getAll({ endpoint: 'categorias', token });
         // data puede ser un array o un objeto con data: []
         let categoriasArray = [];
         if (Array.isArray(data)) {
@@ -44,13 +47,14 @@ export const ProductoAddOrUpdate = () => {
         }
         setCategorias(categoriasArray);
         console.log('Categorías cargadas:', categoriasArray);
-      })
-      .catch((error) => {
+      } catch (error: any) {
         console.error('Error al cargar categorías:', error);
         notify('Error al cargar categorías', 'error');
         setCategorias([]);
-      });
-  }, []);
+      }
+    };
+    loadCategorias();
+  }, [getAccessTokenSilently]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -300,7 +304,7 @@ export const ProductoAddOrUpdate = () => {
         console.log('❌ Endpoint /details falló, usando fallback inmediatamente');
         fallbackUsed = true;
 
-        // Fallback directo al método anterior
+        // Fallback directo al m��todo anterior
         const productoData = await getOne({
           id: id,
           endpoint: 'articulos-manufacturados',

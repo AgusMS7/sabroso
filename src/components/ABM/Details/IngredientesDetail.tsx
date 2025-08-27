@@ -1,16 +1,20 @@
 import { Link, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
+import { useAuth0 } from '@auth0/auth0-react';
+import { useSucursal } from '../../../context/SucursalProvider';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { InsumoDto } from '../../../Interfaces/ABM/Insumo';
-import InsumoService from '../../../API/Requests/InsumoRequests/InsumoService';
+import { insumoService } from '../../../API/Services/InsumoService';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faBoxOpen, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 
 export const IngredientesDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const { getAccessTokenSilently } = useAuth0();
+  const { sucursalActiva } = useSucursal();
   const [insumo, setInsumo] = useState<InsumoDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,10 +26,18 @@ export const IngredientesDetail = () => {
         setIsLoading(false);
         return;
       }
+
+      if (!sucursalActiva) {
+        setError('Debe seleccionar una sucursal para ver los detalles del insumo.');
+        setIsLoading(false);
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
       try {
-        const data = await InsumoService.getInsumoById(id);
+        const token = await getAccessTokenSilently();
+        const data = await insumoService.getInsumoById(id, token);
         setInsumo(data);
       } catch (err) {
         const axiosErr = err as AxiosError;

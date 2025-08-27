@@ -17,32 +17,23 @@ export const CategoriaAddOrUpdate = () => {
   const [formData, setFormData] = useState<CreateCategoriaDto>({
     denominacion: '',
     descripcion: '',
-    categoriaId: undefined,
     urlImagen: ''
   });
 
   const [imagen, setImagen] = useState<File | null>(null);
   const [currentImageUrl, setCurrentImageUrl] = useState<string>('');
-  const [categoriasPadre, setCategoriasPadre] = useState<CategoriaDto[]>([]);
+  // Removido: categoriasPadre ya que no hay relación padre-hijo en el backend
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(isEditing);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   useEffect(() => {
-    cargarCategoriasPadre();
     if (isEditing && id) {
       cargarCategoria(id);
     }
   }, [isEditing, id]);
 
-  const cargarCategoriasPadre = async () => {
-    try {
-      const categorias = await categoriaService.getCategoriasPadre();
-      setCategoriasPadre(categorias);
-    } catch (error: any) {
-      notify('Error al cargar categorías padre: ' + (error.message || 'Error desconocido'), 'error');
-    }
-  };
+  // Removido: cargarCategoriasPadre ya que no hay relación padre-hijo
 
   const cargarCategoria = async (categoriaId: string) => {
     setIsLoadingData(true);
@@ -51,7 +42,6 @@ export const CategoriaAddOrUpdate = () => {
       setFormData({
         denominacion: categoria.denominacion,
         descripcion: categoria.descripcion || '',
-        categoriaId: categoria.categoriaId || undefined,
         urlImagen: categoria.urlImagen || ''
       });
       setCurrentImageUrl(categoria.urlImagen || '');
@@ -95,7 +85,6 @@ export const CategoriaAddOrUpdate = () => {
         const updateData: UpdateCategoriaDto = {
           denominacion: formData.denominacion.trim(),
           descripcion: formData.descripcion?.trim() || undefined,
-          categoriaId: formData.categoriaId || undefined,
           // Si no se selecciona nueva imagen, mantener la URL actual
           urlImagen: imagen ? undefined : (currentImageUrl || undefined)
         };
@@ -115,7 +104,6 @@ export const CategoriaAddOrUpdate = () => {
         const createData = {
           denominacion: formData.denominacion.trim(),
           descripcion: formData.descripcion?.trim() || undefined,
-          categoriaId: formData.categoriaId || undefined,
           urlImagen: formData.urlImagen?.trim() || undefined
         };
 
@@ -294,29 +282,7 @@ export const CategoriaAddOrUpdate = () => {
               </small>
             </div>
 
-            {/* Categoría Padre */}
-            <div>
-              <label className="block text-sm font-medium text-text-dark-primary mb-2">
-                Categoría Padre (Opcional)
-              </label>
-              <select
-                value={formData.categoriaId || ''}
-                onChange={(e) => handleInputChange('categoriaId', e.target.value)}
-                className="w-full px-4 py-3 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary focus:outline-none focus:ring-2 focus:border-accent-cyan focus:ring-accent-cyan transition-colors"
-              >
-                <option value="">Sin categoría padre (Categoría principal)</option>
-                {categoriasPadre
-                  .filter(cat => !isEditing || cat.id !== id) // Evitar seleccionarse a sí misma
-                  .map((categoria) => (
-                    <option key={categoria.id} value={categoria.id}>
-                      {categoria.denominacion}
-                    </option>
-                  ))}
-              </select>
-              <p className="mt-1 text-text-dark-secondary text-xs">
-                Selecciona una categoría padre si esta es una subcategoría
-              </p>
-            </div>
+            {/* Categoría Padre removida - no implementada en backend */}
 
             {/* Preview */}
             {formData.denominacion && (
@@ -325,11 +291,11 @@ export const CategoriaAddOrUpdate = () => {
                 <div className="flex items-center gap-2">
                   <FontAwesomeIcon icon={faTags} className="text-accent-cyan" />
                   <span className="text-text-dark-primary font-medium">{formData.denominacion}</span>
-                  {formData.categoriaId && (
+                  {formData.descripcion && (
                     <>
-                      <span className="text-text-dark-secondary">→</span>
-                      <span className="text-accent-cyan text-sm">
-                        Subcategoría de: {categoriasPadre.find(c => c.id === formData.categoriaId)?.denominacion}
+                      <span className="text-text-dark-secondary">•</span>
+                      <span className="text-text-dark-secondary text-sm">
+                        {formData.descripcion}
                       </span>
                     </>
                   )}

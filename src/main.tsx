@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
 import './index.css';
 import { UserProvider } from './context/UserProvider';
+import { SucursalProvider } from './context/SucursalProvider';
 import { Auth0ProviderWithNavigate } from './components/Auth0/Auth0ProviderWithNavigate';
 import { DevModeProvider } from './context/DevModeProvider';
 import axios from 'axios';
@@ -47,7 +48,9 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       <DevModeProvider>
         <Auth0ProviderWithNavigate>
           <UserProvider>
-            <App />
+            <SucursalProvider>
+              <App />
+            </SucursalProvider>
           </UserProvider>
         </Auth0ProviderWithNavigate>
       </DevModeProvider>

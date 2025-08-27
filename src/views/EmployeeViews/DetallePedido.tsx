@@ -326,6 +326,32 @@ export const DetallePedidoView = () => {
                 )}
               </section>
             )}
+
+            {/* Información de la Sucursal */}
+            {pedidoCompleto.sucursal && (
+              <section className="p-6 bg-dark-surface shadow-card-dark rounded-xl">
+                <h2 className="text-xl font-display text-accent-magenta mb-4 flex items-center">
+                  <FontAwesomeIcon icon={faMapMarkedAlt} className="mr-2" /> Información de la Sucursal
+                </h2>
+                <div className="space-y-2 text-sm">
+                  <p><strong className="text-text-dark-secondary">Sucursal:</strong> <span className="text-text-dark-primary">{pedidoCompleto.sucursal.nombre}</span></p>
+                  <p><strong className="text-text-dark-secondary">Horario:</strong> <span className="text-text-dark-primary">{pedidoCompleto.sucursal.horarioApertura} - {pedidoCompleto.sucursal.horarioCierre}</span></p>
+                  {pedidoCompleto.sucursal.domicilio && (
+                    <div>
+                      <strong className="text-text-dark-secondary">Dirección:</strong>
+                      <p className="text-text-dark-primary">
+                        {pedidoCompleto.sucursal.domicilio.calle} {pedidoCompleto.sucursal.domicilio.numero}
+                        {pedidoCompleto.sucursal.domicilio.localidad && `, ${pedidoCompleto.sucursal.domicilio.localidad}`}
+                        {pedidoCompleto.sucursal.domicilio.codigoPostal && ` (CP: ${pedidoCompleto.sucursal.domicilio.codigoPostal})`}
+                      </p>
+                    </div>
+                  )}
+                  {pedidoCompleto.sucursal.empresa && (
+                    <p><strong className="text-text-dark-secondary">Empresa:</strong> <span className="text-text-dark-primary">{pedidoCompleto.sucursal.empresa.nombre}</span></p>
+                  )}
+                </div>
+              </section>
+            )}
           </div>
 
           {/* Columna de Detalles del Pedido */} 

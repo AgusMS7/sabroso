@@ -12,16 +12,19 @@ import CartConstants from '../../Utils/Constants/CartConstants';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Botones/Button';
 import { formatearSoloFecha } from '../../Utils/DateUtils';
+import { useAuth0 } from '@auth0/auth0-react';
 
 export const FacturasView = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [facturas, setFacturas] = useState<Factura[]>([]);
   const navigate = useNavigate();
+  const { getAccessTokenSilently } = useAuth0();
 
   const getFacturas = async () => {
     setIsLoading(true);
     try {
-      const data = await getAll({ endpoint: 'facturas' });
+      const token = await getAccessTokenSilently();
+      const data = await getAll({ endpoint: 'facturas', token });
       setFacturas(data.sort((a: Factura, b: Factura) => new Date(b.fechaFacturacion).getTime() - new Date(a.fechaFacturacion).getTime()));
     } catch (err) {
       const error = err as AxiosError;

@@ -39,8 +39,6 @@ const RegistroView: React.FC = () => {
   // Efecto para manejar errores del UserProvider
   useEffect(() => {
     if (userProviderError) {
-      console.log('Error recibido del UserProvider:', userProviderError);
-      
       // No mostrar el error si el usuario ya tiene cliente asociado
       // ya que será redirigido a su perfil
       if (tieneClienteAsociado) {
@@ -678,4 +676,4 @@ const RegistroView: React.FC = () => {
   );
 };
 
-export default RegistroView; 
+export default RegistroView;

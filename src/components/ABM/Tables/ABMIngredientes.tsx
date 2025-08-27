@@ -7,18 +7,21 @@ import {
   faTrashCan,
   faTriangleExclamation,
   faSearch,
+  faBuilding,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { ArticuloInsumo } from '../../../Interfaces/ABM/ArticuloInsumo';
+import { useEffect, useState, useCallback } from 'react';
+import { useAuth0 } from '@auth0/auth0-react';
 import { InsumoDto } from '../../../Interfaces/ABM/Insumo';
-import InsumoService from '../../../API/Requests/InsumoRequests/InsumoService';
-import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
+import { useSucursal } from '../../../context/SucursalProvider';
+import { insumoService } from '../../../API/Services/InsumoService';
 
 export const ABMIngredientes = () => {
+  const { sucursalActiva } = useSucursal();
+  const { getAccessTokenSilently } = useAuth0();
   const [insumos, setInsumos] = useState<InsumoDto[]>([]);
   const [filteredInsumos, setFilteredInsumos] = useState<InsumoDto[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -26,20 +29,35 @@ export const ABMIngredientes = () => {
   const navigate = useNavigate();
   const porcentajeStockMinimo = 1.2;
 
-  const getInsumos = async () => {
-    setIsLoading(true);
-    try {
-      const response = await InsumoService.getInsumos();
-      setInsumos(response);
-      setFilteredInsumos(response);
-    } catch (err) {
-      const error = err as AxiosError;
-      notify(error.message || 'Error al cargar insumos', 'error');
+  const getInsumos = useCallback(async () => {
+    // No cargar si no hay sucursal activa
+    if (!sucursalActiva) {
+      console.log('⏳ ABMIngredientes: No hay sucursal activa, esperando...');
+      setIsLoading(false);
       setInsumos([]);
       setFilteredInsumos([]);
+      return;
     }
-    setIsLoading(false);
-  };
+
+    setIsLoading(true);
+    try {
+      console.log('🔍 ABMIngredientes: Cargando insumos para sucursal:', sucursalActiva.nombre);
+
+      const token = await getAccessTokenSilently();
+      const response = await insumoService.getInsumos(undefined, token);
+
+      console.log('✅ ABMIngredientes: Insumos cargados:', response.length);
+      setInsumos(response);
+      setFilteredInsumos(response);
+    } catch (err: any) {
+      console.error('❌ ABMIngredientes: Error al cargar insumos:', err);
+      notify(err.message || 'Error al cargar insumos', 'error');
+      setInsumos([]);
+      setFilteredInsumos([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [sucursalActiva]);
 
   const handleDeleteRegister = async (id?: string) => {
     if (id === undefined) {
@@ -47,7 +65,8 @@ export const ABMIngredientes = () => {
       return;
     }
     try {
-      await InsumoService.deleteInsumo(id);
+      const token = await getAccessTokenSilently();
+      await insumoService.deleteInsumo(id, token);
       notify('Ingrediente eliminado (soft delete) correctamente', 'success');
       getInsumos();
     } catch (err) {
@@ -91,11 +110,32 @@ export const ABMIngredientes = () => {
             />
           </Link>
         </div>
-        <div className="flex items-center gap-3 mb-6 md:mb-8">
-          <FontAwesomeIcon icon={faCubesStacked} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-          <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-            Gestión de Insumos CyberChic
-          </h1>
+
+        {/* Título */}
+        <div className="flex flex-col gap-3 mb-6 md:mb-8">
+          <div className="flex items-center gap-3">
+            <FontAwesomeIcon icon={faCubesStacked} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
+            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+              Gestión de Insumos CyberChic
+            </h1>
+          </div>
+
+          {/* Indicador de sucursal activa */}
+          {sucursalActiva ? (
+            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
+              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
+              <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
+              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
+              <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
+                {insumos.length} insumo{insumos.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-magenta/30">
+              <FontAwesomeIcon icon={faBuilding} className="text-accent-magenta" />
+              <span className="text-sm text-accent-magenta">No hay sucursal activa - Selecciona una sucursal</span>
+            </div>
+          )}
         </div>
 
         {/* Search Bar */}

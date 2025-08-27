@@ -5,29 +5,32 @@
 
 export interface CreateCategoriaDto {
   denominacion: string;
-  categoriaId?: string; // Para subcategorías
   descripcion?: string;
   urlImagen?: string;
+  idSucursal?: string; // Campo del backend para sucursal
 }
 
 export interface CategoriaDto {
   id: string;
   denominacion: string;
-  categoriaId?: string;
   fechaAlta?: Date;
   fechaModificacion?: Date;
   eliminado?: boolean;
-  subcategorias?: CategoriaDto[];
-  categoria?: CategoriaDto; // Categoría padre
   descripcion?: string;
   urlImagen?: string;
+  idSucursal?: string;
+  sucursal?: {
+    id: string;
+    nombre: string;
+  };
+  cantidadArticulosManufacturados?: number;
 }
 
 export interface UpdateCategoriaDto {
   denominacion?: string;
-  categoriaId?: string;
   descripcion?: string;
   urlImagen?: string;
+  idSucursal?: string;
 }
 
 export interface GetCategoriasQueryDto {

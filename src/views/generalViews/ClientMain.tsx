@@ -4,10 +4,13 @@ import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRight, faUtensils, faTruck, faHeart, faStar, faArrowDown, faTag, faGift, faPercent, faBolt, faFire } from '@fortawesome/free-solid-svg-icons';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
-import { CategoriaDto, categoriaService } from '../../API/Services/CategoriaService';
+import { categoriaService } from '../../API/Services/CategoriaService';
+import { CategoriaDto } from '../../API/Types/categoria.types';
+import { useSucursal } from '../../context/SucursalProvider';
 import { notify } from '../../components/Toast/ToastAlert';
 
 export const ClientMain = () => {
+  const { sucursalActiva } = useSucursal();
   const [scrollPosition, setScrollPosition] = useState(0);
   const heroRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(true);
@@ -18,21 +21,57 @@ export const ClientMain = () => {
 
   // Función para cargar promociones activas
   const cargarPromociones = async () => {
+    if (!sucursalActiva) {
+      console.log('⏳ No hay sucursal activa, esperando...');
+      return;
+    }
+
     try {
-      console.log('🔍 Cargando promociones para carrusel...');
-      
-      // Usar el mismo método que SeccionPromociones
-      const promocionesData = await PromocionService.getPromocionesComoProductos();
-      console.log('📋 Promociones encontradas:', promocionesData);
-      
-      // Filtrar solo promociones activas y vigentes
-      const promocionesActivas = promocionesData.filter(p => p.activa);
-      
-      setPromociones(promocionesActivas);
-      console.log('✅ Promociones cargadas exitosamente:', promocionesActivas.length);
+      console.log('🔍 ClientMain: Cargando promociones para carrusel...', {
+        sucursalId: sucursalActiva.id,
+        sucursalNombre: sucursalActiva.nombre
+      });
+
+      // Primero intentar con el endpoint de promociones como productos
+      try {
+        const promocionesData = await PromocionService.getPromocionesComoProductos(sucursalActiva.id);
+        console.log('📋 ClientMain: Promociones como productos encontradas:', promocionesData);
+        console.log('📋 ClientMain: Detalle primera promoción:', promocionesData[0]);
+        setPromociones(promocionesData);
+        console.log('✅ ClientMain: Promociones cargadas exitosamente:', promocionesData.length);
+        return;
+      } catch (productosError) {
+        console.warn('⚠️ Endpoint /productos no disponible, usando promociones vigentes:', productosError);
+      }
+
+      // Fallback: usar promociones vigentes y filtrar por sucursal
+      const promocionesVigentes = await PromocionService.getPromocionesVigentes({ sucursalId: sucursalActiva.id });
+      console.log('📋 Promociones vigentes encontradas:', promocionesVigentes);
+
+      // Convertir a formato esperado por el carrusel
+      const promocionesParaCarrusel = promocionesVigentes.map(promocion => ({
+        id: promocion.id,
+        denominacion: promocion.denominacion,
+        descripcion: promocion.descripcion,
+        precio: promocion.precioPromocional || 0,
+        precioOriginal: 0, // Se calculará en el carrusel
+        urlImagen: promocion.urlImagen,
+        tipo: promocion.tipoPromocion,
+        tipoPromocion: promocion.tipoPromocion, // Agregar explícitamente
+        activa: promocion.activa,
+        vigencia: {
+          fechaDesde: promocion.fechaDesde,
+          fechaHasta: promocion.fechaHasta,
+        },
+        detalles: promocion.detalles || []
+      }));
+
+      setPromociones(promocionesParaCarrusel);
+      console.log('✅ Promociones vigentes cargadas exitosamente:', promocionesParaCarrusel.length);
     } catch (error) {
       console.error('❌ Error al cargar promociones:', error);
       // No mostrar error al usuario para evitar spam, usar fallback
+      setPromociones([]);
     }
   };
 
@@ -47,53 +86,111 @@ export const ClientMain = () => {
     }
   };
 
-  // Cargar datos al montar el componente
+  // Cargar datos solo cuando hay sucursal activa
   useEffect(() => {
+    if (!sucursalActiva) {
+      // Si no hay sucursal activa, mantener loading state
+      setLoading(true);
+      return;
+    }
+
     const cargarDatos = async () => {
       setLoading(true);
       await Promise.all([cargarPromociones(), cargarCategorias()]);
       setLoading(false);
     };
     cargarDatos();
-  }, []);
+  }, [sucursalActiva]); // Dependencia en sucursalActiva
 
-  // Función para calcular precios y descuentos
+  // Función para extraer precios de PromocionProductoDto o promociones normales
   const calcularPreciosPromocion = (promocion: any) => {
-    if (!promocion.detalles || promocion.detalles.length === 0) {
+    // Si viene del endpoint /productos (PromocionProductoDto)
+    if (promocion.precioOriginal !== undefined && promocion.precio !== undefined) {
+      const precioOriginal = Number(promocion.precioOriginal) || 0;
+      const tipoPromocion = promocion.tipoPromocion || promocion.tipo;
+      let precioFinal = Number(promocion.precio) || 0;
+      let ahorro = 0;
+      let porcentajeDescuento = 0;
+
+      // Verificar si el precio necesita ser recalculado para tipo DESCUENTO
+      if (tipoPromocion === 'DESCUENTO' && precioFinal <= 100 && precioFinal > 0) {
+        // El precio es en realidad un porcentaje, recalcular
+        porcentajeDescuento = precioFinal;
+        ahorro = precioOriginal * (porcentajeDescuento / 100);
+        precioFinal = Math.max(0, precioOriginal - ahorro);
+      } else if (tipoPromocion === 'PRECIO_FIJO') {
+        // Para precio fijo, calcular ahorro
+        ahorro = Math.max(0, precioOriginal - precioFinal);
+        porcentajeDescuento = precioOriginal > 0 ? Math.round((ahorro / precioOriginal) * 100) : 0;
+      } else {
+        // Usar datos que vienen calculados
+        ahorro = Number(promocion.descuento?.ahorro) || Math.max(0, precioOriginal - precioFinal);
+        porcentajeDescuento = Number(promocion.descuento?.porcentaje) ||
+          (precioOriginal > 0 ? Math.round((ahorro / precioOriginal) * 100) : 0);
+      }
+
       return {
-        precioOriginal: 0,
-        precioPromocional: promocion.precioPromocional || 0,
-        ahorro: 0,
-        porcentajeDescuento: 0
+        precioOriginal: precioOriginal,
+        precioPromocional: precioFinal,
+        ahorro: ahorro,
+        porcentajeDescuento: porcentajeDescuento
       };
     }
 
-    // Calcular precio original sumando todos los productos
-    const precioOriginal = promocion.detalles.reduce((total: number, detalle: any) => {
-      const precio = detalle.articuloManufacturado?.precioVenta || 0;
-      return total + (precio * detalle.cantidad);
+    // Si viene del fallback (promociones normales), calcular precios
+    const detalles = promocion.detalles || [];
+    const precioOriginalCalculado = detalles.reduce((total: number, detalle: any) => {
+      let precioVenta = 0;
+      let cantidad = Number(detalle.cantidad) || 1;
+
+      // Manejar diferentes estructuras de datos
+      if (detalle.precioUnitario) {
+        // Estructura desde PromocionProductoDto
+        precioVenta = Number(detalle.precioUnitario) || 0;
+      } else if (detalle.articuloManufacturado?.precioVenta) {
+        // Estructura desde promociones vigentes
+        precioVenta = Number(detalle.articuloManufacturado.precioVenta) || 0;
+      } else if (detalle.articulo && typeof detalle.articulo === 'object' && detalle.articulo.precioVenta) {
+        // Otra estructura posible
+        precioVenta = Number(detalle.articulo.precioVenta) || 0;
+      }
+
+      return total + (precioVenta * cantidad);
     }, 0);
 
-    let precioPromocional = 0;
+    // Calcular precio final según el tipo de promoción
+    let precioPromocionalFinal = 0;
+    let ahorro = 0;
     let porcentajeDescuento = 0;
 
-    if (promocion.tipoPromocion === 'PRECIO_FIJO') {
-      precioPromocional = promocion.precioPromocional || precioOriginal;
-      porcentajeDescuento = precioOriginal > 0 
-        ? Math.round(((precioOriginal - precioPromocional) / precioOriginal) * 100)
+    const valorPromocion = Number(promocion.precioPromocional) || 0;
+    const tipoPromocion = promocion.tipoPromocion || promocion.tipo; // Usar tipo como fallback
+
+    if (tipoPromocion === 'PRECIO_FIJO') {
+      // Precio fijo: precioPromocional es el precio final
+      precioPromocionalFinal = valorPromocion > 0 ? valorPromocion : precioOriginalCalculado;
+      ahorro = Math.max(0, precioOriginalCalculado - precioPromocionalFinal);
+      porcentajeDescuento = precioOriginalCalculado > 0
+        ? Math.round((ahorro / precioOriginalCalculado) * 100)
         : 0;
-    } else if (promocion.tipoPromocion === 'DESCUENTO') {
-      porcentajeDescuento = Math.min(100, Math.max(0, promocion.precioPromocional || 0));
-      precioPromocional = precioOriginal * (1 - porcentajeDescuento / 100);
+    } else if (tipoPromocion === 'DESCUENTO') {
+      // Descuento porcentual: precioPromocional es el porcentaje
+      const descuentoPorcentaje = Math.min(100, Math.max(0, valorPromocion));
+      porcentajeDescuento = descuentoPorcentaje;
+      ahorro = precioOriginalCalculado * (descuentoPorcentaje / 100);
+      precioPromocionalFinal = Math.max(0, precioOriginalCalculado - ahorro);
+    } else {
+      // Fallback: si no hay tipo definido, usar precio original
+      precioPromocionalFinal = precioOriginalCalculado;
+      porcentajeDescuento = 0;
+      ahorro = 0;
     }
 
-    const ahorro = precioOriginal - precioPromocional;
-
     return {
-      precioOriginal,
-      precioPromocional,
-      ahorro: Math.max(0, ahorro),
-      porcentajeDescuento
+      precioOriginal: precioOriginalCalculado,
+      precioPromocional: precioPromocionalFinal,
+      ahorro: ahorro,
+      porcentajeDescuento: porcentajeDescuento
     };
   };
 
@@ -111,15 +208,15 @@ export const ClientMain = () => {
     if (promociones.length > 0) {
       const promocionSlides = promociones.map(promocion => {
         const precios = calcularPreciosPromocion(promocion);
-        
+
         return {
           id: promocion.id,
           image: promocion.urlImagen || "/placeholder-promocion.svg",
           title: promocion.denominacion.toUpperCase(),
           subtitle: promocion.descripcion || "Promoción especial",
-          tipoPromocion: promocion.tipoPromocion,
-          fechaDesde: promocion.fechaDesde,
-          fechaHasta: promocion.fechaHasta,
+          tipoPromocion: promocion.tipoPromocion || promocion.tipo, // Verificar ambos campos
+          fechaDesde: promocion.vigencia?.fechaDesde,
+          fechaHasta: promocion.vigencia?.fechaHasta,
           activa: promocion.activa,
           isPromocion: true,
           icon: faGift,
@@ -430,16 +527,44 @@ export const ClientMain = () => {
                             <div className="border-t border-gray-600 pt-6">
                               <p className="text-gray-400 text-sm uppercase tracking-wide mb-3">Incluye:</p>
                               <div className="space-y-2">
-                                {heroSlides[activeIndex].detalles.slice(0, 3).map((detalle: any, idx: number) => (
-                                  <div key={idx} className="flex justify-between text-sm">
-                                    <span className="text-gray-300">
-                                      {detalle.cantidad}x {detalle.articuloManufacturado?.denominacion}
-                                    </span>
-                                    <span className="text-gray-400">
-                                      ${(detalle.articuloManufacturado?.precioVenta * detalle.cantidad).toFixed(2)}
-                                    </span>
-                                  </div>
-                                ))}
+                                {heroSlides[activeIndex].detalles.slice(0, 3).map((detalle: any, idx: number) => {
+                                  // Debug para entender la estructura de datos
+                                  console.log('🔍 Carrusel - Detalle estructura:', detalle);
+
+                                  // Manejar diferentes estructuras de datos del backend
+                                  let nombreProducto = '';
+                                  let precioUnitario = 0;
+                                  let cantidad = detalle.cantidad || 1;
+
+                                  // Estructura desde PromocionProductoDto (endpoint /productos)
+                                  if (detalle.articulo && detalle.precioUnitario) {
+                                    nombreProducto = detalle.articulo;
+                                    precioUnitario = Number(detalle.precioUnitario) || 0;
+                                  }
+                                  // Estructura desde promociones vigentes (fallback)
+                                  else if (detalle.articuloManufacturado?.denominacion) {
+                                    nombreProducto = detalle.articuloManufacturado.denominacion;
+                                    precioUnitario = Number(detalle.articuloManufacturado.precioVenta) || 0;
+                                  }
+                                  // Fallback adicional
+                                  else {
+                                    nombreProducto = detalle.denominacion || 'Producto';
+                                    precioUnitario = Number(detalle.precioVenta || detalle.precio) || 0;
+                                  }
+
+                                  const subtotal = precioUnitario * cantidad;
+
+                                  return (
+                                    <div key={idx} className="flex justify-between text-sm">
+                                      <span className="text-gray-300">
+                                        {cantidad}x {nombreProducto}
+                                      </span>
+                                      <span className="text-gray-400">
+                                        ${subtotal.toFixed(2)}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
                                 {heroSlides[activeIndex].detalles.length > 3 && (
                                   <p className="text-accent-cyan text-sm font-medium">
                                     +{heroSlides[activeIndex].detalles.length - 3} productos más

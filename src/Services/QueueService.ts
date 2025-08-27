@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { backend_url } from '../Utils/ConstUtils';
+import ApiService from '../API/Services/ApiService';
 
 // Interfaces para las respuestas del backend
 export interface QueueStatsResponse {
@@ -69,12 +68,11 @@ export interface HistoricalMetricsResponse {
  */
 export class QueueService {
   private static instance: QueueService;
-  private baseUrl: string;
   private cache: Map<string, { data: any; timestamp: number }> = new Map();
   private readonly cacheTimeout = 30000; // 30 segundos
 
   private constructor() {
-    this.baseUrl = `${backend_url}/pedidos/`;
+    // No necesitamos baseUrl con ApiService
   }
 
   public static getInstance(): QueueService {
@@ -87,7 +85,7 @@ export class QueueService {
   /**
    * Obtiene estadísticas de la cola de pedidos
    */
-  public async getQueueStats(useCache: boolean = true): Promise<QueueStatsResponse> {
+  public async getQueueStats(token?: string, useCache: boolean = true): Promise<QueueStatsResponse> {
     const cacheKey = 'queue-stats';
     
     if (useCache) {
@@ -96,9 +94,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueueStatsResponse>(`${this.baseUrl}queue/stats`);
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<QueueStatsResponse>('pedidos/queue/stats', undefined, { token });
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo estadísticas de cola:', error);
       throw new Error('No se pudieron obtener las estadísticas de cola');
@@ -108,7 +106,7 @@ export class QueueService {
   /**
    * Obtiene lista de pedidos activos en cola
    */
-  public async getActivePedidos(useCache: boolean = true): Promise<QueuePedidoResponse[]> {
+  public async getActivePedidos(token?: string, useCache: boolean = true): Promise<QueuePedidoResponse[]> {
     const cacheKey = 'active-pedidos';
     
     if (useCache) {
@@ -117,9 +115,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueuePedidoResponse[]>(`${this.baseUrl}queue/active`);
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<QueuePedidoResponse[]>('pedidos/queue/active', undefined, { token });
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo pedidos activos:', error);
       throw new Error('No se pudieron obtener los pedidos activos');
@@ -129,7 +127,7 @@ export class QueueService {
   /**
    * Obtiene información completa de la cola (estadísticas + pedidos)
    */
-  public async getCompleteQueueInfo(useCache: boolean = true): Promise<QueueCompleteResponse> {
+  public async getCompleteQueueInfo(token?: string, useCache: boolean = true): Promise<QueueCompleteResponse> {
     const cacheKey = 'complete-queue';
     
     if (useCache) {
@@ -138,9 +136,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<QueueCompleteResponse>(`${this.baseUrl}queue/complete`);
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<QueueCompleteResponse>('pedidos/queue/complete', undefined, { token });
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo información completa de cola:', error);
       throw new Error('No se pudo obtener la información completa de la cola');
@@ -150,7 +148,7 @@ export class QueueService {
   /**
    * Obtiene información de capacidad de la cocina
    */
-  public async getKitchenCapacity(useCache: boolean = true): Promise<KitchenCapacityResponse> {
+  public async getKitchenCapacity(token?: string, useCache: boolean = true): Promise<KitchenCapacityResponse> {
     const cacheKey = 'kitchen-capacity';
     
     if (useCache) {
@@ -159,9 +157,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<KitchenCapacityResponse>(`${this.baseUrl}kitchen/capacity`);
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<KitchenCapacityResponse>('pedidos/kitchen/capacity', undefined, { token });
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo capacidad de cocina:', error);
       throw new Error('No se pudo obtener la información de capacidad de cocina');
@@ -177,13 +175,11 @@ export class QueueService {
     useCache: boolean = false // No cachear pronósticos por ser específicos
   ): Promise<DeliveryForecastResponse> {
     try {
-      const response = await axios.get<DeliveryForecastResponse>(`${this.baseUrl}forecast`, {
-        params: {
-          productos: numeroProductos,
-          tipoEnvio
-        }
+      const data = await ApiService.get<DeliveryForecastResponse>('pedidos/forecast', {
+        productos: numeroProductos,
+        tipoEnvio
       });
-      return response.data;
+      return data;
     } catch (error) {
       console.error('Error obteniendo pronóstico de entrega:', error);
       throw new Error('No se pudo obtener el pronóstico de entrega');
@@ -202,9 +198,9 @@ export class QueueService {
     }
 
     try {
-      const response = await axios.get<HistoricalMetricsResponse>(`${this.baseUrl}metrics/historical`);
-      this.setCache(cacheKey, response.data);
-      return response.data;
+      const data = await ApiService.get<HistoricalMetricsResponse>('pedidos/metrics/historical');
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error) {
       console.error('Error obteniendo métricas históricas:', error);
       throw new Error('No se pudieron obtener las métricas históricas');
@@ -216,9 +212,9 @@ export class QueueService {
   /**
    * Obtiene solo el número de pedidos activos
    */
-  public async getActiveOrdersCount(): Promise<number> {
+  public async getActiveOrdersCount(token?: string): Promise<number> {
     try {
-      const stats = await this.getQueueStats();
+      const stats = await this.getQueueStats(token);
       return stats.totalActivePedidos;
     } catch (error) {
       console.error('Error obteniendo número de pedidos activos:', error);
@@ -229,9 +225,9 @@ export class QueueService {
   /**
    * Verifica si es horario pico
    */
-  public async isPeakTime(): Promise<boolean> {
+  public async isPeakTime(token?: string): Promise<boolean> {
     try {
-      const stats = await this.getQueueStats();
+      const stats = await this.getQueueStats(token);
       return stats.esPeriodoPico;
     } catch (error) {
       console.error('Error verificando horario pico:', error);
@@ -242,9 +238,9 @@ export class QueueService {
   /**
    * Obtiene tiempo estimado de espera
    */
-  public async getEstimatedWaitTime(): Promise<number> {
+  public async getEstimatedWaitTime(token?: string): Promise<number> {
     try {
-      const stats = await this.getQueueStats();
+      const stats = await this.getQueueStats(token);
       return stats.tiempoEstimadoEspera;
     } catch (error) {
       console.error('Error obteniendo tiempo de espera:', error);
@@ -255,9 +251,9 @@ export class QueueService {
   /**
    * Obtiene eficiencia de la cocina
    */
-  public async getKitchenEfficiency(): Promise<number> {
+  public async getKitchenEfficiency(token?: string): Promise<number> {
     try {
-      const capacity = await this.getKitchenCapacity();
+      const capacity = await this.getKitchenCapacity(token);
       return capacity.eficienciaPromedio;
     } catch (error) {
       console.error('Error obteniendo eficiencia de cocina:', error);
@@ -305,7 +301,7 @@ export class QueueService {
   /**
    * Obtiene estadísticas resumidas para dashboard
    */
-  public async getDashboardStats(): Promise<{
+  public async getDashboardStats(token?: string): Promise<{
     activeOrders: number;
     averageTime: number;
     kitchenUtilization: number;
@@ -314,8 +310,8 @@ export class QueueService {
   }> {
     try {
       const [queueStats, kitchenCapacity] = await Promise.all([
-        this.getQueueStats(),
-        this.getKitchenCapacity()
+        this.getQueueStats(token),
+        this.getKitchenCapacity(token)
       ]);
 
       return {
@@ -336,4 +332,4 @@ export class QueueService {
       };
     }
   }
-} 
+}

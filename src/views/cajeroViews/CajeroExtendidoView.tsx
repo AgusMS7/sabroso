@@ -3,6 +3,7 @@ import EbCard from '../../components/EbCard/EbCard';
 import EbButton from '../../components/EbButton/EbButton';
 import { notify } from '../../components/Toast/ToastAlert';
 import { cajeroService } from '../../services/cajeroService';
+import { useAuth0Enhanced } from '../../components/Auth0/Auth0ProviderWithNavigate';
 import { CajeroExtendidoService } from '../../API/Services/CajeroExtendidoService';
 import { DeliveryService } from '../../API/Services/DeliveryService';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
@@ -28,6 +29,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 
 const CajeroExtendidoView: React.FC = () => {
+  const { isAuthenticated, getAccessTokenSilently } = useAuth0Enhanced();
   // Estados para pedidos pendientes de pago
   const [pedidosPendientes, setPedidosPendientes] = useState<PedidoCompleto[]>([]);
   const [confirmandoPedido, setConfirmandoPedido] = useState<string | null>(null);
@@ -74,7 +76,8 @@ const CajeroExtendidoView: React.FC = () => {
   };
   const cargarPedidosPendientes = async () => {
     try {
-      const pedidos = await cajeroService.getPedidosPendientes();
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const pedidos = await cajeroService.getPedidosPendientes(token);
       setPedidosPendientes(pedidos);
     } catch (error) {
       console.error('Error al cargar pedidos pendientes:', error);
@@ -106,25 +109,66 @@ const CajeroExtendidoView: React.FC = () => {
 
   const validarConfirmacion = async (pedidoId: string) => {
     try {
+      console.log('🔍 Iniciando validación de stock para pedido:', pedidoId);
       setValidandoPedido(pedidoId);
-      const validacion = await cajeroService.validarConfirmacion(pedidoId);
+
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      console.log('🔐 Token obtenido:', token ? 'Sí' : 'No');
+
+      const validacion = await cajeroService.validarConfirmacion(pedidoId, token);
+      console.log('📦 Resultado de validación:', validacion);
+
+      if (!validacion) {
+        console.error('❌ No se recibió respuesta de validación');
+        notify('Error: No se recibió respuesta del servidor', 'error');
+        return false;
+      }
+
+      // Verificar estructura de respuesta
+      if (typeof validacion.esValido === 'undefined') {
+        console.error('❌ Respuesta de validación malformada:', validacion);
+        notify('Error: Respuesta del servidor malformada', 'error');
+        return false;
+      }
 
       if (!validacion.esValido) {
-        const erroresTexto = validacion.errores.map((error: any) => error.mensaje).join('\n');
+        console.log('⚠️ Validación fallida, errores:', validacion.errores);
+        const errores = validacion.errores || [];
+        const erroresTexto = errores.map((error: any) => error.mensaje || 'Error desconocido').join('\n');
         notify(`No se puede confirmar el pedido:\n${erroresTexto}`, 'error');
         return false;
       }
 
       if (validacion.advertencias && validacion.advertencias.length > 0) {
-        const advertenciasTexto = validacion.advertencias.map((adv: any) => adv.mensaje).join('\n');
+        console.log('⚠️ Advertencias encontradas:', validacion.advertencias);
+        const advertenciasTexto = validacion.advertencias.map((adv: any) => adv.mensaje || 'Advertencia').join('\n');
         notify(`Advertencias de stock:\n${advertenciasTexto}`, 'warning');
       }
 
-      notify('Pedido validado exitosamente. Puede proceder con la confirmación.', 'success');
+      console.log('✅ Validación exitosa');
+      notify('✅ Pedido validado exitosamente. Puede proceder con la confirmación.', 'success');
       return true;
-    } catch (error) {
-      console.error('Error al validar confirmación:', error);
-      notify('Error al validar el pedido', 'error');
+    } catch (error: any) {
+      console.error('❌ Error al validar confirmación:', error);
+
+      // Manejo específico de errores
+      let errorMessage = 'Error al validar el pedido';
+
+      if (error.message?.includes('404')) {
+        errorMessage = 'Error: Endpoint de validación no encontrado. Verifique la configuración del servidor.';
+      } else if (error.message?.includes('400')) {
+        errorMessage = 'Error: Datos del pedido inválidos para validación.';
+      } else if (error.message?.includes('401')) {
+        errorMessage = 'Error: No autorizado. Verifique su sesión.';
+      } else if (error.message?.includes('403')) {
+        errorMessage = 'Error: No tiene permisos para validar pedidos.';
+      } else if (error.message?.includes('500')) {
+        errorMessage = 'Error interno del servidor. Contacte al administrador.';
+      } else if (error.message) {
+        errorMessage = `Error: ${error.message}`;
+      }
+
+      notify(errorMessage, 'error');
       return false;
     } finally {
       setValidandoPedido(null);
@@ -142,7 +186,8 @@ const CajeroExtendidoView: React.FC = () => {
       console.log('🔄 Iniciando confirmación de pedido:', pedidoId);
       setConfirmandoPedido(pedidoId);
       
-      const resultado = await cajeroService.confirmarPedido(pedidoId);
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const resultado = await cajeroService.confirmarPedido(pedidoId, token);
       console.log('✅ Pedido confirmado exitosamente:', resultado);
 
       notify('¡Pedido confirmado exitosamente! Stock descontado automáticamente.', 'success');

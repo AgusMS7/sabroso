@@ -1,6 +1,6 @@
 import { ABMProductos } from '../../components/ABM/Tables/ABMProductos';
-import { ProductoAddOrUpdate } from '../../components/ABM/AddOrUpdate/ProductoAddOrUpdate';
-import { ProductoDetail } from '../../components/ABM/Details/ProductoDetail';
+import { ProductoAddOrUpdateMigrado } from '../../components/ABM/AddOrUpdate/ProductoAddOrUpdateMigrado';
+import { ProductoDetailMigrado } from '../../components/ABM/Details/ProductoDetailMigrado';
 import { RankingView } from '../../views/EmployeeViews/RankingView';
 import { ProductionCalculatorView } from '../../views/adminViews/ProductionCalculatorView';
 import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
@@ -14,17 +14,17 @@ export const ProductoRoutes = [
   {
     name: 'Detalle Producto',
     path: '/employee/ABM/Productos/:id',
-    element: <AuthenticationGuard component={ProductoDetail} />,
+    element: <AuthenticationGuard component={ProductoDetailMigrado} />,
   },
   {
     name: 'Nuevo Producto',
     path: '/employee/ABM/Productos/newRegister',
-    element: <AuthenticationGuard component={ProductoAddOrUpdate} />,
+    element: <AuthenticationGuard component={ProductoAddOrUpdateMigrado} />,
   },
   {
     name: 'Editar Producto',
     path: '/employee/ABM/Productos/edit/:id',
-    element: <AuthenticationGuard component={ProductoAddOrUpdate} />,
+    element: <AuthenticationGuard component={ProductoAddOrUpdateMigrado} />,
   },
 ];
 

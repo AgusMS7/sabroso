@@ -253,7 +253,7 @@ export const FacturaDetail = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
           
           {/* Información de la Factura */}
           <SectionCard title="Información de la Factura" icon={faReceipt}>
@@ -291,12 +291,50 @@ export const FacturaDetail = () => {
             </div>
           </SectionCard>
 
+          {/* Información de la Sucursal */}
+          <SectionCard title="Información de la Sucursal" icon={faBuilding}>
+            {pedido?.sucursal ? (
+              <div className="space-y-1">
+                <InfoItem
+                  icon={faStore}
+                  label="Sucursal"
+                  value={pedido.sucursal.nombre}
+                />
+                <InfoItem
+                  icon={faClock}
+                  label="Horario de Atención"
+                  value={`${pedido.sucursal.horarioApertura} - ${pedido.sucursal.horarioCierre}`}
+                />
+                {pedido.sucursal.domicilio && (
+                  <InfoItem icon={faMapMarkerAlt} label="Dirección de la Sucursal">
+                    <p className="font-semibold text-text-dark-primary mt-1">
+                      {pedido.sucursal.domicilio.calle} {pedido.sucursal.domicilio.numero}
+                    </p>
+                    <p className="text-text-dark-secondary text-sm">
+                      {pedido.sucursal.domicilio.localidad}
+                      {pedido.sucursal.domicilio.codigoPostal && ` (CP: ${pedido.sucursal.domicilio.codigoPostal})`}
+                    </p>
+                  </InfoItem>
+                )}
+                {pedido.sucursal.empresa && (
+                  <InfoItem
+                    icon={faBuilding}
+                    label="Empresa"
+                    value={pedido.sucursal.empresa.nombre}
+                  />
+                )}
+              </div>
+            ) : (
+              <p className="text-text-dark-secondary">No hay información de sucursal disponible</p>
+            )}
+          </SectionCard>
+
           {/* Información del Cliente */}
           <SectionCard title="Información del Cliente" icon={faUserTie}>
             {cliente ? (
               <div className="space-y-1">
-                <InfoItem 
-                  icon={faUserTie} 
+                <InfoItem
+                  icon={faUserTie}
                   label="Nombre Completo" 
                   value={`${cliente.nombre} ${cliente.apellido || ''}`.trim()} 
                 />

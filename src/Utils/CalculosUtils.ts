@@ -96,10 +96,13 @@ export const formatearPrecio = (precio: number): string => {
  * @param precio - El precio a formatear
  * @returns El precio formateado como string sin símbolo
  */
-export const formatearPrecioSimple = (precio: number): string => {
-  if (precio === null || precio === undefined || isNaN(precio)) {
+export const formatearPrecioSimple = (precio: number | string): string => {
+  // Convertir a número si es string
+  const numPrecio = typeof precio === 'string' ? parseFloat(precio) : precio;
+
+  if (numPrecio === null || numPrecio === undefined || isNaN(numPrecio)) {
     return '0.00';
   }
 
-  return precio.toFixed(2);
+  return numPrecio.toFixed(2);
 };

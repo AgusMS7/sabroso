@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { EstadoPedido } from '../../../Interfaces/ABM/Pedido';
 import { PedidoCompletoDto } from '../../../Interfaces/ClientSide/PedidoCompletoDto';
 import { backend_url } from '../../../Utils/ConstUtils';
+import { apiService } from '../../../API/Services/ApiService';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -21,7 +22,8 @@ import {
   faCheckCircle,
   faBan,
   faTag,
-  faCog
+  faCog,
+  faBuilding
 } from '@fortawesome/free-solid-svg-icons';
 import { formatearSoloFecha, formatearHora } from '../../../Utils/DateUtils';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
@@ -41,15 +43,8 @@ export const PedidoDetail = () => {
         setIsLoading(true);
         setError(null);
         try {
-          // Usar fetch directo como en la vista del cliente que funciona
-          const pedidoResponse = await fetch(`${backend_url}/pedidos/${id}/completo`);
-
-          if (!pedidoResponse.ok) {
-            const errorData = await pedidoResponse.json().catch(() => ({}));
-            throw new Error(errorData.message || `Error ${pedidoResponse.status}: No se pudo obtener el pedido.`);
-          }
-
-          const pedidoData: PedidoCompletoDto = await pedidoResponse.json();
+          // Usar el endpoint para administradores que incluye automáticamente el header de sucursal
+          const pedidoData: PedidoCompletoDto = await apiService.get(`/pedidos/${id}/admin-completo`);
 
           // Logging temporal para desarrollo
           console.log('=== DEBUG: Datos del pedido completo (ABM) ===');
@@ -301,6 +296,22 @@ export const PedidoDetail = () => {
               <span className="text-sm text-text-dark-secondary mr-2">Tipo Envío:</span>
               <span className="font-semibold">{pedido.tipoEnvio.replace('_',' ')}</span>
             </div>
+            {/* Información de Sucursal */}
+            {pedido.sucursal && (
+              <div className="flex items-start">
+                <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan mr-3 mt-1 w-5 text-center" />
+                <div>
+                  <span className="text-sm text-text-dark-secondary">Sucursal:</span>
+                  <p className="font-semibold text-text-dark-primary">{pedido.sucursal.nombre}</p>
+                  {pedido.sucursal.domicilio && (
+                    <p className="text-xs text-text-dark-secondary mt-1">
+                      {pedido.sucursal.domicilio.calle} {pedido.sucursal.domicilio.numero}, {pedido.sucursal.domicilio.localidad}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center">
               <FontAwesomeIcon icon={faMoneyBillWave} className="text-accent-cyan mr-3 w-5 text-center" />
               <span className="text-sm text-text-dark-secondary mr-2">Forma Pago:</span>

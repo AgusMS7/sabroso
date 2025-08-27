@@ -6,15 +6,16 @@ import {
   faRulerCombined,
   faTrashCan,
   faSearch,
+  faGlobe,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { getAll, softDelete } from '../../../API/Requests/BaseRequests';
-import { AxiosError } from 'axios';
+import { useEffect, useState, useCallback } from 'react';
 import { UnidadDeMedida } from '../../../Interfaces/ABM/UnidadDeMedida';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
+import { useAuth0 } from '@auth0/auth0-react';
+import { apiService } from '../../../API/Services/ApiService';
 
 export const ABMUnidadDeMedida = () => {
   const [unidadesMedida, setUnidadesMedida] = useState<UnidadDeMedida[]>([]);
@@ -22,52 +23,51 @@ export const ABMUnidadDeMedida = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
+  const { getAccessTokenSilently } = useAuth0();
 
-  const getUnidadesDeMedida = async () => {
+  const getUnidadesDeMedida = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await getAll({ 
-        endpoint: 'unidades-medida',
-      });
-      if (Array.isArray(data)) {
-        setUnidadesMedida(data);
-        setFilteredUnidades(data);
-      } else if (data && typeof data === 'object') {
-        const dataSources = [data.data, data.content, data.items, data.results];
-        const foundArray = dataSources.find(Array.isArray);
-        const unidadesData = foundArray || [];
-        setUnidadesMedida(unidadesData);
-        setFilteredUnidades(unidadesData);
-      } else {
-        setUnidadesMedida([]);
-        setFilteredUnidades([]);
-      }
-    } catch (err) {
-      const error = err as AxiosError;
-      if (error.response?.status === 500) {
+      console.log('🔍 ABMUnidadDeMedida: Cargando unidades de medida (datos maestros globales)');
+
+      const token = await getAccessTokenSilently();
+      // Unidades de medida son datos maestros globales, no requieren header de sucursal
+      const data = await apiService.get<UnidadDeMedida[]>(
+        'unidades-medida',
+        undefined,
+        { token, skipSucursalHeader: true }
+      );
+
+      console.log('✅ ABMUnidadDeMedida: Unidades de medida cargadas:', data.length);
+      setUnidadesMedida(data);
+      setFilteredUnidades(data);
+    } catch (err: any) {
+      console.error('❌ ABMUnidadDeMedida: Error al cargar unidades:', err);
+      if (err.response?.status === 500) {
         notify('Error en el servidor (500). Verifica que el backend esté funcionando.', 'error');
       } else {
-        notify(`Error al cargar unidades: ${error.message}`, 'error');
+        notify(`Error al cargar unidades: ${err.message}`, 'error');
       }
       setUnidadesMedida([]);
       setFilteredUnidades([]);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [getAccessTokenSilently]);
 
   const handleDeleteRegister = async (id?: number | string) => {
     if (id === undefined) return;
     try {
-      await softDelete({
-        endpoint: 'unidades-medida',
-        id: id,
-      });
+      const token = await getAccessTokenSilently();
+      await apiService.delete<void>(
+        `unidades-medida/${id}`,
+        { token, skipSucursalHeader: true }
+      );
       notify('Unidad de medida eliminada (soft delete) correctamente', 'success');
       getUnidadesDeMedida();
-    } catch (err) {
-      const error = err as AxiosError;
-      notify(error.message, 'error');
+    } catch (err: any) {
+      console.error('❌ ABMUnidadDeMedida: Error al eliminar unidad:', err);
+      notify(err.message || 'Error al eliminar unidad de medida', 'error');
     }
   };
 
@@ -107,11 +107,25 @@ export const ABMUnidadDeMedida = () => {
             />
           </Link>
         </div>
-        <div className="flex items-center gap-3 mb-6 md:mb-8">
-          <FontAwesomeIcon icon={faRulerCombined} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-          <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-            Gestión de Unidades de Medida CyberChic
-          </h1>
+
+        {/* Título */}
+        <div className="flex flex-col gap-3 mb-6 md:mb-8">
+          <div className="flex items-center gap-3">
+            <FontAwesomeIcon icon={faRulerCombined} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
+            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+              Gestión de Unidades de Medida CyberChic
+            </h1>
+          </div>
+
+          {/* Indicador de datos maestros globales */}
+          <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-yellow-500/30">
+            <FontAwesomeIcon icon={faGlobe} className="text-yellow-500" />
+            <span className="text-sm text-text-dark-secondary">Datos maestros globales:</span>
+            <span className="text-sm font-semibold text-yellow-500">Compartidos entre todas las sucursales</span>
+            <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
+              {unidadesMedida.length} unidad{unidadesMedida.length !== 1 ? 'es' : ''}
+            </span>
+          </div>
         </div>
 
         {/* Search Bar */}

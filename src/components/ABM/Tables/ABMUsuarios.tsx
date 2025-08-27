@@ -126,7 +126,8 @@ export const ABMUsuarios = () => {
   const getRoleClassName = (role: SystemRole | string) => {
     switch(role) {
         case SystemRole.ADMINISTRADOR: return 'bg-red-500/80 text-white';
-        case SystemRole.EMPLEADO: return 'bg-blue-500/80 text-white';
+        case SystemRole.CAJERO: return 'bg-blue-500/80 text-white';
+        case SystemRole.COCINERO: return 'bg-indigo-500/80 text-white';
         case SystemRole.CLIENTE: return 'bg-green-500/80 text-white';
         default: return 'bg-gray-500/80 text-white';
     }

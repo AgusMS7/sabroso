@@ -517,47 +517,15 @@ export const PromocionAddOrUpdate = () => {
         submitData.urlImagen = formData.urlImagen.trim();
       }
 
-      // Handle sucursalId from selectedSucursales - Por ahora tomar la primera para mantener compatibilidad con backend
-      console.log('🔍 Evaluating selectedSucursales:', {
-        selectedSucursales: formData.selectedSucursales,
-        count: formData.selectedSucursales.length,
-        firstSelected: formData.selectedSucursales[0],
-      });
-
-      // Validar que se haya seleccionado al menos una sucursal
-      if (!formData.selectedSucursales || formData.selectedSucursales.length === 0) {
-        notify('Debe seleccionar al menos una sucursal', 'error');
+      // Asignar la sucursal activa
+      if (!sucursalActiva) {
+        notify('No hay una sucursal activa seleccionada', 'error');
         setIsLoading(false);
         return;
       }
 
-      // Tomar la primera sucursal seleccionada para enviar al backend (compatibilidad)
-      const firstSucursalId = formData.selectedSucursales[0];
-      if (
-        firstSucursalId &&
-        typeof firstSucursalId === 'string' &&
-        firstSucursalId.trim() !== '' &&
-        firstSucursalId !== 'null' &&
-        firstSucursalId !== '00000000-0000-0000-0000-000000000000' &&
-        firstSucursalId !== '11111111-1111-1111-1111-111111111111' &&
-        firstSucursalId.length === 36 &&
-        firstSucursalId.includes('-')
-      ) {
-        const cleanId = firstSucursalId.trim();
-        console.log('✅ Including sucursalId (from selectedSucursales):', cleanId);
-        submitData.sucursalId = cleanId;
-      } else {
-        console.log('❌ No valid sucursal selected from selectedSucursales');
-        // Si hay múltiples sucursales seleccionadas (todas), enviar como promoción general
-        if (formData.selectedSucursales.length === sucursales.length) {
-          console.log('✅ All sucursales selected - sending as general promotion');
-          // No incluir sucursalId para promoción general
-        } else {
-          notify('Error: Sucursal seleccionada no válida', 'error');
-          setIsLoading(false);
-          return;
-        }
-      }
+      submitData.sucursalId = sucursalActiva.id;
+      console.log('✅ Using active sucursal:', submitData.sucursalId);
 
       // Handle backward compatibility
       if (

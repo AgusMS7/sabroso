@@ -22,13 +22,22 @@ export const TEST_USERS: TestUser[] = [
     picture: 'https://ui-avatars.com/api/?name=Juan+Admin&background=ef4444&color=fff'
   },
   {
-    sub: 'auth0|empleado001',
-    auth0Id: 'auth0|empleado001',
-    username: 'empleado1',
-    name: 'María Empleada',
-    email: 'empleado@sabroso.com',
-    role: 'empleado',
-    picture: 'https://ui-avatars.com/api/?name=Maria+Empleada&background=3b82f6&color=fff'
+    sub: 'auth0|cajero001',
+    auth0Id: 'auth0|cajero001',
+    username: 'cajero1',
+    name: 'Carlos Cajero',
+    email: 'cajero@sabroso.com',
+    role: 'cajero',
+    picture: 'https://ui-avatars.com/api/?name=Carlos+Cajero&background=3b82f6&color=fff'
+  },
+  {
+    sub: 'auth0|cocinero001',
+    auth0Id: 'auth0|cocinero001',
+    username: 'cocinero1',
+    name: 'Cecilia Cocinera',
+    email: 'cocinero@sabroso.com',
+    role: 'cocinero',
+    picture: 'https://ui-avatars.com/api/?name=Cecilia+Cocinera&background=6366f1&color=fff'
   },
   {
     sub: 'auth0|delivery001',

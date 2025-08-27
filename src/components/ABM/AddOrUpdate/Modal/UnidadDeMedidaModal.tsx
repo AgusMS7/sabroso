@@ -8,6 +8,7 @@ import { AxiosError } from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight } from '@fortawesome/free-solid-svg-icons';
 import { MoonLoader } from 'react-spinners';
+import { useAuth0 } from '@auth0/auth0-react';
 
 export interface UnidadDeMedidaModalProps {
   setUnidadDeMedida: React.Dispatch<React.SetStateAction<UnidadDeMedida>>;
@@ -23,6 +24,7 @@ export const UnidadDeMedidaModal = ({
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
   const [loading, setLoading] = useState(false);
+  const { getAccessTokenSilently } = useAuth0();
 
   const handleNextPage = () => {
     const totalItems = unidadesDeMedida.length;
@@ -38,7 +40,8 @@ export const UnidadDeMedidaModal = ({
     setLoading(true);
     try {
       console.log('Obteniendo unidades de medida...');
-      const data = await getAllActive({ endpoint: 'unidades-medida' });
+      const token = await getAccessTokenSilently();
+      const data = await getAllActive({ endpoint: 'unidades-medida', token });
       console.log('Unidades de medida obtenidas:', data);
       setUnidadesDeMedida(data);
     } catch (err) {

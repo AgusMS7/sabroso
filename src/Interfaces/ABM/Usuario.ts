@@ -1,6 +1,7 @@
 export enum SystemRole {
   ADMINISTRADOR = 'administrador',
-  EMPLEADO = 'empleado',
+  CAJERO = 'cajero',
+  COCINERO = 'cocinero',
   DELIVERY = 'delivery',
   CLIENTE = 'cliente'
 }

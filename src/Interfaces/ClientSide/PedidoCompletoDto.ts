@@ -47,15 +47,23 @@ export interface DomicilioEnCompleto {
   direccionCompleta?: string; // Dirección formateada completa generada por el backend
 }
 
+export interface SucursalEnCompleto {
+  id: string;
+  nombre: string;
+  horarioApertura: string;
+  horarioCierre: string;
+}
+
 export interface PedidoCompletoDto {
   id: string;
-  estado: string; 
-  total: number; 
-  fechaPedido: string; 
-  horaEstimadaFinalizacion?: string; 
-  tipoEnvio: string; 
-  formaPago: string; 
+  estado: string;
+  total: number;
+  fechaPedido: string;
+  horaEstimadaFinalizacion?: string;
+  tipoEnvio: string;
+  formaPago: string;
   cliente?: ClienteEnCompleto;
   domicilioEntrega?: DomicilioEnCompleto;
+  sucursal?: SucursalEnCompleto;
   detalles: DetallePedidoEnCompleto[];
-} 
+}

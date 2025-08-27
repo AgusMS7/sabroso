@@ -7,7 +7,8 @@ import {
   faTrashCan,
   faSearch,
   faFilter,
-  faImage
+  faImage,
+  faBuilding
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
@@ -16,8 +17,10 @@ import { categoriaService } from '../../../API/Services/CategoriaService';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
+import { useSucursal } from '../../../context/SucursalProvider';
 
 export const ABMCategorias = () => {
+  const { sucursalActiva } = useSucursal();
   const [categorias, setCategorias] = useState<CategoriaDto[]>([]);
   const [categoriasOriginales, setCategoriasOriginales] = useState<CategoriaDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -27,26 +30,39 @@ export const ABMCategorias = () => {
   const navigate = useNavigate();
 
   const getCategorias = useCallback(async () => {
+    // No cargar si no hay sucursal activa
+    if (!sucursalActiva) {
+      console.log('⏳ ABMCategorias: No hay sucursal activa, esperando...');
+      setIsLoading(false);
+      setCategorias([]);
+      setCategoriasOriginales([]);
+      return;
+    }
+
     setIsLoading(true);
     try {
+      console.log('🔍 ABMCategorias: Cargando categorías para sucursal:', sucursalActiva.nombre);
+
       let categoriasData: CategoriaDto[] = [];
-      
+
       if (mostrarEliminadas) {
         categoriasData = await categoriaService.getCategoriasEliminadas();
       } else {
         categoriasData = await categoriaService.getCategorias();
       }
-      
+
+      console.log('✅ ABMCategorias: Categorías cargadas:', categoriasData.length);
       setCategoriasOriginales(categoriasData);
       aplicarFiltros(categoriasData);
     } catch (err: any) {
+      console.error('❌ ABMCategorias: Error al cargar categorías:', err);
       notify('Error al cargar categorías: ' + (err.message || 'Error desconocido'), 'error');
       setCategorias([]);
       setCategoriasOriginales([]);
     } finally {
       setIsLoading(false);
     }
-  }, [mostrarEliminadas]);
+  }, [mostrarEliminadas, sucursalActiva]);
 
   const aplicarFiltros = useCallback((categoriasData: CategoriaDto[]) => {
     let categoriasFiltradas = [...categoriasData];
@@ -128,11 +144,30 @@ export const ABMCategorias = () => {
         </div>
 
         {/* Título */}
-        <div className="flex items-center gap-3 mb-6 md:mb-8">
-          <FontAwesomeIcon icon={faTags} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-          <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-            Gestión de Categorías CyberChic
-          </h1>
+        <div className="flex flex-col gap-3 mb-6 md:mb-8">
+          <div className="flex items-center gap-3">
+            <FontAwesomeIcon icon={faTags} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
+            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
+              Gestión de Categorías CyberChic
+            </h1>
+          </div>
+
+          {/* Indicador de sucursal activa */}
+          {sucursalActiva ? (
+            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
+              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
+              <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
+              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
+              <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
+                {categorias.length} categoría{categorias.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-magenta/30">
+              <FontAwesomeIcon icon={faBuilding} className="text-accent-magenta" />
+              <span className="text-sm text-accent-magenta">No hay sucursal activa - Selecciona una sucursal</span>
+            </div>
+          )}
         </div>
 
         {/* Filtros */}

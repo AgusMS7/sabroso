@@ -32,8 +32,8 @@ import { Button } from '../Botones/Button';
 import { notify } from '../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatDateToInputTypeDate, formatDateForBackend } from '../../Utils/DateUtils';
-import { SucursalMultiSelector } from './SucursalMultiSelector';
 import { PromocionSummaryPanel } from './PromocionSummaryPanel';
+import { useSucursal } from '../../context/SucursalProvider';
 
 // Función auxiliar para convertir formato de hora de HH:mm:ss a HH:mm para inputs
 const formatHourForInput = (hora: string): string => {
@@ -61,8 +61,7 @@ interface DetallePromocion {
 interface FormData extends Omit<CreatePromocionDto, 'urlImagen' | 'sucursalId'> {
   imagen?: File | null;
   urlImagen?: string;
-  selectedSucursales: string[];
-  sucursalId?: string; // Mantener para compatibilidad con backend
+  sucursalId?: string; // Se obtendrá automáticamente de la sucursal activa
 }
 
 const initialFormData: FormData = {
@@ -74,7 +73,6 @@ const initialFormData: FormData = {
   descripcion: '',
   precioPromocional: undefined,
   tipoPromocion: 'PRECIO_FIJO',
-  selectedSucursales: [],
   sucursalId: undefined,
   detalles: [],
   articulosIds: [],
@@ -91,7 +89,7 @@ export const PromocionAddOrUpdateImproved = () => {
 
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [originalPromocion, setOriginalPromocion] = useState<PromocionDto | null>(null);
-  const [sucursales, setSucursales] = useState<SucursalDto[]>([]);
+  const { sucursalActiva } = useSucursal();
   const [articulosManufacturados, setArticulosManufacturados] = useState<
     ArticuloManufacturadoDto[]
   >([]);
@@ -108,18 +106,13 @@ export const PromocionAddOrUpdateImproved = () => {
     const fetchInitialData = async () => {
       setIsLoadingData(true);
       try {
-        const [articulosResponse, sucursalesResponse] = await Promise.all([
-          articuloManufacturadoService.getArticulos({ limit: 100 }),
-          SucursalService.getSucursales({ limit: 100, activa: true }),
-        ]);
+        const articulosResponse = await articuloManufacturadoService.getArticulos({ limit: 100 });
 
-        // Configurar sucursales
-        if (sucursalesResponse?.data && Array.isArray(sucursalesResponse.data)) {
-          setSucursales(sucursalesResponse.data);
-        } else if (Array.isArray(sucursalesResponse)) {
-          setSucursales(sucursalesResponse);
-        } else {
-          setSucursales([]);
+        // Verificar que haya una sucursal activa
+        if (!sucursalActiva) {
+          notify('Debe seleccionar una sucursal antes de crear una promoción', 'error');
+          navigate('/employee/ABM/Promociones');
+          return;
         }
 
         // Configurar artículos manufacturados
@@ -148,27 +141,12 @@ export const PromocionAddOrUpdateImproved = () => {
               }))
               .filter((d) => d.articuloManufacturadoId) || [];
 
-          // Determinar sucursales seleccionadas - Por defecto NINGUNA seleccionada
-          let selectedSucursales: string[] = [];
-          let sucursalId: string | null | undefined = undefined;
-
-          if (promocion.sucursal?.id) {
-            // Solo si la promoción tiene una sucursal específica asignada
-            selectedSucursales = [promocion.sucursal.id];
-            sucursalId = promocion.sucursal.id;
-          } else {
-            // Por defecto, no hay sucursal seleccionada (ni general ni específica)
-            selectedSucursales = [];
-            sucursalId = undefined;
+          // Verificar compatibilidad de sucursal al editar
+          if (promocion.sucursal?.id && promocion.sucursal.id !== sucursalActiva.id) {
+            notify(`Esta promoción pertenece a otra sucursal (${promocion.sucursal.nombre}). Solo puede editarse desde esa sucursal.`, 'error');
+            navigate('/employee/ABM/Promociones');
+            return;
           }
-
-          console.log('🔍 CARGA PROMOCIÓN - Datos de sucursal:', {
-            promocionSucursal: promocion.sucursal,
-            sucursalesDisponibles: sucursales.length,
-            selectedSucursales,
-            esPromocionGeneral: !promocion.sucursal?.id && sucursales.length > 1,
-            esPromocionEspecifica: !!promocion.sucursal?.id
-          });
 
           const fechaDesdeFormatted = formatDateToInputTypeDate(promocion.fechaDesde);
           const fechaHastaFormatted = formatDateToInputTypeDate(promocion.fechaHasta);
@@ -184,17 +162,18 @@ export const PromocionAddOrUpdateImproved = () => {
             descripcion: promocion.descripcion || '',
             precioPromocional: promocion.precioPromocional,
             tipoPromocion: promocion.tipoPromocion || 'PRECIO_FIJO',
-            selectedSucursales,
-            sucursalId,  // Usar el valor calculado arriba
+            sucursalId: sucursalActiva.id, // Usar siempre la sucursal activa
             detalles: detallesFormateados,
             articulosIds: promocion.articulos ? promocion.articulos.map((a) => a.id) : [],
             imagen: null,
             urlImagen: promocion.urlImagen || '',
           });
-
-          if (promocion.urlImagen) {
-            setImagePreview(promocion.urlImagen);
-          }
+        } else {
+          // Para nuevas promociones, usar la sucursal activa
+          setFormData(prev => ({
+            ...prev,
+            sucursalId: sucursalActiva.id
+          }));
         }
       } catch (error: any) {
         console.error('Error cargando datos iniciales:', error);
@@ -207,35 +186,16 @@ export const PromocionAddOrUpdateImproved = () => {
     fetchInitialData();
   }, [id]);
 
-  // Efecto adicional para sincronizar datos cuando se cargan las sucursales
+  // Efecto para establecer la sucursal activa cuando cambie
   useEffect(() => {
-    if (originalPromocion && sucursales.length > 0) {
-      console.log('🔄 EFECTO SUCURSALES - Solo sincronizando datos cargados:', {
-        originalPromocionId: originalPromocion.id,
-        tieneSucursalEspecifica: !!originalPromocion.sucursal?.id,
-        sucursalesDisponibles: sucursales.length,
-        sucursalOriginal: originalPromocion.sucursal?.id
-      });
-
-      // Solo actualizar si la promoción original tenía una sucursal específica
-      if (originalPromocion.sucursal?.id) {
-        console.log('🔄 EFECTO - Manteniendo sucursal específica original');
-        setFormData(prev => ({
-          ...prev,
-          selectedSucursales: [originalPromocion.sucursal.id],
-          sucursalId: originalPromocion.sucursal.id
-        }));
-      } else {
-        // Si no tenía sucursal específica, mantener vacío (no asumir nada)
-        console.log('🔄 EFECTO - Manteniendo sin selección de sucursal (por defecto)');
-        setFormData(prev => ({
-          ...prev,
-          selectedSucursales: [],
-          sucursalId: undefined
-        }));
-      }
+    if (sucursalActiva && !id) {
+      // Solo para nuevas promociones, establecer la sucursal activa
+      setFormData(prev => ({
+        ...prev,
+        sucursalId: sucursalActiva.id
+      }));
     }
-  }, [originalPromocion, sucursales]);
+  }, [sucursalActiva, id]);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -247,27 +207,7 @@ export const PromocionAddOrUpdateImproved = () => {
     }));
   };
 
-  const handleSucursalesChange = (selectedIds: string[]) => {
-    console.log('🔄 HANDLE SUCURSALES CHANGE:', {
-      selectedIds,
-      sucursalesTotal: sucursales.length,
-      isPromocionGeneral: selectedIds.length === sucursales.length && sucursales.length > 1
-    });
-
-    setFormData((prev) => ({
-      ...prev,
-      selectedSucursales: selectedIds,
-      // Lógica de asignación de sucursalId:
-      // - No seleccionadas: undefined (error de validación)
-      // - Todas seleccionadas (múltiples disponibles): null (promoción general)
-      // - Alguna(s) seleccionada(s): primera seleccionada (promoción específica)
-      sucursalId: selectedIds.length === 0
-        ? undefined // Sin selección - será un error de validación
-        : selectedIds.length === sucursales.length && sucursales.length > 1
-          ? null // Promoción general - todas las sucursales seleccionadas cuando hay múltiples
-          : selectedIds[0], // Promoción específica - usar la primera seleccionada
-    }));
-  };
+  // Función removida - ya no manejamos selección manual de sucursales
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -341,8 +281,8 @@ export const PromocionAddOrUpdateImproved = () => {
       notify('La fecha hasta es requerida', 'error');
       return false;
     }
-    if (formData.selectedSucursales.length === 0) {
-      notify('Debe seleccionar al menos una sucursal', 'error');
+    if (!sucursalActiva) {
+      notify('No hay una sucursal activa seleccionada', 'error');
       return false;
     }
     if (formData.detalles.length === 0) {
@@ -381,28 +321,9 @@ export const PromocionAddOrUpdateImproved = () => {
         detalles: formData.detalles,
       };
 
-      // Manejar sucursales - el backend acepta una sucursal específica o null para promoción general
-      console.log('🔍 SUBMIT - Lógica de sucursales:', {
-        selectedSucursales: formData.selectedSucursales,
-        totalSucursales: sucursales.length,
-        currentSucursalId: formData.sucursalId,
-        esPromocionGeneral: formData.selectedSucursales.length === sucursales.length && sucursales.length > 1
-      });
-
-      if (formData.selectedSucursales.length === 0) {
-        // Error: debe seleccionar al menos una sucursal
-        console.log('❌ SUBMIT - No hay sucursales seleccionadas');
-        return; // Ya se valida en validateForm()
-      } else if (formData.selectedSucursales.length === sucursales.length && sucursales.length > 1) {
-        // Promoción general (aplicable a todas las sucursales) - solo si hay múltiples sucursales
-        submitData.sucursalId = null;
-        console.log('✅ SUBMIT - Configurando como promoción general (sucursalId = null)');
-      } else {
-        // Promoción específica - usar la primera sucursal seleccionada
-        // Esto incluye el caso donde hay solo una sucursal disponible o se seleccionan algunas específicas
-        submitData.sucursalId = formData.selectedSucursales[0];
-        console.log('✅ SUBMIT - Configurando como promoción específica:', submitData.sucursalId);
-      }
+      // Asignar la sucursal activa
+      submitData.sucursalId = sucursalActiva.id;
+      console.log('✅ SUBMIT - Usando sucursal activa:', submitData.sucursalId);
 
       let result;
       if (id) {
@@ -456,8 +377,8 @@ export const PromocionAddOrUpdateImproved = () => {
               articulosDisponibles={articulosManufacturados}
               tipoPromocion={formData.tipoPromocion}
               precioPromocional={formData.precioPromocional}
-              selectedSucursales={formData.selectedSucursales}
-              sucursales={sucursales}
+              selectedSucursales={sucursalActiva ? [sucursalActiva.id] : []}
+              sucursales={sucursalActiva ? [sucursalActiva] : []}
               denominacion={formData.denominacion}
               fechaDesde={formData.fechaDesde}
               fechaHasta={formData.fechaHasta}
@@ -687,15 +608,37 @@ export const PromocionAddOrUpdateImproved = () => {
                 </div>
               </div>
 
-              {/* Sucursales */}
+              {/* Sucursal activa (solo informativa) */}
               <div className="rounded-xl bg-dark-surface p-6 shadow-card-dark">
-                <h3 className="mb-6 text-lg font-semibold text-text-dark-primary">Ubicaciones</h3>
-                <SucursalMultiSelector
-                  sucursales={sucursales}
-                  selectedSucursales={formData.selectedSucursales}
-                  onSelectionChange={handleSucursalesChange}
-                  disabled={isLoading}
-                />
+                <h3 className="mb-6 text-lg font-semibold text-text-dark-primary">Sucursal</h3>
+                <div className="rounded-lg border border-border-dark-subtle bg-dark-primary p-4">
+                  <div className="flex items-center space-x-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-cyan/20">
+                      <FontAwesomeIcon icon={faTag} className="text-accent-cyan" />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-text-dark-primary">
+                        {sucursalActiva?.nombre || 'Sin sucursal'}
+                      </h4>
+                      <p className="text-sm text-text-dark-secondary">
+                        Esta promoción se creará para la sucursal actualmente seleccionada
+                      </p>
+                    </div>
+                  </div>
+                  {sucursalActiva && (
+                    <div className="mt-3 text-xs text-text-dark-secondary">
+                      <div>Horario: {sucursalActiva.horarioApertura} - {sucursalActiva.horarioCierre}</div>
+                      <div>Estado: {sucursalActiva.activa ? 'Activa' : 'Inactiva'}</div>
+                    </div>
+                  )}
+                  {!sucursalActiva && (
+                    <div className="mt-3 rounded-lg bg-red-500/10 p-3">
+                      <p className="text-sm text-red-400">
+                        ⚠️ No hay sucursal activa. Seleccione una sucursal desde el menú principal.
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Imagen */}

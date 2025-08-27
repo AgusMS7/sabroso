@@ -177,7 +177,7 @@ export class RegistroService {
       auth0Id: datos.usuario.auth0Id,
       username: datos.usuario.userName,
       email: datos.usuario.email,
-      role: config.asignarRolPorDefecto as 'cliente' | 'admin' | 'empleado'
+      role: config.asignarRolPorDefecto as 'cliente' | 'administrador' | 'cajero' | 'cocinero' | 'delivery'
     };
 
     try {

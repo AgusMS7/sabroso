@@ -37,6 +37,7 @@ export const TarjetaPromocionCliente: React.FC<TarjetaPromocionClienteProps> = (
     return null;
   }
 
+
   // Calcular tiempo restante
   const tiempoRestante = calcularTiempoRestante(
     promocion.vigencia?.fechaHasta || '', 
@@ -59,10 +60,40 @@ export const TarjetaPromocionCliente: React.FC<TarjetaPromocionClienteProps> = (
 
   const estaDisponible = promocion.stock?.disponible && esVigente && !tiempoRestante.haExpirado;
 
-  // Calcular descuento si hay precio original
-  const porcentajeDescuento = promocion.precioOriginal > promocion.precio
-    ? Math.round(((promocion.precioOriginal - promocion.precio) / promocion.precioOriginal) * 100)
-    : 0;
+  // Calcular descuento y precio final según el tipo de promoción
+  let precioFinal = promocion.precio;
+  let precioOriginalTotal = promocion.precioOriginal;
+  let porcentajeDescuento = 0;
+
+  // Si hay información de tipo de promoción en los datos
+  if (promocion.tipoPromocion) {
+    if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+      // Para precio fijo, el precio ya viene calculado correctamente
+      precioFinal = promocion.precio;
+      porcentajeDescuento = precioOriginalTotal > precioFinal
+        ? Math.round(((precioOriginalTotal - precioFinal) / precioOriginalTotal) * 100)
+        : 0;
+    } else if (promocion.tipoPromocion === 'DESCUENTO') {
+      // Para descuento, verificar si necesitamos recalcular
+      // Si precioPromocional existe y es un porcentaje válido (1-100)
+      if (promocion.precioPromocional && promocion.precioPromocional <= 100) {
+        porcentajeDescuento = Math.min(100, Math.max(0, promocion.precioPromocional));
+        const ahorro = precioOriginalTotal * (porcentajeDescuento / 100);
+        precioFinal = Math.max(0, precioOriginalTotal - ahorro);
+      } else {
+        // Usar el precio que ya viene calculado
+        precioFinal = promocion.precio;
+        porcentajeDescuento = precioOriginalTotal > precioFinal
+          ? Math.round(((precioOriginalTotal - precioFinal) / precioOriginalTotal) * 100)
+          : 0;
+      }
+    }
+  } else {
+    // Fallback si no hay tipo de promoción definido
+    porcentajeDescuento = precioOriginalTotal > precioFinal
+      ? Math.round(((precioOriginalTotal - precioFinal) / precioOriginalTotal) * 100)
+      : 0;
+  }
 
   return (
     <div
@@ -70,16 +101,28 @@ export const TarjetaPromocionCliente: React.FC<TarjetaPromocionClienteProps> = (
     >
       {/* Imagen y badges superiores */}
       <div className="relative h-56 overflow-hidden">
-        <img
-          src={promocion.urlImagen || '/placeholder-promocion.svg'}
-          alt={promocion.denominacion}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
-          onError={(e) => {
-            const target = e.target as HTMLImageElement;
-            target.onerror = null;
-            target.src = '/placeholder-promocion.svg';
-          }}
-        />
+        {promocion.urlImagen ? (
+          <img
+            src={promocion.urlImagen}
+            alt={promocion.denominacion}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+            onError={(e) => {
+              const target = e.target as HTMLImageElement;
+              target.onerror = null;
+              // Cambiar al placeholder pero mantener la clase de cobertura completa
+              target.src = '/placeholder-promocion.svg';
+              target.className = "h-full w-full object-contain transition-transform duration-300 group-hover:scale-110 bg-gradient-to-br from-dark-surface to-dark-hover";
+            }}
+          />
+        ) : (
+          <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-dark-surface to-dark-hover">
+            <img
+              src="/placeholder-promocion.svg"
+              alt="Imagen de promoción no disponible"
+              className="h-32 w-32 opacity-80 transition-transform duration-300 group-hover:scale-110"
+            />
+          </div>
+        )}
 
         {/* Overlay gradient */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30" />
@@ -134,15 +177,15 @@ export const TarjetaPromocionCliente: React.FC<TarjetaPromocionClienteProps> = (
             {/* Precio principal */}
             <div className="flex items-baseline">
               <span className="text-3xl font-black text-accent-cyan">
-                ${formatearPrecioSimple(promocion.precio)}
+                ${formatearPrecioSimple(precioFinal)}
               </span>
               {porcentajeDescuento > 0 && (
                 <div className="ml-3 flex flex-col">
                   <span className="text-sm text-text-dark-secondary line-through">
-                    ${formatearPrecioSimple(promocion.precioOriginal)}
+                    ${formatearPrecioSimple(precioOriginalTotal)}
                   </span>
                   <span className="text-sm font-semibold text-green-400">
-                    Ahorras ${formatearPrecioSimple(promocion.precioOriginal - promocion.precio)}
+                    Ahorras ${formatearPrecioSimple(precioOriginalTotal - precioFinal)}
                   </span>
                 </div>
               )}
@@ -150,28 +193,70 @@ export const TarjetaPromocionCliente: React.FC<TarjetaPromocionClienteProps> = (
           </div>
         </div>
 
-        {/* Lo que incluye */}
-        <div className="mb-6 rounded-lg bg-dark-primary/50 p-4">
+        {/* Lo que incluye - Versión mejorada */}
+        <div className="mb-6 rounded-lg bg-dark-primary/50 p-4 border border-accent-cyan/20">
           <h4 className="mb-3 flex items-center text-sm font-semibold text-accent-cyan">
             <FontAwesomeIcon icon={faUtensils} className="mr-2" />
             Incluye ({promocion.detalles?.length || 0} productos)
           </h4>
-          <div className="space-y-2">
+          <div className="space-y-3">
             {promocion.detalles?.slice(0, 3).map((detalle, index) => (
-              <div key={index} className="flex items-center justify-between text-sm">
-                <span className="flex items-center text-text-dark-primary">
-                  <FontAwesomeIcon icon={faStar} className="mr-2 text-yellow-400 text-xs" />
-                  {detalle.cantidad}x {detalle.articulo}
-                </span>
+              <div key={index} className="flex items-center justify-between text-sm bg-dark-hover/30 rounded-lg p-3 border border-gray-600/30">
+                <div className="flex items-center flex-1">
+                  <FontAwesomeIcon icon={faStar} className="mr-2 text-yellow-400 text-xs flex-shrink-0" />
+                  <div className="flex-1">
+                    <div className="text-text-dark-primary font-medium">
+                      {detalle.cantidad}x {detalle.articulo}
+                    </div>
+                    {(detalle.precioUnitario && Number(detalle.precioUnitario) > 0) && (
+                      <div className="text-xs text-text-dark-secondary mt-1">
+                        ${formatearPrecioSimple(Number(detalle.precioUnitario))} c/u
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {(detalle.subtotal && Number(detalle.subtotal) > 0) && (
+                  <div className="text-right ml-3">
+                    <div className="text-sm font-semibold text-green-400">
+                      ${formatearPrecioSimple(Number(detalle.subtotal))}
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
             {(promocion.detalles?.length || 0) > 3 && (
-              <div className="text-sm font-medium text-accent-cyan">
-                <FontAwesomeIcon icon={faArrowDown} className="mr-1" />
-                +{(promocion.detalles?.length || 0) - 3} productos más
+              <div className="text-center py-2">
+                <div className="inline-flex items-center text-sm font-medium text-accent-cyan bg-accent-cyan/10 px-3 py-2 rounded-full border border-accent-cyan/20">
+                  <FontAwesomeIcon icon={faArrowDown} className="mr-2" />
+                  +{(promocion.detalles?.length || 0) - 3} productos más
+                </div>
               </div>
             )}
           </div>
+
+          {/* Resumen de ahorro */}
+          {porcentajeDescuento > 0 && (
+            <div className="mt-4 pt-3 border-t border-gray-600/30">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-text-dark-secondary">Precio individual total:</span>
+                <span className="text-text-dark-secondary line-through">
+                  ${formatearPrecioSimple(precioOriginalTotal)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-sm font-semibold mt-1">
+                <span className="text-accent-cyan">Con esta promoción:</span>
+                <span className="text-accent-cyan">
+                  ${formatearPrecioSimple(precioFinal)}
+                </span>
+              </div>
+              <div className="text-center mt-2">
+                <span className="inline-flex items-center text-xs font-bold text-green-400 bg-green-400/10 px-2 py-1 rounded-full">
+                  <FontAwesomeIcon icon={faGift} className="mr-1" />
+                  ¡Ahorras ${formatearPrecioSimple(precioOriginalTotal - precioFinal)}!
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Botón de acción */}

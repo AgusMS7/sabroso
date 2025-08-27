@@ -21,8 +21,9 @@ import { DomicilioSimpleForm } from '../../components/Formularios/DomicilioSimpl
 import { useNavigate } from 'react-router-dom';
 import { calcularSubtotal, calcularTiempoEspera } from '../../Utils/CalculosUtils';
 import { useCart } from '../../context/CarritoProvider';
-import axios from 'axios';
+import { mercadoPagoService } from '../../API/Services/MercadoPagoService';
 import { backend_url } from '../../Utils/ConstUtils';
+import { apiService } from '../../API/Services/ApiService';
 import { Wallet } from '@mercadopago/sdk-react';
 import CartConstants from '../../Utils/Constants/CartConstants';
 import { base_pedido } from '../../Interfaces/ABM/InterfaceDelivery';
@@ -45,7 +46,7 @@ import { StockValidationService } from '../../Services/StockValidationService';
 import { StockNotificationService } from '../../Services/StockNotificationService';
 import { DeliveryTimeCalculator } from '../../Services/DeliveryTimeCalculator';
 import { QueueService } from '../../Services/QueueService';
-import InsumoService from '../../API/Requests/InsumoRequests/InsumoService';
+import { insumoService } from '../../API/Services/InsumoService';
 import { IdValidationUtils } from '../../Utils/IdValidationUtils';
 
 // Extender la interfaz ArticuloManufacturado para incluir idArticuloManufacturado
@@ -70,7 +71,7 @@ interface CartItemWithPromotion {
 export const CarritoView = () => {
   const navigate = useNavigate();
   const { cart, removeFromCart, addToCart, reduceAmountFromCart, resetCart } = useCart();
-  const { user, isAuthenticated, loginWithRedirect } = useAuth0Enhanced();
+  const { user, isAuthenticated, loginWithRedirect, getAccessTokenSilently } = useAuth0Enhanced();
   const { isDarkMode } = useTheme();
   const [domicilios, setDomicilios] = useState<Domicilio[]>([]);
   const [informacionPedido, setInformacionPedido] = useState<Pedido>(base_pedido);
@@ -290,53 +291,82 @@ export const CarritoView = () => {
     if (cart.length === 0) {
       setStockOk(true);
       setProductosSinStock([]);
+      notify('No hay productos en el carrito para validar', 'info');
       return true;
     }
 
     try {
-      let hasValidProducts = false;
-      let problematicos: string[] = [];
-      let stockValido = true;
+      console.log('🔍 Validando stock de productos en carrito...');
 
-      // Validar stock de promociones como un todo
-      for (const item of cart) {
-        if (item.tipo === 'PROMOCION' && item.idPromocion) {
-          // Aquí podrías hacer una petición al backend para validar el stock de la promoción como un todo
-          // Por ahora asumimos que el stock ya fue validado al agregar la promo
-          hasValidProducts = true;
-        }
-      }
-
-      // Validar stock de artículos manufacturados individuales
-      for (const item of cart) {
+      // Preparar datos para validación según formato del backend
+      const productos = cart.map(item => {
         if (item.tipo === 'ARTICULO' && item.idArticuloManufacturado) {
-          hasValidProducts = true;
-          // Aquí podrías hacer la validación de stock individual si lo deseas
+          return {
+            idArticuloManufacturado: item.idArticuloManufacturado,
+            cantidad: item.cantidad
+          };
+        } else if (item.tipo === 'INSUMO' && item.idArticuloInsumo) {
+          return {
+            idArticuloInsumo: item.idArticuloInsumo,
+            cantidad: item.cantidad
+          };
+        } else if (item.tipo === 'PROMOCION' && item.idPromocion) {
+          return {
+            idPromocion: item.idPromocion,
+            cantidad: item.cantidad
+          };
         }
+        return null;
+      }).filter(Boolean);
+
+      if (productos.length === 0) {
+        notify('No hay productos válidos para validar stock', 'warning');
+        setStockOk(true);
+        return true;
       }
 
-      // Validar stock de insumos vendibles
-      for (const item of cart) {
-        if (item.tipo === 'INSUMO' && item.idArticuloInsumo) {
-          hasValidProducts = true;
-          // Aquí podrías hacer la validación de stock individual si lo deseas
-        }
+      // Hacer la llamada al endpoint de validación usando ApiService
+      const validacionResult = await apiService.post('pedidos/validar-stock', { productos });
+
+      if (!validacionResult) {
+        throw new Error('No se recibió respuesta del servidor');
       }
 
-      if (!hasValidProducts) {
-        console.error('validateStock: Items en carrito sin productos válidos.');
-        notify('Error interno: Productos en carrito con información inválida.', 'error');
+      console.log('📦 Resultado de validación:', validacionResult);
+
+      if (validacionResult.esValido) {
+        setStockOk(true);
+        setProductosSinStock([]);
+
+        if (validacionResult.advertencias && validacionResult.advertencias.length > 0) {
+          const advertenciasTexto = validacionResult.advertencias.map((adv: any) =>
+            `${adv.nombreProducto}: ${adv.mensaje}`
+          ).join('\n');
+          notify(`Stock disponible pero con advertencias:\n${advertenciasTexto}`, 'warning');
+        } else {
+          notify('✅ Stock validado correctamente. Todos los productos están disponibles.', 'success');
+        }
+
+        return true;
+      } else {
+        // Hay productos sin stock
+        const errores = validacionResult.errores || [];
+        const productosSinStock = errores.map((error: any) => error.idProducto || error.nombreProducto);
+
         setStockOk(false);
+        setProductosSinStock(productosSinStock);
+
+        const erroresTexto = errores.map((error: any) =>
+          `${error.nombreProducto}: ${error.mensaje}`
+        ).join('\n');
+
+        notify(`❌ Productos sin stock suficiente:\n${erroresTexto}`, 'error');
         return false;
       }
 
-      // Si llegamos aquí, asumimos que el stock es válido (puedes agregar validaciones específicas si lo deseas)
-      setStockOk(true);
-      setProductosSinStock(problematicos);
-      return true;
     } catch (error) {
       console.error('❌ Error al validar stock:', error);
-      notify('Error al verificar disponibilidad de productos.', 'error');
+      notify('Error al verificar disponibilidad de productos. Por favor intenta nuevamente.', 'error');
       setStockOk(false);
       return false;
     }
@@ -686,7 +716,10 @@ export const CarritoView = () => {
     try {
       console.log('📤 Enviando pedido usando carrito unificado:', altaPedidoDto);
       
-      const nuevoPedidoResponse = await CarritoUnificadoService.crearPedidoDesdeCarrito(altaPedidoDto);
+      // Obtener token (mock o real) y enviarlo en el header
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+
+      const nuevoPedidoResponse = await CarritoUnificadoService.crearPedidoDesdeCarrito(altaPedidoDto, token);
 
       // Notificación de éxito con información detallada
       notify('¡Pedido creado exitosamente!', 'success');
@@ -732,7 +765,8 @@ export const CarritoView = () => {
   const loadQueueInfo = async () => {
     try {
       const queueService = QueueService.getInstance();
-      const dashboardStats = await queueService.getDashboardStats();
+      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      const dashboardStats = await queueService.getDashboardStats(token);
       setQueueInfo(dashboardStats);
     } catch (error) {
       console.error('Error cargando información de cola:', error);
@@ -770,15 +804,27 @@ export const CarritoView = () => {
     }
     setIsLoadingMP(true);
     try {
+      const montoTotal = calcularSubtotal(cartItems, cart);
+
+      console.log('💰 Monto total calculado para MP:', montoTotal);
+      console.log('🛒 Items en carrito:', cartItems.length);
+      console.log('📦 Detalle del carrito:', cart.length);
+
+      if (montoTotal <= 0) {
+        console.error('❌ Monto total es 0 o negativo:', montoTotal);
+        notify('Error: El monto total debe ser mayor a 0', 'error');
+        return;
+      }
+
       const pedidoDtoParaMP = {
-        auth0Id: user?.sub,
+        montoTotal,
+        tipoEnvio: informacionPedido.tipoEnvio,
+        formaPago: CartConstants.MERCADO_PAGO,
+        medioDePago: CartConstants.MERCADO_PAGO,
         idDomicilioEntrega:
           informacionPedido.tipoEnvio === CartConstants.DELIVERY
             ? informacionPedido.idDomicilioEntrega
             : null,
-        tipoEnvio: informacionPedido.tipoEnvio,
-        formaPago: CartConstants.MERCADO_PAGO,
-        medioDePago: CartConstants.MERCADO_PAGO,
         productos: cart
           .filter(
             (item) =>
@@ -789,17 +835,17 @@ export const CarritoView = () => {
             idArticuloManufacturado: String(item.idArticuloManufacturado),
             cantidad: item.cantidad,
           })),
-        total: calcularSubtotal(cartItems, cart),
         tiempoEstimadoFinalizacion: calcularTiempoEspera(cartItems),
       };
 
-      const response = await axios.post(
-        `${backend_url}/pedidos/create-preference`,
-        pedidoDtoParaMP
-      );
-      if (response.data.preferenceId) {
-        setPreferenceId(response.data.preferenceId);
+      console.log('📤 Enviando request a MercadoPago:', pedidoDtoParaMP);
+
+      const response = await mercadoPagoService.createPreference(pedidoDtoParaMP);
+
+      if (response.preferenceId) {
+        setPreferenceId(response.preferenceId);
         setInformacionPedido((prev) => ({ ...prev, medioDePago: CartConstants.MERCADO_PAGO }));
+        console.log('✅ Preferencia de MP creada exitosamente:', response.preferenceId);
       } else {
         notify('No se pudo obtener la preferencia de MP', 'error');
       }
@@ -850,8 +896,8 @@ export const CarritoView = () => {
               Tu Carrito está Vacío
             </h2>
             <p className="mb-8 max-w-md text-text-dark-secondary">
-              Parece que aún no has agregado ningún manjar futurista a tu pedido. ¡Explora nuestro
-              menú y añade algo delicioso!
+              Parece que a��n no has agregado ningún manjar futurista a tu pedido. ¡Explora nuestro
+              men�� y añade algo delicioso!
             </p>
             <Button
               type="button"
@@ -1236,7 +1282,7 @@ export const CarritoView = () => {
                         Tu pago con Mercado Pago está listo. Haz clic abajo para completar.
                       </p>
                       <Wallet
-                        initialization={{ preferenceId: preferenceId, redirectMode: 'self' }}
+                        initialization={{ preferenceId: preferenceId, redirectMode: 'blank' }}
                         customization={{ texts: { valueProp: 'smart_option' } }}
                       />
                       <Button

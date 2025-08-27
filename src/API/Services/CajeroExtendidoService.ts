@@ -9,9 +9,26 @@ export class CajeroExtendidoService {
     options: RequestInit = {},
     token?: string
   ): Promise<T> {
+    // Obtener sucursal activa desde localStorage
+    const getSucursalHeader = () => {
+      try {
+        const stored = localStorage.getItem('sucursalActiva');
+        if (stored) {
+          const sucursal = JSON.parse(stored);
+          if (sucursal?.id) {
+            return { 'X-Sucursal-Id': sucursal.id };
+          }
+        }
+      } catch (error) {
+        console.error('❌ Error obteniendo sucursal para header:', error);
+      }
+      return {};
+    };
+
     const headers = {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),
+      ...getSucursalHeader(), // Incluir header de sucursal
       ...options.headers,
     };
 

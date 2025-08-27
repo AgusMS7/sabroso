@@ -1,5 +1,5 @@
-import axios, { AxiosError } from 'axios';
-import { backend_url } from '../../../Utils/ConstUtils';
+import { AxiosError } from 'axios';
+import { apiService } from '../../Services/ApiService';
 import { notify } from '../../../components/Toast/ToastAlert';
 import {
   PromocionDto,
@@ -15,8 +15,7 @@ import {
 } from '../../../Interfaces/ABM/Promocion';
 
 export class PromocionService {
-  // Fixed base URL to match backend documentation
-  private static baseUrl = `${backend_url}/promocion`;
+  private static endpoint = 'promocion';
 
   /**
    * Helper function to extract error message from AxiosError response
@@ -78,35 +77,14 @@ export class PromocionService {
         return acc;
       }, {} as any);
 
-      const response = await axios.post<PromocionDto>(this.baseUrl, cleanedData, {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      const response = await apiService.post<PromocionDto>(this.endpoint, cleanedData);
 
-      console.log('✅ Respuesta del backend CREATE:', response.data);
-      notify('Promoci��n creada correctamente', 'success');
-      return response.data;
+      console.log('✅ Respuesta del backend CREATE:', response);
+      notify('Promoción creada correctamente', 'success');
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-      // Extract error message properly
-      let errorMsg = 'Error al crear promoción';
-
-      if (error.response?.data) {
-        const errorData = error.response.data as any;
-
-        if (typeof errorData === 'string') {
-          errorMsg = errorData;
-        } else if (errorData.message) {
-          if (Array.isArray(errorData.message)) {
-            errorMsg = errorData.message.join(', ');
-          } else {
-            errorMsg = errorData.message;
-          }
-        } else if (errorData.error) {
-          errorMsg = errorData.error;
-        }
-      } else if (error.message) {
-        errorMsg = error.message;
-      }
+      const errorMsg = this.extractErrorMessage(error, 'Error al crear promoción');
 
       console.error('❌ Error al crear promoción:', {
         status: error.response?.status,
@@ -175,36 +153,14 @@ export class PromocionService {
         formData.append('imagen', imagen);
       }
 
-      const response = await axios.post<PromocionDto>(this.baseUrl, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const response = await apiService.postFormData<PromocionDto>(this.endpoint, formData);
 
-      console.log('✅ Respuesta del backend CREATE WITH IMAGE:', response.data);
+      console.log('✅ Respuesta del backend CREATE WITH IMAGE:', response);
       notify('Promoción creada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-
-      // Extract error message properly
-      let errorMsg = 'Error al crear promoción';
-
-      if (error.response?.data) {
-        const errorData = error.response.data as any;
-
-        if (typeof errorData === 'string') {
-          errorMsg = errorData;
-        } else if (errorData.message) {
-          if (Array.isArray(errorData.message)) {
-            errorMsg = errorData.message.join(', ');
-          } else {
-            errorMsg = errorData.message;
-          }
-        } else if (errorData.error) {
-          errorMsg = errorData.error;
-        }
-      } else if (error.message) {
-        errorMsg = error.message;
-      }
+      const errorMsg = this.extractErrorMessage(error, 'Error al crear promoción');
 
       console.error('❌ Error completo al crear promoción:', {
         status: error.response?.status,
@@ -224,14 +180,14 @@ export class PromocionService {
     try {
       console.log('🔍 Frontend GET PROMOCIONES - Filtros:', filters);
 
-      const response = await axios.get<PromocionDto[]>(this.baseUrl, { params: filters });
-      console.log('✅ Respuesta del backend GET:', response.data);
+      const response = await apiService.get<PromocionDto[]>(this.endpoint, filters);
+      console.log('✅ Respuesta del backend GET:', response);
 
       return {
-        data: response.data,
-        total: response.data.length,
+        data: response,
+        total: response.length,
         page: filters?.page || 1,
-        totalPages: Math.ceil(response.data.length / (filters?.limit || 10)),
+        totalPages: Math.ceil(response.length / (filters?.limit || 10)),
       };
     } catch (err) {
       const error = err as AxiosError;
@@ -254,18 +210,13 @@ export class PromocionService {
     try {
       console.log('🔍 Frontend GET PROMOCIONES ACTIVAS - Filtros:', filters);
 
-      const response = await axios.get<PromocionActivaDto[]>(`${this.baseUrl}/activas`, {
-        params: filters,
-      });
+      const response = await apiService.get<PromocionActivaDto[]>(`${this.endpoint}/activas`, filters);
 
-      console.log('✅ Respuesta del backend GET ACTIVAS:', response.data);
-      return response.data;
+      console.log('✅ Respuesta del backend GET ACTIVAS:', response);
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al obtener promociones activas';
+      const errorMsg = this.extractErrorMessage(error, 'Error al obtener promociones activas');
       console.error('❌ Error al obtener promociones activas:', {
         status: error.response?.status,
         data: error.response?.data,
@@ -280,33 +231,11 @@ export class PromocionService {
     filters?: Omit<GetPromocionesQueryDto, 'vigentes'>
   ): Promise<PromocionVigenteDto[]> {
     try {
-      const response = await axios.get<PromocionVigenteDto[]>(`${this.baseUrl}/vigentes`, {
-        params: filters,
-      });
-      return response.data;
+      const response = await apiService.get<PromocionVigenteDto[]>(`${this.endpoint}/vigentes`, filters);
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-
-      // Extract error message properly
-      let errorMsg = 'Error al obtener promociones vigentes';
-
-      if (error.response?.data) {
-        const errorData = error.response.data as any;
-
-        if (typeof errorData === 'string') {
-          errorMsg = errorData;
-        } else if (errorData.message) {
-          if (Array.isArray(errorData.message)) {
-            errorMsg = errorData.message.join(', ');
-          } else {
-            errorMsg = errorData.message;
-          }
-        } else if (errorData.error) {
-          errorMsg = errorData.error;
-        }
-      } else if (error.message) {
-        errorMsg = error.message;
-      }
+      const errorMsg = this.extractErrorMessage(error, 'Error al obtener promociones vigentes');
 
       console.error('❌ Error al obtener promociones vigentes:', {
         status: error.response?.status,
@@ -323,33 +252,13 @@ export class PromocionService {
     try {
       console.log('🔍 Frontend GET BY ID - ID:', id);
 
-      const response = await axios.get<PromocionDto>(`${this.baseUrl}/${id}`);
-      console.log('✅ Respuesta del backend GET BY ID:', response.data);
+      const response = await apiService.get<PromocionDto>(`${this.endpoint}/${id}`);
+      console.log('✅ Respuesta del backend GET BY ID:', response);
 
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-
-      // Extract error message properly
-      let errorMsg = 'Error al obtener promoción';
-
-      if (error.response?.data) {
-        const errorData = error.response.data as any;
-
-        if (typeof errorData === 'string') {
-          errorMsg = errorData;
-        } else if (errorData.message) {
-          if (Array.isArray(errorData.message)) {
-            errorMsg = errorData.message.join(', ');
-          } else {
-            errorMsg = errorData.message;
-          }
-        } else if (errorData.error) {
-          errorMsg = errorData.error;
-        }
-      } else if (error.message) {
-        errorMsg = error.message;
-      }
+      const errorMsg = this.extractErrorMessage(error, 'Error al obtener promoción');
 
       console.error(`❌ Error al obtener promoción ${id}:`, {
         status: error.response?.status,
@@ -370,15 +279,6 @@ export class PromocionService {
         detallesCount: data.detalles?.length || 0,
         articulosIdsCount: data.articulosIds?.length || 0,
         detallesCompletos: data.detalles,
-        dataTypes: Object.keys(data).reduce((acc, key) => {
-          acc[key] = typeof (data as any)[key];
-          return acc;
-        }, {} as any),
-        dataValues: Object.keys(data).reduce((acc, key) => {
-          const value = (data as any)[key];
-          acc[key] = Array.isArray(value) ? `Array(${value.length})` : value;
-          return acc;
-        }, {} as any),
       });
 
       // Clean data before sending - handle sucursalId specially
@@ -427,46 +327,16 @@ export class PromocionService {
       console.log('🧹 Datos limpios que se enviarán al backend:', {
         cleanedData,
         jsonString: JSON.stringify(cleanedData, null, 2),
-        url: `${this.baseUrl}/${id}`,
       });
 
-      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}`, cleanedData, {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      const response = await apiService.put<PromocionDto>(`${this.endpoint}/${id}`, cleanedData);
 
-      console.log('✅ Respuesta del backend UPDATE:', response.data);
+      console.log('✅ Respuesta del backend UPDATE:', response);
       notify('Promoción actualizada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-
-      // Extract error message properly using the improved pattern
-      let errorMsg = 'Error al actualizar promoción';
-
-      if (error.response?.data) {
-        const errorData = error.response.data as any;
-
-        if (typeof errorData === 'string') {
-          errorMsg = errorData;
-        } else if (errorData.message) {
-          if (Array.isArray(errorData.message)) {
-            errorMsg = errorData.message.join(', ');
-          } else {
-            errorMsg = errorData.message;
-          }
-        } else if (errorData.error) {
-          errorMsg = errorData.error;
-        } else {
-          // Only stringify as last resort and avoid [object Object]
-          try {
-            errorMsg = JSON.stringify(errorData);
-          } catch {
-            errorMsg = 'Error de formato no reconocido en la respuesta del servidor';
-          }
-        }
-      } else if (error.message) {
-        errorMsg = error.message;
-      }
+      const errorMsg = this.extractErrorMessage(error, 'Error al actualizar promoción');
 
       console.error(`❌ Error al actualizar promoción ${id}:`, {
         status: error.response?.status,
@@ -517,6 +387,7 @@ export class PromocionService {
         }
         return acc;
       }, {} as any);
+
       const formData = new FormData();
 
       // Add form data
@@ -538,36 +409,14 @@ export class PromocionService {
         formData.append('imagen', imagen);
       }
 
-      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const response = await apiService.putFormData<PromocionDto>(`${this.endpoint}/${id}`, formData);
 
-      console.log('✅ Respuesta del backend UPDATE WITH IMAGE:', response.data);
+      console.log('✅ Respuesta del backend UPDATE WITH IMAGE:', response);
       notify('Promoción actualizada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-
-      // Extract error message properly
-      let errorMsg = 'Error al actualizar promoción';
-
-      if (error.response?.data) {
-        const errorData = error.response.data as any;
-
-        if (typeof errorData === 'string') {
-          errorMsg = errorData;
-        } else if (errorData.message) {
-          if (Array.isArray(errorData.message)) {
-            errorMsg = errorData.message.join(', ');
-          } else {
-            errorMsg = errorData.message;
-          }
-        } else if (errorData.error) {
-          errorMsg = errorData.error;
-        }
-      } else if (error.message) {
-        errorMsg = error.message;
-      }
+      const errorMsg = this.extractErrorMessage(error, 'Error al actualizar promoción');
 
       console.error(`❌ Error al actualizar promoción ${id}:`, {
         status: error.response?.status,
@@ -586,9 +435,9 @@ export class PromocionService {
 
   static async activatePromocion(id: string): Promise<PromocionDto> {
     try {
-      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}/activar`, {});
+      const response = await apiService.put<PromocionDto>(`${this.endpoint}/${id}/activar`, {});
       notify('Promoción activada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg = this.extractErrorMessage(error, 'Error al activar promoción');
@@ -606,15 +455,12 @@ export class PromocionService {
 
   static async deactivatePromocion(id: string): Promise<PromocionDto> {
     try {
-      const response = await axios.put<PromocionDto>(`${this.baseUrl}/${id}/desactivar`, {});
+      const response = await apiService.put<PromocionDto>(`${this.endpoint}/${id}/desactivar`, {});
       notify('Promoción desactivada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al desactivar promoción';
+      const errorMsg = this.extractErrorMessage(error, 'Error al desactivar promoción');
       console.error(`❌ Error al desactivar promoción ${id}:`, {
         status: error.response?.status,
         data: error.response?.data,
@@ -627,14 +473,11 @@ export class PromocionService {
 
   static async deletePromocion(id: string): Promise<void> {
     try {
-      await axios.delete(`${this.baseUrl}/${id}`);
+      await apiService.delete(`${this.endpoint}/${id}`);
       notify('Promoción eliminada correctamente', 'success');
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al eliminar promoción';
+      const errorMsg = this.extractErrorMessage(error, 'Error al eliminar promoción');
       console.error(`❌ Error al eliminar promoción ${id}:`, {
         status: error.response?.status,
         data: error.response?.data,
@@ -652,16 +495,11 @@ export class PromocionService {
   static async getPromocionesComoProductos(sucursalId?: string): Promise<PromocionProductoDto[]> {
     try {
       const params = sucursalId ? { sucursalId } : {};
-      const response = await axios.get<PromocionProductoDto[]>(`${this.baseUrl}/productos`, {
-        params,
-      });
-      return response.data;
+      const response = await apiService.get<PromocionProductoDto[]>(`${this.endpoint}/productos`, params);
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al obtener promociones como productos';
+      const errorMsg = this.extractErrorMessage(error, 'Error al obtener promociones como productos');
       console.error('❌ Error al obtener promociones como productos:', {
         status: error.response?.status,
         data: error.response?.data,
@@ -674,16 +512,13 @@ export class PromocionService {
 
   static async calcularDescuento(promocionId: string): Promise<CalculoDescuentoDto> {
     try {
-      const response = await axios.get<CalculoDescuentoDto>(
-        `${this.baseUrl}/${promocionId}/descuento`
+      const response = await apiService.get<CalculoDescuentoDto>(
+        `${this.endpoint}/${promocionId}/descuento`
       );
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al calcular descuento de promoción';
+      const errorMsg = this.extractErrorMessage(error, 'Error al calcular descuento de promoción');
       console.error(`❌ Error al calcular descuento de promoción ${promocionId}:`, {
         status: error.response?.status,
         data: error.response?.data,
@@ -699,19 +534,14 @@ export class PromocionService {
     cantidad: number = 1
   ): Promise<VerificacionStockDto> {
     try {
-      const response = await axios.get<VerificacionStockDto>(
-        `${this.baseUrl}/${promocionId}/stock`,
-        {
-          params: { cantidad },
-        }
+      const response = await apiService.get<VerificacionStockDto>(
+        `${this.endpoint}/${promocionId}/stock`,
+        { cantidad }
       );
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al verificar stock de promoción';
+      const errorMsg = this.extractErrorMessage(error, 'Error al verificar stock de promoción');
       console.error(`❌ Error al verificar stock de promoción ${promocionId}:`, {
         status: error.response?.status,
         data: error.response?.data,
@@ -730,16 +560,13 @@ export class PromocionService {
     nombre: string
   ): Promise<{ disponible: boolean; mensaje: string }> {
     try {
-      const response = await axios.get<{ disponible: boolean; mensaje: string }>(
-        `${this.baseUrl}/check-name/${encodeURIComponent(nombre)}`
+      const response = await apiService.get<{ disponible: boolean; mensaje: string }>(
+        `${this.endpoint}/check-name/${encodeURIComponent(nombre)}`
       );
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al verificar disponibilidad del nombre';
+      const errorMsg = this.extractErrorMessage(error, 'Error al verificar disponibilidad del nombre');
       console.error(`❌ Error al verificar nombre ${nombre}:`, {
         status: error.response?.status,
         data: error.response?.data,
@@ -760,19 +587,14 @@ export class PromocionService {
     fechaHasta: string
   ): Promise<{ valido: boolean; errores: string[] }> {
     try {
-      const response = await axios.get<{ valido: boolean; errores: string[] }>(
-        `${this.baseUrl}/validate-dates`,
-        {
-          params: { fechaDesde, fechaHasta },
-        }
+      const response = await apiService.get<{ valido: boolean; errores: string[] }>(
+        `${this.endpoint}/validate-dates`,
+        { fechaDesde, fechaHasta }
       );
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al validar fechas';
+      const errorMsg = this.extractErrorMessage(error, 'Error al validar fechas');
       console.error('❌ Error al validar fechas:', {
         status: error.response?.status,
         data: error.response?.data,
