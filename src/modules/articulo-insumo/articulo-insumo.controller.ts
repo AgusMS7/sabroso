@@ -132,6 +132,13 @@ export class ArticuloInsumoController {
     return this.service.findInsumosVendibles(sucursalId);
   }
 
+  @Get('stock-critico')
+  @ApiOperation({ summary: 'Obtener insumos en stock crítico (stockActual <= stockMinimo)' })
+  @ApiResponse({ status: 200, description: 'Lista de insumos en stock crítico' })
+  async getStockCritico(@SucursalId() sucursalId?: string): Promise<any[]> {
+    return this.service.getStockCritico(sucursalId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener un artículo insumo por ID' })
   @ApiParam({ name: 'id', description: 'ID del artículo insumo' })

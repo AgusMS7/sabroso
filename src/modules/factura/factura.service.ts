@@ -263,10 +263,11 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
       const queryBuilder = this.facturaRepository.createQueryBuilder('f')
         .leftJoin('f.pedido', 'p')
         .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
-        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' });
+        // Importante: incluir estados NULL (facturas nuevas sin estado) y sólo excluir las anuladas
+        .andWhere('(f.estado IS NULL OR f.estado != :estadoAnulada)', { estadoAnulada: 'anulada' });
 
       // Estadísticas básicas
-      const estadisticasBasicas = await queryBuilder
+      const estadisticasBasicasRaw = await queryBuilder
         .select([
           'COUNT(f.id) as totalFacturas',
           'SUM(f.totalVenta) as ingresosTotales',
@@ -276,17 +277,31 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
         ])
         .getRawOne();
 
+      // Algunos drivers (MySQL) retornan aliases en minúsculas
+      const estadisticasBasicas = {
+        totalFacturas: estadisticasBasicasRaw?.totalFacturas ?? estadisticasBasicasRaw?.totalfacturas,
+        ingresosTotales: estadisticasBasicasRaw?.ingresosTotales ?? estadisticasBasicasRaw?.ingresostotales,
+        promedioFactura: estadisticasBasicasRaw?.promedioFactura ?? estadisticasBasicasRaw?.promediofactura,
+        facturaMinima: estadisticasBasicasRaw?.facturaMinima ?? estadisticasBasicasRaw?.facturaminima,
+        facturaMaxima: estadisticasBasicasRaw?.facturaMaxima ?? estadisticasBasicasRaw?.facturamaxima
+      } as any;
+
       // Facturación por forma de pago
-      const facturacionPorFormaPago = await this.facturaRepository
+      const facturacionPorFormaPagoRaw = await this.facturaRepository
         .createQueryBuilder('f')
         .select(['f.formaPago as formaPago', 'COUNT(f.id) as cantidad', 'SUM(f.totalVenta) as total'])
         .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
-        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .andWhere('(f.estado IS NULL OR f.estado != :estadoAnulada)', { estadoAnulada: 'anulada' })
         .groupBy('f.formaPago')
         .getRawMany();
+      const facturacionPorFormaPago = facturacionPorFormaPagoRaw.map(r => ({
+        formaPago: r.formaPago ?? r.formapago,
+        cantidad: Number(r.cantidad ?? r.CANTIDAD ?? 0),
+        total: Number(r.total ?? r.TOTAL ?? 0)
+      }));
 
       // Facturación por día
-      const facturacionPorDia = await this.facturaRepository
+      const facturacionPorDiaRaw = await this.facturaRepository
         .createQueryBuilder('f')
         .select([
           'DATE(f.fechaFacturacion) as fecha',
@@ -294,10 +309,15 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
           'SUM(f.totalVenta) as total'
         ])
         .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
-        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .andWhere('(f.estado IS NULL OR f.estado != :estadoAnulada)', { estadoAnulada: 'anulada' })
         .groupBy('DATE(f.fechaFacturacion)')
         .orderBy('fecha', 'ASC')
         .getRawMany();
+      const facturacionPorDia = facturacionPorDiaRaw.map(d => ({
+        fecha: d.fecha,
+        cantidad: Number(d.cantidad ?? 0),
+        total: Number(d.total ?? 0)
+      }));
 
       return {
         periodo: { desde, hasta },
@@ -324,30 +344,62 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
       const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1);
       const hasta = fechaHasta || new Date();
 
+      // 1) Intento principal: detalles de factura
       const ranking = await this.facturaRepository
         .createQueryBuilder('f')
         .innerJoin('detalle_factura', 'df', 'df.id_factura = f.id')
-        .innerJoin('articulo_manufacturado', 'am', 'am.id = df.id_articulo_manufacturado')
+        .leftJoin('articulo_manufacturado', 'am', 'am.id = df.id_articulo_manufacturado')
+        .leftJoin('articulo_insumo', 'ai', 'ai.id = df.id_articulo_insumo')
         .select([
-          'am.id as productoId',
-          'am.denominacion as nombreProducto',
+          // Priorizar manufacturado; si no existe usar insumo
+          'COALESCE(am.id, ai.id) as productoId',
+          'COALESCE(am.denominacion, ai.denominacion) as nombreProducto',
           'SUM(df.cantidad) as cantidadFacturada',
           'SUM(df.subtotal) as ingresosTotales',
-          'AVG(df.subtotal / df.cantidad) as precioPromedio'
+          'AVG(df.subtotal / NULLIF(df.cantidad,0)) as precioPromedio'
         ])
         .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
-        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
-        .groupBy('am.id, am.denominacion')
+        .andWhere('(f.estado IS NULL OR f.estado != :estadoAnulada)', { estadoAnulada: 'anulada' })
+        .groupBy('COALESCE(am.id, ai.id), COALESCE(am.denominacion, ai.denominacion)')
         .orderBy('cantidadFacturada', 'DESC')
         .getRawMany();
+  if (!ranking.length) {
+        // 2) Fallback: usar detalles de pedido vinculados a las facturas (por si no se generaron detalles_factura)
+        const fallback = await this.facturaRepository
+          .createQueryBuilder('f')
+          .innerJoin('pedido', 'p', 'p.id = f.id_pedido')
+          .innerJoin('detalle_pedido', 'dp', 'dp.id_pedido = p.id')
+          .leftJoin('articulo_manufacturado', 'am', 'am.id = dp.id_articulo_manufacturado')
+          .leftJoin('articulo_insumo', 'ai', 'ai.id = dp.id_articulo_insumo')
+          .select([
+            'COALESCE(am.id, ai.id) as productoId',
+            'COALESCE(am.denominacion, ai.denominacion) as nombreProducto',
+            'SUM(dp.cantidad) as cantidadFacturada',
+            'SUM(dp.subtotal) as ingresosTotales',
+            'AVG(dp.subtotal / NULLIF(dp.cantidad,0)) as precioPromedio'
+          ])
+          .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
+          .andWhere('(f.estado IS NULL OR f.estado != :estadoAnulada)', { estadoAnulada: 'anulada' })
+          .groupBy('COALESCE(am.id, ai.id), COALESCE(am.denominacion, ai.denominacion)')
+          .orderBy('cantidadFacturada', 'DESC')
+          .getRawMany();
+        return fallback.map((item, index) => ({
+          posicion: index + 1,
+          productoId: item.productoId ?? item.productoid,
+          nombreProducto: (item.nombreProducto ?? item.nombreproducto) || '—',
+          cantidadFacturada: Number(item.cantidadFacturada ?? item.cantidadfacturada ?? 0),
+          ingresosTotales: Number(item.ingresosTotales ?? item.ingresostotales ?? 0),
+          precioPromedio: Number(item.precioPromedio ?? item.preciopromedio ?? 0)
+        }));
+      }
 
       return ranking.map((item, index) => ({
         posicion: index + 1,
-        productoId: item.productoId,
-        nombreProducto: item.nombreProducto,
-        cantidadFacturada: Number(item.cantidadFacturada),
-        ingresosTotales: Number(item.ingresosTotales),
-        precioPromedio: Number(item.precioPromedio)
+        productoId: item.productoId ?? item.productoid,
+        nombreProducto: (item.nombreProducto ?? item.nombreproducto) || '—',
+        cantidadFacturada: Number(item.cantidadFacturada ?? item.cantidadfacturada ?? 0),
+        ingresosTotales: Number(item.ingresosTotales ?? item.ingresostotales ?? 0),
+        precioPromedio: Number(item.precioPromedio ?? item.preciopromedio ?? 0)
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError(`Error al obtener ranking de productos facturados: ${error.message}`);
@@ -479,16 +531,16 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
           'AVG(f.totalVenta) as promedioFactura'
         ])
         .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
-        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .andWhere('(f.estado IS NULL OR f.estado != :estadoAnulada)', { estadoAnulada: 'anulada' })
         .groupBy(agrupamiento)
         .orderBy('periodo', 'ASC')
         .getRawMany();
 
       return metricas.map(m => ({
         periodo: m.periodo,
-        cantidadFacturas: Number(m.cantidadFacturas),
-        ingresosTotales: Number(m.ingresosTotales),
-        promedioFactura: Number(m.promedioFactura)
+        cantidadFacturas: Number(m.cantidadFacturas ?? m.cantidadfacturas ?? 0),
+        ingresosTotales: Number(m.ingresosTotales ?? m.ingresostotales ?? 0),
+        promedioFactura: Number(m.promedioFactura ?? m.promediofactura ?? 0)
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError(`Error al obtener métricas por período: ${error.message}`);
@@ -516,7 +568,7 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
           'SUM(f.totalVenta) as totalFacturado'
         ])
         .where('f.fechaFacturacion BETWEEN :desde AND :hasta', { desde, hasta })
-        .andWhere('f.estado != :estadoAnulada', { estadoAnulada: 'anulada' })
+        .andWhere('(f.estado IS NULL OR f.estado != :estadoAnulada)', { estadoAnulada: 'anulada' })
         .groupBy('c.id, c.nombre, c.apellido, c.email')
         .orderBy('totalFacturado', 'DESC')
         .limit(limit)
@@ -524,13 +576,13 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
 
       return topClientes.map((cliente, index) => ({
         posicion: index + 1,
-        clienteId: cliente.clienteId,
-        nombre: cliente.clienteNombre,
-        apellido: cliente.clienteApellido,
-        email: cliente.clienteEmail,
-        cantidadFacturas: Number(cliente.cantidadFacturas),
-        totalFacturado: Number(cliente.totalFacturado),
-        promedioFactura: Number(cliente.totalFacturado) / Number(cliente.cantidadFacturas)
+        clienteId: cliente.clienteId ?? cliente.clienteid,
+        nombre: cliente.clienteNombre ?? cliente.clientenombre,
+        apellido: cliente.clienteApellido ?? cliente.clienteapellido,
+        email: cliente.clienteEmail ?? cliente.clienteemail,
+        cantidadFacturas: Number(cliente.cantidadFacturas ?? cliente.cantidadfacturas ?? 0),
+        totalFacturado: Number(cliente.totalFacturado ?? cliente.totalfacturado ?? 0),
+        promedioFactura: (Number(cliente.totalFacturado ?? cliente.totalfacturado ?? 0) / (Number(cliente.cantidadFacturas ?? cliente.cantidadfacturas) || 1))
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError(`Error al obtener top clientes por facturación: ${error.message}`);

@@ -70,6 +70,19 @@ export class QueuePedidoDto {
 
   @ApiProperty({ description: 'Prioridad del pedido (1=baja, 5=alta)' })
   prioridad: number;
+
+  // Campos adicionales para enriquecer el dashboard (opcionales)
+  @ApiProperty({ description: 'Total del pedido', required: false })
+  total?: number;
+
+  @ApiProperty({ description: 'Nombre completo del cliente', required: false })
+  clienteNombre?: string;
+
+  @ApiProperty({ description: 'Forma de pago', required: false })
+  formaPago?: string;
+
+  @ApiProperty({ description: 'Fecha de creación/alta', required: false })
+  fechaCreacion?: Date;
 }
 
 /**

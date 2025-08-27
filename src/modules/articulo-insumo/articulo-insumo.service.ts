@@ -702,6 +702,50 @@ export class ArticuloInsumoService extends BaseService<
   }
 
   /**
+   * Obtiene insumos en stock crítico (stockActual <= stockMinimo)
+   * @param sucursalId Filtro opcional por sucursal
+   * @returns Lista simplificada de insumos críticos
+   */
+  async getStockCritico(sucursalId?: string): Promise<{id:string; denominacion:string; stockActual:number; stockMinimo:number;}[]> {
+    try {
+      const where: any = { deletedAt: IsNull() };
+
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
+      const entities = await this.articuloInsumoRepository.find({
+        where,
+        select: ['id', 'denominacion', 'stockActual', 'stockMinimo']
+      });
+
+      console.log(`[Stock Crítico] Encontrados ${entities.length} insumos para sucursal: ${sucursalId || 'todas'}`);
+
+      const criticos = entities.filter(entity => {
+        const esStockCritico = typeof entity.stockActual === 'number' && 
+                              typeof entity.stockMinimo === 'number' && 
+                              entity.stockActual <= entity.stockMinimo;
+        if (esStockCritico) {
+          console.log(`[Stock Crítico] ${entity.denominacion}: ${entity.stockActual}/${entity.stockMinimo}`);
+        }
+        return esStockCritico;
+      }).sort((a,b) => (a.stockActual - a.stockMinimo) - (b.stockActual - b.stockMinimo));
+
+      console.log(`[Stock Crítico] Total insumos críticos: ${criticos.length}`);
+
+      return criticos.map(entity => ({
+        id: entity.id,
+        denominacion: entity.denominacion,
+        stockActual: entity.stockActual,
+        stockMinimo: entity.stockMinimo
+      }));
+    } catch (error) {
+      console.error("[Stock Crítico] Error:", error);
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
    * Encuentra un artículo insumo por su ID y carga sus relaciones
    * @param id ID del artículo insumo
    * @param sucursalId Filtro opcional por sucursal

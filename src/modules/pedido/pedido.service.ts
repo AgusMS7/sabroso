@@ -1411,6 +1411,8 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
   async getQueuePedidos(): Promise<QueuePedidoDto[]> {
     try {
       const estadosActivos = [
+        EstadoPedido.PENDIENTE_PAGO,
+        EstadoPedido.PAGADO,
         EstadoPedido.PREPARACION,
         EstadoPedido.PENDIENTE_ENTREGA,
         EstadoPedido.EN_CAMINO
@@ -1421,7 +1423,11 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           estado: In(estadosActivos),
           deletedAt: IsNull()
         },
-        relations: ['detallesPedido', 'detallesPedido.articuloManufacturado'],
+        relations: [
+          'detallesPedido', 
+          'detallesPedido.articuloManufacturado',
+          'cliente'
+        ],
         order: { fechaPedido: 'ASC' }
       });
 
@@ -1444,7 +1450,16 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           tiempoRestante,
           numeroProductos,
           complejidad,
-          prioridad
+          prioridad,
+          total: (pedido as any).total && (pedido as any).total > 0
+            ? (pedido as any).total
+            : (pedido.detallesPedido || []).reduce((acc, d) => {
+                const precio = (d as any).precioUnitario || d['precio'] || (d.articuloManufacturado?.precioVenta || 0);
+                return acc + precio * d.cantidad;
+              }, 0),
+          clienteNombre: pedido.cliente ? `${pedido.cliente.nombre} ${pedido.cliente.apellido}`.trim() : undefined,
+          formaPago: (pedido as any).formaPago,
+          fechaCreacion: (pedido as any).createdAt || pedido.fechaPedido
         };
       });
     } catch (error) {
