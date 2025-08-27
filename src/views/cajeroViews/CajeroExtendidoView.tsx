@@ -190,12 +190,15 @@ const CajeroExtendidoView: React.FC = () => {
       const resultado = await cajeroService.confirmarPedido(pedidoId, token);
       console.log('✅ Pedido confirmado exitosamente:', resultado);
 
-      notify('¡Pedido confirmado exitosamente! Stock descontado automáticamente.', 'success');
+      notify('¡Pedido confirmado! Estado -> PREPARACIÓN y stock descontado.', 'success');
 
-      // Recargar datos después de un pequeño delay para asegurar consistencia
+      // Actualizar estado del pedido localmente sin esperar recarga completa
+      setPedidosPendientes(prev => prev.map(p => p.id === pedidoId ? { ...p, estado: 'PREPARACION' } : p));
+
+      // Recarga diferida para sincronizar otros datos (factura, tiempos, etc.)
       setTimeout(async () => {
-        await cargarDatos();
-      }, 500);
+        await cargarPedidosPendientes();
+      }, 800);
       
     } catch (error) {
       console.error('❌ Error al confirmar pedido:', error);

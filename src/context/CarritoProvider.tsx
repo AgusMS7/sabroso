@@ -37,7 +37,7 @@ const GUEST_CART_KEY = 'buenSaborGuestCart';
 
 const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
   const [cart, setCart] = useState<DetalleCarrito[]>([]);
-  const { user, isAuthenticated, loginWithRedirect } = useAuth0();
+  const { user, isAuthenticated } = useAuth0();
 
   // Cargar carrito al inicio
   useEffect(() => {
@@ -101,13 +101,26 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
   const addToCart = (detalle: DetallePedido) => {
     // Manejar promociones
-    if (detalle.tipo === 'PROMOCION' && detalle.idPromocion) {
-      const idPromocion = String(detalle.idPromocion);
+      if (detalle.tipo === 'PROMOCION') {
+        // Fallback: si no vino idPromocion explícito, intentar extraerlo de detalle.promocion.id
+        if (!detalle.idPromocion && (detalle as any).promocion?.id) {
+          detalle.idPromocion = (detalle as any).promocion.id;
+        }
+
+        if (!detalle.idPromocion) {
+          console.error('Intento de añadir promoción sin idPromocion ni promocion.id', detalle);
+          return;
+        }
+
+        const idPromocion = String(detalle.idPromocion);
 
       if (idPromocion.trim() === '') {
         console.error('Error: ID de promoción vacío');
         return;
       }
+
+      // Normalizar precio de la promoción
+      const precioPromo = (detalle as any).precioUnitario || (detalle as any).precio || (detalle as any).promocion?.precio || 0;
 
       // Verificar si la promoción ya existe en el carrito
       const existingPromotionIndex = cart.findIndex(
@@ -122,7 +135,8 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
         updatedCart[existingPromotionIndex] = {
           ...existingItem,
           cantidad: (existingItem.cantidad || 0) + (detalle.cantidad || 1),
-        };
+          precioUnitario: existingItem.precioUnitario || precioPromo,
+        } as any;
 
         setCart(updatedCart);
       } else {
@@ -131,7 +145,8 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
           ...detalle,
           cantidad: detalle.cantidad || 1,
           esPromocion: true,
-        };
+          precioUnitario: precioPromo,
+        } as any;
 
         setCart([...cart, newDetalle]);
       }
