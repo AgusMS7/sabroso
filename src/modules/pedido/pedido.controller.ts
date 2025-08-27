@@ -25,6 +25,7 @@ import {
 
 import { MercadoPagoService } from '../mercadopago/mercadopago.service';
 import { PreferenceMPDto, CreatePreferenceRequestDto } from 'src/domain/dtos/mercadopago/preference-mp.dto';
+import { CarritoUnificadoDto, ValidacionCarritoDto } from 'src/domain/dtos/pedido/carrito-unificado.dto';
 
 // DTO para filtros de pedidos
 export class GetPedidosFilterDto {
@@ -98,6 +99,17 @@ export class PedidoController extends BaseController<Pedido, CreatePedidoDto, Up
         ? 'Stock disponible para todos los productos' 
         : 'Algunos productos no tienen stock suficiente'
     };
+  }
+
+  @Post('validar-carrito')
+  @ApiOperation({ summary: 'Validar carrito unificado (manufacturados, insumos, promociones) antes de crear pedido' })
+  @ApiResponse({ status: 200, description: 'Resultado de la validación del carrito', type: Object })
+  async validarCarrito(
+    @SucursalId() sucursalId: string,
+    @Body() carrito: CarritoUnificadoDto,
+  ): Promise<ValidacionCarritoDto> {
+    // sucursalId podría utilizarse más adelante para filtrar stock por sucursal
+    return this.service.validarCarritoUnificado(carrito);
   }
 
   @Put(':id/estado/:estado')

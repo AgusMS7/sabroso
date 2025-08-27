@@ -797,7 +797,19 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       const cantidadNecesaria = ingrediente.cantidad * detallePedido.cantidad;
       const stockDespuesUso = stockActual - cantidadNecesaria;
 
-      if (stockActual < cantidadNecesaria) {
+      // Advertencia si ya está por debajo del mínimo antes de consumir
+      if (stockActual < insumo.stockMinimo) {
+        insumosAdvertencia.push({
+          idInsumo: insumo.id,
+          nombreInsumo: insumo.denominacion,
+            stockActual,
+            stockMinimo: insumo.stockMinimo,
+            stockDespuesUso: stockDespuesUso,
+            motivo: 'STOCK_ACTUAL_DEBAJO_MINIMO'
+        });
+      }
+
+  if (stockActual < cantidadNecesaria) {
         tieneStock = false;
         insumosProblematicos.push({
           idInsumo: insumo.id,
@@ -806,7 +818,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           stockNecesario: cantidadNecesaria,
           deficit: cantidadNecesaria - stockActual,
         });
-      } else if (stockDespuesUso < insumo.stockMinimo) {
+  } else if (stockDespuesUso < insumo.stockMinimo) {
         insumosAdvertencia.push({
           idInsumo: insumo.id,
           nombreInsumo: insumo.denominacion,
@@ -1951,12 +1963,18 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         }
       );
 
-      // 5. DESCONTAR STOCK FUERA DE LA TRANSACCIÓN PRINCIPAL (EVITA DEADLOCKS)
-      console.log(`💰 Descontando stock para pedido: ${id}`);
+      // 5. DESCONTAR STOCK (AGREGADO OPTIMIZADO)
+      console.log(`💰 Descontando stock (optimizado) para pedido: ${id}`);
       try {
-      await this.descontarStockPorPedido(pedido);
+        await this.descontarStockOptimizado(pedido);
       } catch (error) {
-        console.error(`[ERROR] Error al descontar stock para pedido ${id}:`, error);
+        console.error(`[ERROR] Error al descontar stock optimizado para pedido ${id}:`, error);
+        // Revertir estado si el stock falla
+        try {
+          await this.pedidoRepository.update(id, { estado: EstadoPedido.PENDIENTE_PAGO } as any);
+        } catch (revertErr) {
+          console.error('❌ Error intentando revertir estado tras fallo de stock:', revertErr);
+        }
         if (error instanceof Error) {
           throw new BadRequestException(`[STOCK] ${error.message}`);
         }
@@ -2014,73 +2032,83 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
     }
   }
 
-  private async descontarStockPorPedido(pedido: Pedido): Promise<void> {
-    try {
-      console.log(`🔄 Iniciando descuento de stock para pedido: ${pedido.id}`);
-      for (const detalle of pedido.detallesPedido) {
-        console.log(`📦 Procesando detalle: ${detalle.id}, cantidad: ${detalle.cantidad}, tipo: ${this.determinarTipoProducto(detalle)}`);
-        const tipoProducto = this.determinarTipoProducto(detalle);
-        switch (tipoProducto) {
-          case 'ARTICULO_MANUFACTURADO':
-            console.log(`🍽️ Descontando stock para artículo manufacturado: ${detalle.articuloManufacturado.denominacion}`);
-            await this.articuloInsumoService.restarStock(detalle);
-            break;
-          case 'ARTICULO_INSUMO':
-            console.log(`📦 Descontando stock directo para insumo: ${detalle.articuloInsumo.denominacion}`);
-            const insumo = detalle.articuloInsumo;
-            if (insumo.stockActual < detalle.cantidad) {
-              console.error(`[ERROR] Stock insuficiente del insumo ${insumo.denominacion}`);
-              throw new BadRequestException(`Stock insuficiente del insumo ${insumo.denominacion}`);
+
+  /**
+   * Descuento de stock optimizado: agrega todo el consumo de insumos en memoria y descuenta en bloque
+   * - Artículos manufacturados: suma ingredientes * cantidad
+   * - Promociones: suma ingredientes de cada artículo manufacturado incluido * cantidad * repeticiones en promoción
+   * - Insumos vendidos directamente: descuenta cantidad directa
+   */
+  private async descontarStockOptimizado(pedido: Pedido): Promise<void> {
+    console.log(`⚙️ [OPT] Preparando cálculo de consumo de insumos para pedido ${pedido.id}`);
+    const consumo = new Map<string, number>();
+
+    const agregarConsumo = (insumoId: string, cantidad: number) => {
+      if (!insumoId || cantidad <= 0) return;
+      consumo.set(insumoId, (consumo.get(insumoId) || 0) + cantidad);
+    };
+
+    // Procesar cada detalle
+    for (const detalle of pedido.detallesPedido) {
+      // Insumo directo
+      if (detalle.articuloInsumo) {
+        agregarConsumo(detalle.articuloInsumo.id, detalle.cantidad);
+        continue;
+      }
+
+      // Artículo manufacturado
+      if (detalle.articuloManufacturado) {
+        const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
+          where: { articuloManufacturado: { id: detalle.articuloManufacturado.id } },
+          relations: ['articuloInsumo']
+        });
+        for (const ing of ingredientes) {
+          agregarConsumo(ing.articuloInsumo.id, ing.cantidad * detalle.cantidad);
+        }
+        continue;
+      }
+
+      // Promoción
+      if (detalle.promocion) {
+        // Cada detalle de promoción trae un artículo manufacturado y su cantidad base
+        for (const detPromo of detalle.promocion.detalles || []) {
+          if (!detPromo.articuloManufacturado) continue;
+          const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
+            where: { articuloManufacturado: { id: detPromo.articuloManufacturado.id } },
+            relations: ['articuloInsumo']
+          });
+          const factor = detPromo.cantidad * detalle.cantidad;
+            for (const ing of ingredientes) {
+              agregarConsumo(ing.articuloInsumo.id, ing.cantidad * factor);
             }
-            const cantidadDescontar = -Math.abs(Number(detalle.cantidad));
-            if (isNaN(cantidadDescontar)) {
-              console.error(`[ERROR] cantidad a descontar no es un número válido para insumo ${insumo.id}:`, detalle.cantidad);
-              throw new BadRequestException(`Cantidad inv��lida para descontar stock del insumo ${insumo.denominacion}`);
-            }
-            await this.articuloInsumoService.updateStock(insumo.id, cantidadDescontar);
-            break;
-          case 'PROMOCION':
-            console.log(`🎉 Descontando stock para promoción: ${detalle.promocion.denominacion}`);
-            if (!detalle.promocion.detalles || !Array.isArray(detalle.promocion.detalles)) {
-              console.error(`[ERROR] Promoción ${detalle.promocion.id} no tiene detalles cargados`);
-              throw new BadRequestException(
-                `La promoción "${detalle.promocion.denominacion}" no tiene detalles válidos. ` +
-                `Contacte al administrador para revisar la configuración.`
-              );
-            }
-            if (detalle.promocion.detalles.length === 0) {
-              console.warn(`[ERROR] Promoción ${detalle.promocion.denominacion} no tiene artículos configurados`);
-              throw new BadRequestException(
-                `La promoción "${detalle.promocion.denominacion}" no tiene artículos configurados.`
-              );
-            }
-            for (const detPromo of detalle.promocion.detalles) {
-              if (!detPromo.articuloManufacturado) {
-                console.error(`[ERROR] Detalle de promoción sin artículo manufacturado: ${detPromo.id}`);
-                throw new BadRequestException(
-                  `Error en promoción "${detalle.promocion.denominacion}": detalle sin artículo manufacturado.`
-                );
-              }
-              const cantidadTotal = detPromo.cantidad * detalle.cantidad;
-              console.log(`  - Artículo: ${detPromo.articuloManufacturado.denominacion}, cantidad total: ${cantidadTotal}`);
-              const detalleTemp = new DetallePedido();
-              detalleTemp.articuloManufacturado = detPromo.articuloManufacturado;
-              detalleTemp.cantidad = cantidadTotal;
-              await this.articuloInsumoService.restarStock(detalleTemp);
-            }
-            break;
-          default:
-            console.warn(`[ERROR] Detalle sin tipo de producto identificado: ${detalle.id}`);
-            throw new BadRequestException(
-              `El detalle ${detalle.id} no tiene un tipo de producto válido para descontar stock.`
-            );
         }
       }
-      console.log(`✅ Stock descontado exitosamente para pedido: ${pedido.id}`);
-    } catch (error) {
-      console.error('❌ Error al descontar stock:', error);
-      throw error;
     }
+
+    if (consumo.size === 0) {
+      console.log('ℹ️ [OPT] No hay insumos a descontar.');
+      return;
+    }
+
+    console.log('🧮 [OPT] Consumo agregado de insumos:', Array.from(consumo.entries()).map(([id, cant]) => `${id}:${cant}`).join(', '));
+
+    // Validar stocks primero
+    for (const [insumoId, cantidad] of consumo.entries()) {
+      const insumo = await this.articuloInsumoService.findOne(insumoId);
+      if (!insumo) {
+        throw new BadRequestException(`Insumo ${insumoId} no encontrado al descontar stock`);
+      }
+      if (Number(insumo.stockActual) < cantidad) {
+        throw new BadRequestException(`Stock insuficiente del insumo ${insumo.denominacion} (requiere ${cantidad}, hay ${insumo.stockActual})`);
+      }
+    }
+
+    // Aplicar descuentos
+    for (const [insumoId, cantidad] of consumo.entries()) {
+      await this.articuloInsumoService.updateStock(insumoId, -cantidad);
+    }
+
+    console.log(`✅ [OPT] Stock descontado correctamente para pedido ${pedido.id}`);
   }
 
   /**
@@ -2143,12 +2171,13 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         validacion.total += itemDetalle.subtotal;
         validacion.totalCosto += itemDetalle.subtotalCosto;
 
-        // Agregar errores y advertencias
+        // Acumular errores
         if (itemDetalle.errores.length > 0) {
           validacion.esValido = false;
           validacion.errores.push(...itemDetalle.errores);
         }
-        
+
+        // Acumular advertencias
         if (itemDetalle.advertencias.length > 0) {
           validacion.advertencias.push(...itemDetalle.advertencias);
         }
@@ -2272,11 +2301,20 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           `Stock insuficiente para "${insumo.denominacion}". ` +
           `Disponible: ${stockActual}, Solicitado: ${item.cantidad}`
         );
-      } else if (stockDespuesVenta < insumo.stockMinimo) {
-        itemDetalle.advertencias.push(
-          `El stock de "${insumo.denominacion}" quedará por debajo del mínimo (${insumo.stockMinimo}) ` +
-          `después de esta venta. Stock resultante: ${stockDespuesVenta}`
-        );
+      } else {
+        // Advertencia si el stock actual ya está por debajo del mínimo
+        if (stockActual < insumo.stockMinimo) {
+          itemDetalle.advertencias.push(
+            `El insumo "${insumo.denominacion}" ya está por debajo del stock mínimo (${stockActual} < ${insumo.stockMinimo}).`
+          );
+        }
+        // Advertencia si después de la venta cae por debajo del mínimo
+        if (stockDespuesVenta < insumo.stockMinimo && stockActual >= insumo.stockMinimo) {
+          itemDetalle.advertencias.push(
+            `El stock de "${insumo.denominacion}" quedará por debajo del mínimo (${insumo.stockMinimo}) ` +
+            `después de esta venta. Stock resultante: ${stockDespuesVenta}`
+          );
+        }
       }
 
     } catch (error) {
