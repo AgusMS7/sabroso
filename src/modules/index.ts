@@ -21,3 +21,4 @@ export * from '../modules/menu/menu.module';
 export * from '../modules/delivery/delivery.module';
 export * from '../modules/mercadopago/mercadopago.module';
 export * from '../modules/auth/jwt-auth.module';
+export * from '../modules/produccion/production.module';

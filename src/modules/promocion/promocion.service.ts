@@ -189,6 +189,120 @@ export class PromocionService extends BaseService<
     }
   }
 
+  /**
+   * Calcular capacidad de producción (cantidad máxima) de cada promoción en una sucursal.
+   * Regla: para cada detalle de la promo: (capacidadProducto / cantidadEnPromo) => min de todos.
+   * Para manufacturados reutilizamos capacity batch, para insumos usamos stockActual directamente.
+   */
+  async calcularCapacidadPromocionesPorSucursal(sucursalId: string) {
+    // Obtener promociones con detalles y productos
+    const promociones = await this.promocionRepository.find({
+      where: { sucursal: { id: sucursalId }, deletedAt: IsNull() },
+      relations: ['detalles', 'detalles.articuloManufacturado', 'detalles.articuloInsumo'],
+    });
+
+    // Pre-colectar IDs de manufacturados utilizados
+    const manufacturadoIds = new Set<string>();
+    promociones.forEach(p => p.detalles?.forEach(d => { if (d.articuloManufacturado) manufacturadoIds.add(d.articuloManufacturado.id); }));
+
+    // Obtener capacidades de manufacturados (si hay)
+    let capacidadesManufacturados: Record<string, { maxProduccion: number; puedeSerFabricado: boolean; } > = {};
+    if (manufacturadoIds.size > 0) {
+      // Usamos método batch del servicio de manufacturados (sucursal-aware)
+      const batch = await this.articuloManufacturadoService.calculateBatchProductionCapacityBySucursal(
+        sucursalId,
+        Array.from(manufacturadoIds),
+      );
+      batch.productos.forEach(p => {
+        capacidadesManufacturados[p.articuloManufacturadoId] = {
+          maxProduccion: p.maxProduccion,
+          puedeSerFabricado: p.puedeSerFabricado,
+        };
+      });
+    }
+
+    const resultado = promociones.map(promo => {
+      if (!promo.detalles || promo.detalles.length === 0) {
+        return {
+          promocionId: promo.id,
+            nombre: promo.denominacion,
+            maxPromociones: 0,
+            puedeFabricarse: false,
+            detalles: [],
+            limitantes: [],
+            mensaje: 'La promoción no tiene productos definidos',
+        };
+      }
+
+      let maxGlobal = Infinity;
+      const detallesCap = promo.detalles.map(det => {
+        let capacidadDisponible = 0;
+        let maxPorDetalle = 0;
+        let tipo: 'MANUFACTURADO' | 'INSUMO';
+
+        if (det.articuloManufacturado) {
+          tipo = 'MANUFACTURADO';
+          const cap = capacidadesManufacturados[det.articuloManufacturado.id];
+          capacidadDisponible = cap?.maxProduccion ?? 0;
+          maxPorDetalle = det.cantidad > 0 ? Math.floor(capacidadDisponible / det.cantidad) : 0;
+        } else if ((det as any).articuloInsumo) {
+          tipo = 'INSUMO';
+          const insumo = (det as any).articuloInsumo as ArticuloInsumo;
+          capacidadDisponible = Number(insumo.stockActual) || 0;
+          maxPorDetalle = det.cantidad > 0 ? Math.floor(capacidadDisponible / det.cantidad) : 0;
+        } else {
+          tipo = 'INSUMO';
+        }
+
+        if (maxPorDetalle < maxGlobal) maxGlobal = maxPorDetalle;
+
+        return {
+          tipo,
+          idProducto: det.articuloManufacturado?.id || (det as any).articuloInsumo?.id,
+          nombreProducto: det.articuloManufacturado?.denominacion || (det as any).articuloInsumo?.denominacion || 'N/D',
+          cantidadPorPromocion: det.cantidad,
+          capacidadDisponible,
+          maxPromocionesPorEsteDetalle: maxPorDetalle,
+          esLimitante: false, // se marca luego
+        };
+      });
+
+      const maxPromociones = maxGlobal === Infinity ? 0 : maxGlobal;
+      const puedeFabricarse = maxPromociones > 0;
+      // Marcar limitantes
+      detallesCap.forEach(d => { d.esLimitante = d.maxPromocionesPorEsteDetalle === maxPromociones; });
+      const limitantes = detallesCap.filter(d => d.esLimitante).map(d => d.nombreProducto);
+      const mensaje = puedeFabricarse
+        ? `Se pueden producir hasta ${maxPromociones} promociones. Limitado por: ${limitantes.join(', ')}`
+        : 'No se puede producir ninguna promoción';
+
+      return {
+        promocionId: promo.id,
+        nombre: promo.denominacion,
+        maxPromociones,
+        puedeFabricarse,
+        detalles: detallesCap,
+        limitantes,
+        mensaje,
+      };
+    });
+
+    return resultado;
+  }
+
+  async resumenCapacidadPromociones(sucursalId: string) {
+    const items = await this.calcularCapacidadPromocionesPorSucursal(sucursalId);
+    const total = items.length;
+    const fabricables = items.filter(i => i.puedeFabricarse).length;
+    return {
+      total,
+      fabricables,
+      noFabricables: total - fabricables,
+      porcentajeFabricable: total > 0 ? Number(((fabricables / total) * 100).toFixed(2)) : 0,
+      items,
+    };
+  }
+
   async findBySucursal(sucursalId: string): Promise<SerializerPromocionDto[]> {
     try {
       // Validar que la sucursal existe

@@ -1259,6 +1259,37 @@ export class ArticuloManufacturadoService extends BaseService<
     }
   }
 
+  async listManufacturadoCapacitySummary(sucursalId: string) {
+    try {
+      const articulos = await this.articuloManufacturadoRepository.find({
+        where: { sucursal: { id: sucursalId }, deletedAt: IsNull() },
+      });
+      const items: any[] = [];
+      let fabricables = 0;
+      for (const art of articulos) {
+        const cap = await this.calculateProductionCapacityBySucursal(sucursalId, art.id);
+        items.push({
+          id: art.id,
+            denominacion: art.denominacion,
+            maxProduccion: cap.maxProduccion,
+            puedeSerFabricado: cap.puedeSerFabricado,
+            mensaje: cap.mensaje,
+        });
+        if (cap.puedeSerFabricado) fabricables++;
+      }
+      const total = items.length;
+      return {
+        total,
+        fabricables,
+        noFabricables: total - fabricables,
+        porcentajeFabricable: total > 0 ? Number(((fabricables / total) * 100).toFixed(2)) : 0,
+        items,
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
   async simulateProductionBySucursal(
     sucursalId: string,
     productionPlan: { articuloManufacturadoId: string; cantidad: number }[],

@@ -27,7 +27,6 @@ export class ArticuloInsumoService extends BaseService<
     
     @InjectRepository(ArticuloManufacturado)
     private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
-    
     @InjectRepository(DetalleArticuloManufacturado)
     private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
     
@@ -36,6 +35,40 @@ export class ArticuloInsumoService extends BaseService<
     private readonly imagenService: ImagenService,
   ) {
     super(articuloInsumoRepository);
+  }
+
+  async listInsumosVendiblesCapacityBySucursal(sucursalId: string) {
+    try {
+      const insumos = await this.articuloInsumoRepository.find({
+        where: { deletedAt: IsNull(), idSucursal: sucursalId, esParaElaborar: false },
+        relations: ['unidadMedida'],
+      });
+      const items = insumos.map(i => {
+        const stockActual = Number(i.stockActual) || 0;
+        const stockMinimo = Number(i.stockMinimo) || 0;
+        const stockMaximo = i.stockMaximo != null ? Number(i.stockMaximo) : null;
+        const esCritico = stockActual <= stockMinimo;
+        return {
+          id: i.id,
+          denominacion: i.denominacion,
+          stockActual,
+          stockMinimo,
+          stockMaximo,
+          unidadMedida: i.unidadMedida?.denominacion || '',
+          esCritico,
+        };
+      });
+      const total = items.length;
+      const criticos = items.filter(i => i.esCritico).length;
+      return {
+        total,
+        criticos,
+        porcentajeCriticos: total > 0 ? Number(((criticos / total) * 100).toFixed(2)) : 0,
+        items,
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
   }
 
   /**
