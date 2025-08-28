@@ -11,12 +11,12 @@ import {
   faCalculator,
   faSpinner,
   faSearch,
-  faFilter,
   faDownload,
   faRefresh
 } from '@fortawesome/free-solid-svg-icons';
 import { productionCalculatorService } from '../../API/Services/ProductionCalculatorService';
-import { ArticuloManufacturadoService } from '../../API/Services/ArticuloManufacturadoService';
+import { productionSummaryService, ProductionSummaryResponse } from '../../API/Services/ProductionSummaryService';
+import { useSucursal } from '../../context/SucursalProvider';
 import { ToastAlert } from '../../components/Toast/ToastAlert';
 import { notify } from '../../components/Toast/ToastAlert';
 
@@ -30,66 +30,84 @@ interface ProductionCapacityData {
   mensaje?: string;
 }
 
-interface ProductionSummary {
-  totalProductos: number;
-  fabricables: number;
-  noFabricables: number;
-  unidadesTotales: number;
-  porcentajeFabricable: number;
-}
+// ProductionSummary reemplazado por ProductionSummaryResponse
 
 export const ProductionCalculatorView: React.FC = () => {
-  const [productionData, setProductionData] = useState<ProductionCapacityData[]>([]);
+  const { sucursalActiva } = useSucursal();
+  const [productionData, setProductionData] = useState<ProductionCapacityData[]>([]); // manufacturados para simulación
   const [filteredData, setFilteredData] = useState<ProductionCapacityData[]>([]);
-  const [summary, setSummary] = useState<ProductionSummary | null>(null);
-  const [criticalIngredients, setCriticalIngredients] = useState<any[]>([]);
+  const [summaryApi, setSummaryApi] = useState<ProductionSummaryResponse | null>(null);
+  const [criticalIngredients, setCriticalIngredients] = useState<any[]>([]); // se limpiará hasta recalcular con nuevo endpoint
+  const [tab, setTab] = useState<'manufacturados' | 'promociones' | 'insumos'>('manufacturados');
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'producible' | 'not-producible'>('all');
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
   const [showSimulation, setShowSimulation] = useState(false);
   const [simulationResults, setSimulationResults] = useState<any>(null);
+  // Paginación
+  // Tamaño de página configurable (persistente)
+  const [pageSize, setPageSize] = useState<number>(() => {
+    const stored = localStorage.getItem('productionPageSize');
+    const n = stored ? parseInt(stored, 10) : 12;
+    return [6,12,24,48].includes(n) ? n : 12;
+  });
+  const [pageManufacturados, setPageManufacturados] = useState(1);
+  const [pagePromociones, setPagePromociones] = useState(1);
+  const [pageInsumos, setPageInsumos] = useState(1);
 
-  useEffect(() => {
-    loadProductionData();
-  }, []);
 
   useEffect(() => {
     filterData();
   }, [productionData, searchTerm, filterStatus]);
 
-  const loadProductionData = async () => {
+  // Reset página manufacturados cuando cambian filtros o data
+  useEffect(() => {
+    setPageManufacturados(1);
+  }, [searchTerm, filterStatus, productionData]);
+
+  // Reset páginas al cambiar tab
+  useEffect(() => {
+    if (tab === 'manufacturados') setPageManufacturados(1);
+    if (tab === 'promociones') setPagePromociones(1);
+    if (tab === 'insumos') setPageInsumos(1);
+  }, [tab]);
+
+  // Nuevo: cargar resumen consolidado
+  useEffect(() => {
+    if (sucursalActiva?.id) {
+      loadSummary();
+    }
+  }, [sucursalActiva?.id]);
+
+  const loadSummary = async () => {
     try {
       setIsLoading(true);
-      
-      // Cargar todos los productos con su capacidad de producción
-      const allProductsWithCapacity = await productionCalculatorService.getAllWithProductionCapacity();
-      
-      // Extraer solo la información de capacidad
-      const capacityData = allProductsWithCapacity.map(product => product.capacidadProduccion);
-      setProductionData(capacityData);
-      
-      // Calcular resumen
-      const productIds = capacityData.map(p => p.articuloManufacturadoId);
-      const summaryData = await productionCalculatorService.getProductionSummary(productIds);
-      setSummary(summaryData);
-      
-      // Obtener ingredientes críticos
-      const criticalData = await productionCalculatorService.getCriticalIngredients(productIds);
-      setCriticalIngredients(criticalData);
-      
-      notify('Datos de producción cargados exitosamente', 'success');
-      
-    } catch (error) {
-      console.error('Error cargando datos de producción:', error);
-      notify('Error al cargar datos de producción', 'error');
+      if (!sucursalActiva?.id) return;
+      const summary = await productionSummaryService.getSummaryBySucursal(sucursalActiva.id);
+      setSummaryApi(summary);
+      const manufacturados = summary.manufacturados.items.map(i => ({
+        articuloManufacturadoId: i.id,
+        nombre: i.denominacion,
+        maxProduccion: i.maxProduccion,
+        puedeSerFabricado: i.puedeSerFabricado,
+        insumos: [],
+        insumosLimitantes: [],
+        mensaje: i.mensaje,
+      }));
+      setProductionData(manufacturados);
+      setCriticalIngredients([]); // TODO: derivar de backend si se requiere
+      notify('Resumen de producción cargado', 'success');
+    } catch (e) {
+      console.error(e);
+      notify('Error al cargar resumen de producción', 'error');
     } finally {
       setIsLoading(false);
     }
   };
 
   const filterData = () => {
-    let filtered = productionData;
+  let filtered = productionData;
 
     // Filtrar por búsqueda
     if (searchTerm) {
@@ -105,6 +123,13 @@ export const ProductionCalculatorView: React.FC = () => {
       filtered = filtered.filter(product => !product.puedeSerFabricado);
     }
 
+    // Orden: primero fabricables luego no; dentro de cada grupo por mayor maxProduccion
+    filtered = filtered.slice().sort((a,b)=> {
+      if (a.puedeSerFabricado !== b.puedeSerFabricado) {
+        return a.puedeSerFabricado ? -1 : 1; // true primero
+      }
+      return b.maxProduccion - a.maxProduccion;
+    });
     setFilteredData(filtered);
   };
 
@@ -157,12 +182,22 @@ export const ProductionCalculatorView: React.FC = () => {
           ['Fecha de Generación:', new Date().toLocaleDateString('es-ES')],
           ['Hora de Generación:', new Date().toLocaleTimeString('es-ES')],
           [],
-          ['RESUMEN EJECUTIVO'],
-          ['Total de Productos:', summary?.totalProductos || 0],
-          ['Productos Fabricables:', summary?.fabricables || 0],
-          ['Productos No Fabricables:', summary?.noFabricables || 0],
-          ['Unidades Totales Producibles:', summary?.unidadesTotales || 0],
-          ['Porcentaje de Fabricabilidad:', `${(summary?.porcentajeFabricable || 0).toFixed(1)}%`],
+          ['RESUMEN MANUFACTURADOS'],
+          ['Total:', summaryApi?.manufacturados.total || 0],
+          ['Fabricables:', summaryApi?.manufacturados.fabricables || 0],
+          ['No Fabricables:', summaryApi?.manufacturados.noFabricables || 0],
+          ['% Fabricable:', `${(summaryApi?.manufacturados.porcentajeFabricable || 0).toFixed(1)}%`],
+          [],
+          ['RESUMEN PROMOCIONES'],
+          ['Total:', summaryApi?.promociones.total || 0],
+          ['Fabricables:', summaryApi?.promociones.fabricables || 0],
+          ['No Fabricables:', summaryApi?.promociones.noFabricables || 0],
+          ['% Fabricable:', `${(summaryApi?.promociones.porcentajeFabricable || 0).toFixed(1)}%`],
+          [],
+          ['RESUMEN INSUMOS VENDIBLES'],
+          ['Total:', summaryApi?.insumosVendibles.total || 0],
+          ['Críticos:', summaryApi?.insumosVendibles.criticos || 0],
+          ['% Críticos:', `${(summaryApi?.insumosVendibles.porcentajeCriticos || 0).toFixed(1)}%`],
           []
         ];
 
@@ -440,13 +475,13 @@ export const ProductionCalculatorView: React.FC = () => {
         </header>
 
         {/* Resumen Global */}
-        {summary && (
+  {summaryApi && (
           <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-8">
             <div className="bg-dark-surface rounded-xl p-6 border border-accent-cyan/20">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-text-dark-secondary text-sm">Total Productos</p>
-                  <p className="text-2xl font-bold text-accent-cyan">{summary.totalProductos}</p>
+                  <p className="text-text-dark-secondary text-sm">Manufacturados</p>
+                  <p className="text-2xl font-bold text-accent-cyan">{summaryApi.manufacturados.total}</p>
                 </div>
                 <FontAwesomeIcon icon={faWarehouse} className="text-accent-cyan text-2xl" />
               </div>
@@ -455,8 +490,8 @@ export const ProductionCalculatorView: React.FC = () => {
             <div className="bg-dark-surface rounded-xl p-6 border border-green-500/20">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-text-dark-secondary text-sm">Fabricables</p>
-                  <p className="text-2xl font-bold text-green-500">{summary.fabricables}</p>
+                  <p className="text-text-dark-secondary text-sm">Promociones</p>
+                  <p className="text-2xl font-bold text-green-500">{summaryApi.promociones.total}</p>
                 </div>
                 <FontAwesomeIcon icon={faCheckCircle} className="text-green-500 text-2xl" />
               </div>
@@ -465,8 +500,8 @@ export const ProductionCalculatorView: React.FC = () => {
             <div className="bg-dark-surface rounded-xl p-6 border border-red-500/20">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-text-dark-secondary text-sm">No Fabricables</p>
-                  <p className="text-2xl font-bold text-red-500">{summary.noFabricables}</p>
+                  <p className="text-text-dark-secondary text-sm">Insumos Vendibles</p>
+                  <p className="text-2xl font-bold text-red-500">{summaryApi.insumosVendibles.total}</p>
                 </div>
                 <FontAwesomeIcon icon={faTimesCircle} className="text-red-500 text-2xl" />
               </div>
@@ -475,8 +510,8 @@ export const ProductionCalculatorView: React.FC = () => {
             <div className="bg-dark-surface rounded-xl p-6 border border-accent-magenta/20">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-text-dark-secondary text-sm">Unidades Totales</p>
-                  <p className="text-2xl font-bold text-accent-magenta">{summary.unidadesTotales}</p>
+                  <p className="text-text-dark-secondary text-sm">% Fab. M</p>
+                  <p className="text-2xl font-bold text-accent-magenta">{summaryApi.manufacturados.porcentajeFabricable.toFixed(1)}%</p>
                 </div>
                 <FontAwesomeIcon icon={faChartLine} className="text-accent-magenta text-2xl" />
               </div>
@@ -485,8 +520,8 @@ export const ProductionCalculatorView: React.FC = () => {
             <div className="bg-dark-surface rounded-xl p-6 border border-accent-yellow/20">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-text-dark-secondary text-sm">% Fabricable</p>
-                  <p className="text-2xl font-bold text-accent-yellow">{summary.porcentajeFabricable.toFixed(1)}%</p>
+                  <p className="text-text-dark-secondary text-sm">% Crit. Ins.</p>
+                  <p className="text-2xl font-bold text-accent-yellow">{summaryApi.insumosVendibles.porcentajeCriticos.toFixed(1)}%</p>
                 </div>
                 <FontAwesomeIcon icon={faCalculator} className="text-accent-yellow text-2xl" />
               </div>
@@ -520,6 +555,26 @@ export const ProductionCalculatorView: React.FC = () => {
                 <option value="producible">Fabricables</option>
                 <option value="not-producible">No Fabricables</option>
               </select>
+
+              {/* Selector tamaño página */}
+              <select
+                value={pageSize}
+                onChange={(e)=> {
+                  const val = parseInt(e.target.value,10);
+                  setPageSize(val);
+                  localStorage.setItem('productionPageSize', String(val));
+                  // reset páginas
+                  setPageManufacturados(1);
+                  setPagePromociones(1);
+                  setPageInsumos(1);
+                }}
+                className="bg-dark-primary border border-accent-cyan/30 rounded-lg px-3 py-2 text-text-dark-primary focus:outline-none focus:border-accent-cyan"
+              >
+                <option value={6}>6 / pág</option>
+                <option value={12}>12 / pág</option>
+                <option value={24}>24 / pág</option>
+                <option value={48}>48 / pág</option>
+              </select>
             </div>
 
             <div className="flex items-center gap-3">
@@ -541,7 +596,7 @@ export const ProductionCalculatorView: React.FC = () => {
               </button>
 
               <button
-                onClick={loadProductionData}
+                onClick={loadSummary}
                 disabled={isLoading}
                 className="bg-accent-yellow hover:bg-accent-yellow-hover text-dark-primary px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50 flex items-center gap-2"
               >
@@ -552,9 +607,82 @@ export const ProductionCalculatorView: React.FC = () => {
           </div>
         </div>
 
-        {/* Lista de Productos */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-          {filteredData.map((product) => (
+        {/* Tabs */}
+        <div className="mb-6 flex gap-4">
+          {['manufacturados','promociones','insumos'].map(t => (
+            <button key={t} onClick={()=> setTab(t as any)} className={`px-4 py-2 rounded-lg text-sm font-medium border ${tab===t? 'bg-accent-cyan text-white border-accent-cyan':'bg-dark-surface border-gray-700 text-text-dark-secondary hover:text-text-dark-primary'}`}>{t.toUpperCase()}</button>
+          ))}
+        </div>
+
+        {tab==='promociones' && summaryApi && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+            {summaryApi.promociones.items
+              .slice()
+              .sort((a,b)=> {
+                if (a.puedeFabricarse !== b.puedeFabricarse) {
+                  return a.puedeFabricarse ? -1 : 1;
+                }
+                return (b.maxPromociones||0) - (a.maxPromociones||0);
+              })
+              .slice((pagePromociones-1)*pageSize, pagePromociones*pageSize)
+              .map(p => (
+              <div key={p.promocionId} className="bg-dark-surface rounded-xl p-5 border border-gray-700">
+                <h3 className="font-display text-text-dark-primary mb-2">{p.nombre}</h3>
+                <p className={`text-sm mb-2 ${p.puedeFabricarse? 'text-green-400':'text-red-400'}`}>{p.puedeFabricarse? `Max ${p.maxPromociones} promociones`:'No fabricable'}</p>
+                <p className="text-xs text-text-dark-secondary mb-2">{p.mensaje}</p>
+                <div className="space-y-1 max-h-32 overflow-y-auto text-xs">
+                  {p.detalles.map(d => (
+                    <div key={d.idProducto} className="flex justify-between gap-2">
+                      <span className="truncate">{d.nombreProducto}</span>
+                      <span className="text-text-dark-secondary">{d.cantidadPorPromocion}x / {d.capacidadDisponible}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+    {tab==='promociones' && summaryApi && summaryApi.promociones.items.length > pageSize && (
+          <Pagination
+            current={pagePromociones}
+            totalItems={summaryApi.promociones.items.length}
+      pageSize={pageSize}
+            onChange={setPagePromociones}
+          />
+        )}
+
+        {tab==='insumos' && summaryApi && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+            {summaryApi.insumosVendibles.items
+              .slice()
+              .sort((a,b)=> {
+                if (a.esCritico !== b.esCritico) return a.esCritico ? -1 : 1; // críticos primero
+                return (b.stockActual||0) - (a.stockActual||0);
+              })
+              .slice((pageInsumos-1)*pageSize, pageInsumos*pageSize)
+              .map(i => (
+              <div key={i.id} className={`bg-dark-surface rounded-xl p-5 border ${i.esCritico? 'border-red-500/40':'border-gray-700'}`}>
+                <h3 className="font-display text-text-dark-primary mb-2">{i.denominacion}</h3>
+                <p className={`text-sm ${i.esCritico? 'text-red-400':'text-green-400'}`}>Stock: {i.stockActual} {i.unidadMedida}</p>
+                <p className="text-xs text-text-dark-secondary">Min: {i.stockMinimo}{i.stockMaximo? ` / Max: ${i.stockMaximo}`:''}</p>
+              </div>
+            ))}
+          </div>
+        )}
+    {tab==='insumos' && summaryApi && summaryApi.insumosVendibles.items.length > pageSize && (
+          <Pagination
+            current={pageInsumos}
+            totalItems={summaryApi.insumosVendibles.items.length}
+      pageSize={pageSize}
+            onChange={setPageInsumos}
+          />
+        )}
+
+  {tab==='manufacturados' && (
+  <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+          {filteredData
+            .slice((pageManufacturados-1)*pageSize, pageManufacturados*pageSize)
+            .map((product) => (
             <div
               key={product.articuloManufacturadoId}
               className={`bg-dark-surface rounded-xl p-6 border transition-all duration-300 cursor-pointer ${
@@ -611,9 +739,18 @@ export const ProductionCalculatorView: React.FC = () => {
               )}
             </div>
           ))}
-        </div>
+  </div>
+  )}
+  {tab==='manufacturados' && filteredData.length > pageSize && (
+    <Pagination
+      current={pageManufacturados}
+      totalItems={filteredData.length}
+      pageSize={pageSize}
+      onChange={setPageManufacturados}
+    />
+  )}
 
-        {filteredData.length === 0 && !isLoading && (
+  {tab==='manufacturados' && filteredData.length === 0 && !isLoading && (
           <div className="text-center py-12">
             <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary text-4xl mb-4" />
             <p className="text-text-dark-secondary text-lg">No se encontraron productos con los filtros aplicados</p>
@@ -621,7 +758,7 @@ export const ProductionCalculatorView: React.FC = () => {
         )}
 
         {/* Ingredientes Críticos */}
-        {criticalIngredients.length > 0 && (
+  {tab==='manufacturados' && criticalIngredients.length > 0 && (
           <div className="mt-8 bg-dark-surface rounded-xl p-6 border border-red-500/20">
             <h3 className="text-xl font-display text-red-400 mb-4 flex items-center gap-2">
               <FontAwesomeIcon icon={faExclamationTriangle} />
@@ -679,7 +816,7 @@ export const ProductionCalculatorView: React.FC = () => {
                   <div>
                     <h4 className="font-medium text-text-dark-primary mb-2">Conflictos:</h4>
                     <ul className="space-y-1">
-                      {simulationResults.conflictos.map((conflicto, index) => (
+                      {simulationResults.conflictos.map((conflicto: string, index: number) => (
                         <li key={index} className="text-red-400 text-sm">• {conflicto}</li>
                       ))}
                     </ul>
@@ -689,7 +826,7 @@ export const ProductionCalculatorView: React.FC = () => {
                 <div>
                   <h4 className="font-medium text-text-dark-primary mb-2">Stock Resultante:</h4>
                   <div className="space-y-2 max-h-40 overflow-y-auto">
-                    {simulationResults.stockResultante.map((stock, index) => (
+                    {simulationResults.stockResultante.map((stock: any, index: number) => (
                       <div key={index} className="flex justify-between items-center text-sm p-2 bg-dark-primary rounded">
                         <span>{stock.nombre}</span>
                         <span className={stock.stockResultante < 5 ? 'text-red-400' : 'text-green-400'}>
@@ -709,3 +846,55 @@ export const ProductionCalculatorView: React.FC = () => {
 };
 
 export default ProductionCalculatorView; 
+// Componente de paginación simple local
+interface PaginationProps {
+  current: number;
+  totalItems: number;
+  pageSize: number;
+  onChange: (p:number)=>void;
+}
+
+const Pagination: React.FC<PaginationProps> = ({ current, totalItems, pageSize, onChange }) => {
+  const totalPages = Math.ceil(totalItems / pageSize);
+  if (totalPages <= 1) return null;
+
+  const go = (p:number) => {
+    if (p < 1 || p > totalPages) return;
+    onChange(p);
+    // scroll top suave
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Construir rango compacto (1 ... prev current next ... last)
+  const pages: (number|string)[] = [];
+  for (let p=1; p<= totalPages; p++) {
+    if (p===1 || p=== totalPages || Math.abs(p-current) <=1) {
+      pages.push(p);
+    } else if (pages[pages.length-1] !== '...') {
+      pages.push('...');
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-center gap-2 mt-6 mb-10">
+      <button
+        onClick={()=> go(current-1)}
+        disabled={current===1}
+        className="px-3 py-1 rounded bg-dark-surface border border-gray-700 text-sm disabled:opacity-40 hover:border-accent-cyan/50"
+      >Anterior</button>
+      {pages.map((p,i)=> p==='...'
+        ? <span key={i} className="px-2 text-text-dark-secondary">...</span>
+        : <button
+            key={p as number}
+            onClick={()=> go(p as number)}
+            className={`px-3 py-1 rounded text-sm border ${p===current? 'bg-accent-cyan text-white border-accent-cyan':'bg-dark-surface border-gray-700 hover:border-accent-cyan/50 text-text-dark-secondary'}`}
+          >{p}</button>
+      )}
+      <button
+        onClick={()=> go(current+1)}
+        disabled={current=== totalPages}
+        className="px-3 py-1 rounded bg-dark-surface border border-gray-700 text-sm disabled:opacity-40 hover:border-accent-cyan/50"
+      >Siguiente</button>
+    </div>
+  );
+};

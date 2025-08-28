@@ -56,18 +56,28 @@ class ApiService {
   }
 
   private getBaseURL(): string {
-    // Asegurar que la URL base esté correctamente formateada
+    // Asegurar que la URL base esté correctamente formateada y evitar duplicados de /api
     if (!backend_url) {
       throw new Error('VITE_API_SERVER_URL no está configurado en el archivo .env');
     }
 
-    // Si ya incluye /api, usarlo tal como está
-    if (backend_url.endsWith('/api')) {
-      return backend_url;
+    // Trim espacios
+    let base = backend_url.trim();
+
+    // Remover todos los slashes finales redundantes (pero conservar protocolo)
+    while (base.endsWith('/') && !base.match(/^https?:\/\/$/i)) {
+      base = base.slice(0, -1);
     }
 
-    // Si no, agregar /api al final
-    return backend_url.endsWith('/') ? `${backend_url}api` : `${backend_url}/api`;
+    // Si termina exactamente en /api o /api/v1 etc NO añadimos otro /api (solo detectar segmento final api)
+    const endsWithApiSegment = /\/api($|\/v\d+$)/i.test(base);
+
+    if (endsWithApiSegment) {
+      return base; // Ya está normalizada
+    }
+
+    // Añadimos /api de forma consistente
+    return `${base}/api`;
   }
 
   private setupInterceptors(): void {
@@ -205,7 +215,8 @@ class ApiService {
   ): Promise<T> {
     try {
       const url = this.buildUrl(endpoint) + this.buildQueryString(params);
-      const config = this.buildConfig(endpoint, options);
+  // buildConfig no recibe endpoint, sólo opciones
+  const config = this.buildConfig(options);
 
       const response: AxiosResponse<T> = await axios.get(url, config);
       return response.data;
