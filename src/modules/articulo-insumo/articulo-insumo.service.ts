@@ -71,6 +71,47 @@ export class ArticuloInsumoService extends BaseService<
     }
   }
 
+  // Ranking de insumos vendibles (no para elaborar) por cantidad vendida en pedidos
+  async rankingInsumosVendiblesBySucursal(
+    sucursalId: string,
+    desde?: Date,
+    hasta?: Date,
+  ) {
+    try {
+      const desdeDate = (desde ? new Date(desde) : new Date(0));
+      desdeDate.setHours(0,0,0,0);
+      const hastaDate = (hasta ? new Date(hasta) : new Date());
+      hastaDate.setHours(23,59,59,999);
+
+      const rows = await this.articuloInsumoRepository.createQueryBuilder('ai')
+        .select('ai.id', 'id')
+        .addSelect('ai.denominacion', 'denominacion')
+        .addSelect('COALESCE(SUM(dp.cantidad),0)', 'cantidadVendida')
+        .addSelect('COALESCE(SUM(dp.subtotal),0)', 'ventaTotal')
+        .leftJoin('detalle_pedido', 'dp', 'dp.id_articulo_insumo = ai.id')
+        .leftJoin('pedido', 'p', 'p.id = dp.id_pedido')
+        .where('ai.deleted_at IS NULL')
+        .andWhere('ai.es_para_elaborar = false')
+        // Filtrar por sucursal del pedido, no necesariamente la del insumo (caso de catálogo compartido)
+        .andWhere('p.id_sucursal = :sucursalId', { sucursalId })
+        .andWhere('p.created_at BETWEEN :desde AND :hasta', { desde: desdeDate, hasta: hastaDate })
+  .groupBy('ai.id, ai.denominacion')
+  .orderBy('"cantidadVendida"', 'DESC')
+        .getRawMany();
+  console.log('[RankingInsumosVendibles] rows crudos:', rows);
+
+      return rows.map(r => ({
+        id: r.id,
+        denominacion: r.denominacion,
+        cantidadVendida: Number(r.cantidadVendida) || 0,
+        ventaTotal: Number(r.ventaTotal) || 0,
+      }));
+    } catch (error) {
+      console.error('Error rankingInsumosVendiblesBySucursal:', error);
+      return [];
+    }
+  }
+
   /**
    * Método helper privado para manejar imágenes (archivo o URL)
    * @param entity Entidad ArticuloInsumo

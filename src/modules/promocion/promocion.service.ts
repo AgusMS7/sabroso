@@ -47,6 +47,46 @@ export class PromocionService extends BaseService<
     super(promocionRepository);
   }
 
+  // Ranking de promociones por cantidad vendida en pedidos
+  async rankingPromocionesBySucursal(
+    sucursalId: string,
+    desde?: Date,
+    hasta?: Date,
+  ) {
+    try {
+      const desdeDate = (desde ? new Date(desde) : new Date(0));
+      desdeDate.setHours(0,0,0,0);
+      const hastaDate = (hasta ? new Date(hasta) : new Date());
+      hastaDate.setHours(23,59,59,999);
+
+      // Nota: contamos ventas de promociones según sucursal del pedido, NO según sucursal asignada a la promoción (puede ser compartida)
+      const query = this.promocionRepository.createQueryBuilder('pr')
+  .select('pr.id', 'id')
+  .addSelect('pr.denominacion', 'denominacion')
+        .addSelect('COALESCE(SUM(dp.cantidad),0)', 'cantidadVendida')
+        .addSelect('COALESCE(SUM(dp.subtotal),0)', 'ventaTotal')
+        .leftJoin('detalle_pedido', 'dp', 'dp.id_promocion = pr.id')
+        .leftJoin('pedido', 'p', 'p.id = dp.id_pedido')
+        .where('pr.deleted_at IS NULL')
+        .andWhere('p.id_sucursal = :sucursalId', { sucursalId })
+        .andWhere('p.created_at BETWEEN :desde AND :hasta', { desde: desdeDate, hasta: hastaDate })
+  .groupBy('pr.id, pr.denominacion')
+  .orderBy('"cantidadVendida"', 'DESC');
+
+  const rows = await query.getRawMany();
+      console.log('[RankingPromociones] rows crudos:', rows);
+      return rows.map(r => ({
+        id: r.id,
+        nombre: r.denominacion,
+        cantidadVendida: Number(r.cantidadVendida) || 0,
+        ventaTotal: Number(r.ventaTotal) || 0,
+      }));
+    } catch (error) {
+      console.error('Error rankingPromocionesBySucursal:', error);
+      return [];
+    }
+  }
+
   // Verificar si una promoción puede ser activada basándose en la disponibilidad de producción
   async verificarViabilidadProduccion(id: string): Promise<{
     esViable: boolean;
