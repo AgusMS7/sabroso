@@ -1982,7 +1982,8 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           'detallesPedido.articuloInsumo',
           'detallesPedido.promocion',
           'detallesPedido.promocion.detalles', // Cargar detalles de promoción
-          'detallesPedido.promocion.detalles.articuloManufacturado', // Cargar artículos de la promoción
+          'detallesPedido.promocion.detalles.articuloManufacturado', // Cargar artículos manufacturados de la promoción
+          'detallesPedido.promocion.detalles.articuloInsumo', // Cargar insumos de la promoción
           'cliente',
           'domicilioEntrega',
           'factura'
@@ -2135,80 +2136,147 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
    * - Insumos vendidos directamente: descuenta cantidad directa
    */
   private async descontarStockOptimizado(pedido: Pedido): Promise<void> {
-    console.log(`⚙️ [OPT] Preparando cálculo de consumo de insumos para pedido ${pedido.id}`);
+    console.log(`⚙️ [STOCK] Iniciando descuento de stock para pedido ${pedido.id}`);
+    console.log(`📦 [STOCK] Analizando ${pedido.detallesPedido.length} detalles del pedido`);
+    
     const consumo = new Map<string, number>();
 
-    const agregarConsumo = (insumoId: string, cantidad: number) => {
+    const agregarConsumo = (insumoId: string, cantidad: number, origen: string) => {
       if (!insumoId || cantidad <= 0) return;
-      consumo.set(insumoId, (consumo.get(insumoId) || 0) + cantidad);
+      const anterior = consumo.get(insumoId) || 0;
+      const nuevo = anterior + cantidad;
+      consumo.set(insumoId, nuevo);
+      console.log(`📝 [STOCK] ${origen}: Insumo ${insumoId} - Cantidad: +${cantidad} (Total acumulado: ${nuevo})`);
     };
 
     // Procesar cada detalle
-    for (const detalle of pedido.detallesPedido) {
+    for (let i = 0; i < pedido.detallesPedido.length; i++) {
+      const detalle = pedido.detallesPedido[i];
+      console.log(`\n🔍 [STOCK] Procesando detalle ${i + 1}/${pedido.detallesPedido.length}`);
+
       // Insumo directo
       if (detalle.articuloInsumo) {
-        agregarConsumo(detalle.articuloInsumo.id, detalle.cantidad);
+        console.log(`🥤 [STOCK] Insumo directo: ${detalle.articuloInsumo.denominacion} (${detalle.articuloInsumo.id})`);
+        agregarConsumo(detalle.articuloInsumo.id, detalle.cantidad, `Insumo directo: ${detalle.articuloInsumo.denominacion}`);
         continue;
       }
 
       // Artículo manufacturado
       if (detalle.articuloManufacturado) {
+        console.log(`🍔 [STOCK] Artículo manufacturado: ${detalle.articuloManufacturado.denominacion} (${detalle.articuloManufacturado.id})`);
+        console.log(`📊 [STOCK] Cantidad del producto: ${detalle.cantidad}`);
+        
         const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
           where: { articuloManufacturado: { id: detalle.articuloManufacturado.id } },
           relations: ['articuloInsumo']
         });
+        
+        console.log(`🧪 [STOCK] Ingredientes encontrados: ${ingredientes.length}`);
         for (const ing of ingredientes) {
-          agregarConsumo(ing.articuloInsumo.id, ing.cantidad * detalle.cantidad);
+          const cantidadTotal = ing.cantidad * detalle.cantidad;
+          console.log(`   • ${ing.articuloInsumo.denominacion}: ${ing.cantidad} × ${detalle.cantidad} = ${cantidadTotal}`);
+          agregarConsumo(ing.articuloInsumo.id, cantidadTotal, `Ingrediente de ${detalle.articuloManufacturado.denominacion}: ${ing.articuloInsumo.denominacion}`);
         }
         continue;
       }
 
       // Promoción
       if (detalle.promocion) {
-        for (const detPromo of detalle.promocion.detalles || []) {
-          const factor = detPromo.cantidad * detalle.cantidad; // cantidad total por la promo
+        console.log(`🎁 [STOCK] Promoción: ${detalle.promocion.denominacion} (${detalle.promocion.id})`);
+        console.log(`📊 [STOCK] Cantidad de promociones: ${detalle.cantidad}`);
+        console.log(`📋 [STOCK] Detalles de promoción disponibles: ${detalle.promocion.detalles?.length || 0}`);
+        
+        if (!detalle.promocion.detalles || detalle.promocion.detalles.length === 0) {
+          console.warn(`⚠️ [STOCK] ADVERTENCIA: Promoción ${detalle.promocion.denominacion} no tiene detalles cargados`);
+          continue;
+        }
+
+        for (let j = 0; j < detalle.promocion.detalles.length; j++) {
+          const detPromo = detalle.promocion.detalles[j];
+          const factor = detPromo.cantidad * detalle.cantidad; // cantidad del producto en la promo × cantidad de promociones
+          console.log(`   📦 [STOCK] Producto ${j + 1}: Cantidad base ${detPromo.cantidad} × ${detalle.cantidad} promociones = ${factor} unidades totales`);
+          
           // Manufacturado dentro de la promoción
           if (detPromo.articuloManufacturado) {
+            console.log(`   🍔 [STOCK] → Manufacturado en promoción: ${detPromo.articuloManufacturado.denominacion} (${detPromo.articuloManufacturado.id})`);
+            
             const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
               where: { articuloManufacturado: { id: detPromo.articuloManufacturado.id } },
               relations: ['articuloInsumo']
             });
+            
+            console.log(`   🧪 [STOCK] Ingredientes del manufacturado: ${ingredientes.length}`);
             for (const ing of ingredientes) {
-              agregarConsumo(ing.articuloInsumo.id, ing.cantidad * factor);
+              const cantidadTotal = ing.cantidad * factor;
+              console.log(`      • ${ing.articuloInsumo.denominacion}: ${ing.cantidad} × ${factor} = ${cantidadTotal}`);
+              agregarConsumo(ing.articuloInsumo.id, cantidadTotal, `Promoción ${detalle.promocion.denominacion} → ${detPromo.articuloManufacturado.denominacion} → ${ing.articuloInsumo.denominacion}`);
             }
           }
           // Insumo directo dentro de la promoción
           else if ((detPromo as any).articuloInsumo) {
-            agregarConsumo((detPromo as any).articuloInsumo.id, factor);
+            const insumo = (detPromo as any).articuloInsumo;
+            console.log(`   🥤 [STOCK] → Insumo directo en promoción: ${insumo.denominacion} (${insumo.id})`);
+            console.log(`      • Cantidad total: ${factor}`);
+            agregarConsumo(insumo.id, factor, `Promoción ${detalle.promocion.denominacion} → Insumo directo: ${insumo.denominacion}`);
+          }
+          else {
+            console.warn(`   ⚠️ [STOCK] Detalle de promoción sin producto válido (ni manufacturado ni insumo)`);
           }
         }
+        continue;
       }
+
+      console.warn(`⚠️ [STOCK] ADVERTENCIA: Detalle sin tipo de producto válido`);
     }
 
     if (consumo.size === 0) {
-      console.log('ℹ️ [OPT] No hay insumos a descontar.');
+      console.log('ℹ️ [STOCK] No hay insumos a descontar - pedido sin productos que requieran stock.');
       return;
     }
 
-    console.log('🧮 [OPT] Consumo agregado de insumos:', Array.from(consumo.entries()).map(([id, cant]) => `${id}:${cant}`).join(', '));
+    console.log('\n📋 [STOCK] RESUMEN DE CONSUMO TOTAL:');
+    for (const [insumoId, cantidad] of consumo.entries()) {
+      console.log(`   • Insumo ${insumoId}: ${cantidad} unidades`);
+    }
 
-    // Validar stocks primero
+    // Validar stocks antes del descuento y mostrar comparación
+    console.log('\n🔍 [STOCK] VALIDANDO STOCKS DISPONIBLES:');
     for (const [insumoId, cantidad] of consumo.entries()) {
       const insumo = await this.articuloInsumoService.findOne(insumoId);
       if (!insumo) {
+        console.error(`❌ [STOCK] ERROR: Insumo ${insumoId} no encontrado`);
         throw new BadRequestException(`Insumo ${insumoId} no encontrado al descontar stock`);
       }
-      if (Number(insumo.stockActual) < cantidad) {
-        throw new BadRequestException(`Stock insuficiente del insumo ${insumo.denominacion} (requiere ${cantidad}, hay ${insumo.stockActual})`);
+      
+      const stockActual = Number(insumo.stockActual);
+      const stockFinal = stockActual - cantidad;
+      
+      console.log(`   📊 [STOCK] ${insumo.denominacion}:`);
+      console.log(`      • Stock actual: ${stockActual}`);
+      console.log(`      • Cantidad a descontar: ${cantidad}`);
+      console.log(`      • Stock resultante: ${stockFinal}`);
+      
+      if (stockActual < cantidad) {
+        console.error(`❌ [STOCK] ERROR: Stock insuficiente para ${insumo.denominacion}`);
+        throw new BadRequestException(`Stock insuficiente del insumo ${insumo.denominacion} (requiere ${cantidad}, hay ${stockActual})`);
       }
     }
 
-    // Aplicar descuentos
+    // Aplicar descuentos con logging detallado
+    console.log('\n💾 [STOCK] APLICANDO DESCUENTOS:');
     for (const [insumoId, cantidad] of consumo.entries()) {
+      const insumoAntes = await this.articuloInsumoService.findOne(insumoId);
+      const stockAnterior = Number(insumoAntes.stockActual);
+      
       await this.articuloInsumoService.updateStock(insumoId, -cantidad);
+      
+      const insumoDespues = await this.articuloInsumoService.findOne(insumoId);
+      const stockActual = Number(insumoDespues.stockActual);
+      
+      console.log(`✅ [STOCK] ${insumoAntes.denominacion}: Stock anterior (${stockAnterior}) vs Stock actual (${stockActual})`);
     }
 
-    console.log(`✅ [OPT] Stock descontado correctamente para pedido ${pedido.id}`);
+    console.log(`\n🎉 [STOCK] ¡Descuento de stock completado exitosamente para pedido ${pedido.id}!`);
   }
 
   /**
