@@ -64,11 +64,14 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
       // Verificar que cada detalle tenga articuloManufacturadoId válido
       if (Array.isArray(request.body.detalles)) {
         request.body.detalles = request.body.detalles.map((detalle) => {
-          // Asegurar que articuloManufacturadoId esté presente
-          if (!detalle.articuloManufacturadoId && detalle.articuloId) {
-            detalle.articuloManufacturadoId = detalle.articuloId;
-          }
-          return detalle;
+          // Normalizar campos legacy
+            if (!detalle.articuloManufacturadoId && detalle.articuloId) {
+              detalle.articuloManufacturadoId = detalle.articuloId;
+            }
+            if (!detalle.articuloInsumoId && (detalle.insumoId || detalle.idInsumo)) {
+              detalle.articuloInsumoId = detalle.insumoId || detalle.idInsumo;
+            }
+            return detalle;
         });
       }
     }

@@ -9,6 +9,8 @@ import { PromocionService } from './promocion.service';
 import { SucursalModule } from '../sucursal/sucursal.module';
 import { ArticuloManufacturadoModule } from '../articulo-manufacturado/articulo-manufacturado.module';
 import { ImagenService } from 'src/common/services/imagen.service';
+import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
+import { ArticuloInsumoModule } from '../articulo-insumo/articulo-insumo.module';
 import { SucursalGuard } from 'src/common/guards/sucursal.guard';
 
 @Module({
@@ -17,10 +19,12 @@ import { SucursalGuard } from 'src/common/guards/sucursal.guard';
       Promocion,
       PromocionDetalle,
       Sucursal,
-      ArticuloManufacturado
+      ArticuloManufacturado,
+      ArticuloInsumo
     ]),
     forwardRef(() => SucursalModule),
-    forwardRef(() => ArticuloManufacturadoModule)
+    forwardRef(() => ArticuloManufacturadoModule),
+    forwardRef(() => ArticuloInsumoModule)
   ],
   controllers: [PromocionController],
   providers: [PromocionService, ImagenService, SucursalGuard],

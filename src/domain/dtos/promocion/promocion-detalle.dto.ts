@@ -1,15 +1,25 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsNumber, IsPositive } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsString, IsNotEmpty, IsNumber, IsPositive, ValidateIf } from 'class-validator';
 import { Transform, Expose, Type } from 'class-transformer';
 
 export class CreatePromocionDetalleDto {
-  @ApiProperty({ 
-    description: 'ID del artículo manufacturado',
+  @ApiPropertyOptional({ 
+    description: 'ID del artículo manufacturado (mutuamente excluyente con articuloInsumoId)',
     example: 'uuid-articulo-manufacturado'
   })
+  @ValidateIf(o => !o.articuloInsumoId)
   @IsString()
   @IsNotEmpty()
-  articuloManufacturadoId: string;
+  articuloManufacturadoId?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'ID del artículo insumo vendible (mutuamente excluyente con articuloManufacturadoId)',
+    example: 'uuid-articulo-insumo'
+  })
+  @ValidateIf(o => !o.articuloManufacturadoId)
+  @IsString()
+  @IsNotEmpty()
+  articuloInsumoId?: string;
 
   @ApiProperty({ 
     description: 'Cantidad del artículo en la promoción',
@@ -43,6 +53,17 @@ export class ArticuloManufacturadoEnDetalleDto {
 }
 
 // DTO para serialización
+export class ArticuloInsumoEnDetalleDto {
+  @Expose()
+  id: string;
+
+  @Expose()
+  denominacion: string;
+
+  @Expose()
+  precioVenta?: number;
+}
+
 export class SerializerPromocionDetalleDto {
   @ApiProperty({ description: 'ID del detalle de promoción' })
   @Expose()
@@ -52,11 +73,19 @@ export class SerializerPromocionDetalleDto {
   @Expose()
   cantidad: number;
 
-  @ApiProperty({ 
+  @ApiPropertyOptional({ 
     description: 'Información del artículo manufacturado',
     type: ArticuloManufacturadoEnDetalleDto
   })
   @Expose()
   @Type(() => ArticuloManufacturadoEnDetalleDto)
-  articuloManufacturado: ArticuloManufacturadoEnDetalleDto;
+  articuloManufacturado?: ArticuloManufacturadoEnDetalleDto;
+
+  @ApiPropertyOptional({ 
+    description: 'Información del artículo insumo vendible',
+    type: ArticuloInsumoEnDetalleDto
+  })
+  @Expose()
+  @Type(() => ArticuloInsumoEnDetalleDto)
+  articuloInsumo?: ArticuloInsumoEnDetalleDto;
 } 

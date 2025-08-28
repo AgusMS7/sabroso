@@ -890,10 +890,17 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         await this.articuloInsumoService.updateStock(det.articuloInsumo.id, det.cantidad);
       } else if (det.promocion) {
         for (const dp of det.promocion.detalles) {
-          const detTemp = new DetallePedido();
-          detTemp.articuloManufacturado = dp.articuloManufacturado;
-          detTemp.cantidad = dp.cantidad * det.cantidad;
-          await this.articuloInsumoService.retornarStock(detTemp);
+          // Si el detalle corresponde a manufacturado, devolver stock de insumos componentes
+          if (dp.articuloManufacturado) {
+            const detTemp = new DetallePedido();
+            detTemp.articuloManufacturado = dp.articuloManufacturado;
+            detTemp.cantidad = dp.cantidad * det.cantidad;
+            await this.articuloInsumoService.retornarStock(detTemp);
+          } else if ((dp as any).articuloInsumo) {
+            // Si es un insumo vendible, simplemente reponer su stock directo
+            const insumo = (dp as any).articuloInsumo;
+            await this.articuloInsumoService.updateStock(insumo.id, dp.cantidad * det.cantidad);
+          }
         }
       }
     }
@@ -2375,10 +2382,10 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           itemDetalle.precioUnitario = promocion.precioPromocional;
         } else if (promocion.tipoPromocion === 'DESCUENTO') {
           // Para descuento, calcular precio original y aplicar descuento
-          const totalOriginal = promocion.detalles.reduce(
-            (total, detalle) => total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad, 
-            0
-          );
+              const totalOriginal = promocion.detalles.reduce(
+                (total, detalle) => total + ((detalle.articuloManufacturado?.precioVenta) || ((detalle as any).articuloInsumo?.precioVenta) || 0) * detalle.cantidad, 
+                0
+              );
           const porcentajeDescuento = promocion.precioPromocional;
           const precioConDescuento = totalOriginal * (1 - porcentajeDescuento / 100);
           itemDetalle.precioUnitario = precioConDescuento;
@@ -2388,7 +2395,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         }      } else {
         // Calcular precio sumando los precios de los artículos incluidos
         itemDetalle.precioUnitario = promocion.detalles.reduce(
-          (total, detalle) => total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad, 
+          (total, detalle) => total + ((detalle.articuloManufacturado?.precioVenta) || ((detalle as any).articuloInsumo?.precioVenta) || 0) * detalle.cantidad, 
           0
         );
       }
@@ -2397,32 +2404,30 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       
       // Calcular costo sumando los costos de los artículos incluidos
       itemDetalle.subtotalCosto = promocion.detalles.reduce(
-        (total, detalle) => total + (detalle.articuloManufacturado?.costo || 0) * detalle.cantidad * item.cantidad, 
+        (total, detalle) => total + ((detalle.articuloManufacturado?.costo) || ((detalle as any).articuloInsumo?.costo) || 0) * detalle.cantidad * item.cantidad, 
         0
       );
 
       // Validar stock de cada artículo en la promoción
       let todosConStock = true;
       for (const detallePromo of promocion.detalles) {
-        const detalleTemporal = new DetallePedido();
-        detalleTemporal.articuloManufacturado = detallePromo.articuloManufacturado;
-        detalleTemporal.cantidad = detallePromo.cantidad * item.cantidad;
-
-        const validacionStock = await this.validarStockArticuloManufacturado(detalleTemporal);
-        
-        if (!validacionStock.tieneStock) {
-          todosConStock = false;
-          if (validacionStock.error) {
-            itemDetalle.errores.push(
-              `En promoción "${promocion.denominacion}": ${validacionStock.error.mensaje}`
-            );
+        if (detallePromo.articuloManufacturado) {
+          const detalleTemporal = new DetallePedido();
+          detalleTemporal.articuloManufacturado = detallePromo.articuloManufacturado;
+          detalleTemporal.cantidad = detallePromo.cantidad * item.cantidad;
+          const validacionStock = await this.validarStockArticuloManufacturado(detalleTemporal);
+          if (!validacionStock.tieneStock) {
+            todosConStock = false;
+            if (validacionStock.error) {
+              itemDetalle.errores.push(`En promoción "${promocion.denominacion}": ${validacionStock.error.mensaje}`);
+            }
           }
-        }
-
-        if (validacionStock.advertencia) {
-          itemDetalle.advertencias.push(
-            `En promoción "${promocion.denominacion}": ${validacionStock.advertencia.mensaje}`
-          );
+          if (validacionStock.advertencia) {
+            itemDetalle.advertencias.push(`En promoción "${promocion.denominacion}": ${validacionStock.advertencia.mensaje}`);
+          }
+        } else if ((detallePromo as any).articuloInsumo) {
+          // Para insumos vendibles asumimos stock directo en articuloInsumo (ya validado previamente si se requiere)
+          // Aquí podríamos agregar validación de stock propio si existiera método similar
         }
       }
 

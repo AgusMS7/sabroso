@@ -10,6 +10,7 @@ import { Repository, LessThanOrEqual, MoreThanOrEqual, IsNull } from 'typeorm';
 import { Promocion } from 'src/domain/entities/promocion.entity';
 import { PromocionDetalle } from 'src/domain/entities/promocion-detalle.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
+import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
 import {
   CreatePromocionDto,
   UpdatePromocionDto,
@@ -37,8 +38,10 @@ export class PromocionService extends BaseService<
     private readonly promocionDetalleRepository: Repository<PromocionDetalle>,
     @Inject(forwardRef(() => SucursalService))
     private readonly sucursalService: SucursalService,
-    @Inject(forwardRef(() => ArticuloManufacturadoService))
-    private readonly articuloManufacturadoService: ArticuloManufacturadoService,
+  @Inject(forwardRef(() => ArticuloManufacturadoService))
+  private readonly articuloManufacturadoService: ArticuloManufacturadoService,
+  @InjectRepository(ArticuloInsumo)
+  private readonly articuloInsumoRepository: Repository<ArticuloInsumo>,
     private readonly imagenService: ImagenService,
   ) {
     super(promocionRepository);
@@ -61,7 +64,7 @@ export class PromocionService extends BaseService<
       // Obtener la promoción con sus detalles
       const promocion = await this.promocionRepository.findOne({
         where: { id },
-        relations: ['detalles', 'detalles.articuloManufacturado'],
+  relations: ['detalles', 'detalles.articuloManufacturado', 'detalles.articuloInsumo'],
       });
 
       if (!promocion) {
@@ -77,9 +80,9 @@ export class PromocionService extends BaseService<
       }
 
       // Obtener IDs de artículos y cantidades requeridas
-      const articulosIds = promocion.detalles.map(
-        (d) => d.articuloManufacturado.id,
-      );
+      const articulosIds = promocion.detalles
+        .filter(d => !!d.articuloManufacturado)
+        .map(d => d.articuloManufacturado!.id);
 
       // Llamar al servicio de artículos manufacturados para verificar capacidad de producción
       const capacidadProduccion =
@@ -99,8 +102,12 @@ export class PromocionService extends BaseService<
       const problemasEncontrados: string[] = [];
 
       for (const detalle of promocion.detalles) {
+        if (!detalle.articuloManufacturado) {
+          // Si es un insumo, saltar lógica de producción
+          continue;
+        }
         const capacidadArticulo = capacidadProduccion.productos.find(
-          (p) => p.articuloManufacturadoId === detalle.articuloManufacturado.id,
+          (p) => p.articuloManufacturadoId === detalle.articuloManufacturado!.id,
         );
 
         const cantidadRequerida = detalle.cantidad;
@@ -157,16 +164,15 @@ export class PromocionService extends BaseService<
 
   async findPromocionesActivas(): Promise<SerializerPromocionDto[]> {
     try {
-      const promociones = await this.promocionRepository.find({
-        where: { activa: true, deletedAt: IsNull() },
-        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-      });
+      const promociones = await this.basePromocionQuery()
+        .andWhere('promocion.activa = :activa', { activa: true })
+        .getMany();
 
       // Mapear detalles a articulos para retrocompatibilidad
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado)
+            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
             .filter(Boolean) || [];
 
         return {
@@ -187,17 +193,15 @@ export class PromocionService extends BaseService<
     try {
       // Validar que la sucursal existe
       await this.sucursalService.findOne(sucursalId);
-
-      const promociones = await this.promocionRepository.find({
-        where: { sucursal: { id: sucursalId }, deletedAt: IsNull() },
-        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-      });
+      const promociones = await this.basePromocionQuery()
+        .andWhere('promocion.id_sucursal = :sucursalId', { sucursalId })
+        .getMany();
 
       // Mapear detalles a articulos para retrocompatibilidad
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado)
+            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
             .filter(Boolean) || [];
 
         return {
@@ -391,7 +395,14 @@ export class PromocionService extends BaseService<
     // Validar que los artículos existen si se proporcionan
     if (dto.detalles?.length) {
       for (const detalle of dto.detalles) {
-        await this.articuloManufacturadoService.findOne(detalle.articuloManufacturadoId);
+        if (detalle.articuloManufacturadoId) {
+          await this.articuloManufacturadoService.findOne(detalle.articuloManufacturadoId);
+        } else if (detalle.articuloInsumoId) {
+          const exists = await this.articuloInsumoRepository.findOne({ where: { id: detalle.articuloInsumoId } });
+          if (!exists) throw new BadRequestException(`Insumo con ID ${detalle.articuloInsumoId} no existe`);
+        } else {
+          throw new BadRequestException('Cada detalle debe incluir articuloManufacturadoId o articuloInsumoId');
+        }
       }
     } else if (dto.articulosIds?.length) {
       for (const articuloId of dto.articulosIds) {
@@ -463,22 +474,17 @@ export class PromocionService extends BaseService<
     try {
       const hoy = new Date();
       const hoyString = hoy.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
-
-      const promociones = await this.promocionRepository.find({
-        where: {
-          activa: true,
-          fechaDesde: LessThanOrEqual(hoyString),
-          fechaHasta: MoreThanOrEqual(hoyString),
-          deletedAt: IsNull(),
-        },
-        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-      });
+      const promociones = await this.basePromocionQuery()
+        .andWhere('promocion.activa = :activa', { activa: true })
+        .andWhere('promocion.fechaDesde <= :hoy', { hoy: hoyString })
+        .andWhere('promocion.fechaHasta >= :hoy', { hoy: hoyString })
+        .getMany();
 
       // Mapear detalles a articulos para retrocompatibilidad
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado)
+            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
             .filter(Boolean) || [];
 
         return {
@@ -502,21 +508,16 @@ export class PromocionService extends BaseService<
     try {
       // Validar que la sucursal existe
       await this.sucursalService.findOne(sucursalId);
-
-      const promociones = await this.promocionRepository.find({
-        where: {
-          activa: true,
-          deletedAt: IsNull(),
-          sucursal: { id: sucursalId }
-        },
-        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-      });
+      const promociones = await this.basePromocionQuery()
+        .andWhere('promocion.activa = :activa', { activa: true })
+        .andWhere('promocion.id_sucursal = :sucursalId', { sucursalId })
+        .getMany();
 
       // Mapear detalles a articulos para retrocompatibilidad
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado)
+            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
             .filter(Boolean) || [];
 
         return {
@@ -543,22 +544,18 @@ export class PromocionService extends BaseService<
       const hoy = new Date();
       const hoyString = hoy.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
 
-      const promociones = await this.promocionRepository.find({
-        where: {
-          activa: true,
-          fechaDesde: LessThanOrEqual(hoyString),
-          fechaHasta: MoreThanOrEqual(hoyString),
-          deletedAt: IsNull(),
-          sucursal: { id: sucursalId }
-        },
-        relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-      });
+      const promociones = await this.basePromocionQuery()
+        .andWhere('promocion.activa = :activa', { activa: true })
+        .andWhere('promocion.fechaDesde <= :hoy', { hoy: hoyString })
+        .andWhere('promocion.fechaHasta >= :hoy', { hoy: hoyString })
+        .andWhere('promocion.id_sucursal = :sucursalId', { sucursalId })
+        .getMany();
 
       // Mapear detalles a articulos para retrocompatibilidad
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado)
+            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
             .filter(Boolean) || [];
 
         return {
@@ -582,24 +579,8 @@ export class PromocionService extends BaseService<
       // Validar que la sucursal existe
       const sucursal = await this.sucursalService.findOne(sucursalId);
 
-      // DEBUGGING: Primero obtenemos TODAS las promociones de esta sucursal sin filtros complejos
-      const todasLasPromociones = await this.promocionRepository
-        .createQueryBuilder('promocion')
-        .select([
-          'promocion',
-          'sucursal.id',
-          'sucursal.nombre',
-          'detalles',
-          'articuloManufacturado.id',
-          'articuloManufacturado.denominacion',
-          'articuloManufacturado.descripcion',
-          'articuloManufacturado.tiempoEstimadoCocina',
-          'articuloManufacturado.precioVenta',
-          'articuloManufacturado.urlImagen'
-        ])
-        .leftJoin('promocion.sucursal', 'sucursal')
-        .leftJoin('promocion.detalles', 'detalles')
-        .leftJoin('detalles.articuloManufacturado', 'articuloManufacturado')
+      // Usar el helper base query para mantener consistencia
+      const todasLasPromociones = await this.basePromocionQuery()
         .where('promocion.activa = :activa', { activa: true })
         .andWhere('promocion.deletedAt IS NULL')
         .andWhere('promocion.id_sucursal = :sucursalId', { sucursalId })
@@ -627,9 +608,10 @@ export class PromocionService extends BaseService<
 
       // Mapear promociones al formato PromocionProductoDto
       const promocionesComoProductos: PromocionProductoDto[] = promociones.map((promocion) => {
-        // Calcular precio original sumando todos los art��culos
+        // Calcular precio original sumando todos los artículos (manufacturados e insumos)
         const precioOriginal = promocion.detalles?.reduce((total, detalle) => {
-          return total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad;
+          const precio = detalle.articuloManufacturado?.precioVenta || detalle.articuloInsumo?.precioVenta || 0;
+          return total + precio * detalle.cantidad;
         }, 0) || 0;
 
         // Calcular precio final y ahorro según el tipo de promoción
@@ -656,20 +638,27 @@ export class PromocionService extends BaseService<
           porcentajeDescuento = precioOriginal > 0 ? Math.round((ahorro / precioOriginal) * 100) : 0;
         }
 
-        // Calcular tiempo estimado (máximo de todos los artículos)
+        // Calcular tiempo estimado (máximo de todos los artículos, manufacturados tienen tiempo estimado)
         const tiempoEstimado = promocion.detalles?.reduce((maxTiempo, detalle) => {
           const tiempoArticulo = detalle.articuloManufacturado?.tiempoEstimadoCocina || 0;
           return Math.max(maxTiempo, tiempoArticulo);
         }, 0) || 15; // Default 15 minutos
 
-        // Mapear detalles
-        const detalles = promocion.detalles?.map(detalle => ({
-          articulo: detalle.articuloManufacturado?.denominacion || 'Artículo sin nombre',
-          articuloId: detalle.articuloManufacturado?.id || '',
-          cantidad: detalle.cantidad,
-          precioUnitario: detalle.articuloManufacturado?.precioVenta || 0,
-          subtotal: (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad,
-        })) || [];
+        // Mapear detalles (incluir tanto manufacturados como insumos)
+        const detalles = promocion.detalles?.map(detalle => {
+          const esManufacturado = !!detalle.articuloManufacturado;
+          const articulo = esManufacturado 
+            ? detalle.articuloManufacturado 
+            : detalle.articuloInsumo;
+
+          return {
+            articulo: articulo?.denominacion || 'Artículo sin nombre',
+            articuloId: articulo?.id || '',
+            cantidad: detalle.cantidad,
+            precioUnitario: articulo?.precioVenta || 0,
+            subtotal: (articulo?.precioVenta || 0) * detalle.cantidad,
+          };
+        }) || [];
 
         // Calcular vigencia
         const fechaDesde = new Date(promocion.fechaDesde);
@@ -824,17 +813,19 @@ export class PromocionService extends BaseService<
           }
 
           // Crear detalles de artículos
-          const articulosParaDetalles: {
-            articuloId: string;
+          const articulosParaDetalles: Array<{
+            articuloManufacturadoId?: string;
+            articuloInsumoId?: string;
             cantidad: number;
-          }[] = [];
+          }> = [];
 
           // Procesar detalles (nuevo formato con cantidades)
           if (dto.detalles?.length) {
             console.log('🔗 Procesando detalles con cantidades:', dto.detalles);
             for (const detalle of dto.detalles) {
               articulosParaDetalles.push({
-                articuloId: detalle.articuloManufacturadoId,
+                articuloManufacturadoId: detalle.articuloManufacturadoId,
+                articuloInsumoId: detalle.articuloInsumoId,
                 cantidad: detalle.cantidad,
               });
             }
@@ -847,7 +838,7 @@ export class PromocionService extends BaseService<
             );
             for (const articuloId of dto.articulosIds) {
               articulosParaDetalles.push({
-                articuloId: articuloId,
+                articuloManufacturadoId: articuloId,
                 cantidad: 1,
               });
             }
@@ -855,26 +846,27 @@ export class PromocionService extends BaseService<
 
           // Crear los detalles
           for (const item of articulosParaDetalles) {
-            console.log(
-              `🔍 Creando detalle para artículo: ${item.articuloId} x${item.cantidad}`,
-            );
-
-            // Verificar que el artículo existe
-            const articulo = await this.articuloManufacturadoService.findOne(
-              item.articuloId,
-            );
-            console.log(`📋 Art��culo encontrado: ${articulo.denominacion}`);
-
-            // Usar insert directo con SQL para asegurar mapeo correcto
-            await transactionalEntityManager.query(
-              `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
-               VALUES ($1, $2, $3)`,
-              [item.cantidad, savedPromocion.id, articulo.id],
-            );
-
-            console.log(
-              `✅ Detalle creado: ${articulo.denominacion} x${item.cantidad}`,
-            );
+            if (!item.articuloManufacturadoId && !item.articuloInsumoId) {
+              throw new BadRequestException('Detalle sin articuloManufacturadoId ni articuloInsumoId');
+            }
+            if (item.articuloManufacturadoId) {
+              const articulo = await this.articuloManufacturadoService.findOne(item.articuloManufacturadoId);
+              await transactionalEntityManager.query(
+                `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
+                 VALUES ($1, $2, $3)`,
+                [item.cantidad, savedPromocion.id, articulo.id],
+              );
+              console.log(`✅ Detalle manufacturado creado: ${articulo.denominacion} x${item.cantidad}`);
+            } else if (item.articuloInsumoId) {
+              const insumo = await this.articuloInsumoRepository.findOne({ where: { id: item.articuloInsumoId } });
+              if (!insumo) throw new BadRequestException(`Insumo ${item.articuloInsumoId} no existe`);
+              await transactionalEntityManager.query(
+                `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_insumo)
+                 VALUES ($1, $2, $3)`,
+                [item.cantidad, savedPromocion.id, insumo.id],
+              );
+              console.log(`✅ Detalle insumo creado: ${insumo.denominacion} x${item.cantidad}`);
+            }
           }
 
           // Cargar promoción con todas las relaciones
@@ -886,6 +878,7 @@ export class PromocionService extends BaseService<
                 'sucursal',
                 'detalles',
                 'detalles.articuloManufacturado',
+                'detalles.articuloInsumo',
               ],
             },
           );
@@ -920,7 +913,7 @@ export class PromocionService extends BaseService<
           // Mapear detalles a articulos para retrocompatibilidad
           const articulosArray =
             promocionCompleta.detalles
-              ?.map((detalle) => detalle.articuloManufacturado)
+              ?.map((detalle) => detalle.articuloManufacturado || detalle['articuloInsumo'])
               .filter(Boolean) || [];
 
           const promocionConArticulos = {
@@ -1079,27 +1072,35 @@ export class PromocionService extends BaseService<
 
             if (dto.detalles.length > 0) {
               for (const detalle of dto.detalles) {
-                // Verificar que el artículo existe
-                const articuloExiste = await transactionalEntityManager.findOne(
-                  ArticuloManufacturado,
-                  { where: { id: detalle.articuloManufacturadoId } },
-                );
-
-                if (!articuloExiste) {
-                  throw new BadRequestException(
-                    `El artículo con ID ${detalle.articuloManufacturadoId} no existe`,
+                if (detalle.articuloManufacturadoId) {
+                  const articuloExiste = await transactionalEntityManager.findOne(
+                    ArticuloManufacturado,
+                    { where: { id: detalle.articuloManufacturadoId } },
                   );
+                  if (!articuloExiste) {
+                    throw new BadRequestException(`El artículo con ID ${detalle.articuloManufacturadoId} no existe`);
+                  }
+                  await transactionalEntityManager.query(
+                    `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
+                     VALUES ($1, $2, $3)`,
+                    [detalle.cantidad, savedPromocion.id, detalle.articuloManufacturadoId],
+                  );
+                } else if (detalle.articuloInsumoId) {
+                  const insumoExiste = await transactionalEntityManager.findOne(
+                    ArticuloInsumo,
+                    { where: { id: detalle.articuloInsumoId } },
+                  );
+                  if (!insumoExiste) {
+                    throw new BadRequestException(`El insumo con ID ${detalle.articuloInsumoId} no existe`);
+                  }
+                  await transactionalEntityManager.query(
+                    `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_insumo)
+                     VALUES ($1, $2, $3)`,
+                    [detalle.cantidad, savedPromocion.id, detalle.articuloInsumoId],
+                  );
+                } else {
+                  throw new BadRequestException('Cada detalle debe incluir articuloManufacturadoId o articuloInsumoId');
                 }
-
-                await transactionalEntityManager.query(
-                  `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
-                   VALUES ($1, $2, $3)`,
-                  [
-                    detalle.cantidad,
-                    savedPromocion.id,
-                    detalle.articuloManufacturadoId,
-                  ],
-                );
               }
             }
           } else if (dto.articulosIds !== undefined) {
@@ -1138,6 +1139,7 @@ export class PromocionService extends BaseService<
                 'sucursal',
                 'detalles',
                 'detalles.articuloManufacturado',
+                'detalles.articuloInsumo',
               ],
             });
 
@@ -1148,7 +1150,7 @@ export class PromocionService extends BaseService<
           // Mapear detalles a articulos para retrocompatibilidad
           const articulosArray =
             promocionWithRelations.detalles
-              ?.map((detalle) => detalle.articuloManufacturado)
+              ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
               .filter(Boolean) || [];
 
           const promocionConArticulos = {
@@ -1167,17 +1169,15 @@ export class PromocionService extends BaseService<
 
   // Obtener todas las promociones con relaciones (solo para administración general)
   async findAllWithRelations(): Promise<SerializerPromocionDto[]> {
-    const promociones = await this.promocionRepository.find({
-      where: { deletedAt: IsNull() },
-      relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-      order: { createdAt: 'DESC' },
-    });
+    const promociones = await this.basePromocionQuery()
+      .orderBy('promocion.createdAt', 'DESC')
+      .getMany();
 
     // Mapear detalles a articulos para retrocompatibilidad
     const promocionesConArticulos = promociones.map((promocion) => {
       const articulosArray =
         promocion.detalles
-          ?.map((detalle) => detalle.articuloManufacturado)
+          ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
           .filter(Boolean) || [];
 
       return {
@@ -1191,57 +1191,42 @@ export class PromocionService extends BaseService<
 
   // Obtener promociones con filtros
   async findWithFilters(filters: any): Promise<SerializerPromocionDto[]> {
-    const queryBuilder = this.promocionRepository
-      .createQueryBuilder('promocion')
-      .leftJoinAndSelect('promocion.sucursal', 'sucursal')
-      .leftJoinAndSelect('promocion.detalles', 'detalles')
-      .leftJoinAndSelect(
-        'detalles.articuloManufacturado',
-        'articuloManufacturado',
-      )
-      .where('promocion.deletedAt IS NULL');
+    console.log('\n[DEBUG findWithFilters] (REFRESHED) Construyendo query con basePromocionQuery');
+    const qb = this.basePromocionQuery();
 
-    // Aplicar filtros
     if (filters.denominacion) {
-      queryBuilder.andWhere('promocion.denominacion ILIKE :denominacion', {
+      qb.andWhere('promocion.denominacion ILIKE :denominacion', {
         denominacion: `%${filters.denominacion}%`,
       });
     }
-
     if (filters.activa !== undefined) {
-      queryBuilder.andWhere('promocion.activa = :activa', {
-        activa: filters.activa,
-      });
+      qb.andWhere('promocion.activa = :activa', { activa: filters.activa });
     }
-
     if (filters.sucursalId) {
-      queryBuilder.andWhere('promocion.id_sucursal = :sucursalId', {
+      qb.andWhere('promocion.id_sucursal = :sucursalId', {
         sucursalId: filters.sucursalId,
       });
     }
-
     if (filters.fechaDesde) {
-      queryBuilder.andWhere('promocion.fechaDesde >= :fechaDesde', {
+      qb.andWhere('promocion.fechaDesde >= :fechaDesde', {
         fechaDesde: filters.fechaDesde,
       });
     }
-
     if (filters.fechaHasta) {
-      queryBuilder.andWhere('promocion.fechaHasta <= :fechaHasta', {
+      qb.andWhere('promocion.fechaHasta <= :fechaHasta', {
         fechaHasta: filters.fechaHasta,
       });
     }
 
-    // Ordenar por fecha de creación descendente
-    queryBuilder.orderBy('promocion.createdAt', 'DESC');
+    qb.orderBy('promocion.createdAt', 'DESC');
 
-    const promociones = await queryBuilder.getMany();
+    const promociones = await qb.getMany();
 
     // Mapear detalles a articulos para retrocompatibilidad
     const promocionesConArticulos = promociones.map((promocion) => {
       const articulosArray =
         promocion.detalles
-          ?.map((detalle) => detalle.articuloManufacturado)
+          ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
           .filter(Boolean) || [];
 
       return {
@@ -1255,10 +1240,9 @@ export class PromocionService extends BaseService<
 
   // Obtener una promoción con relaciones
   async findOneWithRelations(id: string): Promise<SerializerPromocionDto> {
-    const promocion = await this.promocionRepository.findOne({
-      where: { id },
-      relations: ['sucursal', 'detalles', 'detalles.articuloManufacturado'],
-    });
+    const promocion = await this.basePromocionQuery()
+      .andWhere('promocion.id = :id', { id })
+      .getOne();
 
     if (!promocion) {
       throw new NotFoundException(`Promoción con ID ${id} no encontrada`);
@@ -1267,7 +1251,7 @@ export class PromocionService extends BaseService<
     // Mapear detalles a articulos para retrocompatibilidad
     const articulosArray =
       promocion.detalles
-        ?.map((detalle) => detalle.articuloManufacturado)
+        ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
         .filter(Boolean) || [];
 
     const promocionConArticulos = {
@@ -1309,5 +1293,17 @@ export class PromocionService extends BaseService<
     } catch (error) {
       throw error;
     }
+  }
+
+  // Query base seguro para evitar joins corruptos al cargar dos relaciones opcionales al mismo tiempo
+  private basePromocionQuery() {
+    return this.promocionRepository
+      .createQueryBuilder('promocion')
+      .leftJoinAndSelect('promocion.sucursal', 'sucursal')
+      .leftJoinAndSelect('promocion.detalles', 'detalles')
+      .leftJoinAndSelect('detalles.articuloManufacturado', 'articuloManufacturado')
+      .leftJoinAndSelect('detalles.articuloInsumo', 'articuloInsumo')
+      .where('promocion.deletedAt IS NULL')
+      .andWhere('detalles.deletedAt IS NULL');
   }
 }
