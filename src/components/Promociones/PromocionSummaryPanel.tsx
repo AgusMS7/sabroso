@@ -1,30 +1,22 @@
 import React, { useMemo } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faDollarSign,
-  faCalculator,
-  faShoppingCart,
-  faPercent,
-  faTag,
-  faInfoCircle,
-  faExclamationTriangle,
-  faCheckCircle,
-  faStore,
-  faGlobe,
-} from '@fortawesome/free-solid-svg-icons';
+import { faCalculator, faShoppingCart, faTag, faInfoCircle, faExclamationTriangle, faCheckCircle, faStore, faGlobe } from '@fortawesome/free-solid-svg-icons';
 import { ArticuloManufacturadoDto } from '../../Interfaces/ABM/ArticuloManufacturado';
 import { SucursalDto } from '../../Interfaces/ABM/Sucursal';
 import { formatearPrecio } from '../../Utils/CalculosUtils';
 import { formatearSoloFecha } from '../../Utils/DateUtils';
 
 interface DetallePromocion {
-  articuloManufacturadoId: string;
+  articuloManufacturadoId?: string;
+  articuloInsumoId?: string; // nuevo para insumos vendibles
   cantidad: number;
 }
 
 interface PromocionSummaryPanelProps {
   detalles: DetallePromocion[];
   articulosDisponibles: ArticuloManufacturadoDto[];
+  insumosSeleccionados?: { insumoId: string; cantidad: number }[]; // lista opcional
+  insumosDisponibles?: { id: string; denominacion: string; precioVenta?: number; costo?: number }[];
   tipoPromocion: 'PRECIO_FIJO' | 'DESCUENTO';
   precioPromocional?: number;
   selectedSucursales: string[];
@@ -37,6 +29,8 @@ interface PromocionSummaryPanelProps {
 export const PromocionSummaryPanel: React.FC<PromocionSummaryPanelProps> = ({
   detalles,
   articulosDisponibles,
+  insumosSeleccionados = [],
+  insumosDisponibles = [],
   tipoPromocion,
   precioPromocional,
   selectedSucursales,
@@ -47,10 +41,12 @@ export const PromocionSummaryPanel: React.FC<PromocionSummaryPanelProps> = ({
 }) => {
   const calculoPromocion = useMemo(() => {
     // Obtener artículos seleccionados con sus datos
-    const articulosSeleccionados = detalles
+    const manufacturadosSeleccionados = detalles
+      .filter(d => d.articuloManufacturadoId)
       .map((detalle) => {
         const articulo = articulosDisponibles.find((a) => a.id === detalle.articuloManufacturadoId);
         return {
+          tipo: 'MANUFACTURADO' as const,
           articulo,
           cantidad: detalle.cantidad,
           subtotal: articulo ? Number(articulo.precioVenta || 0) * detalle.cantidad : 0,
@@ -58,6 +54,21 @@ export const PromocionSummaryPanel: React.FC<PromocionSummaryPanelProps> = ({
         };
       })
       .filter((item) => item.articulo);
+
+    const insumosSel = insumosSeleccionados
+      .map(det => {
+        const insumo = insumosDisponibles.find(i => i.id === det.insumoId);
+        return {
+          tipo: 'INSUMO' as const,
+            articulo: insumo ? { denominacion: insumo.denominacion, precioVenta: insumo.precioVenta, costo: insumo.costo } : undefined,
+          cantidad: det.cantidad,
+          subtotal: insumo ? Number(insumo.precioVenta || 0) * det.cantidad : 0,
+          costoTotal: insumo ? Number(insumo.costo || 0) * det.cantidad : 0,
+        };
+      })
+      .filter(item => item.articulo);
+
+    const articulosSeleccionados = [...manufacturadosSeleccionados, ...insumosSel];
 
     const precioOriginalTotal = articulosSeleccionados.reduce(
       (sum, item) => sum + item.subtotal,
@@ -157,14 +168,15 @@ export const PromocionSummaryPanel: React.FC<PromocionSummaryPanelProps> = ({
         <div className="rounded-lg bg-dark-primary/50 p-3">
           <h4 className="mb-2 text-sm font-medium text-text-dark-primary">
             <FontAwesomeIcon icon={faShoppingCart} className="mr-2 text-accent-cyan" />
-            Artículos ({calculoPromocion.cantidadTotal} items)
+            Items ({calculoPromocion.cantidadTotal})
           </h4>
           {calculoPromocion.articulosSeleccionados.length > 0 ? (
             <div className="max-h-32 space-y-2 overflow-y-auto">
               {calculoPromocion.articulosSeleccionados.map((item, index) => (
                 <div key={index} className="flex justify-between text-xs">
                   <span className="truncate text-text-dark-secondary">
-                    {item.cantidad}x {item.articulo?.denominacion}
+                    {item.cantidad}x {item.articulo?.denominacion}{' '}
+                    <span className="uppercase text-[10px] text-accent-cyan/70">{item.tipo === 'INSUMO' ? 'INS' : 'MAN'}</span>
                   </span>
                   <span className="ml-2 text-text-dark-primary">
                     {formatearPrecio(item.subtotal)}

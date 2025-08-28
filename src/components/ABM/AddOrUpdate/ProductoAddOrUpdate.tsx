@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { base_ingredient, base_product } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { ArticuloInsumo } from '../../../Interfaces/ABM/ArticuloInsumo';
 import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufacturado';
@@ -20,6 +20,7 @@ import { Loader } from '../../Loader/Loader';
 import { calcularCostoEstimado } from '../../../Utils/CalculosUtils';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 import { useAuth0 } from '@auth0/auth0-react';
+import { useSucursal } from '../../../context/SucursalProvider';
 
 export const ProductoAddOrUpdate = () => {
   const { id } = useParams();
@@ -30,8 +31,13 @@ export const ProductoAddOrUpdate = () => {
   const [ingrediente, setIngrediente] = useState<ArticuloInsumo>(base_ingredient);
   const [loading, setLoading] = useState(false);
   const [categorias, setCategorias] = useState<{ id: string; denominacion: string }[]>([]);
+  // Estado para búsqueda de categorías
+  const [categoriaSearch, setCategoriaSearch] = useState('');
+  const [showCategoriaList, setShowCategoriaList] = useState(false);
+  const categoriaInputRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
+  const { sucursalActiva, getSucursalHeader } = useSucursal();
 
   useEffect(() => {
     const loadCategorias = async () => {
@@ -55,6 +61,39 @@ export const ProductoAddOrUpdate = () => {
     };
     loadCategorias();
   }, [getAccessTokenSilently]);
+
+  // Derivar nombre de categoría seleccionada si estamos editando o cambió lista
+  const selectedCategoria = useMemo(() => categorias.find(c => c.id === producto.categoriaId) || null, [categorias, producto.categoriaId]);
+
+  // Filtrado de categorías basado en texto buscado
+  const filteredCategorias = useMemo(() => {
+    if (!categoriaSearch.trim()) return categorias;
+    const term = categoriaSearch.trim().toLowerCase();
+    return categorias.filter(c => (c.denominacion || '').toLowerCase().includes(term));
+  }, [categorias, categoriaSearch]);
+
+  // Cerrar dropdown al hacer click fuera
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (!categoriaInputRef.current) return;
+      if (e.target instanceof Node && categoriaInputRef.current.parentElement && !categoriaInputRef.current.parentElement.contains(e.target)) {
+        setShowCategoriaList(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const highlight = (text: string) => {
+    if (!categoriaSearch.trim()) return text;
+    const term = categoriaSearch.trim().toLowerCase();
+    const idx = text.toLowerCase().indexOf(term);
+    if (idx === -1) return text;
+    const before = text.slice(0, idx);
+    const match = text.slice(idx, idx + term.length);
+    const after = text.slice(idx + term.length);
+    return (<span>{before}<span className="text-accent-cyan font-semibold">{match}</span>{after}</span>);
+  };
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -138,6 +177,13 @@ export const ProductoAddOrUpdate = () => {
       // Calcular costo estimado
       const costo = calcularCostoEstimado(detalle);
 
+      if (!sucursalActiva?.id) {
+        notify('Debe seleccionar una sucursal activa antes de guardar', 'error');
+        setLoading(false);
+        return;
+      }
+
+      const sucursalHeader = getSucursalHeader();
       let result;
       if (id) {
         // ACTUALIZACIÓN: Usar endpoint moderno y enviar insumos correctamente
@@ -150,7 +196,7 @@ export const ProductoAddOrUpdate = () => {
           costo,
           insumos,
         };
-        result = await ArticulosManufacturadosService.updateCompleto(id, data, imagen || undefined);
+  result = await ArticulosManufacturadosService.updateCompleto(id, data, imagen || undefined, sucursalHeader as Record<string,string>);
         if (!result || !result.data || !result.data.id) {
           notify('No se pudo actualizar el producto. Intente nuevamente.', 'error');
           setLoading(false);
@@ -168,7 +214,7 @@ export const ProductoAddOrUpdate = () => {
           costo,
           insumos,
         };
-        result = await ArticulosManufacturadosService.createCompleto(data, imagen || undefined);
+  result = await ArticulosManufacturadosService.createCompleto(data, imagen || undefined, sucursalHeader as Record<string,string>);
         if (!result || !result.data || !result.data.id) {
           notify('No se pudo crear el producto. Intente nuevamente.', 'error');
           setLoading(false);
@@ -669,30 +715,57 @@ export const ProductoAddOrUpdate = () => {
                 </small>
               </div>
 
-              <label
-                htmlFor="categoriaId"
-                className="text-sm font-medium sm:col-span-2 sm:text-right"
-              >
-                Categoría
-              </label>
-              <select
-                id="categoriaId"
-                name="categoriaId"
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
-                value={producto.categoriaId || ''}
-                onChange={(e) => setProducto({ ...producto, categoriaId: e.target.value })}
-                required
-                disabled={categorias.length === 0}
-              >
-                <option value="" disabled>
-                  Selecciona una categoría
-                </option>
-                {categorias.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.denominacion}
-                  </option>
-                ))}
-              </select>
+              <label htmlFor="categoriaId" className="text-sm font-medium sm:col-span-2 sm:text-right">Categoría</label>
+              <div className="relative sm:col-span-4">
+                <input
+                  ref={categoriaInputRef}
+                  id="categoriaId"
+                  type="text"
+                  className={`w-full rounded-lg border ${showCategoriaList ? 'border-accent-cyan ring-2 ring-accent-cyan' : 'border-border-dark-subtle'} bg-dark-primary px-4 py-2.5 pr-20 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan`}
+                  placeholder="Buscar y seleccionar categoría..."
+                  value={categoriaSearch || selectedCategoria?.denominacion || ''}
+                  onChange={(e) => {
+                    setCategoriaSearch(e.target.value);
+                    setShowCategoriaList(true);
+                    // Limpiar selección previa mientras escribe
+                    if (producto.categoriaId) setProducto({ ...producto, categoriaId: '' });
+                  }}
+                  onFocus={() => setShowCategoriaList(true)}
+                  autoComplete="off"
+                  required={!producto.categoriaId}
+                  disabled={categorias.length === 0}
+                />
+                { (categoriaSearch || producto.categoriaId) && (
+                  <button
+                    type="button"
+                    onClick={() => { setCategoriaSearch(''); setProducto({ ...producto, categoriaId: '' }); setShowCategoriaList(true); }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-dark-primary px-2 py-1 text-xs text-text-dark-secondary hover:text-accent-magenta"
+                  >
+                    Limpiar
+                  </button>
+                ) }
+                {showCategoriaList && (
+                  <div className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border-dark-subtle bg-dark-surface shadow-xl">
+                    {filteredCategorias.length === 0 && (
+                      <div className="px-4 py-3 text-sm text-text-dark-secondary">Sin coincidencias</div>
+                    )}
+                    {filteredCategorias.map(cat => (
+                      <button
+                        type="button"
+                        key={cat.id}
+                        onClick={() => {
+                          setProducto({ ...producto, categoriaId: cat.id });
+                          setCategoriaSearch('');
+                          setShowCategoriaList(false);
+                        }}
+                        className={`flex w-full items-start gap-2 px-4 py-2 text-left text-sm transition-colors hover:bg-dark-primary ${producto.categoriaId === cat.id ? 'bg-dark-primary/70 text-accent-cyan' : 'text-text-dark-secondary'}`}
+                      >
+                        {highlight(cat.denominacion)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <label
                 htmlFor="idRubroArticulo"

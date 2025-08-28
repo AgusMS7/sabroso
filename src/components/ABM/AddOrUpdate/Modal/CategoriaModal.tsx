@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import React from 'react';
 import { RubroArticulo } from '../../../../Interfaces/ABM/RubroArticulo';
 import { Button } from '../../../Botones/Button';
@@ -22,6 +22,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
   const [visible, toggleVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const itemsPerPage = 12;
   const { getAccessTokenSilently } = useAuth0();
 
@@ -85,6 +86,15 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
       getCategorias();
     }
   }, [visible]);
+
+  // Reset page on search term change
+  useEffect(() => { setCurrentPage(1); }, [searchTerm]);
+
+  const filteredCategorias = useMemo(() => {
+    if (!searchTerm) return categorias;
+    const q = searchTerm.toLowerCase();
+    return categorias.filter(c => (c.denominacion || '').toLowerCase().includes(q));
+  }, [categorias, searchTerm]);
   
   const setCategory = (categoria: RubroArticulo) => {
     console.log('Categoría seleccionada:', categoria);
@@ -107,8 +117,8 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
     toggleVisible(false);
   };
 
-  const renderFilasCategorias = (categorias: RubroArticulo[]) => {
-    if (categorias.length === 0) {
+  const renderFilasCategorias = (lista: RubroArticulo[]) => {
+    if (lista.length === 0) {
       return (
         <tr>
           <td colSpan={4} className="py-8 text-center text-text-dark-secondary">
@@ -120,7 +130,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
     
     const indexOfLastItem = currentPage * itemsPerPage;
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-    const currentItems = categorias.slice(indexOfFirstItem, indexOfLastItem);
+    const currentItems = lista.slice(indexOfFirstItem, indexOfLastItem);
 
     return currentItems.map((categoria) => (
       <tr
@@ -134,7 +144,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
           {categoria.denominacion}
         </td>
         <td className="px-4 py-4 text-text-dark-secondary text-sm">
-          {categoria.idRubroPadre ? categoria.idRubroPadre.substring(0, 8) + '...' : 'Sin padre'}
+          {categoria.idRubroPadre ? String(categoria.idRubroPadre).substring(0, 8) + '...' : 'Sin padre'}
         </td>
         <td className="px-4 py-4">
           <div className="flex justify-center">
@@ -201,6 +211,20 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
             </div>
             <div className="overflow-hidden overflow-x-auto rounded-lg">
               <div className="overflow-hidden rounded-lg text-left">
+                <div className="mb-4">
+                  <label htmlFor="categoria-search" className="sr-only">Buscar categoría</label>
+                  <input
+                    id="categoria-search"
+                    type="text"
+                    value={searchTerm}
+                    onChange={e => setSearchTerm(e.target.value)}
+                    placeholder="Buscar por denominación..."
+                    className="w-full px-4 py-2 rounded-md bg-dark-primary border border-border-dark-subtle text-text-dark-primary placeholder:text-text-dark-secondary focus:outline-none focus:ring-1 focus:ring-accent-cyan"
+                  />
+                  {searchTerm && (
+                    <p className="mt-1 text-xs text-text-dark-secondary">Mostrando {filteredCategorias.length} de {categorias.length} categorías</p>
+                  )}
+                </div>
                 <table className="min-w-full text-left text-sm">
                   <thead className="font-semibold uppercase">
                     <tr className="border-b-2 border-border-dark-subtle bg-dark-primary text-text-dark-primary">
@@ -229,7 +253,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
                         </td>
                       </tr>
                     ) : (
-                      renderFilasCategorias(categorias)
+                      renderFilasCategorias(filteredCategorias)
                     )}
                   </tbody>
                 </table>
@@ -245,19 +269,18 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
                   disabled={currentPage === 1}
                 />
                 <span className="text-sm text-text-dark-secondary">
-                  Página {currentPage} de{' '}
-                  {Math.ceil(categorias.length / itemsPerPage) || 1}
+                  Página {currentPage} de {Math.ceil(filteredCategorias.length / itemsPerPage) || 1}
                 </span>
                 <Button
-                  callback={currentPage === Math.ceil(categorias.length / itemsPerPage) ? () => {} : handleNextPage}
+                  callback={currentPage === Math.ceil(filteredCategorias.length / itemsPerPage) ? () => {} : handleNextPage}
                   content={<FontAwesomeIcon icon={faArrowRight} />}
                   type="button"
-                  className={`p-3 rounded-md transition-colors ${currentPage === Math.ceil(categorias.length / itemsPerPage) ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover'}`}
-                  disabled={currentPage === Math.ceil(categorias.length / itemsPerPage)}
+                  className={`p-3 rounded-md transition-colors ${currentPage === Math.ceil(filteredCategorias.length / itemsPerPage) ? 'bg-dark-primary text-text-dark-secondary/50 cursor-not-allowed' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover'}`}
+                  disabled={currentPage === Math.ceil(filteredCategorias.length / itemsPerPage)}
                 />
               </div>
               <div className="text-sm text-text-dark-secondary">
-                Total: {categorias.length} categorías
+                Total: {filteredCategorias.length} categorías
               </div>
             </div>
           </div>

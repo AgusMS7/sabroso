@@ -1,32 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faSave,
-  faArrowLeft,
-  faImage,
-  faTimes,
-  faTag,
-  faCalendarAlt,
-  faClock,
-  faDollarSign,
-  faInfoCircle,
-  faUtensils,
-  faPlus,
-  faMinus,
-  faSearch,
-  faPercent,
-} from '@fortawesome/free-solid-svg-icons';
+import { faSave, faArrowLeft, faTimes, faTag, faCalendarAlt, faClock, faDollarSign, faInfoCircle, faUtensils, faPlus, faMinus, faSearch, faPercent } from '@fortawesome/free-solid-svg-icons';
 
-import {
-  CreatePromocionDto,
-  UpdatePromocionDto,
-  PromocionDto,
-} from '../../Interfaces/ABM/Promocion';
-import { SucursalDto } from '../../Interfaces/ABM/Sucursal';
+import { CreatePromocionDto } from '../../Interfaces/ABM/Promocion';
 import { ArticuloManufacturadoDto } from '../../Interfaces/ABM/ArticuloManufacturado';
+import { InsumosVendiblesService, InsumoVendibleParaProducto } from '../../API/Services/InsumosVendiblesService';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
-import SucursalService from '../../API/Requests/SucursalRequests/SucursalService';
 import { articuloManufacturadoService } from '../../API/Services/ArticuloManufacturadoService';
 import { Button } from '../Botones/Button';
 import { notify } from '../Toast/ToastAlert';
@@ -57,11 +37,16 @@ interface DetallePromocion {
   articuloManufacturadoId: string;
   cantidad: number;
 }
+interface DetalleInsumoPromocion {
+  insumoId: string;
+  cantidad: number;
+}
 
-interface FormData extends Omit<CreatePromocionDto, 'urlImagen' | 'sucursalId'> {
+interface FormData extends Omit<CreatePromocionDto, 'urlImagen' | 'sucursalId' | 'detalles'> {
   imagen?: File | null;
   urlImagen?: string;
   sucursalId?: string; // Se obtendrá automáticamente de la sucursal activa
+  detalles: DetallePromocion[]; // solo manufacturados
 }
 
 const initialFormData: FormData = {
@@ -88,15 +73,16 @@ export const PromocionAddOrUpdateImproved = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState<FormData>(initialFormData);
-  const [originalPromocion, setOriginalPromocion] = useState<PromocionDto | null>(null);
+  // Estado previo de promoción (eliminado por no usarse actualmente)
   const { sucursalActiva } = useSucursal();
-  const [articulosManufacturados, setArticulosManufacturados] = useState<
-    ArticuloManufacturadoDto[]
-  >([]);
+  const [articulosManufacturados, setArticulosManufacturados] = useState<ArticuloManufacturadoDto[]>([]);
+  const [insumosVendibles, setInsumosVendibles] = useState<InsumoVendibleParaProducto[]>([]);
+  const [insumosSeleccionados, setInsumosSeleccionados] = useState<DetalleInsumoPromocion[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [searchArticulos, setSearchArticulos] = useState('');
+  const [activeTab, setActiveTab] = useState<'MANUFACTURADOS' | 'INSUMOS'>('MANUFACTURADOS');
 
   // Get today's date for min attribute
   const today = new Date().toISOString().split('T')[0];
@@ -107,6 +93,17 @@ export const PromocionAddOrUpdateImproved = () => {
       setIsLoadingData(true);
       try {
         const articulosResponse = await articuloManufacturadoService.getArticulos({ limit: 100 });
+        // Cargar insumos vendibles
+        try {
+          const insumosService = InsumosVendiblesService.getInstance();
+            // toPromise deprecated en RxJS 7+, usar lastValueFrom si existiese; fallback simple
+          const obs: any = insumosService.getInsumosVendiblesParaProductos();
+          const insumosArray = (obs.toPromise ? await obs.toPromise() : []) as InsumoVendibleParaProducto[];
+          setInsumosVendibles(insumosArray);
+        } catch (err) {
+          console.warn('No se pudieron cargar insumos vendibles:', err);
+          setInsumosVendibles([]);
+        }
 
         // Verificar que haya una sucursal activa
         if (!sucursalActiva) {
@@ -128,18 +125,20 @@ export const PromocionAddOrUpdateImproved = () => {
         const promocionId = id || copyId;
         if (promocionId) {
           const promocion = await PromocionService.getPromocionById(promocionId);
-          if (!copyId) {
-            setOriginalPromocion(promocion);
-          }
+          // Nota: estado originalPromocion eliminado; si se requiere comparar cambios, reintroducir.
 
           // Formatear detalles
-          const detallesFormateados =
-            promocion.detalles
-              ?.map((detalle) => ({
-                articuloManufacturadoId: detalle.articuloManufacturado?.id || '',
-                cantidad: detalle.cantidad || 1,
-              }))
-              .filter((d) => d.articuloManufacturadoId) || [];
+          const detallesManufacturados: DetallePromocion[] = (promocion.detalles || [])
+            .filter(d => d.articuloManufacturado?.id)
+            .map(d => ({ articuloManufacturadoId: d.articuloManufacturado!.id, cantidad: d.cantidad || 1 }));
+          // Mapear insumos vendibles incluidos en la promoción (backend envía articuloInsumo)
+          const detallesInsumos: DetalleInsumoPromocion[] = (promocion.detalles || [])
+            .filter(d => (d as any).articuloInsumo?.id)
+            .map(d => ({
+              insumoId: (d as any).articuloInsumo.id as string,
+              cantidad: (d as any).cantidad || 1
+            }));
+          setInsumosSeleccionados(detallesInsumos);
 
           // Verificar compatibilidad de sucursal al editar
           if (promocion.sucursal?.id && promocion.sucursal.id !== sucursalActiva.id) {
@@ -163,7 +162,7 @@ export const PromocionAddOrUpdateImproved = () => {
             precioPromocional: promocion.precioPromocional,
             tipoPromocion: promocion.tipoPromocion || 'PRECIO_FIJO',
             sucursalId: sucursalActiva.id, // Usar siempre la sucursal activa
-            detalles: detallesFormateados,
+            detalles: detallesManufacturados,
             articulosIds: promocion.articulos ? promocion.articulos.map((a) => a.id) : [],
             imagen: null,
             urlImagen: promocion.urlImagen || '',
@@ -228,23 +227,27 @@ export const PromocionAddOrUpdateImproved = () => {
   };
 
   const handleAddArticulo = (articulo: ArticuloManufacturadoDto) => {
-    const existingIndex = formData.detalles.findIndex(
-      (d) => d.articuloManufacturadoId === articulo.id
-    );
-
+  const existingIndex = formData.detalles.findIndex(d => d.articuloManufacturadoId === articulo.id);
     if (existingIndex >= 0) {
-      // Si ya existe, incrementar cantidad
       const newDetalles = [...formData.detalles];
       newDetalles[existingIndex].cantidad += 1;
-      setFormData((prev) => ({ ...prev, detalles: newDetalles }));
+      setFormData(prev => ({ ...prev, detalles: newDetalles }));
     } else {
-      // Si no existe, agregar nuevo
-      setFormData((prev) => ({
-        ...prev,
-        detalles: [...prev.detalles, { articuloManufacturadoId: articulo.id, cantidad: 1 }],
-      }));
+      setFormData(prev => ({ ...prev, detalles: [...prev.detalles, { articuloManufacturadoId: articulo.id, cantidad: 1, tipo: 'MANUFACTURADO' }] }));
     }
     notify(`${articulo.denominacion} agregado a la promoción`, 'success');
+  };
+
+  const handleAddInsumo = (insumo: InsumoVendibleParaProducto) => {
+    const idx = insumosSeleccionados.findIndex(i => i.insumoId === insumo.id);
+    if (idx >= 0) {
+      const copia = [...insumosSeleccionados];
+      copia[idx].cantidad += 1;
+      setInsumosSeleccionados(copia);
+    } else {
+      setInsumosSeleccionados(prev => [...prev, { insumoId: insumo.id, cantidad: 1 }]);
+    }
+    notify(`${insumo.denominacion} agregado a la promoción`, 'success');
   };
 
   const handleRemoveArticulo = (articuloId: string) => {
@@ -252,6 +255,19 @@ export const PromocionAddOrUpdateImproved = () => {
       ...prev,
       detalles: prev.detalles.filter((d) => d.articuloManufacturadoId !== articuloId),
     }));
+  };
+
+  // --- Insumos: gestión de cantidades ---
+  const handleRemoveInsumo = (insumoId: string) => {
+    setInsumosSeleccionados(prev => prev.filter(i => i.insumoId !== insumoId));
+  };
+
+  const handleInsumoQuantityChange = (insumoId: string, newQuantity: number) => {
+    if (newQuantity <= 0) {
+      handleRemoveInsumo(insumoId);
+      return;
+    }
+    setInsumosSeleccionados(prev => prev.map(i => i.insumoId === insumoId ? { ...i, cantidad: newQuantity } : i));
   };
 
   const handleQuantityChange = (articuloId: string, newQuantity: number) => {
@@ -285,8 +301,8 @@ export const PromocionAddOrUpdateImproved = () => {
       notify('No hay una sucursal activa seleccionada', 'error');
       return false;
     }
-    if (formData.detalles.length === 0) {
-      notify('Debe agregar al menos un artículo a la promoción', 'error');
+    if (formData.detalles.length === 0 && insumosSeleccionados.length === 0) {
+      notify('Debe agregar al menos un artículo o insumo vendible a la promoción', 'error');
       return false;
     }
     if (!formData.precioPromocional || formData.precioPromocional <= 0) {
@@ -309,6 +325,12 @@ export const PromocionAddOrUpdateImproved = () => {
 
     setIsLoading(true);
     try {
+      // Combinar manufacturados e insumos para backend
+      const detallesBackend = [
+        ...formData.detalles.map(d => ({ articuloManufacturadoId: d.articuloManufacturadoId, cantidad: d.cantidad })),
+        ...insumosSeleccionados.map(i => ({ articuloInsumoId: i.insumoId, cantidad: i.cantidad }))
+      ];
+
       const submitData: any = {
         denominacion: formData.denominacion,
         fechaDesde: formatDateForBackend(formData.fechaDesde),
@@ -318,22 +340,20 @@ export const PromocionAddOrUpdateImproved = () => {
         descripcion: formData.descripcion,
         precioPromocional: formData.precioPromocional,
         tipoPromocion: formData.tipoPromocion,
-        detalles: formData.detalles,
+        detalles: detallesBackend,
       };
 
       // Asignar la sucursal activa
-      submitData.sucursalId = sucursalActiva.id;
+      submitData.sucursalId = sucursalActiva!.id; // validado previamente en validateForm
       console.log('✅ SUBMIT - Usando sucursal activa:', submitData.sucursalId);
-
-      let result;
       if (id) {
-        result = await PromocionService.updatePromocionWithImage(
+        await PromocionService.updatePromocionWithImage(
           id,
           submitData,
           formData.imagen || undefined
         );
       } else {
-        result = await PromocionService.createPromocionWithImage(
+        await PromocionService.createPromocionWithImage(
           submitData,
           formData.imagen || undefined
         );
@@ -356,6 +376,7 @@ export const PromocionAddOrUpdateImproved = () => {
   const filteredArticulos = articulosManufacturados.filter((articulo) =>
     articulo.denominacion?.toLowerCase().includes(searchArticulos.toLowerCase())
   );
+  const filteredInsumos = insumosVendibles.filter(i => i.denominacion?.toLowerCase().includes(searchArticulos.toLowerCase()));
 
   if (isLoadingData) {
     return (
@@ -372,17 +393,31 @@ export const PromocionAddOrUpdateImproved = () => {
         <div className="flex gap-8">
           {/* Panel lateral fijo con resumen */}
           <div className="w-80 flex-shrink-0">
+            {(() => { /* construir sucursales dto mínimas */
+              const sucursalesDto = sucursalActiva ? [{
+                id: sucursalActiva.id,
+                nombre: sucursalActiva.nombre,
+                horarioApertura: sucursalActiva.horarioApertura,
+                horarioCierre: sucursalActiva.horarioCierre,
+                activa: sucursalActiva.activa,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              }] : [] as any;
+              return (
             <PromocionSummaryPanel
               detalles={formData.detalles}
               articulosDisponibles={articulosManufacturados}
+              insumosSeleccionados={insumosSeleccionados.map(i=>({insumoId:i.insumoId,cantidad:i.cantidad}))}
+              insumosDisponibles={insumosVendibles.map(i=>({id:i.id,denominacion:i.denominacion,precioVenta:i.precioVenta}))}
               tipoPromocion={formData.tipoPromocion}
               precioPromocional={formData.precioPromocional}
               selectedSucursales={sucursalActiva ? [sucursalActiva.id] : []}
-              sucursales={sucursalActiva ? [sucursalActiva] : []}
+              sucursales={sucursalesDto}
               denominacion={formData.denominacion}
               fechaDesde={formData.fechaDesde}
               fechaHasta={formData.fechaHasta}
             />
+              ); })()}
           </div>
 
           {/* Contenido principal */}
@@ -675,13 +710,18 @@ export const PromocionAddOrUpdateImproved = () => {
                 </div>
               </div>
 
-              {/* Artículos */}
+              {/* Artículos / Insumos */}
               <div className="rounded-xl bg-dark-surface p-6 shadow-card-dark">
                 <h3 className="mb-6 text-lg font-semibold text-text-dark-primary">
-                  Artículos de la Promoción
+                  Artículos / Insumos de la Promoción
                 </h3>
+                {/* Tabs */}
+                <div className="mb-4 flex gap-2">
+                  <button type="button" onClick={() => setActiveTab('MANUFACTURADOS')} className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${activeTab==='MANUFACTURADOS' ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70'}`}>Manufacturados</button>
+                  <button type="button" onClick={() => setActiveTab('INSUMOS')} className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${activeTab==='INSUMOS' ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70'}`}>Insumos Vendibles</button>
+                </div>
 
-                {/* Búsqueda */}
+        {/* Búsqueda */}
                 <div className="mb-6">
                   <div className="relative">
                     <FontAwesomeIcon
@@ -690,16 +730,15 @@ export const PromocionAddOrUpdateImproved = () => {
                     />
                     <input
                       type="text"
-                      placeholder="Buscar artículos..."
+          placeholder={activeTab==='MANUFACTURADOS' ? 'Buscar artículos...' : 'Buscar insumos...'}
                       value={searchArticulos}
                       onChange={(e) => setSearchArticulos(e.target.value)}
                       className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary py-3 pl-10 pr-4 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
                     />
                   </div>
                 </div>
-
-                {/* Artículos seleccionados */}
-                {formData.detalles.length > 0 && (
+        {/* Seleccionados */}
+        {activeTab==='MANUFACTURADOS' && formData.detalles.length > 0 && (
                   <div className="mb-6">
                     <h4 className="mb-3 text-sm font-medium text-text-dark-secondary">
                       Artículos seleccionados ({formData.detalles.length})
@@ -758,13 +797,53 @@ export const PromocionAddOrUpdateImproved = () => {
                   </div>
                 )}
 
-                {/* Lista de artículos disponibles */}
+                {activeTab==='INSUMOS' && insumosSeleccionados.length>0 && (
+                  <div className="mb-6">
+                    <h4 className="mb-3 text-sm font-medium text-text-dark-secondary">Insumos seleccionados ({insumosSeleccionados.length})</h4>
+                    <div className="space-y-2">
+                      {insumosSeleccionados.map(det => {
+                        const insumo = insumosVendibles.find(i=> i.id===det.insumoId);
+                        if(!insumo) return null;
+                        return (
+                          <div key={det.insumoId} className="flex items-center justify-between rounded-lg bg-dark-primary p-3">
+                            <div className="flex items-center gap-3">
+                              <span className="text-text-dark-primary">{insumo.denominacion}</span>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                type="button"
+                                onClick={() => handleInsumoQuantityChange(det.insumoId, det.cantidad - 1)}
+                                className="rounded-full bg-red-500 p-1 text-white hover:bg-red-600"
+                                aria-label="Restar"
+                              >
+                                <FontAwesomeIcon icon={faMinus} className="text-xs" />
+                              </button>
+                              <span className="mx-2 text-text-dark-primary min-w-[1.5rem] text-center">{det.cantidad}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleInsumoQuantityChange(det.insumoId, det.cantidad + 1)}
+                                className="rounded-full bg-green-500 p-1 text-white hover:bg-green-600"
+                                aria-label="Sumar"
+                              >
+                                <FontAwesomeIcon icon={faPlus} className="text-xs" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Listado dinamico */}
                 <div>
                   <h4 className="mb-3 text-sm font-medium text-text-dark-secondary">
-                    Artículos disponibles
+                    {activeTab==='MANUFACTURADOS' ? 'Artículos disponibles' : 'Insumos vendibles disponibles'}
                   </h4>
                   <div className="max-h-64 space-y-2 overflow-y-auto">
-                    {filteredArticulos.map((articulo) => {
+                    {(activeTab==='MANUFACTURADOS'? filteredArticulos : filteredInsumos).map((item:any) => {
+                      if(activeTab==='MANUFACTURADOS') {
+                        const articulo = item as ArticuloManufacturadoDto;
                       const isSelected = formData.detalles.some(
                         (d) => d.articuloManufacturadoId === articulo.id
                       );
@@ -807,6 +886,19 @@ export const PromocionAddOrUpdateImproved = () => {
                           </button>
                         </div>
                       );
+                      } else {
+                        const insumo = item as InsumoVendibleParaProducto;
+                        const isSelected = insumosSeleccionados.some(i=> i.insumoId===insumo.id);
+                        return (
+                          <div key={insumo.id} className={`flex items-center justify-between rounded-lg p-3 transition-colors ${isSelected ? 'border border-accent-cyan/20 bg-accent-cyan/10' : 'bg-dark-primary hover:bg-dark-primary/80'}`}>
+                            <div className="flex flex-col">
+                              <span className="text-text-dark-primary">{insumo.denominacion}</span>
+                              <span className="text-xs text-text-dark-secondary">${Number(insumo.precioVenta||0).toFixed(2)}</span>
+                            </div>
+                            <button type="button" onClick={()=>handleAddInsumo(insumo)} disabled={isSelected} className={`rounded-lg px-3 py-1 text-sm transition-colors ${isSelected ? 'cursor-not-allowed bg-green-500 text-white' : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover'}`}>{isSelected? 'Agregado':'Agregar'}</button>
+                          </div>
+                        );
+                      }
                     })}
                   </div>
                 </div>

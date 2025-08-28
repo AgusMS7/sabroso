@@ -100,7 +100,7 @@ export class ArticulosManufacturadosService {
   }
 
   // 6. Crear artículo completo con insumos (multipart/form-data) - CORREGIDO
-  static async createCompleto(data: CreateArticuloData, imageFile?: File) {
+  static async createCompleto(data: CreateArticuloData, imageFile?: File, extraHeaders: Record<string, string> = {}) {
     const formData = new FormData();
     // Convertir y agregar campos básicos
     if (data.denominacion) formData.append('denominacion', data.denominacion);
@@ -124,6 +124,7 @@ export class ArticulosManufacturadosService {
     return axios.post(this.baseUrl, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
+        ...extraHeaders,
       },
     });
   }
@@ -178,7 +179,7 @@ export class ArticulosManufacturadosService {
   }
 
   // 10.5. Actualizar artículo completo con insumos (multipart/form-data)
-  static async updateCompleto(id: string, data: Partial<CreateArticuloData>, imageFile?: File) {
+  static async updateCompleto(id: string, data: Partial<CreateArticuloData>, imageFile?: File, extraHeaders: Record<string, string> = {}) {
     console.log('=== UPDATE COMPLETO - FRONTEND ===');
     console.log('ID del producto:', id);
     console.log('Datos recibidos:', data);
@@ -275,6 +276,7 @@ export class ArticulosManufacturadosService {
     return axios.put(`${this.baseUrl}/${id}`, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
+        ...extraHeaders,
       },
     });
   }

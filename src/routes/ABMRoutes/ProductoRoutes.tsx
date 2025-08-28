@@ -1,5 +1,5 @@
 import { ABMProductos } from '../../components/ABM/Tables/ABMProductos';
-import { ProductoAddOrUpdateMigrado } from '../../components/ABM/AddOrUpdate/ProductoAddOrUpdateMigrado';
+import { ProductoAddOrUpdate } from '../../components/ABM/AddOrUpdate/ProductoAddOrUpdate';
 import { ProductoDetailMigrado } from '../../components/ABM/Details/ProductoDetailMigrado';
 import { RankingView } from '../../views/EmployeeViews/RankingView';
 import { ProductionCalculatorView } from '../../views/adminViews/ProductionCalculatorView';
@@ -19,12 +19,12 @@ export const ProductoRoutes = [
   {
     name: 'Nuevo Producto',
     path: '/employee/ABM/Productos/newRegister',
-    element: <AuthenticationGuard component={ProductoAddOrUpdateMigrado} />,
+  element: <AuthenticationGuard component={ProductoAddOrUpdate} />,
   },
   {
     name: 'Editar Producto',
     path: '/employee/ABM/Productos/edit/:id',
-    element: <AuthenticationGuard component={ProductoAddOrUpdateMigrado} />,
+  element: <AuthenticationGuard component={ProductoAddOrUpdate} />,
   },
 ];
 

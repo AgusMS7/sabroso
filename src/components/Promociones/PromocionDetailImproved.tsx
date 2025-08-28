@@ -319,7 +319,12 @@ export const PromocionDetailImproved: React.FC<PromocionDetailImprovedProps> = (
               </h3>
               {promocion.detalles && promocion.detalles.length > 0 ? (
                 <div className="space-y-3">
-                  {promocion.detalles.map((detalle, index) => (
+                  {promocion.detalles.map((detalle, index) => {
+                    const insumo = (detalle as any).articuloInsumo;
+                    const nombre = detalle.articuloManufacturado?.denominacion || insumo?.denominacion || 'Artículo';
+                    const precioUnit = detalle.articuloManufacturado?.precioVenta || insumo?.precioVenta || 0;
+                    const esInsumo = !!insumo && !detalle.articuloManufacturado;
+                    return (
                     <div
                       key={index}
                       className="flex items-center justify-between rounded-lg bg-dark-primary p-4"
@@ -329,22 +334,19 @@ export const PromocionDetailImproved: React.FC<PromocionDetailImprovedProps> = (
                           <FontAwesomeIcon icon={faUtensils} className="text-accent-cyan" />
                         </div>
                         <div>
-                          <h4 className="font-medium text-text-dark-primary">
-                            {detalle.articuloManufacturado?.denominacion || 'Artículo'}
-                          </h4>
+                          <h4 className="font-medium text-text-dark-primary">{nombre}</h4>
                           <p className="text-sm text-text-dark-secondary">
-                            Cantidad: {detalle.cantidad}
+              Cantidad: {detalle.cantidad}{esInsumo ? ' (Insumo)' : ''}
                           </p>
                         </div>
                       </div>
                       <div className="text-right">
                         <p className="text-sm text-text-dark-secondary">Precio individual</p>
-                        <p className="font-semibold text-text-dark-primary">
-                          {formatearPrecio(detalle.articuloManufacturado?.precioVenta || 0)}
-                        </p>
+            <p className="font-semibold text-text-dark-primary">{formatearPrecio(precioUnit)}</p>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="py-8 text-center">

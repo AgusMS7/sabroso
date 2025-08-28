@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { ArticuloInsumo } from '../../../../Interfaces/ABM/ArticuloInsumo';
 import { Button } from '../../../Botones/Button';
 import { ToastAlert, notify } from '../../../Toast/ToastAlert';
-import { getAll, getAllActive, getOne, getApiUrl } from '../../../../API/Requests/BaseRequests';
+import { getAllActive } from '../../../../API/Requests/BaseRequests';
 import { AxiosError } from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight, faSearch } from '@fortawesome/free-solid-svg-icons';
@@ -18,12 +17,12 @@ export interface IngredienteModalProps {
 
 export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps) => {
   const [ingredientes, setIngredientes] = useState<ArticuloInsumo[]>([]);
-  const [filteredIngredientes, setFilteredIngredientes] = useState<ArticuloInsumo[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [visible, toggleVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading] = useState(false); // mantenido por compatibilidad visual, spinner se muestra según lista
   const { getAccessTokenSilently } = useAuth0();
 
   const handleNextPage = () => {
@@ -38,20 +37,23 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
 
   const handleSearch = (term: string) => {
     setSearchTerm(term);
-    setCurrentPage(1); // Reset to first page when searching
-    if (term.trim() === '') {
-      setFilteredIngredientes(ingredientes);
-    } else {
-      const filtered = ingredientes.filter(ingrediente =>
-        ingrediente.denominacion?.toLowerCase().includes(term.toLowerCase())
-      );
-      setFilteredIngredientes(filtered);
-    }
   };
 
+  // Debounce de búsqueda
   useEffect(() => {
-    getIngredientes();
-  }, []);
+    const t = setTimeout(() => setDebouncedSearch(searchTerm.trim().toLowerCase()), 250);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
+  // Reset de página al cambiar búsqueda efectiva
+  useEffect(() => { setCurrentPage(1); }, [debouncedSearch]);
+
+  const filteredIngredientes = useMemo(() => {
+    if (!debouncedSearch) return ingredientes;
+    return ingredientes.filter(i => (i.denominacion || '').toLowerCase().includes(debouncedSearch));
+  }, [ingredientes, debouncedSearch]);
+
+  useEffect(() => { getIngredientes(); }, []);
   
   const getIngredientes = async () => {
     try {
@@ -59,8 +61,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
       const token = await getAccessTokenSilently();
       const data = await getAllActive({ endpoint: 'articulos-insumo', token });
       console.log('Ingredientes obtenidos:', data);
-      setIngredientes(data);
-      setFilteredIngredientes(data);
+  setIngredientes(Array.isArray(data) ? data : []);
     } catch (err) {
       const error = err as AxiosError;
       console.error('Error al obtener ingredientes:', error);
@@ -74,65 +75,32 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
     toggleVisible(false);
   };
   
-  const fetchWithTimeout = async <T,>(promise: Promise<T>, timeout = 10000): Promise<T> => {
-    let timer;
-    const timeoutPromise = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error("La solicitud excedió el tiempo límite")), timeout);
-    });
-    
-    try {
-      const result = await Promise.race([promise, timeoutPromise]) as T;
-      clearTimeout(timer);
-      return result;
-    } catch (error) {
-      clearTimeout(timer);
-      throw error;
-    }
+  // fetchWithTimeout eliminado (no se requiere tras simplificación)
+
+  // getDetallesIngrediente eliminado (no utilizado)
+  
+  const highlight = (text?: string | null) => {
+    if (!text) return '';
+    if (!debouncedSearch) return text;
+    const idx = text.toLowerCase().indexOf(debouncedSearch);
+    if (idx === -1) return text;
+    const before = text.slice(0, idx);
+    const match = text.slice(idx, idx + debouncedSearch.length);
+    const after = text.slice(idx + debouncedSearch.length);
+    return <span>{before}<span className="text-accent-cyan font-semibold">{match}</span>{after}</span>;
   };
 
-  const getDetallesIngrediente = async (id: number | string) => {
-    setIsLoading(true);
-    try {
-      
-      // Hacemos la solicitud sin token de autenticación
-      const detalles = await fetchWithTimeout(
-        getOne({ 
-          id, 
-          endpoint: 'articulos-insumo'
-        })
-      );
-      
-      console.log('Detalles obtenidos:', detalles);
-      
-      if (!detalles) {
-        notify('No se encontraron detalles para este ingrediente', 'error');
-        return;
-      }
-      
-      setInsumo(detalles);
-      toggleVisible(false);
-    } catch (err) {
-      const error = err as AxiosError;
-      console.error('Error al obtener detalles:', error);
-      console.error('Estado de la respuesta:', error.response?.status);
-      console.error('Datos de la respuesta:', error.response?.data);
-      notify(`Error al obtener detalles: ${error.message}`, 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  
-  const renderFilasIngredientes = (ingredientes: ArticuloInsumo[]) => {
+  const renderFilasIngredientes = (lista: ArticuloInsumo[]) => {
     const indexOfLastItem = currentPage * itemsPerPage;
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-    const currentItems = ingredientes.slice(indexOfFirstItem, indexOfLastItem);
+    const currentItems = lista.slice(indexOfFirstItem, indexOfLastItem);
 
     return currentItems.map((ingrediente) => (
       <React.Fragment key={ingrediente.id}>
         <tr
           className="border-b border-border-dark-subtle even:bg-dark-primary hover:bg-dark-surface/70 text-text-dark-secondary"
         >
-          <td className="whitespace-nowrap px-6 py-4 text-text-dark-primary">{ingrediente.denominacion}</td>
+          <td className="whitespace-nowrap px-6 py-4 text-text-dark-primary">{highlight(ingrediente.denominacion)}</td>
           <td className="px-6 py-4 text-center">
             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
               (ingrediente.stockActual ?? 0) <= (ingrediente.stockMinimo ?? 0)
@@ -276,12 +244,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                                 <>
                                   <p className="text-lg font-medium mb-2">No se encontraron ingredientes</p>
                                   <p className="text-sm mb-4">No hay ingredientes que coincidan con "{searchTerm}".</p>
-                                  <Button
-                                    type="button"
-                                    content="Limpiar búsqueda"
-                                    callback={() => handleSearch('')}
-                                    className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg text-sm font-medium"
-                                  />
+                                  <Button type="button" content="Limpiar búsqueda" callback={() => handleSearch('')} className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg text-sm font-medium" />
                                 </>
                               ) : (
                                 <>
