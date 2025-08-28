@@ -13,7 +13,10 @@ export class CarritoUnificadoService {
    */
   static async validarCarrito(carrito: CarritoUnificado, token?: string): Promise<ValidacionCarrito> {
     try {
-      return await ApiService.post<ValidacionCarrito>('pedidos/validar-carrito', carrito, { token });
+  console.log('[CarritoUnificadoService] → POST pedidos/validar-carrito', { carrito, hasToken: !!token });
+  const resp = await ApiService.post<ValidacionCarrito>('pedidos/validar-carrito', carrito, { token });
+  console.log('[CarritoUnificadoService] ← OK pedidos/validar-carrito', resp);
+  return resp;
     } catch (error) {
       console.error('Error validando carrito:', error);
       throw error;
@@ -25,7 +28,10 @@ export class CarritoUnificadoService {
    */
   static async crearPedidoDesdeCarrito(datos: AltaPedidoDesdeCarrito, token?: string): Promise<any> {
     try {
-      return await ApiService.post('pedidos/alta-desde-carrito', datos, { token });
+  console.log('[CarritoUnificadoService] → POST pedidos/alta-desde-carrito', { datos, hasToken: !!token });
+  const resp = await ApiService.post('pedidos/alta-desde-carrito', datos, { token });
+  console.log('[CarritoUnificadoService] ← OK pedidos/alta-desde-carrito', resp);
+  return resp;
     } catch (error) {
       console.error('Error creando pedido desde carrito:', error);
       throw error;

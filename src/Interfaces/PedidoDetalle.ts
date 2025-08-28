@@ -30,6 +30,21 @@ export interface PromocionEnDetalle {
   precioPromocional: number;
   urlImagen?: string;
   descripcion?: string;
+  detalles?: DetalleProductoPromocion[];
+}
+
+export interface DetalleProductoPromocion {
+  cantidad: number;
+  articuloManufacturado?: {
+    id: string;
+    denominacion: string;
+    precioVenta: string;
+  };
+  articuloInsumo?: {
+    id: string;
+    denominacion: string;
+    precioCompra: string;
+  };
 }
 
 // Interface principal para detalle de pedido

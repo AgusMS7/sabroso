@@ -4,7 +4,7 @@ import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
 import { formatearFecha } from '../../Utils/DateUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faPercent, faGift, faClock, faMapMarkerAlt } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faClock, faBox, faFlask, faUtensils } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { backend_url } from '../../Utils/ConstUtils';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
@@ -337,7 +337,7 @@ export const DetallePedidoClienteView = () => {
             </h2>
             {articulos && articulos.length > 0 ? (
               <div className="space-y-5">
-                {articulos.map((detalle, index) => {
+                {articulos.map((detalle) => {
                   // Determinar el tipo de producto y extraer los datos correctos
                   const esArticulo = detalle.articuloManufacturado;
                   const esPromocion = detalle.promocion;
@@ -347,7 +347,6 @@ export const DetallePedidoClienteView = () => {
                   const nombreProducto = esArticulo?.denominacion ||
                                         esPromocion?.denominacion ||
                                         esInsumo?.denominacion ||
-                                        detalle.denominacion || // Fallback directo
                                         `Producto ID: ${detalle.id}`;
 
                   // Verificar URLs válidas - solo usar si es de Cloudinary o una URL local válida
@@ -423,6 +422,49 @@ export const DetallePedidoClienteView = () => {
                         <p className="text-sm text-text-dark-secondary">
                           Cantidad: <span className="font-semibold text-text-dark-primary">{detalle.cantidad}</span> unidad(es)
                         </p>
+                        
+                        {/* Mostrar productos incluidos en la promoción */}
+                        {esPromocionActiva && esPromocion.detalles && esPromocion.detalles.length > 0 && (
+                          <div className="mt-3 pt-2 border-t border-border-dark-subtle">
+                            <div className="flex items-center space-x-2 mb-2">
+                              <FontAwesomeIcon icon={faBox} className="text-purple-400 text-sm" />
+                              <span className="text-xs font-medium text-purple-400">
+                                Incluye ({esPromocion.detalles.length} productos)
+                              </span>
+                            </div>
+                            <div className="space-y-1.5">
+                              {esPromocion.detalles.map((detalleProducto: any, idx: number) => {
+                                const producto = detalleProducto.articuloManufacturado || detalleProducto.articuloInsumo;
+                                const esInsumo = !!detalleProducto.articuloInsumo;
+                                const precio = esInsumo ? 
+                                  detalleProducto.articuloInsumo?.precioCompra : 
+                                  detalleProducto.articuloManufacturado?.precioVenta;
+                                
+                                return (
+                                  <div key={idx} className="flex items-center justify-between bg-dark-surface rounded-lg px-2 py-1.5">
+                                    <div className="flex items-center space-x-2">
+                                      <FontAwesomeIcon 
+                                        icon={esInsumo ? faFlask : faUtensils} 
+                                        className={`text-xs ${esInsumo ? 'text-blue-400' : 'text-green-400'}`} 
+                                      />
+                                      <span className="text-xs text-text-dark-primary">
+                                        {detalleProducto.cantidad}x {producto?.denominacion || 'Producto'}
+                                      </span>
+                                      {esInsumo && (
+                                        <span className="text-xs bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">
+                                          Insumo
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="text-xs text-text-dark-secondary">
+                                      ${precio ? parseFloat(precio).toFixed(2) : '0.00'}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                       
                       <div className="flex-shrink-0 text-right">

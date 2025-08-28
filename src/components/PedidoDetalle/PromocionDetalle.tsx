@@ -5,7 +5,7 @@
 import React from 'react';
 import { PromocionEnDetalle } from '../../Interfaces/PedidoDetalle';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTag, faPercent, faGift } from '@fortawesome/free-solid-svg-icons';
+import { faTag, faPercent, faGift, faUtensils, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
 
 interface Props {
   promocion: PromocionEnDetalle;
@@ -97,6 +97,49 @@ export const PromocionDetalle: React.FC<Props> = ({
               ¡Oferta especial aplicada!
             </span>
           </div>
+
+          {/* Productos incluidos en la promoción */}
+          {promocion.detalles && promocion.detalles.length > 0 && (
+            <div className="mt-4 pt-3 border-t border-purple-100">
+              <div className="flex items-center space-x-2 mb-3">
+                <FontAwesomeIcon icon={faUtensils} className="text-purple-500 text-sm" />
+                <span className="text-sm font-medium text-purple-700">
+                  Productos incluidos ({promocion.detalles.length})
+                </span>
+              </div>
+              <div className="space-y-2">
+                {promocion.detalles.map((detalle, index) => {
+                  const producto = detalle.articuloManufacturado || detalle.articuloInsumo;
+                  const esInsumo = !!detalle.articuloInsumo;
+                  const precio = esInsumo ? 
+                    detalle.articuloInsumo?.precioCompra : 
+                    detalle.articuloManufacturado?.precioVenta;
+                  
+                  return (
+                    <div key={index} className="flex items-center justify-between bg-purple-50 rounded-lg p-2">
+                      <div className="flex items-center space-x-2">
+                        <FontAwesomeIcon 
+                          icon={faInfoCircle} 
+                          className={`text-xs ${esInsumo ? 'text-blue-500' : 'text-green-500'}`} 
+                        />
+                        <span className="text-sm text-gray-700">
+                          {detalle.cantidad}x {producto?.denominacion || 'Producto'}
+                        </span>
+                        {esInsumo && (
+                          <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">
+                            Insumo
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-gray-500">
+                        ${precio ? parseFloat(precio).toFixed(2) : '0.00'} c/u
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

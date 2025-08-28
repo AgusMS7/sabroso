@@ -545,15 +545,27 @@ export const CarritoView = () => {
       let itemData: any = null;
 
       if (item.tipo === 'PROMOCION' && item.idPromocion) {
-        // Es una promoción
+        // Es una promoción - usar información detallada del localStorage
         if (IdValidationUtils.isValidProductId(item.idPromocion)) {
           itemData = {
             tipo: 'PROMOCION',
             idProducto: item.idPromocion,
             cantidad: item.cantidad || 1,
-            precioUnitario: item.precioUnitario || 0,
-            observaciones: item.observaciones || null
+            precioUnitario: item.precioUnitario || item.precio || 0,
+            observaciones: item.observaciones || null,
+            // Agregar información de detalles si está disponible
+            detallesPromocion: item.detallesPromocion || item.promocion?.detalles || []
           };
+          console.log('🔍 Promoción con detalles:', {
+            id: item.idPromocion,
+            detalles: itemData.detallesPromocion.length,
+            articulos: itemData.detallesPromocion.map((d: any) => ({
+              id: d.articuloId,
+              nombre: d.articulo,
+              cantidad: d.cantidad,
+              tipo: d.tipo
+            }))
+          });
         } else {
           console.warn('⚠️ Promoción con ID inválido encontrada:', item);
         }
@@ -599,19 +611,33 @@ export const CarritoView = () => {
   // Nueva validación unificada de carrito (manufacturados, insumos, promociones)
   const validarCarritoUnificadoBackend = async (silent: boolean = false) => {
     try {
+      console.log('🔍 [validarCarritoUnificadoBackend] Iniciando validación, silent:', silent);
       const itemsCarritoUnificado = transformCartToUnifiedFormat(cart);
+      console.log('🔍 Items transformados para validación:', itemsCarritoUnificado);
       if (itemsCarritoUnificado.length === 0) {
+        console.log('🔍 Carrito vacío, retornando true');
         setValidacionCarrito(null);
         setAdvertenciasCarrito([]);
         setErroresCarrito([]);
         return true;
       }
-      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
-      const result = await CarritoUnificadoService.validarCarrito({ items: itemsCarritoUnificado, observacionesGenerales: 'validacion previa' } as any, token);
+      console.log('🔍 Obteniendo token para validación...');
+      const token = isAuthenticated ? await getAccessTokenSilently().catch(e => {
+        console.error('❌ Error obteniendo token, continuando sin token:', e);
+        return undefined;
+      }) : undefined;
+      console.log('🔍 Token obtenido:', !!token);
+      
+      const carritoPayload = { items: itemsCarritoUnificado, observacionesGenerales: 'validacion previa' };
+      console.log('🔍 Enviando payload de validación:', carritoPayload);
+      
+      const result = await CarritoUnificadoService.validarCarrito(carritoPayload as any, token);
+      console.log('🔍 Resultado de validación:', result);
+      
       setValidacionCarrito(result);
       setAdvertenciasCarrito(result.advertencias || []);
       setErroresCarrito(result.errores || []);
-  setStockOk(result.esValido);
+      setStockOk(result.esValido);
       if (!silent) {
         if (!result.esValido) {
           notify('Algunos productos no tienen stock suficiente', 'error');
@@ -621,9 +647,10 @@ export const CarritoView = () => {
           notify('Carrito válido', 'success');
         }
       }
+      console.log('🔍 Validación completada, resultado:', result.esValido);
       return result.esValido;
     } catch (e) {
-      console.error('Error validando carrito unificado', e);
+      console.error('❌ Error validando carrito unificado', e);
       if (!silent) notify('Error validando carrito', 'error');
       return false;
     }
@@ -642,6 +669,20 @@ export const CarritoView = () => {
   }, [cart]);
 
   const handleCrearPedido = async () => {
+    console.log('🟢 [handleCrearPedido] Iniciado');
+    console.log('🟢 Estado inicial:', {
+      isAuthenticated,
+      userSub: user?.sub,
+      cartLength: cart.length,
+      cartItemsLength: cartItems.length,
+      validacionCarrito,
+      erroresCarrito,
+      informacionPedido,
+      stockOk
+    });
+    if ((validacionCarrito && !validacionCarrito.esValido) || erroresCarrito.length > 0) {
+      console.warn('⛔ Bloqueado por validación previa', { validacionCarrito, erroresCarrito });
+    }
     if (!isAuthenticated || !user?.sub) {
       notify('Debes iniciar sesión para realizar un pedido.', 'info');
       loginWithRedirect({
@@ -666,13 +707,13 @@ export const CarritoView = () => {
 
     // 2. Validar stock de productos (unificada)
     console.log('📦 Validando stock de productos (unificado)...');
-  const carritoValido = await validarCarritoUnificadoBackend();
+    const carritoValido = await validarCarritoUnificadoBackend();
+    console.log('📦 Resultado validación carrito:', carritoValido);
     if (!carritoValido) {
+      console.warn('⛔ Carrito inválido en revalidación, se aborta creación');
       return;
     }
-    console.log('✅ Stock validado correctamente');
-
-    // 3. Validar que todos los productos tengan ingredientes - excluir descuentos
+    console.log('✅ Stock validado correctamente');    // 3. Validar que todos los productos tengan ingredientes - excluir descuentos
     console.log('🧄 Validando ingredientes de productos...');
     const stockValidationService = StockValidationService.getInstance();
     const productosParaValidacion = cart.filter(
@@ -766,8 +807,48 @@ export const CarritoView = () => {
     // Crear pedido - El stock NO se descuenta aquí, solo se valida
     // El cajero lo confirmará y ahí se descontará el stock una sola vez
     
-    // Transformar items del carrito usando la función auxiliar
-    const itemsCarritoUnificado = transformCartToUnifiedFormat(cart);
+    // Obtener información detallada de promociones desde localStorage
+    console.log('🎯 Obteniendo información detallada de promociones...');
+    const promocionesData = localStorage.getItem('promociones');
+    let promocionesInfo: any = {};
+    
+    if (promocionesData) {
+      try {
+        promocionesInfo = JSON.parse(promocionesData);
+        console.log('🎯 Promociones disponibles:', Object.keys(promocionesInfo));
+      } catch (error) {
+        console.warn('⚠️ Error al parsear promociones del localStorage:', error);
+      }
+    }
+
+    // Enriquecer items del carrito con información detallada de promociones
+    console.log('🔍 Enriqueciendo items del carrito con detalles de promociones...');
+    const cartItemsEnriquecidos = cart.map((item: any) => {
+      if (item.tipo === 'PROMOCION' && item.idPromocion && promocionesInfo[item.idPromocion]) {
+        const promoInfo = promocionesInfo[item.idPromocion];
+        console.log(`🎯 Enriqueciendo promoción ${item.idPromocion}:`, {
+          nombre: promoInfo.nombre,
+          detalles: promoInfo.detalles?.length || 0,
+          articulos: promoInfo.detalles?.map((d: any) => ({
+            id: d.articuloId,
+            nombre: d.articulo,
+            cantidad: d.cantidad
+          })) || []
+        });
+        
+        return {
+          ...item,
+          detallesPromocion: promoInfo.detalles || [],
+          promocion: promoInfo
+        };
+      }
+      return item;
+    });
+
+    console.log('✅ Items del carrito enriquecidos:', cartItemsEnriquecidos.length);
+    
+    // Transformar items del carrito usando la función auxiliar con datos enriquecidos
+    const itemsCarritoUnificado = transformCartToUnifiedFormat(cartItemsEnriquecidos);
     
     if (itemsCarritoUnificado.length === 0) {
       notify('No hay productos válidos en el carrito para procesar', 'error');
@@ -802,11 +883,21 @@ export const CarritoView = () => {
     // Enviando pedido al backend usando el nuevo endpoint de carrito unificado
     try {
       console.log('📤 Enviando pedido usando carrito unificado:', altaPedidoDto);
-      
-      // Obtener token (mock o real) y enviarlo en el header
-      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
+      // Verificar sucursal en localStorage
+      const sucursalActivaRaw = localStorage.getItem('sucursalActiva');
+      if (!sucursalActivaRaw) {
+        console.warn('⚠️ No hay sucursalActiva en localStorage: se aborta envío');
+        notify('No hay sucursal seleccionada. Selecciona una sucursal antes de confirmar.', 'warning');
+        setIsSubmittingOrder(false);
+        return;
+      }
+      try { const parsedSucursal = JSON.parse(sucursalActivaRaw); console.log('🏪 Sucursal activa para pedido:', parsedSucursal); } catch {}
 
-      const nuevoPedidoResponse = await CarritoUnificadoService.crearPedidoDesdeCarrito(altaPedidoDto, token);
+      console.log('🔐 Obteniendo token Auth0 (si autenticado)...');
+      const token = isAuthenticated ? await getAccessTokenSilently().catch(e => { console.error('❌ Error obteniendo token:', e); return undefined; }) : undefined;
+      console.log('🔐 Token listo? ', !!token);
+
+      const nuevoPedidoResponse = await CarritoUnificadoService.crearPedidoDesdeCarrito(altaPedidoDto as any, token);
 
       // Notificación de éxito con información detallada
       notify('¡Pedido creado exitosamente!', 'success');
@@ -846,6 +937,19 @@ export const CarritoView = () => {
     }
 
     setIsSubmittingOrder(false);
+  console.log('🟢 [handleCrearPedido] Finalizado');
+  };
+
+  // Diagnóstico de por qué el botón puede estar deshabilitado
+  const razonesDeshabilitadoConfirmar = () => {
+    const razones: string[] = [];
+    if (isLoadingMP) razones.push('mercadoPagoCargando');
+    if (isSubmittingOrder) razones.push('enviandoPedido');
+    if (cartItems.length === 0) razones.push('sinItems');
+    if (informacionPedido.tipoEnvio === 'DELIVERY') razones.push('deliveryNoEfectivo');
+    if (validacionCarrito && !validacionCarrito.esValido) razones.push('validacionCarritoInvalida');
+    if (erroresCarrito.length > 0) razones.push('erroresCarrito');
+    return razones;
   };
 
   // Obtener información de la cola de pedidos
@@ -1511,7 +1615,11 @@ export const CarritoView = () => {
                         }
                         callback={handleCrearPedido}
                         className="flex w-full items-center justify-center rounded-lg bg-emerald-500 px-6 py-3 text-lg font-bold text-white transition-all duration-300 hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-gray-600 disabled:text-gray-300 disabled:opacity-60 disabled:shadow-none disabled:hover:bg-gray-600"
-                        title="Confirmar el pedido y pagar en efectivo"
+                        title={(() => {
+                          const r = razonesDeshabilitadoConfirmar();
+                          if (!r.length) return 'Confirmar el pedido y pagar en efectivo';
+                          return 'No disponible: ' + r.join(', ');
+                        })()}
                         disabled={
                           isLoadingMP ||
                           isSubmittingOrder ||

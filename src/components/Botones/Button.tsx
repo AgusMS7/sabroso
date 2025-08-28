@@ -70,7 +70,17 @@ export const Button = ({
   };
   return (
     <button
-      onClick={() => callback !== undefined && callback()}
+      onClick={async () => {
+        if (!callback) return;
+        try {
+          const r = callback();
+          if (r instanceof Promise) {
+            await r;
+          }
+        } catch (err) {
+          console.error('[Button] Error en callback:', err);
+        }
+      }}
       type={type === 'submit' ? 'submit' : 'button'}
       className={
         `${getColor()} ${
