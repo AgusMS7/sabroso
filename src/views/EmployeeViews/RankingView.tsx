@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AxiosError } from 'axios';
-import { useAuth0 } from '@auth0/auth0-react';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { Loader } from '../../components/Loader/Loader';
-import {
-  downloadExcelRankedProductos,
-  getRankedProductos,
-} from '../../API/Requests/ProductoRequests/ProductoRequests';
+// (Eliminado export legacy de productos)
 import { RankedManufacturados } from '../../Interfaces/Ranking/RankedManufacturados';
 import {
   Chart as ChartJS,
@@ -34,6 +29,11 @@ import { Pie, PolarArea, Line } from 'react-chartjs-2';
 import { useNavigate } from 'react-router-dom';
 import { RankingTable } from '../../components/Ranking/RankingTable';
 import { DateRangeSelector } from '../../components/Ranking/DateRangeSelector';
+import productionRankingService, { ProductionRankingResponse } from '../../API/Services/ProductionRankingService';
+import { useSucursal } from '../../context/SucursalProvider';
+import { exportRankingTabToExcel } from '../../Utils/ExportRankingUtils';
+
+type RankingTab = 'manufacturados' | 'promociones' | 'insumos';
 
 ChartJS.register(
   ArcElement,
@@ -49,7 +49,12 @@ ChartJS.register(
 
 export const RankingView = () => {
   const navigate = useNavigate();
-  const [rankedArticles, setRankedArticles] = useState<RankedManufacturados[] | null>(null);
+  const { sucursalActiva } = useSucursal();
+  const [activeTab, setActiveTab] = useState<RankingTab>('manufacturados');
+  const [rankedArticles, setRankedArticles] = useState<RankedManufacturados[] | null>(null); // manufacturados
+  const [promociones, setPromociones] = useState<any[] | null>(null);
+  const [insumosVendibles, setInsumosVendibles] = useState<any[] | null>(null);
+  const [consolidatedRaw, setConsolidatedRaw] = useState<ProductionRankingResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [startDate, setStartDate] = useState<Date | null>(new Date(new Date().setDate(new Date().getDate() - 30)));
   const [endDate, setEndDate] = useState<Date | null>(new Date());
@@ -57,7 +62,7 @@ export const RankingView = () => {
   const [pieChartData, setPieChartData] = useState<ChartData<'pie'> | null>(null);
   const [polarChartData, setPolarChartData] = useState<ChartData<'polarArea'> | null>(null);
   
-  const { getAccessTokenSilently } = useAuth0();
+  // Auth0 ya no requerido para export local
 
   const handleDateChange = (dates: [Date | null, Date | null]) => {
     const [start, end] = dates;
@@ -65,7 +70,13 @@ export const RankingView = () => {
     setEndDate(end);
   };
 
-  const getRankedArticles = async () => {
+  // (Legacy ranking removido: ahora todo se obtiene vía fetchConsolidatedRanking)
+
+  const fetchConsolidatedRanking = async () => {
+    if (!sucursalActiva) {
+      notify('Debe seleccionar una sucursal para consultar el ranking', 'warning');
+      return;
+    }
     if (!startDate || !endDate) {
       notify('Por favor seleccione un rango de fechas válido', 'warning');
       return;
@@ -74,98 +85,70 @@ export const RankingView = () => {
       notify('La fecha de inicio no puede ser posterior a la fecha de fin', 'warning');
       return;
     }
-    
+
     setLoading(true);
     setRankedArticles(null);
+    setPromociones(null);
+    setInsumosVendibles(null);
     setPieChartData(null);
     setPolarChartData(null);
     setLineChartData(null);
-    
+
     try {
       const fechaDesde = parseDate(startDate);
       const fechaHasta = parseDate(endDate);
-      
-      // SOLUCIÓN TEMPORAL: Intentar sin token primero, si falla, intentar con token
-      let response;
-      try {
-        console.log('Intentando obtener ranking sin autenticación...');
-        response = await getRankedProductos([fechaDesde, fechaHasta]);
-      } catch (error) {
-        console.log('Fallo sin token, intentando con token...');
-        try {
-          const token = await getAccessTokenSilently({
-            authorizationParams: {
-              // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
-            },
-            timeoutInSeconds: 10, // Agregar timeout
-          });
-          response = await getRankedProductos([fechaDesde, fechaHasta], token);
-        } catch (authError: any) {
-          console.log('Error con token, procediendo sin autenticación...');
-          // Si Auth0 falla, continuar sin token
-          response = await getRankedProductos([fechaDesde, fechaHasta]);
-        }
-      }
-
-      if (!response || (Array.isArray(response) && response.length === 0)) {
-        notify('No hay datos de ranking disponibles para el período seleccionado', 'info');
-        setRankedArticles([]);
-        return;
-      }
-      
-      if (!Array.isArray(response)) {
-        console.error('Respuesta inesperada del servidor:', response);
-        const errorMessage = (response as any)?.message || 'Error: Formato de respuesta inesperado del servidor.';
-        notify(errorMessage, 'error');
-        setRankedArticles([]);
-        if (typeof errorMessage === 'string' && errorMessage.includes("no existe la columna")){
-            console.warn(`Error de BD detectado: ${errorMessage}. Revisa el backend.`)
-        }
-        return;
-      }
-
-      // CONVERSIÓN: Convertir respuesta del backend al formato esperado por el frontend
-      const convertedData = response.map((item: any, index: number) => ({
-        id: item.id,
-        denominacion: item.denominacion,
-        cantidadVendida: item.cantidadVendida || 0,
-        costo: item.costo || 0,
-        costoTotal: item.costoTotal || 0,  
-        precioVenta: item.precioVenta || 0,
-        utilidadTotal: item.utilidadTotal || 0,
-        ventaTotal: item.ventaTotal || 0,
-        totalCosto: item.costoTotal || 0, // Para compatibilidad con gráficos
-        totalVentas: item.ventaTotal || 0, // Para compatibilidad con gráficos
-        posicion: index + 1
+      const data = await productionRankingService.getRankingBySucursal(
+        sucursalActiva.id,
+        fechaDesde,
+        fechaHasta
+      );
+  console.log('[Ranking] Respuesta consolidada cruda:', data);
+      setConsolidatedRaw(data);
+      // Map manufacturados
+      const manufacturadosMapped: RankedManufacturados[] = data.manufacturados.map((m: any, idx: number) => ({
+        id: m.id,
+        denominacion: m.denominacion,
+        cantidadVendida: m.cantidadVendida || 0,
+        costo: m.costo || 0,
+        costoTotal: m.costoTotal || 0,
+        precioVenta: m.precioVenta || 0,
+        utilidadTotal: m.utilidadTotal || 0,
+        ventaTotal: m.ventaTotal || 0,
+        totalCosto: m.costoTotal || 0,
+        totalVentas: m.ventaTotal || 0,
+        posicion: idx + 1,
       }));
+      setRankedArticles(manufacturadosMapped);
+  const mappedPromos = (data.promociones || []).map((p: any, idx: number) => ({ ...p, posicion: idx + 1 }));
+  const mappedInsumos = (data.insumosVendibles || []).map((i: any, idx: number) => ({ ...i, posicion: idx + 1 }));
+  console.log('[Ranking] Promociones mapeadas:', mappedPromos);
+  console.log('[Ranking] Insumos vendibles mapeados:', mappedInsumos);
+  setPromociones(mappedPromos);
+  setInsumosVendibles(mappedInsumos);
 
-      setRankedArticles(convertedData as RankedManufacturados[]);
-
-      if (convertedData.length > 0) {
-        const validData = convertedData as RankedManufacturados[];
+      if (manufacturadosMapped.length > 0) {
         generatePieChart({
-          chartData: validData,
+          chartData: manufacturadosMapped,
           dataToGraph: ['cantidadVendida'],
           labelToGraph: 'Cantidad Vendida',
           charDataSeter: setPieChartData,
         });
         generatePolarChart({
-          chartData: validData,
-          dataToGraph: ['totalCosto'],
-          labelToGraph: 'Total Costo',
-          charDataSeter: setPolarChartData,
+          chartData: manufacturadosMapped,
+            dataToGraph: ['totalCosto'],
+            labelToGraph: 'Total Costo',
+            charDataSeter: setPolarChartData,
         });
         generateVerticalBarChart({
-          chartData: validData,
-          dataToGraph: ['totalVentas'], 
+          chartData: manufacturadosMapped,
+          dataToGraph: ['totalVentas'],
           labelToGraph: 'Total Ventas ($)',
           charDataSeter: setLineChartData,
         });
       }
-
     } catch (error: any) {
-      console.error('Error al obtener el ranking:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Error al obtener el ranking';
+      console.error('Error al obtener ranking consolidado:', error);
+      const errorMessage = error.response?.data?.message || error.message || 'Error al obtener ranking';
       notify(errorMessage, 'error');
       setRankedArticles([]);
     } finally {
@@ -174,46 +157,66 @@ export const RankingView = () => {
   };
 
   const getExcel = async () => {
-    if (!rankedArticles || rankedArticles.length === 0) {
-      notify('No hay datos para exportar. Por favor, consulte un ranking primero.', 'warning');
+    if (!startDate || !endDate) {
+      notify('Seleccione fechas válidas primero', 'warning');
       return;
     }
-    if (!startDate || !endDate) {
-        notify('Fechas no seleccionadas para el nombre del archivo.', 'warning');
-        return;
+    const fechaDesde = parseDate(startDate);
+    const fechaHasta = parseDate(endDate);
+    if (activeTab === 'manufacturados') {
+      if (!rankedArticles || rankedArticles.length === 0) return notify('Sin datos de manufacturados','info');
+      exportRankingTabToExcel({
+        tab: 'manufacturados',
+        data: rankedArticles.map(r => ({
+          posicion: r.posicion!,
+          denominacion: r.denominacion,
+          cantidadVendida: r.cantidadVendida,
+            precioVenta: r.precioVenta,
+          ventaTotal: r.ventaTotal,
+          costoTotal: r.costoTotal,
+          utilidadTotal: r.utilidadTotal,
+        })),
+        sucursalNombre: sucursalActiva?.nombre,
+        desde: fechaDesde,
+        hasta: fechaHasta,
+      });
+    } else if (activeTab === 'promociones') {
+      if (!promociones || promociones.length === 0) return notify('Sin datos de promociones','info');
+      exportRankingTabToExcel({
+        tab: 'promociones',
+        data: promociones.map((p: any) => ({
+          posicion: p.posicion,
+          nombre: p.nombre,
+          cantidadVendida: p.cantidadVendida,
+          ventaTotal: p.ventaTotal || 0,
+        })),
+        sucursalNombre: sucursalActiva?.nombre,
+        desde: fechaDesde,
+        hasta: fechaHasta,
+      });
+    } else {
+      if (!insumosVendibles || insumosVendibles.length === 0) return notify('Sin datos de insumos vendibles','info');
+      exportRankingTabToExcel({
+        tab: 'insumos',
+        data: insumosVendibles.map((i: any) => ({
+          posicion: i.posicion,
+          denominacion: i.denominacion,
+          cantidadVendida: i.cantidadVendida,
+          ventaTotal: i.ventaTotal || 0,
+        })),
+        sucursalNombre: sucursalActiva?.nombre,
+        desde: fechaDesde,
+        hasta: fechaHasta,
+      });
     }
-    setLoading(true);
-    try {
-      const fechaDesde = parseDate(startDate);
-      const fechaHasta = parseDate(endDate);
-      
-      // SOLUCIÓN: Intentar descargar sin token primero
-      try {
-        console.log('Intentando descargar Excel sin autenticación...');
-        await downloadExcelRankedProductos([fechaDesde, fechaHasta]);
-      } catch (error) {
-        console.log('Fallo sin token, intentando con token...');
-        try {
-          const accessToken = await getAccessTokenSilently();
-          await downloadExcelRankedProductos([fechaDesde, fechaHasta], accessToken);
-        } catch (authError) {
-          console.log('Error con token, procediendo sin autenticación...');
-          await downloadExcelRankedProductos([fechaDesde, fechaHasta]);
-        }
-      }
-      
-      notify('Excel descargado correctamente', 'success');
-    } catch (error) {
-      console.error('Error al descargar Excel:', error);
-      notify('Error al descargar el archivo Excel', 'error');
-    } finally {
-      setLoading(false);
-    }
+    notify('Exportación generada','success');
   };
 
   useEffect(() => {
-    getRankedArticles();
-  }, []);
+    // Auto consultar cuando hay sucursal activa
+    if (sucursalActiva) fetchConsolidatedRanking();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sucursalActiva]);
 
   return (
     <div className="bg-dark-primary min-h-screen py-8 px-4 md:px-6 lg:px-8 font-body text-text-dark-primary">
@@ -248,16 +251,16 @@ export const RankingView = () => {
                 <Button 
                     type="button"
                     content={<><FontAwesomeIcon icon={faSearch} className="mr-2" /> Consultar</>}
-                    callback={getRankedArticles}
+          callback={fetchConsolidatedRanking}
                     className="w-full sm:w-auto md:w-full bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
                     disabled={loading}
                 />
                 <Button 
-                    type="button"
-                    content={<><FontAwesomeIcon icon={faDownload} className="mr-2" /> Descargar Excel</>}
-                    callback={getExcel}
-                    className="w-full sm:w-auto md:w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
-                    disabled={loading || !rankedArticles || rankedArticles.length === 0}
+                  type="button"
+                  content={<><FontAwesomeIcon icon={faDownload} className="mr-2" /> Exportar {activeTab}</>}
+                  callback={getExcel}
+                  className="w-full sm:w-auto md:w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
+                  disabled={loading || !consolidatedRaw}
                 />
             </div>
           </div>
@@ -265,15 +268,17 @@ export const RankingView = () => {
 
         {loading && <Loader texto="Analizando datos de ventas... Esto puede tardar unos momentos."/>}
 
-        {!loading && rankedArticles === null && (
+        {/* Placeholder inicial */}
+        {!loading && !consolidatedRaw && rankedArticles === null && (
           <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center">
             <FontAwesomeIcon icon={faChartBar} className="text-5xl text-text-dark-secondary mb-4" />
             <h2 className="text-2xl font-display text-text-dark-primary mb-2">Consultar Ranking</h2>
-            <p className="text-text-dark-secondary">Seleccione un rango de fechas y presione "Consultar" para ver las estadísticas.</p>
+            <p className="text-text-dark-secondary">Seleccione una sucursal, un rango de fechas y presione "Consultar" para ver las estadísticas.</p>
           </div>
         )}
 
-        {!loading && rankedArticles && rankedArticles.length === 0 && (
+        {/* Sin datos de manufacturados */}
+        {!loading && consolidatedRaw && rankedArticles && rankedArticles.length === 0 && (
           <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center">
             <FontAwesomeIcon icon={faFaceSadCry} className="text-5xl text-accent-magenta mb-4" />
             <h2 className="text-2xl font-display text-text-dark-primary mb-2">Sin Datos de Ranking</h2>
@@ -281,40 +286,120 @@ export const RankingView = () => {
           </div>
         )}
 
-        {!loading && rankedArticles && rankedArticles.length > 0 && (
+        {/* Contenido con tabs cuando hay datos */}
+        {!loading && consolidatedRaw && (
           <>
-            {/* Tabla de Ranking */}
-            <div className="mt-8">
-              <RankingTable rankedArticles={rankedArticles} showSummary={true} />
+            <div className="mt-4 flex flex-wrap gap-2 bg-dark-surface p-2 rounded-lg">
+              {[
+                { key: 'manufacturados', label: 'Manufacturados' },
+                { key: 'promociones', label: 'Promociones' },
+                { key: 'insumos', label: 'Insumos Vendibles' },
+              ].map(t => (
+                <button
+                  key={t.key}
+                  onClick={() => setActiveTab(t.key as RankingTab)}
+                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                    activeTab === t.key
+                      ? 'bg-accent-cyan text-dark-primary'
+                      : 'bg-dark-hover text-text-dark-secondary hover:text-text-dark-primary'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
-            {/* Gráficos */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
-              {pieChartData && (
-                <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
-                  <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Cantidad Vendida</h2>
-                  <div className="h-72 md:h-96 mx-auto max-w-md">
-                      <Pie data={pieChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}}}/>
-                  </div>
+            {activeTab === 'manufacturados' && rankedArticles && rankedArticles.length > 0 && (
+              <div className="mt-8">
+                <RankingTable rankedArticles={rankedArticles} showSummary={true} />
+              </div>
+            )}
+
+            {activeTab === 'promociones' && promociones && (
+              <div className="mt-8 bg-dark-surface shadow-card-dark rounded-xl p-6">
+                <h2 className="text-2xl font-display text-accent-cyan mb-4 flex items-center"><FontAwesomeIcon icon={faTrophy} className="mr-3"/>Ranking de Promociones</h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="text-xs uppercase bg-dark-hover text-text-dark-secondary">
+                      <tr>
+                        <th className="px-6 py-3">Posición</th>
+                        <th className="px-6 py-3">Promoción</th>
+                        <th className="px-6 py-3 text-center">Cantidad Vendida</th>
+                        <th className="px-6 py-3 text-center">Total Ventas</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {promociones.map((p, idx) => (
+                        <tr key={p.id} className="border-b border-border-dark-text-input hover:bg-dark-hover">
+                          <td className="px-6 py-4 font-bold text-accent-cyan">#{idx + 1}</td>
+                          <td className="px-6 py-4">{p.nombre}</td>
+                          <td className="px-6 py-4 text-center">{p.cantidadVendida}</td>
+                          <td className="px-6 py-4 text-center font-semibold text-emerald-400">${p.ventaTotal?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              )}
-              {polarChartData && (
-                <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
-                  <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Costo Total</h2>
-                  <div className="h-72 md:h-96 mx-auto max-w-md">
-                      <PolarArea data={polarChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}, scales: { r: { ticks: { color: '#e0e0e0', backdropColor: 'transparent' }, grid: { color: 'rgba(128, 128, 128, 0.2)' } }} }}/>
-                  </div>
+              </div>
+            )}
+
+            {activeTab === 'insumos' && insumosVendibles && (
+              <div className="mt-8 bg-dark-surface shadow-card-dark rounded-xl p-6">
+                <h2 className="text-2xl font-display text-accent-cyan mb-4 flex items-center"><FontAwesomeIcon icon={faTrophy} className="mr-3"/>Ranking de Insumos Vendibles</h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="text-xs uppercase bg-dark-hover text-text-dark-secondary">
+                      <tr>
+                        <th className="px-6 py-3">Posición</th>
+                        <th className="px-6 py-3">Insumo</th>
+                        <th className="px-6 py-3 text-center">Cantidad Vendida</th>
+                        <th className="px-6 py-3 text-center">Total Ventas</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insumosVendibles.map((i, idx) => (
+                        <tr key={i.id} className="border-b border-border-dark-text-input hover:bg-dark-hover">
+                          <td className="px-6 py-4 font-bold text-accent-cyan">#{idx + 1}</td>
+                          <td className="px-6 py-4">{i.denominacion}</td>
+                          <td className="px-6 py-4 text-center">{i.cantidadVendida}</td>
+                          <td className="px-6 py-4 text-center font-semibold text-emerald-400">${i.ventaTotal?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              )}
-              {lineChartData && (
-                <div className="lg:col-span-2 bg-dark-surface shadow-card-dark rounded-xl p-6">
-                  <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Total de Ventas ($)</h2>
-                  <div className="h-80 md:h-96">
-                      <Line data={lineChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#e0e0e0'}}}, scales: { y: { ticks: { color: '#e0e0e0' }, grid: { color: 'rgba(128, 128, 128, 0.2)'}}, x: { ticks: { color: '#e0e0e0'}, grid: { color: 'rgba(128,128,128,0.2)'}}} }} />
+              </div>
+            )}
+
+            {/* Gráficos solo para manufacturados */}
+            {activeTab === 'manufacturados' && rankedArticles && rankedArticles.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+                {pieChartData && (
+                  <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
+                    <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Cantidad Vendida</h2>
+                    <div className="h-72 md:h-96 mx-auto max-w-md">
+                        <Pie data={pieChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}}}/>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+                {polarChartData && (
+                  <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
+                    <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Costo Total</h2>
+                    <div className="h-72 md:h-96 mx-auto max-w-md">
+                        <PolarArea data={polarChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}, scales: { r: { ticks: { color: '#e0e0e0', backdropColor: 'transparent' }, grid: { color: 'rgba(128, 128, 128, 0.2)' } }} }}/>
+                    </div>
+                  </div>
+                )}
+                {lineChartData && (
+                  <div className="lg:col-span-2 bg-dark-surface shadow-card-dark rounded-xl p-6">
+                    <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Total de Ventas ($)</h2>
+                    <div className="h-80 md:h-96">
+                        <Line data={lineChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#e0e0e0'}}}, scales: { y: { ticks: { color: '#e0e0e0' }, grid: { color: 'rgba(128, 128, 128, 0.2)'}}, x: { ticks: { color: '#e0e0e0'}, grid: { color: 'rgba(128,128,128,0.2)'}}} }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

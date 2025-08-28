@@ -1,9 +1,8 @@
 import { AxiosError } from 'axios';
 import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufacturado';
-import { createDetalle, updateDetalle, deleteAllDetalles } from './DetalleProductoRequests';
+import { createDetalle, deleteAllDetalles } from './DetalleProductoRequests';
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
-import { backend_url } from '../../../Utils/ConstUtils';
-import { debounce, throttle } from 'lodash';
+import { throttle } from 'lodash';
 import { THROTTLE_DELAY_SAVE_UPDATE, throttleConfig } from '../BaseRequests';
 import { notify } from '../../../components/Toast/ToastAlert';
 import { saveAs } from 'file-saver';
@@ -33,7 +32,7 @@ export const createProducto = async ({ producto, detalles, imagen }: ProductoReq
     const costoCalculado = calcularCostoEstimado(detalles);
     producto.costo = costoCalculado;
 
-    const url = `${backend_url}/articulos-manufacturados`;
+  // const url = `${backend_url}/articulos-manufacturados`; // ya usamos apiService
     let response;
     let idArticuloManufacturado;
 
@@ -131,7 +130,7 @@ export const updateProducto = async ({
       formData.append('imagen', imagen);
       
       // Usar el endpoint de upload que maneja la imagen correctamente
-      const url = `${backend_url}/articulos-manufacturados/upload/${id}`;
+  // const url = `${backend_url}/articulos-manufacturados/upload/${id}`; // no necesario directo
       
       try {
         const response = await apiService.putFormData(`articulos-manufacturados/upload/${id}`, formData);
@@ -146,7 +145,7 @@ export const updateProducto = async ({
       }
     } else {
       // Si no hay nueva imagen, actualizamos solo los datos básicos
-      const url = `${backend_url}/articulos-manufacturados/${id}`;
+  // const url = `${backend_url}/articulos-manufacturados/${id}`; // se usa apiService
       
       const updateData = {
         denominacion: producto.denominacion,
@@ -248,7 +247,7 @@ export const updateProducto = async ({
     }
     
     notify('Producto actualizado correctamente', 'success');
-    return { id, ...producto }; // Devolvemos un objeto con los datos actualizados
+  return { ...producto, id }; // Evitar sobrescribir orden
   } catch (err) {
     const error = err as AxiosError;
     console.error('Error completo al actualizar producto:', error);
@@ -270,14 +269,13 @@ export const getRankedProductos = async (fechas: [string, string], accessToken?:
     }
     
     const response = await apiService.get(
-      `articulos-manufacturados/ranking?desde=${fechas[0]}&hasta=${fechas[1]}`,
-      {
-        headers
-      }
+      `articulos-manufacturados/ranking`,
+      { desde: fechas[0], hasta: fechas[1] },
+      { headers }
     );
-    
-    console.log('Respuesta del ranking:', response.data);
-    return response.data;
+
+    console.log('Respuesta del ranking:', response);
+    return response;
   } catch (err) {
     const error = err as AxiosError;
     console.error('Error al obtener ranking:', error.response?.data || error.message);
@@ -305,10 +303,9 @@ export const downloadExcelRankedProductos = async (fechas: [string, string], acc
     }
     
     const response = await apiService.get(
-      `articulos-manufacturados/ranking/excel?desde=${fechas[0]}&hasta=${fechas[1]}`,
-      {
-        headers
-      }
+      `articulos-manufacturados/ranking/excel`,
+      { desde: fechas[0], hasta: fechas[1] },
+      { headers }
     );
     
     // Crear un nombre de archivo más descriptivo para Excel con columnas estructuradas
@@ -318,8 +315,8 @@ export const downloadExcelRankedProductos = async (fechas: [string, string], acc
     const fileName = `Ranking_Productos_Columnas_${fechaInicio}_${fechaFin}_${timestamp}.csv`;
     
     // El backend ahora devuelve un objeto con data y headers
-    if (response.data && response.data.data) {
-      const csvContent = response.data.data;
+    if ((response as any)?.data && (response as any).data.data) {
+      const csvContent = (response as any).data.data;
       
       // Agregar BOM para UTF-8 y configurar para Excel en español
       const BOM = '\uFEFF';
