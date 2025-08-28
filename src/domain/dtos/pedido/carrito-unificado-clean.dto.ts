@@ -12,6 +12,31 @@ export enum TipoItemCarrito {
 }
 
 /**
+ * DTO para los detalles de una promoción
+ */
+export class DetallePromocionDto {
+  @ApiProperty({ description: 'ID del artículo en la promoción' })
+  @IsString()
+  @IsNotEmpty()
+  articuloId: string;
+
+  @ApiProperty({ description: 'Nombre del artículo' })
+  @IsString()
+  @IsNotEmpty()
+  articulo: string;
+
+  @ApiProperty({ description: 'Cantidad del artículo en la promoción' })
+  @IsNumber()
+  @IsPositive()
+  cantidad: number;
+
+  @ApiPropertyOptional({ description: 'Tipo del artículo (MANUFACTURADO, INSUMO)' })
+  @IsOptional()
+  @IsString()
+  tipo?: string;
+}
+
+/**
  * DTO para un ítem individual del carrito
  * Puede ser un artículo manufacturado, insumo o promoción
  */
@@ -60,6 +85,16 @@ export class ItemCarritoDto {
   @IsOptional()
   @IsString()
   observaciones?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Detalles de la promoción (solo cuando tipo es PROMOCION)',
+    type: [DetallePromocionDto]
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DetallePromocionDto)
+  detallesPromocion?: DetallePromocionDto[];
 }
 
 /**

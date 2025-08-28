@@ -42,7 +42,7 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
 
-  const port = envConfig.PORT || 3000;
+    const port = process.env.PORT || 3001;
   await app.listen(port);
 
   logger.log(

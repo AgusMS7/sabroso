@@ -22,7 +22,7 @@ import { FacturaService, AltaPedidoFacturaDto } from '../factura/factura.service
 import { DetallePedidoService } from '../detalle-pedido/detalle-pedido.service';
 import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 import { PedidoCompletoDto } from 'src/domain/dtos/pedido/pedido-completo.dto';
-import { DetallePedidoSimpleDto, TipoProductoPedido } from 'src/domain/dtos/detalle-pedido/detalle-pedido.dto';
+import { DetallePedidoSimpleDto, TipoProductoPedido, DetalleProductoPromocionDto } from 'src/domain/dtos/detalle-pedido/detalle-pedido.dto';
 import { IsNull, Between, MoreThanOrEqual, LessThanOrEqual, In } from 'typeorm';
 import { 
   QueueStatsDto, 
@@ -38,7 +38,8 @@ import {
   ItemCarritoDto, 
   TipoItemCarrito, 
   ValidacionCarritoDto, 
-  ItemCarritoDetalleDto 
+  ItemCarritoDetalleDto,
+  DetallePromocionDto 
 } from 'src/domain/dtos/pedido/carrito-unificado-clean.dto';
 
 // DTO para alta de detalle de pedido - MEJORADO
@@ -49,6 +50,7 @@ export class AltaPedidoDetallePedidoDto {
   cantidad: number;
   tipo?: 'ARTICULO_MANUFACTURADO' | 'ARTICULO_INSUMO' | 'PROMOCION'; // Para facilitar procesamiento
   observaciones?: string; // Campo adicional para observaciones específicas
+  detallesPromocion?: DetallePromocionDto[]; // Detalles de artículos en promociones
 }
 
 // DTO para alta de pedido
@@ -354,35 +356,49 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         const promocionRepo = this.detallePedidoRepository.manager.getRepository(Promocion);
         const promocion = await promocionRepo.findOne({
           where: { id: idPromocion },
-          relations: ['detalles', 'detalles.articuloManufacturado'],
+          // IMPORTANTE: incluir tambien articuloInsumo para que los detalles de insumo no queden nulos
+          relations: ['detalles', 'detalles.articuloManufacturado', 'detalles.articuloInsumo'],
         });
         if (!promocion) {
           throw new NotFoundException(`Promoción con ID ${idPromocion} no encontrada`);
         }
+        // Debug rápido para detectar detalles sin vínculos
+        try {
+          console.log('[PROMO_DEBUG] Promo', promocion.id, 'detalles:', promocion.detalles?.map(d => ({
+            id: d.id,
+            cant: d.cantidad,
+            manufacturado: !!d.articuloManufacturado && d.articuloManufacturado.id,
+            insumo: !!(d as any).articuloInsumo && (d as any).articuloInsumo.id
+          })));
+        } catch {}
         detalle.promocion = promocion as any;
         // Precio
         const precioPromo = promocion.precioPromocional ?? 0;
         if (precioPromo === 0) {
-          // Calcular a partir de artículos si no tiene precio promocional
-          const totalPromo = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.precioVenta || 0) * d.cantidad, 0);
+          // Calcular a partir de artículos si no tiene precio promocional (manufacturados + insumos)
+          const totalPromo = promocion.detalles.reduce((acc, d: any) =>
+            acc + ((d.articuloManufacturado?.precioVenta) || (d.articuloInsumo?.precioVenta) || 0) * d.cantidad
+          , 0);
           detalle.subtotal = totalPromo * cantidad;
         } else {
           // Calcular según el tipo de promoción
           if (promocion.tipoPromocion === 'PRECIO_FIJO') {
-            // Para precio fijo, usar directamente el precio promocional
             detalle.subtotal = Number(precioPromo) * cantidad;
           } else if (promocion.tipoPromocion === 'DESCUENTO') {
-            // Para descuento, calcular precio original y aplicar descuento
-            const totalOriginal = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.precioVenta || 0) * d.cantidad, 0);
+            const totalOriginal = promocion.detalles.reduce((acc, d: any) =>
+              acc + ((d.articuloManufacturado?.precioVenta) || (d.articuloInsumo?.precioVenta) || 0) * d.cantidad
+            , 0);
             const porcentajeDescuento = Number(precioPromo);
             const precioConDescuento = totalOriginal * (1 - porcentajeDescuento / 100);
             detalle.subtotal = precioConDescuento * cantidad;
           } else {
-            // Fallback para otros tipos no definidos
             detalle.subtotal = Number(precioPromo) * cantidad;
-          }        }
-        // Costo = sumatoria de costos de los artículos manufacturados
-        const totalCostoPromo = promocion.detalles.reduce((acc, d) => acc + (d.articuloManufacturado?.costo || 0) * d.cantidad, 0);
+          }
+        }
+        // Costo = sumatoria de costos de manufacturados (costo) + insumos (precioCompra)
+        const totalCostoPromo = promocion.detalles.reduce((acc, d: any) =>
+          acc + ((d.articuloManufacturado?.costo) || (d.articuloInsumo?.precioCompra) || 0) * d.cantidad
+        , 0);
         detalle.subtotalCosto = totalCostoPromo * cantidad;
       }
 
@@ -736,29 +752,51 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
         const advertencias: AdvertenciaStock[] = [];
 
         for (const det of detallePedido.promocion.detalles) {
-          if (!det.articuloManufacturado) {
+          // Caso 1: Artículo manufacturado
+            if (det.articuloManufacturado) {
+              const detalleTemp = new DetallePedido();
+              detalleTemp.articuloManufacturado = det.articuloManufacturado;
+              detalleTemp.cantidad = det.cantidad * detallePedido.cantidad; // multiplicar por cantidad de promos
+              const res = await this.validarStockArticuloManufacturado(detalleTemp);
+              if (!res.tieneStock) {
+                esValido = false;
+                errores.push(res.error as ErrorStock);
+              }
+              if (res.advertencia) advertencias.push(res.advertencia);
+              continue;
+            }
+          // Caso 2: Artículo insumo directo (vendible)
+            if ((det as any).articuloInsumo) {
+              const insumo: any = (det as any).articuloInsumo;
+              const cantidadTotal = det.cantidad * detallePedido.cantidad; // total por promos solicitadas
+              const stockActual = insumo.stockActual ?? insumo.stock ?? 0;
+              const stockDespues = stockActual - cantidadTotal;
+              if (stockActual < cantidadTotal) {
+                esValido = false;
+                errores.push({
+                  idProducto: detallePedido.promocion.id,
+                  nombreProducto: detallePedido.promocion.denominacion,
+                  mensaje: `Insumo insuficiente: ${insumo.denominacion} (req: ${cantidadTotal}, disp: ${stockActual})`,
+                  insumosProblematicos: [insumo.denominacion]
+                } as ErrorStock);
+              } else if (insumo.stockMinimo !== undefined && stockDespues < insumo.stockMinimo) {
+                advertencias.push({
+                  idProducto: detallePedido.promocion.id,
+                  nombreProducto: detallePedido.promocion.denominacion,
+                  mensaje: `Insumo quedará por debajo del stock mínimo: ${insumo.denominacion}`,
+                  insumosAdvertencia: [insumo.denominacion]
+                } as AdvertenciaStock);
+              }
+              continue;
+            }
+          // Caso 3: Detalle sin referencias válidas
             esValido = false;
             errores.push({
               idProducto: detallePedido.promocion.id,
               nombreProducto: detallePedido.promocion.denominacion,
-              mensaje: `Detalle de promoción sin artículo manufacturado configurado.`,
+              mensaje: `Detalle de promoción sin artículo válido (ni manufacturado ni insumo)`,
               insumosProblematicos: []
             } as ErrorStock);
-            continue;
-          }
-
-          const detalleTemp = new DetallePedido();
-          detalleTemp.articuloManufacturado = det.articuloManufacturado;
-          detalleTemp.cantidad = det.cantidad * detallePedido.cantidad;
-
-          const res = await this.validarStockArticuloManufacturado(detalleTemp);
-          if (!res.tieneStock) {
-            esValido = false;
-            errores.push(res.error as ErrorStock);
-          }
-          if (res.advertencia) {
-            advertencias.push(res.advertencia);
-          }
         }
 
         return {
@@ -915,7 +953,27 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       
       const detalles = await this.detallePedidoRepository.find({
         where: { pedido: { id: pedidoId } },
-        relations: ['articuloManufacturado', 'articuloInsumo', 'promocion']
+        relations: [
+          'articuloManufacturado', 
+          'articuloInsumo', 
+          'promocion',
+          'promocion.detalles',
+          'promocion.detalles.articuloManufacturado',
+          'promocion.detalles.articuloInsumo'
+        ]
+      });
+      
+      // 🔍 Debug: Log para verificar si se cargan las relaciones
+      console.log('🔍 DEBUG - Detalles encontrados:', detalles.length);
+      detalles.forEach((detalle, index) => {
+        if (detalle.promocion) {
+          console.log(`🔍 DEBUG - Detalle ${index} tiene promoción:`, {
+            promocionId: detalle.promocion.id,
+            promocionDenominacion: detalle.promocion.denominacion,
+            tieneDetalles: !!detalle.promocion.detalles,
+            cantidadDetalles: detalle.promocion.detalles?.length || 0
+          });
+        }
       });
       
       // Transformar a DTOs usando class-transformer
@@ -948,7 +1006,22 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
             id: detalle.promocion.id,
             denominacion: detalle.promocion.denominacion,
             precioPromocional: detalle.promocion.precioPromocional || 0,
-            urlImagen: detalle.promocion.urlImagen || undefined
+            urlImagen: detalle.promocion.urlImagen || undefined,
+            // ✨ NUEVO: Incluir detalles de productos en la promoción
+            detalles: detalle.promocion.detalles?.map(promoDetalle => ({
+              cantidad: promoDetalle.cantidad,
+              articuloManufacturado: promoDetalle.articuloManufacturado ? {
+                id: promoDetalle.articuloManufacturado.id,
+                denominacion: promoDetalle.articuloManufacturado.denominacion,
+                precioVenta: promoDetalle.articuloManufacturado.precioVenta || 0,
+                urlImagen: promoDetalle.articuloManufacturado.urlImagen || undefined
+              } : undefined,
+              articuloInsumo: promoDetalle.articuloInsumo ? {
+                id: promoDetalle.articuloInsumo.id,
+                denominacion: promoDetalle.articuloInsumo.denominacion,
+                precioCompra: promoDetalle.articuloInsumo.precioCompra
+              } : undefined
+            })) || []
           };
         } else {
           // ⚠️ DETALLE SIN PRODUCTO ASOCIADO - ESTO ES UN ERROR DE DATOS
@@ -2092,17 +2165,22 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
 
       // Promoción
       if (detalle.promocion) {
-        // Cada detalle de promoción trae un artículo manufacturado y su cantidad base
         for (const detPromo of detalle.promocion.detalles || []) {
-          if (!detPromo.articuloManufacturado) continue;
-          const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
-            where: { articuloManufacturado: { id: detPromo.articuloManufacturado.id } },
-            relations: ['articuloInsumo']
-          });
-          const factor = detPromo.cantidad * detalle.cantidad;
+          const factor = detPromo.cantidad * detalle.cantidad; // cantidad total por la promo
+          // Manufacturado dentro de la promoción
+          if (detPromo.articuloManufacturado) {
+            const ingredientes = await this.detalleArticuloManufacturadoRepository.find({
+              where: { articuloManufacturado: { id: detPromo.articuloManufacturado.id } },
+              relations: ['articuloInsumo']
+            });
             for (const ing of ingredientes) {
               agregarConsumo(ing.articuloInsumo.id, ing.cantidad * factor);
             }
+          }
+          // Insumo directo dentro de la promoción
+          else if ((detPromo as any).articuloInsumo) {
+            agregarConsumo((detPromo as any).articuloInsumo.id, factor);
+          }
         }
       }
     }
@@ -2352,7 +2430,8 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       const promocionRepo = this.detallePedidoRepository.manager.getRepository(Promocion);
       const promocion = await promocionRepo.findOne({
         where: { id: item.idProducto },
-        relations: ['detalles', 'detalles.articuloManufacturado']
+        // Incluir insumos para validar correctamente
+        relations: ['detalles', 'detalles.articuloManufacturado', 'detalles.articuloInsumo']
       });
 
       if (!promocion) {
@@ -2402,9 +2481,9 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       
       itemDetalle.subtotal = itemDetalle.precioUnitario * item.cantidad;
       
-      // Calcular costo sumando los costos de los artículos incluidos
+      // Calcular costo sumando costos de manufacturados (costo) + insumos (precioCompra)
       itemDetalle.subtotalCosto = promocion.detalles.reduce(
-        (total, detalle) => total + ((detalle.articuloManufacturado?.costo) || ((detalle as any).articuloInsumo?.costo) || 0) * detalle.cantidad * item.cantidad, 
+        (total, detalle: any) => total + ((detalle.articuloManufacturado?.costo) || (detalle.articuloInsumo?.precioCompra) || 0) * detalle.cantidad * item.cantidad,
         0
       );
 
@@ -2460,6 +2539,10 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
           break;
         case TipoItemCarrito.PROMOCION:
           producto.idPromocion = item.idProducto;
+          // Incluir detalles de la promoción si están disponibles
+          if (item.detallesPromocion && item.detallesPromocion.length > 0) {
+            producto.detallesPromocion = item.detallesPromocion;
+          }
           break;
       }
 

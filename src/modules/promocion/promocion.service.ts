@@ -606,6 +606,27 @@ export class PromocionService extends BaseService<
       // Por ahora vamos a usar las promociones sin filtros de fecha/hora para debug
       const promociones = todasLasPromociones;
 
+      // Pre-calcular capacidad de producción para todos los manufacturados involucrados
+      const todosManufacturadosIds = Array.from(new Set(
+        promociones.flatMap(p => p.detalles?.map(d => d.articuloManufacturado?.id).filter(Boolean) as string[])
+      ));
+
+      let capacidadBatch: any = null;
+      if (todosManufacturadosIds.length > 0) {
+        try {
+          capacidadBatch = await this.articuloManufacturadoService.calculateBatchProductionCapacity(todosManufacturadosIds);
+        } catch (e) {
+          console.warn('⚠️ No se pudo calcular capacidad de producción batch:', (e as Error).message);
+        }
+      }
+
+      const capacidadMap = new Map<string, { maxProduccion: number; puedeSerFabricado: boolean }>();
+      if (capacidadBatch?.productos) {
+        for (const prod of capacidadBatch.productos) {
+          capacidadMap.set(prod.articuloManufacturadoId, { maxProduccion: prod.maxProduccion, puedeSerFabricado: prod.puedeSerFabricado });
+        }
+      }
+
       // Mapear promociones al formato PromocionProductoDto
       const promocionesComoProductos: PromocionProductoDto[] = promociones.map((promocion) => {
         // Calcular precio original sumando todos los artículos (manufacturados e insumos)
@@ -666,6 +687,37 @@ export class PromocionService extends BaseService<
         const hoy = new Date(); // Usar fecha actual
         const diasRestantes = Math.ceil((fechaHasta.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
 
+        // Calcular stock disponible para la promoción:
+        // Para manufacturados: mínimo entre capacidad de cada manufacturado dividido por cantidad requerida en la promo.
+        // Para insumos directos: asumir que el campo articuloInsumo.stockActual existe (si no, fallback a cantidad grande) – se puede ajustar si la entidad difiere.
+        let stockEstimado = Infinity;
+        const articulosSinStock: string[] = [];
+        promocion.detalles?.forEach(det => {
+          if (det.articuloManufacturado) {
+            const cap = capacidadMap.get(det.articuloManufacturado.id);
+            if (cap) {
+              const posible = Math.floor(cap.maxProduccion / det.cantidad);
+              if (!cap.puedeSerFabricado || posible <= 0) {
+                articulosSinStock.push(det.articuloManufacturado.denominacion);
+                stockEstimado = 0;
+              } else {
+                stockEstimado = Math.min(stockEstimado, posible);
+              }
+            }
+          } else if (det.articuloInsumo) {
+            const stockInsumo: number = (det.articuloInsumo as any).stockActual ?? (det.articuloInsumo as any).stock ?? 0;
+            const posible = Math.floor(stockInsumo / det.cantidad);
+            if (posible <= 0) {
+              articulosSinStock.push(det.articuloInsumo.denominacion);
+              stockEstimado = 0;
+            } else {
+              stockEstimado = Math.min(stockEstimado, posible);
+            }
+          }
+        });
+        if (stockEstimado === Infinity) stockEstimado = 0; // sin detalles
+        const disponible = stockEstimado > 0;
+
         return {
           id: promocion.id,
           tipo: TipoProducto.PROMOCION,
@@ -680,9 +732,9 @@ export class PromocionService extends BaseService<
             mensaje: ahorro > 0 ? `Ahorras $${ahorro.toFixed(2)}` : 'Precio especial',
           },
           stock: {
-            disponible: 999, // TODO: Implementar cálculo real de stock basado en insumos
-            estado: 'DISPONIBLE' as const,
-            mensaje: 'Disponible',
+            disponible: stockEstimado,
+            estado: disponible ? 'DISPONIBLE' : 'AGOTADO',
+            mensaje: disponible ? `Disponible (${stockEstimado})` : (articulosSinStock.length ? `Agotado: ${articulosSinStock.join(', ')}` : 'Agotado'),
           },
           detalles: detalles,
           vigencia: {

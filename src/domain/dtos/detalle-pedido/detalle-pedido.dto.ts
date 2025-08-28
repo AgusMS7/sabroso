@@ -80,6 +80,23 @@ export class InsumoEnDetalleSimpleDto {
   precioCompra: number; // O el campo de precio que uses para insumos
 }
 
+// DTO para detalles específicos de productos dentro de promociones
+export class DetalleProductoPromocionDto {
+  @Expose()
+  @ApiProperty({ description: 'Cantidad del producto en la promoción' })
+  cantidad: number;
+
+  @Expose()
+  @Type(() => ArticuloEnDetalleSimpleDto)
+  @ApiPropertyOptional({ type: () => ArticuloEnDetalleSimpleDto, description: 'Artículo manufacturado en la promoción' })
+  articuloManufacturado?: ArticuloEnDetalleSimpleDto;
+
+  @Expose()
+  @Type(() => InsumoEnDetalleSimpleDto)
+  @ApiPropertyOptional({ type: () => InsumoEnDetalleSimpleDto, description: 'Artículo insumo en la promoción' })
+  articuloInsumo?: InsumoEnDetalleSimpleDto;
+}
+
 export class PromocionEnDetalleSimpleDto {
   @Expose()
   @ApiProperty({ description: 'ID de la promoción' })
@@ -96,6 +113,11 @@ export class PromocionEnDetalleSimpleDto {
   @Expose()
   @ApiPropertyOptional({ description: 'URL de imagen de la promoción' })
   urlImagen?: string;
+
+  @Expose()
+  @Type(() => DetalleProductoPromocionDto)
+  @ApiPropertyOptional({ type: [DetalleProductoPromocionDto], description: 'Productos que componen la promoción' })
+  detalles?: DetalleProductoPromocionDto[];
 }
 
 export class DetallePedidoSimpleDto {
