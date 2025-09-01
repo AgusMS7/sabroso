@@ -776,6 +776,94 @@ export class ArticuloInsumoService extends BaseService<
   }
 
   /**
+   * Obtiene todos los artículos insumo activos con paginación
+   * @param page Número de página (1-indexed)
+   * @param limit Número de elementos por página
+   * @param search Término de búsqueda opcional para filtrar por denominación
+   * @param sucursalId Filtro opcional por sucursal
+   * @returns Resultado paginado con artículos insumo
+   */
+  async findAllActivePaginated(
+    page: number,
+    limit: number,
+    search?: string,
+    sucursalId?: string,
+  ): Promise<{
+    data: SerializerArticuloInsumoDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    try {
+      const where: any = { deletedAt: IsNull() };
+
+      if (sucursalId) {
+        where.idSucursal = sucursalId;
+      }
+
+      const queryBuilder = this.articuloInsumoRepository.createQueryBuilder('articuloInsumo')
+        .leftJoinAndSelect('articuloInsumo.rubroArticulo', 'rubroArticulo')
+        .leftJoinAndSelect('articuloInsumo.unidadMedida', 'unidadMedida')
+        .leftJoinAndSelect('articuloInsumo.sucursal', 'sucursal')
+        .where('articuloInsumo.deletedAt IS NULL');
+
+      if (sucursalId) {
+        queryBuilder.andWhere('articuloInsumo.idSucursal = :sucursalId', { sucursalId });
+      }
+
+      if (search && search.trim()) {
+        queryBuilder.andWhere('articuloInsumo.denominacion ILIKE :search', { 
+          search: `%${search.trim()}%` 
+        });
+      }
+
+      // Calcular offset
+      const offset = (page - 1) * limit;
+
+      // Obtener total
+      const total = await queryBuilder.getCount();
+
+      // Obtener datos paginados
+      const entities = await queryBuilder
+        .orderBy('articuloInsumo.createdAt', 'DESC')
+        .skip(offset)
+        .take(limit)
+        .getMany();
+
+      // Filtrar entidades válidas
+      const validEntities = entities.filter(entity => {
+        if (!entity.rubroArticulo) {
+          console.warn(`[Data Integrity] Filtrando ArtículoInsumo con ID ${entity.id} porque su 'rubroArticulo' asociado es nulo.`);
+          return false;
+        }
+        if (!entity.unidadMedida) {
+          console.warn(`[Data Integrity] Filtrando ArtículoInsumo con ID ${entity.id} porque su 'unidadMedida' asociada es nula.`);
+          return false;
+        }
+        return true;
+      });
+
+      // Mapear a DTOs
+      const data = validEntities.map(entity => this.mapEntityToDto(entity));
+
+      return {
+        data,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      };
+    } catch (error) {
+      if (error instanceof ErrorManager || error instanceof HttpException) {
+        throw error;
+      }
+      console.error("Error inesperado en findAllActivePaginated:", error);
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
    * Obtiene insumos en stock crítico (stockActual <= stockMinimo)
    * @param sucursalId Filtro opcional por sucursal
    * @returns Lista simplificada de insumos críticos

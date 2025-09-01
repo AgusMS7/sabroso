@@ -118,6 +118,29 @@ export class ArticuloInsumoController {
     return this.service.saveWithImageOrUrl(dto, undefined, dto.urlImagen);
   }
 
+  @Get('paginated')
+  @ApiOperation({ summary: 'Obtener artículos insumo con paginación' })
+  @ApiQuery({ name: 'page', required: false, description: 'Número de página (por defecto: 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Elementos por página (por defecto: 10)' })
+  @ApiQuery({ name: 'search', required: false, description: 'Buscar por denominación' })
+  @ApiResponse({ status: 200, description: 'Lista paginada de artículos insumo' })
+  async findAllPaginated(
+    @Query('page') page = 1,
+    @Query('limit') limit = 10,
+    @Query('search') search?: string,
+    @SucursalId() sucursalId?: string,
+  ): Promise<{
+    data: SerializerArticuloInsumoDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    const pageNum = Number(page) || 1;
+    const limitNum = Number(limit) || 10;
+    return this.service.findAllActivePaginated(pageNum, limitNum, search, sucursalId);
+  }
+
   @Get()
   @ApiOperation({ summary: 'Obtener todos los artículos insumo activos' })
   @ApiResponse({ status: 200, description: 'Lista de artículos insumo', type: [SerializerArticuloInsumoDto] })
