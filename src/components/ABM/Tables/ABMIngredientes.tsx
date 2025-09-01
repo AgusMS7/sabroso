@@ -18,46 +18,66 @@ import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { useSucursal } from '../../../context/SucursalProvider';
 import { insumoService } from '../../../API/Services/InsumoService';
+import { PaginationControls } from '../../Pagination/PaginationControls';
+import { AxiosError } from 'axios';
 
 export const ABMIngredientes = () => {
   const { sucursalActiva } = useSucursal();
   const { getAccessTokenSilently } = useAuth0();
   const [insumos, setInsumos] = useState<InsumoDto[]>([]);
-  const [filteredInsumos, setFilteredInsumos] = useState<InsumoDto[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [itemsPerPage] = useState(10); // Fijo por simplicidad, se puede hacer configurable
   const navigate = useNavigate();
   const porcentajeStockMinimo = 1.2;
 
-  const getInsumos = useCallback(async () => {
+  const getInsumos = useCallback(async (page = 1, search = '') => {
     // No cargar si no hay sucursal activa
     if (!sucursalActiva) {
       console.log('⏳ ABMIngredientes: No hay sucursal activa, esperando...');
       setIsLoading(false);
       setInsumos([]);
-      setFilteredInsumos([]);
+      setTotalItems(0);
+      setTotalPages(1);
       return;
     }
 
     setIsLoading(true);
     try {
       console.log('🔍 ABMIngredientes: Cargando insumos para sucursal:', sucursalActiva.nombre);
+      console.log('📄 Página:', page, 'Búsqueda:', search);
 
       const token = await getAccessTokenSilently();
-      const response = await insumoService.getInsumos(undefined, token);
+      const response = await insumoService.getInsumosPaginated({
+        page,
+        limit: itemsPerPage,
+        search: search.trim() || undefined
+      }, token);
 
-      console.log('✅ ABMIngredientes: Insumos cargados:', response.length);
-      setInsumos(response);
-      setFilteredInsumos(response);
+      console.log('✅ ABMIngredientes: Insumos paginados cargados:', {
+        total: response.total,
+        page: response.page,
+        limit: response.limit,
+        count: response.data?.length || 0
+      });
+
+      setInsumos(response.data || []);
+      setTotalItems(response.total);
+      setTotalPages(Math.ceil(response.total / response.limit));
+      setCurrentPage(response.page);
     } catch (err: any) {
       console.error('❌ ABMIngredientes: Error al cargar insumos:', err);
       notify(err.message || 'Error al cargar insumos', 'error');
       setInsumos([]);
-      setFilteredInsumos([]);
+      setTotalItems(0);
+      setTotalPages(1);
     } finally {
       setIsLoading(false);
     }
-  }, [sucursalActiva]);
+  }, [sucursalActiva, itemsPerPage]);
 
   const handleDeleteRegister = async (id?: string) => {
     if (id === undefined) {
@@ -68,7 +88,8 @@ export const ABMIngredientes = () => {
       const token = await getAccessTokenSilently();
       await insumoService.deleteInsumo(id, token);
       notify('Ingrediente eliminado (soft delete) correctamente', 'success');
-      getInsumos();
+      // Recargar la página actual después de eliminar
+      getInsumos(currentPage, searchTerm);
     } catch (err) {
       const error = err as AxiosError;
       notify(error.message || 'Error al eliminar insumo', 'error');
@@ -77,19 +98,18 @@ export const ABMIngredientes = () => {
 
   const handleSearch = (term: string) => {
     setSearchTerm(term);
-    if (term.trim() === '') {
-      setFilteredInsumos(insumos);
-    } else {
-      const filtered = insumos.filter(insumo =>
-        insumo.denominacion?.toLowerCase().includes(term.toLowerCase())
-      );
-      setFilteredInsumos(filtered);
-    }
+    setCurrentPage(1); // Resetear a la primera página cuando se busca
+    getInsumos(1, term);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    getInsumos(page, searchTerm);
   };
 
   useEffect(() => {
-    getInsumos();
-  }, []);
+    getInsumos(1, '');
+  }, [getInsumos]);
 
   return (
     <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
@@ -127,7 +147,7 @@ export const ABMIngredientes = () => {
               <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
               <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
               <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
-                {insumos.length} insumo{insumos.length !== 1 ? 's' : ''}
+                {totalItems} insumo{totalItems !== 1 ? 's' : ''} total{totalPages > 1 ? ` | Página ${currentPage} de ${totalPages}` : ''}
               </span>
             </div>
           ) : (
@@ -154,7 +174,7 @@ export const ABMIngredientes = () => {
           </div>
           {searchTerm && (
             <p className="mt-2 text-sm text-text-dark-secondary">
-              Mostrando {filteredInsumos.length} de {insumos.length} insumos
+              Buscando "{searchTerm}" - {totalItems} resultado{totalItems !== 1 ? 's' : ''} encontrado{totalItems !== 1 ? 's' : ''}
             </p>
           )}
         </div>
@@ -166,24 +186,25 @@ export const ABMIngredientes = () => {
           </div>
         ) : (
           <>
-            {filteredInsumos && filteredInsumos.length > 0 ? (
-              <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full text-sm text-left text-text-dark-secondary">
-                    <thead className="bg-dark-primary/50 uppercase font-semibold">
-                      <tr className="border-b border-border-dark-subtle">
-                        <th className="px-5 py-3">Denominación</th>
-                        <th className="px-5 py-3">Imagen</th>
-                        <th className="px-5 py-3">Unidad</th>
-                        <th className="px-5 py-3 text-right">Precio Compra</th>
-                        <th className="px-5 py-3 text-right">Precio Venta</th>
-                        <th className="px-5 py-3 text-center">Stock Actual</th>
-                        <th className="px-5 py-3">Categoría</th>
-                        <th className="px-5 py-3 text-center">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border-dark-subtle">
-                      {filteredInsumos.map((insumo) => {
+            {insumos && insumos.length > 0 ? (
+              <>
+                <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-sm text-left text-text-dark-secondary">
+                      <thead className="bg-dark-primary/50 uppercase font-semibold">
+                        <tr className="border-b border-border-dark-subtle">
+                          <th className="px-5 py-3">Denominación</th>
+                          <th className="px-5 py-3">Imagen</th>
+                          <th className="px-5 py-3">Unidad</th>
+                          <th className="px-5 py-3 text-right">Precio Compra</th>
+                          <th className="px-5 py-3 text-right">Precio Venta</th>
+                          <th className="px-5 py-3 text-center">Stock Actual</th>
+                          <th className="px-5 py-3">Categoría</th>
+                          <th className="px-5 py-3 text-center">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-dark-subtle">
+                        {insumos.map((insumo) => {
                         const stockActualNum = Number(insumo.stockActual);
                         const stockMinimoNum = Number(insumo.stockMinimo);
                         const isStockLow =
@@ -272,12 +293,24 @@ export const ABMIngredientes = () => {
                               </div>
                             </td>
                           </tr>
-                        )}
-                      )}
-                    </tbody>
-                  </table>
+                        );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+
+                {/* Controles de paginación */}
+                <div className="mt-6">
+                  <PaginationControls
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={totalItems}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={handlePageChange}
+                  />
+                </div>
+              </>
             ) : (
               <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
                 {searchTerm ? (

@@ -128,6 +128,54 @@ export class InsumoService {
   }
 
   /**
+   * ✅ NUEVO - Obtener todos los insumos con paginación
+   */
+  async getInsumosPaginated(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+  }, token?: string): Promise<{
+    data: InsumoDto[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    try {
+      console.log('🔍 Frontend GET INSUMOS PAGINATED - Parámetros:', params);
+
+      const response = await apiService.get<{
+        data: InsumoDto[];
+        total: number;
+        page: number;
+        limit: number;
+      }>(
+        `${this.endpoint}/paginated`,
+        params,
+        { token }
+      );
+
+      console.log('✅ Insumos paginados obtenidos:', {
+        total: response.total,
+        page: response.page,
+        limit: response.limit,
+        count: response.data?.length || 0
+      });
+      
+      return response;
+    } catch (error: any) {
+      console.error('❌ Error al obtener insumos paginados:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
+      const message = error.response?.data?.message || 'Error al obtener insumos';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
    * ✅ MIGRADO - Obtener insumo por ID
    */
   async getInsumoById(id: string, token?: string): Promise<InsumoDto> {
