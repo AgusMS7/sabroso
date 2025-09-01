@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { Loader } from '../../components/Loader/Loader';
 // (Eliminado export legacy de productos)
@@ -61,6 +61,42 @@ export const RankingView = () => {
   const [lineChartData, setLineChartData] = useState<ChartData<'line'> | null>(null);
   const [pieChartData, setPieChartData] = useState<ChartData<'pie'> | null>(null);
   const [polarChartData, setPolarChartData] = useState<ChartData<'polarArea'> | null>(null);
+  // Nuevos estados de gráficos para promociones e insumos
+  const [promoPieChart, setPromoPieChart] = useState<ChartData<'pie'> | null>(null);
+  const [promoLineChart, setPromoLineChart] = useState<ChartData<'line'> | null>(null);
+  const [insumoPieChart, setInsumoPieChart] = useState<ChartData<'pie'> | null>(null);
+  const [insumoLineChart, setInsumoLineChart] = useState<ChartData<'line'> | null>(null);
+  
+  // ================= ESTADÍSTICAS =================
+  const formatCurrency = (n: number) => n.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2 });
+
+  const manufacturadoStats = useMemo(() => {
+    if (!rankedArticles || rankedArticles.length === 0) return null;
+    const totalCantidad = rankedArticles.reduce((acc, r) => acc + (r.cantidadVendida || 0), 0);
+    const totalVentas = rankedArticles.reduce((acc, r) => acc + (r.ventaTotal || 0), 0);
+    const totalUtilidad = rankedArticles.reduce((acc, r) => acc + (r.utilidadTotal || 0), 0);
+    const top = rankedArticles[0];
+    const promedioVenta = totalVentas / rankedArticles.length;
+    return { items: rankedArticles.length, totalCantidad, totalVentas, totalUtilidad, top, promedioVenta };
+  }, [rankedArticles]);
+
+  const insumoStats = useMemo(() => {
+    if (!insumosVendibles || insumosVendibles.length === 0) return null;
+    const totalCantidad = insumosVendibles.reduce((acc, i) => acc + (i.cantidadVendida || 0), 0);
+    const totalVentas = insumosVendibles.reduce((acc, i) => acc + (i.ventaTotal || 0), 0);
+    const top = insumosVendibles[0];
+    const promedioVenta = totalVentas / insumosVendibles.length;
+    return { items: insumosVendibles.length, totalCantidad, totalVentas, top, promedioVenta };
+  }, [insumosVendibles]);
+
+  const promoStats = useMemo(() => {
+    if (!promociones || promociones.length === 0) return null;
+    const totalCantidad = promociones.reduce((acc, p) => acc + (p.cantidadVendida || 0), 0);
+    const totalVentas = promociones.reduce((acc, p) => acc + (p.ventaTotal || 0), 0);
+    const top = promociones[0];
+    const promedioVenta = totalVentas / promociones.length;
+    return { items: promociones.length, totalCantidad, totalVentas, top, promedioVenta };
+  }, [promociones]);
   
   // Auth0 ya no requerido para export local
 
@@ -93,6 +129,10 @@ export const RankingView = () => {
     setPieChartData(null);
     setPolarChartData(null);
     setLineChartData(null);
+  setPromoPieChart(null);
+  setPromoLineChart(null);
+  setInsumoPieChart(null);
+  setInsumoLineChart(null);
 
     try {
       const fechaDesde = parseDate(startDate);
@@ -144,6 +184,36 @@ export const RankingView = () => {
           dataToGraph: ['totalVentas'],
           labelToGraph: 'Total Ventas ($)',
           charDataSeter: setLineChartData,
+        });
+      }
+      // Gráficos promociones
+      if (mappedPromos.length > 0) {
+        generatePieChart({
+          chartData: mappedPromos,
+          dataToGraph: ['cantidadVendida'],
+          labelToGraph: 'Cantidad Vendida',
+          charDataSeter: setPromoPieChart,
+        });
+        generateVerticalBarChart({
+          chartData: mappedPromos,
+          dataToGraph: ['ventaTotal'],
+          labelToGraph: 'Total Ventas ($)',
+          charDataSeter: setPromoLineChart,
+        });
+      }
+      // Gráficos insumos vendibles
+      if (mappedInsumos.length > 0) {
+        generatePieChart({
+          chartData: mappedInsumos,
+          dataToGraph: ['cantidadVendida'],
+          labelToGraph: 'Cantidad Vendida',
+          charDataSeter: setInsumoPieChart,
+        });
+        generateVerticalBarChart({
+          chartData: mappedInsumos,
+          dataToGraph: ['ventaTotal'],
+          labelToGraph: 'Total Ventas ($)',
+          charDataSeter: setInsumoLineChart,
         });
       }
     } catch (error: any) {
@@ -309,6 +379,81 @@ export const RankingView = () => {
               ))}
             </div>
 
+            {/* Estadísticas Manufacturados */}
+            {activeTab === 'manufacturados' && manufacturadoStats && (
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-dark-surface rounded-lg p-4 border border-accent-cyan/30">
+                  <p className="text-xs text-text-dark-secondary">Productos</p>
+                  <p className="text-2xl font-bold text-accent-cyan">{manufacturadoStats.items}</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-emerald-500/30">
+                  <p className="text-xs text-text-dark-secondary">Ventas Totales</p>
+                  <p className="text-xl font-semibold text-emerald-400">{formatCurrency(manufacturadoStats.totalVentas)}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Promedio: {formatCurrency(manufacturadoStats.promedioVenta)}</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-fuchsia-500/30">
+                  <p className="text-xs text-text-dark-secondary">Utilidad Total</p>
+                  <p className="text-xl font-semibold text-accent-magenta">{formatCurrency(manufacturadoStats.totalUtilidad)}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Margen: {(manufacturadoStats.totalUtilidad / (manufacturadoStats.totalVentas || 1) * 100).toFixed(1)}%</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-yellow-500/30">
+                  <p className="text-xs text-text-dark-secondary">Top Producto</p>
+                  <p className="text-sm font-medium text-yellow-400 truncate" title={manufacturadoStats.top.denominacion}>{manufacturadoStats.top.denominacion}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">{manufacturadoStats.top.cantidadVendida} uds</p>
+                </div>
+              </div>
+            )}
+
+            {/* Estadísticas Promociones */}
+            {activeTab === 'promociones' && promoStats && (
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-dark-surface rounded-lg p-4 border border-accent-cyan/30">
+                  <p className="text-xs text-text-dark-secondary">Promociones</p>
+                  <p className="text-2xl font-bold text-accent-cyan">{promoStats.items}</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-emerald-500/30">
+                  <p className="text-xs text-text-dark-secondary">Ventas Totales</p>
+                  <p className="text-xl font-semibold text-emerald-400">{formatCurrency(promoStats.totalVentas)}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Promedio: {formatCurrency(promoStats.promedioVenta)}</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-purple-500/30">
+                  <p className="text-xs text-text-dark-secondary">Cantidad Vendida</p>
+                  <p className="text-xl font-semibold text-purple-400">{promoStats.totalCantidad}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Top: {promoStats.top.cantidadVendida} uds</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-yellow-500/30">
+                  <p className="text-xs text-text-dark-secondary">Top Promoción</p>
+                  <p className="text-sm font-medium text-yellow-400 truncate" title={promoStats.top.nombre}>{promoStats.top.nombre}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Ventas: {formatCurrency(promoStats.top.ventaTotal || 0)}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Estadísticas Insumos */}
+            {activeTab === 'insumos' && insumoStats && (
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-dark-surface rounded-lg p-4 border border-accent-cyan/30">
+                  <p className="text-xs text-text-dark-secondary">Insumos</p>
+                  <p className="text-2xl font-bold text-accent-cyan">{insumoStats.items}</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-emerald-500/30">
+                  <p className="text-xs text-text-dark-secondary">Ventas Totales</p>
+                  <p className="text-xl font-semibold text-emerald-400">{formatCurrency(insumoStats.totalVentas)}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Promedio: {formatCurrency(insumoStats.promedioVenta)}</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-purple-500/30">
+                  <p className="text-xs text-text-dark-secondary">Cantidad Vendida</p>
+                  <p className="text-xl font-semibold text-purple-400">{insumoStats.totalCantidad}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Top: {insumoStats.top.cantidadVendida} uds</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-yellow-500/30">
+                  <p className="text-xs text-text-dark-secondary">Top Insumo</p>
+                  <p className="text-sm font-medium text-yellow-400 truncate" title={insumoStats.top.denominacion}>{insumoStats.top.denominacion}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Ventas: {formatCurrency(insumoStats.top.ventaTotal || 0)}</p>
+                </div>
+              </div>
+            )}
+
             {activeTab === 'manufacturados' && rankedArticles && rankedArticles.length > 0 && (
               <div className="mt-8">
                 <RankingTable rankedArticles={rankedArticles} showSummary={true} />
@@ -395,6 +540,48 @@ export const RankingView = () => {
                     <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Productos por Total de Ventas ($)</h2>
                     <div className="h-80 md:h-96">
                         <Line data={lineChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#e0e0e0'}}}, scales: { y: { ticks: { color: '#e0e0e0' }, grid: { color: 'rgba(128, 128, 128, 0.2)'}}, x: { ticks: { color: '#e0e0e0'}, grid: { color: 'rgba(128,128,128,0.2)'}}} }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            {/* Gráficos promociones */}
+            {activeTab === 'promociones' && promociones && promociones.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+                {promoPieChart && (
+                  <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
+                    <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Promociones por Cantidad Vendida</h2>
+                    <div className="h-72 md:h-96 mx-auto max-w-md">
+                      <Pie data={promoPieChart} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}}}/>
+                    </div>
+                  </div>
+                )}
+                {promoLineChart && (
+                  <div className="lg:col-span-2 bg-dark-surface shadow-card-dark rounded-xl p-6">
+                    <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Promociones por Total de Ventas ($)</h2>
+                    <div className="h-80 md:h-96">
+                      <Line data={promoLineChart} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#e0e0e0'}}}, scales: { y: { ticks: { color: '#e0e0e0' }, grid: { color: 'rgba(128, 128, 128, 0.2)'}}, x: { ticks: { color: '#e0e0e0'}, grid: { color: 'rgba(128,128,128,0.2)'}}} }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            {/* Gráficos insumos vendibles */}
+            {activeTab === 'insumos' && insumosVendibles && insumosVendibles.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+                {insumoPieChart && (
+                  <div className="bg-dark-surface shadow-card-dark rounded-xl p-6">
+                    <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Insumos por Cantidad Vendida</h2>
+                    <div className="h-72 md:h-96 mx-auto max-w-md">
+                      <Pie data={insumoPieChart} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e0e0e0'}}}}}/>
+                    </div>
+                  </div>
+                )}
+                {insumoLineChart && (
+                  <div className="lg:col-span-2 bg-dark-surface shadow-card-dark rounded-xl p-6">
+                    <h2 className="text-xl font-display text-accent-cyan mb-4 text-center">Insumos por Total de Ventas ($)</h2>
+                    <div className="h-80 md:h-96">
+                      <Line data={insumoLineChart} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#e0e0e0'}}}, scales: { y: { ticks: { color: '#e0e0e0' }, grid: { color: 'rgba(128, 128, 128, 0.2)'}}, x: { ticks: { color: '#e0e0e0'}, grid: { color: 'rgba(128,128,128,0.2)'}}} }} />
                     </div>
                   </div>
                 )}

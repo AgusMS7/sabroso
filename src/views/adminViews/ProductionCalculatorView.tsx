@@ -37,6 +37,9 @@ export const ProductionCalculatorView: React.FC = () => {
   const [productionData, setProductionData] = useState<ProductionCapacityData[]>([]); // manufacturados para simulación
   const [filteredData, setFilteredData] = useState<ProductionCapacityData[]>([]);
   const [summaryApi, setSummaryApi] = useState<ProductionSummaryResponse | null>(null);
+  // Nuevos estados para resultados filtrados de promociones e insumos
+  const [filteredPromociones, setFilteredPromociones] = useState<ProductionSummaryResponse['promociones']['items']>([]);
+  const [filteredInsumosVendibles, setFilteredInsumosVendibles] = useState<ProductionSummaryResponse['insumosVendibles']['items']>([]);
   const [criticalIngredients, setCriticalIngredients] = useState<any[]>([]); // se limpiará hasta recalcular con nuevo endpoint
   const [tab, setTab] = useState<'manufacturados' | 'promociones' | 'insumos'>('manufacturados');
   const [isLoading, setIsLoading] = useState(true);
@@ -61,9 +64,11 @@ export const ProductionCalculatorView: React.FC = () => {
     filterData();
   }, [productionData, searchTerm, filterStatus]);
 
-  // Reset página manufacturados cuando cambian filtros o data
+  // Reset páginas cuando cambian filtros o data
   useEffect(() => {
     setPageManufacturados(1);
+    setPagePromociones(1);
+    setPageInsumos(1);
   }, [searchTerm, filterStatus, productionData]);
 
   // Reset páginas al cambiar tab
@@ -96,6 +101,9 @@ export const ProductionCalculatorView: React.FC = () => {
         mensaje: i.mensaje,
       }));
       setProductionData(manufacturados);
+  // Inicializar listas filtradas de promociones e insumos
+  setFilteredPromociones(summary.promociones.items);
+  setFilteredInsumosVendibles(summary.insumosVendibles.items);
       setCriticalIngredients([]); // TODO: derivar de backend si se requiere
       notify('Resumen de producción cargado', 'success');
     } catch (e) {
@@ -132,6 +140,23 @@ export const ProductionCalculatorView: React.FC = () => {
     });
     setFilteredData(filtered);
   };
+
+  // Filtrado específico para promociones e insumos basado en searchTerm
+  useEffect(() => {
+    if (!summaryApi) return;
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) {
+      setFilteredPromociones(summaryApi.promociones.items);
+      setFilteredInsumosVendibles(summaryApi.insumosVendibles.items);
+    } else {
+      setFilteredPromociones(
+        summaryApi.promociones.items.filter(p => p.nombre.toLowerCase().includes(term))
+      );
+      setFilteredInsumosVendibles(
+        summaryApi.insumosVendibles.items.filter(i => i.denominacion.toLowerCase().includes(term))
+      );
+    }
+  }, [searchTerm, summaryApi]);
 
   const toggleProductSelection = (productId: string) => {
     const newSelection = new Set(selectedProducts);
@@ -614,9 +639,9 @@ export const ProductionCalculatorView: React.FC = () => {
           ))}
         </div>
 
-        {tab==='promociones' && summaryApi && (
+  {tab==='promociones' && summaryApi && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
-            {summaryApi.promociones.items
+      {filteredPromociones
               .slice()
               .sort((a,b)=> {
                 if (a.puedeFabricarse !== b.puedeFabricarse) {
@@ -642,18 +667,18 @@ export const ProductionCalculatorView: React.FC = () => {
             ))}
           </div>
         )}
-    {tab==='promociones' && summaryApi && summaryApi.promociones.items.length > pageSize && (
+    {tab==='promociones' && summaryApi && filteredPromociones.length > pageSize && (
           <Pagination
             current={pagePromociones}
-            totalItems={summaryApi.promociones.items.length}
+      totalItems={filteredPromociones.length}
       pageSize={pageSize}
             onChange={setPagePromociones}
           />
         )}
 
-        {tab==='insumos' && summaryApi && (
+  {tab==='insumos' && summaryApi && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
-            {summaryApi.insumosVendibles.items
+      {filteredInsumosVendibles
               .slice()
               .sort((a,b)=> {
                 if (a.esCritico !== b.esCritico) return a.esCritico ? -1 : 1; // críticos primero
@@ -669,10 +694,10 @@ export const ProductionCalculatorView: React.FC = () => {
             ))}
           </div>
         )}
-    {tab==='insumos' && summaryApi && summaryApi.insumosVendibles.items.length > pageSize && (
+    {tab==='insumos' && summaryApi && filteredInsumosVendibles.length > pageSize && (
           <Pagination
             current={pageInsumos}
-            totalItems={summaryApi.insumosVendibles.items.length}
+      totalItems={filteredInsumosVendibles.length}
       pageSize={pageSize}
             onChange={setPageInsumos}
           />

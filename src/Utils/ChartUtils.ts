@@ -217,7 +217,9 @@ const generateVerticalBarChart = (config: ChartGenerator) => {
     ];
     
     // Asegurar que tenemos etiquetas para cada dato
-    let labels = config.chartData?.map((a) => String(a.denominacion)) || [];
+    let labels = config.chartData?.map((a:any) => {
+      return String(a.denominacion ?? a.nombre ?? a.id ?? 'Elemento');
+    }) || [];
     
     const verticalData = defineMultiDatasetChart({
       labels: labels,
@@ -261,7 +263,7 @@ const generatePolarChart = (config: ChartGenerator) => {
       return typeof value === 'number' ? value : 0;
     });
     
-    let labels = config.chartData.map((a) => String(a.denominacion));
+  let labels = config.chartData.map((a:any) => String(a.denominacion ?? a.nombre ?? a.id ?? 'Elemento'));
 
     const polarData = defineOnlyDatasetChart({
       data: data,
@@ -308,7 +310,7 @@ const generatePieChart = (config: ChartGenerator) => {
       return;
     }
     
-    let labels = config.chartData.map((a) => String(a.denominacion));
+  let labels = config.chartData.map((a:any) => String(a.denominacion ?? a.nombre ?? a.id ?? 'Elemento'));
 
     // Colores personalizados para el gráfico de torta
     const backgroundColors = [
