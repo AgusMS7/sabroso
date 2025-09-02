@@ -64,7 +64,7 @@ export class InsumoService {
         if (value !== undefined && value !== null && value !== '') {
           if (typeof value === 'boolean') {
             formData.append(key, value ? 'true' : 'false');
-          } else if (typeof value === 'object' && !(value instanceof File)) {
+          } else if (typeof value === 'object' && value !== null) {
             formData.append(key, JSON.stringify(value));
           } else {
             formData.append(key, String(value));
@@ -134,6 +134,7 @@ export class InsumoService {
     page?: number;
     limit?: number;
     search?: string;
+    esParaElaborar?: boolean;
   }, token?: string): Promise<{
     data: InsumoDto[];
     total: number;
@@ -158,7 +159,8 @@ export class InsumoService {
         total: response.total,
         page: response.page,
         limit: response.limit,
-        count: response.data?.length || 0
+        count: response.data?.length || 0,
+        filtroEsParaElaborar: params?.esParaElaborar
       });
       
       return response;
@@ -226,7 +228,7 @@ export class InsumoService {
           if (value !== undefined && value !== null) {
             if (typeof value === 'boolean') {
               formData.append(key, value ? 'true' : 'false');
-            } else if (typeof value === 'object' && !(value instanceof File)) {
+            } else if (typeof value === 'object' && value !== null) {
               formData.append(key, JSON.stringify(value));
             } else {
               formData.append(key, String(value));

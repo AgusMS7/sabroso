@@ -26,6 +26,7 @@ export const ABMIngredientes = () => {
   const { getAccessTokenSilently } = useAuth0();
   const [insumos, setInsumos] = useState<InsumoDto[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterParaElaborar, setFilterParaElaborar] = useState<'all' | 'para-elaborar' | 'no-para-elaborar'>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -34,7 +35,7 @@ export const ABMIngredientes = () => {
   const navigate = useNavigate();
   const porcentajeStockMinimo = 1.2;
 
-  const getInsumos = useCallback(async (page = 1, search = '') => {
+  const getInsumos = useCallback(async (page = 1, search = '', filter = 'all') => {
     // No cargar si no hay sucursal activa
     if (!sucursalActiva) {
       console.log('⏳ ABMIngredientes: No hay sucursal activa, esperando...');
@@ -48,20 +49,32 @@ export const ABMIngredientes = () => {
     setIsLoading(true);
     try {
       console.log('🔍 ABMIngredientes: Cargando insumos para sucursal:', sucursalActiva.nombre);
-      console.log('📄 Página:', page, 'Búsqueda:', search);
+      console.log('📄 Página:', page, 'Búsqueda:', search, 'Filtro:', filter);
 
       const token = await getAccessTokenSilently();
-      const response = await insumoService.getInsumosPaginated({
+      
+      // Preparar parámetros para el servicio
+      const params: any = {
         page,
         limit: itemsPerPage,
         search: search.trim() || undefined
-      }, token);
+      };
+
+      // Agregar filtro de esParaElaborar si no es 'all'
+      if (filter === 'para-elaborar') {
+        params.esParaElaborar = true;
+      } else if (filter === 'no-para-elaborar') {
+        params.esParaElaborar = false;
+      }
+
+      const response = await insumoService.getInsumosPaginated(params, token);
 
       console.log('✅ ABMIngredientes: Insumos paginados cargados:', {
         total: response.total,
         page: response.page,
         limit: response.limit,
-        count: response.data?.length || 0
+        count: response.data?.length || 0,
+        filter: filter
       });
 
       setInsumos(response.data || []);
@@ -99,16 +112,22 @@ export const ABMIngredientes = () => {
   const handleSearch = (term: string) => {
     setSearchTerm(term);
     setCurrentPage(1); // Resetear a la primera página cuando se busca
-    getInsumos(1, term);
+    getInsumos(1, term, filterParaElaborar);
+  };
+
+  const handleFilterChange = (filter: 'all' | 'para-elaborar' | 'no-para-elaborar') => {
+    setFilterParaElaborar(filter);
+    setCurrentPage(1); // Resetear a la primera página cuando se cambia el filtro
+    getInsumos(1, searchTerm, filter);
   };
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
-    getInsumos(page, searchTerm);
+    getInsumos(page, searchTerm, filterParaElaborar);
   };
 
   useEffect(() => {
-    getInsumos(1, '');
+    getInsumos(1, '', 'all');
   }, [getInsumos]);
 
   return (
@@ -158,25 +177,56 @@ export const ABMIngredientes = () => {
           )}
         </div>
 
-        {/* Search Bar */}
+        {/* Search Bar y Filtros */}
         <div className="mb-6">
-          <div className="relative max-w-md">
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
+          <div className="flex flex-col sm:flex-row gap-4 items-start">
+            {/* Campo de búsqueda */}
+            <div className="relative flex-1 max-w-md">
+              <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
+              </div>
+              <input
+                type="text"
+                placeholder="Buscar por denominación..."
+                value={searchTerm}
+                onChange={(e) => handleSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
+              />
             </div>
-            <input
-              type="text"
-              placeholder="Buscar por denominación..."
-              value={searchTerm}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
-            />
+
+            {/* Filtro por tipo de producto */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm text-text-dark-secondary font-medium">
+                Filtrar por tipo:
+              </label>
+              <select
+                value={filterParaElaborar}
+                onChange={(e) => handleFilterChange(e.target.value as 'all' | 'para-elaborar' | 'no-para-elaborar')}
+                className="px-3 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors min-w-[200px]"
+              >
+                <option value="all">Todos los insumos</option>
+                <option value="para-elaborar">Solo para elaborar</option>
+                <option value="no-para-elaborar">Solo productos terminados</option>
+              </select>
+            </div>
           </div>
-          {searchTerm && (
-            <p className="mt-2 text-sm text-text-dark-secondary">
-              Buscando "{searchTerm}" - {totalItems} resultado{totalItems !== 1 ? 's' : ''} encontrado{totalItems !== 1 ? 's' : ''}
-            </p>
-          )}
+
+          {/* Información de resultados */}
+          <div className="mt-3 flex flex-wrap gap-2 text-sm text-text-dark-secondary">
+            {searchTerm && (
+              <span>
+                Buscando "{searchTerm}"
+              </span>
+            )}
+            {filterParaElaborar !== 'all' && (
+              <span className="bg-accent-cyan/20 text-accent-cyan px-2 py-1 rounded">
+                {filterParaElaborar === 'para-elaborar' ? 'Solo para elaborar' : 'Solo productos terminados'}
+              </span>
+            )}
+            <span>
+              {totalItems} resultado{totalItems !== 1 ? 's' : ''} encontrado{totalItems !== 1 ? 's' : ''}
+            </span>
+          </div>
         </div>
 
         {isLoading ? (
@@ -196,6 +246,7 @@ export const ABMIngredientes = () => {
                           <th className="px-5 py-3">Denominación</th>
                           <th className="px-5 py-3">Imagen</th>
                           <th className="px-5 py-3">Unidad</th>
+                          <th className="px-5 py-3 text-center">Tipo</th>
                           <th className="px-5 py-3 text-right">Precio Compra</th>
                           <th className="px-5 py-3 text-right">Precio Venta</th>
                           <th className="px-5 py-3 text-center">Stock Actual</th>
@@ -237,6 +288,15 @@ export const ABMIngredientes = () => {
                               />
                             </td>
                             <td className="px-5 py-3 whitespace-nowrap">{insumo.unidadMedida?.denominacion || 'N/A'}</td>
+                            <td className="px-5 py-3 text-center">
+                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                insumo.esParaElaborar 
+                                  ? 'bg-accent-orange/20 text-accent-orange' 
+                                  : 'bg-accent-cyan/20 text-accent-cyan'
+                              }`}>
+                                {insumo.esParaElaborar ? 'Para Elaborar' : 'Producto Final'}
+                              </span>
+                            </td>
                             <td className="px-5 py-3 text-right whitespace-nowrap">
                               {typeof precioCompraNum === 'number' && !isNaN(precioCompraNum)
                                 ? `$${precioCompraNum.toFixed(2)}`
