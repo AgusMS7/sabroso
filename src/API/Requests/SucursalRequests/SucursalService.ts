@@ -19,9 +19,9 @@ export class SucursalService {
 
       const response = await this.api.post<SucursalDto>(this.endpoint, data);
 
-      console.log('✅ Respuesta del backend CREATE SUCURSAL:', response.data);
+      console.log('✅ Respuesta del backend CREATE SUCURSAL:', response);
       notify('Sucursal creada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg =
@@ -102,8 +102,8 @@ export class SucursalService {
 
       const response = await this.api.get<SucursalDto>(`${this.endpoint}/${id}`);
 
-      console.log('✅ Respuesta del backend GET SUCURSAL BY ID:', response.data);
-      return response.data;
+      console.log('✅ Respuesta del backend GET SUCURSAL BY ID:', response);
+      return response;
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg =
@@ -126,9 +126,9 @@ export class SucursalService {
 
       const response = await this.api.put<SucursalDto>(`${this.endpoint}/${id}`, data);
 
-      console.log('✅ Respuesta del backend UPDATE SUCURSAL:', response.data);
+      console.log('✅ Respuesta del backend UPDATE SUCURSAL:', response);
       notify('Sucursal actualizada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg =
@@ -152,9 +152,9 @@ export class SucursalService {
       // Use regular PUT endpoint to update activa field
       const response = await this.api.put<SucursalDto>(`${this.endpoint}/${id}`, { activa: false });
 
-      console.log('✅ Respuesta del backend DEACTIVATE SUCURSAL:', response.data);
+      console.log('✅ Respuesta del backend DEACTIVATE SUCURSAL:', response);
       notify('Sucursal desactivada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
 
@@ -191,9 +191,9 @@ export class SucursalService {
       // Use regular PUT endpoint to update activa field
       const response = await this.api.put<SucursalDto>(`${this.endpoint}/${id}`, { activa: true });
 
-      console.log('✅ Respuesta del backend ACTIVATE SUCURSAL:', response.data);
+      console.log('✅ Respuesta del backend ACTIVATE SUCURSAL:', response);
       notify('Sucursal activada correctamente', 'success');
-      return response.data;
+      return response;
     } catch (err) {
       const error = err as AxiosError;
 

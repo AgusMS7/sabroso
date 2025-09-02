@@ -131,7 +131,7 @@ export const esPromocionVigente = (
   horaHasta?: string
 ): boolean => {
   const ahora = new Date();
-  
+
   // Construir fechas límite
   let fechaInicio: Date;
   if (horaDesde) {
@@ -147,6 +147,26 @@ export const esPromocionVigente = (
   } else {
     fechaFin = new Date(fechaHasta);
     fechaFin.setHours(23, 59, 59, 999);
+  }
+
+  // TEMPORAL: En desarrollo, permitir promociones con fechas futuras cercanas (dentro de 2 años)
+  const isDevelopment = import.meta.env.DEV;
+  if (isDevelopment) {
+    const dosAñosEnFuturo = new Date();
+    dosAñosEnFuturo.setFullYear(dosAñosEnFuturo.getFullYear() + 2);
+
+    // Si la fecha de inicio está en el futuro pero dentro de 2 años, considerarla válida en desarrollo
+    if (fechaInicio > ahora && fechaInicio <= dosAñosEnFuturo) {
+      console.log('🛠️ [DEV MODE] Promoción con fecha futura considerada válida:', {
+        fechaDesde,
+        fechaHasta,
+        fechaInicioCalculada: fechaInicio.toISOString(),
+        fechaFinCalculada: fechaFin.toISOString(),
+        fechaActual: ahora.toISOString()
+      });
+      // En desarrollo, considerar válida si no ha expirado
+      return ahora <= fechaFin;
+    }
   }
 
   return ahora >= fechaInicio && ahora <= fechaFin;

@@ -125,6 +125,16 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
               promo.horaHasta
             );
 
+            console.log('🔍 Verificando vigencia de promoción:', {
+              denominacion: promo.denominacion,
+              fechaDesde: promo.fechaDesde,
+              fechaHasta: promo.fechaHasta,
+              horaDesde: promo.horaDesde,
+              horaHasta: promo.horaHasta,
+              esVigente,
+              activaOriginal: promo.activa
+            });
+
             // Calcular tiempo restante
             const tiempoRestante = calcularTiempoRestante(promo.fechaHasta, promo.horaHasta);
 
@@ -188,7 +198,14 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
               })),
             };
           })
-          .filter((promo: any) => promo.activa); // Solo mostrar promociones activas
+          .filter((promo: any) => {
+            console.log('🎯 Filtrando promoción:', {
+              denominacion: promo.denominacion,
+              activa: promo.activa,
+              seIncluye: promo.activa
+            });
+            return promo.activa; // Solo mostrar promociones activas
+          });
 
         console.log('🎯 Promociones adaptadas finales:', promocionesAdaptadas);
         console.log('🔍 Primera promoción detallada:', promocionesAdaptadas[0]);

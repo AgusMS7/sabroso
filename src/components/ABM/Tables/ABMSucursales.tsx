@@ -175,6 +175,12 @@ const ABMSucursales = () => {
   };
 
   const handleDeleteSucursal = async (sucursal: SucursalDto) => {
+    // Business rule: debe quedar al menos 1 sucursal en total
+    if (totalItems <= 1 || sucursales.length <= 1) {
+      notify('No se puede eliminar la última sucursal. Debe existir al menos una.', 'error');
+      return;
+    }
+
     // Show more detailed confirmation message
     let confirmMessage = `¿Estás seguro de que deseas eliminar la sucursal "${sucursal.nombre}"?`;
 
