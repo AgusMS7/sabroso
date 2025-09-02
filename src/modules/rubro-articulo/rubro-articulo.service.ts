@@ -227,6 +227,59 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   }
 
   /**
+   * Obtiene rubros paginados con búsqueda
+   * @param page Número de página
+   * @param limit Límite de elementos por página
+   * @param search Término de búsqueda
+   * @param sucursalId ID de la sucursal
+   * @returns Datos paginados de rubros
+   */
+  async findAllPaginated(page: number = 1, limit: number = 10, search: string = '', sucursalId: string) {
+    const query = this.rubroArticuloRepository.createQueryBuilder('rubro')
+      .leftJoinAndSelect('rubro.rubroPadre', 'rubroPadre')
+      .leftJoinAndSelect('rubro.subRubros', 'subRubros')
+      .leftJoinAndSelect('rubro.articulosInsumo', 'articulosInsumo')
+      .where('rubro.idSucursal = :sucursalId', { sucursalId })
+      .andWhere('rubro.deletedAt IS NULL')
+      .orderBy('rubro.denominacion', 'ASC');
+
+    // Aplicar filtro de búsqueda si se proporciona
+    if (search && search.trim()) {
+      query.andWhere('rubro.denominacion ILIKE :search', { 
+        search: `%${search.trim()}%` 
+      });
+    }
+
+    // Calcular offset
+    const offset = (page - 1) * limit;
+
+    // Obtener total de elementos para la paginación
+    const total = await query.getCount();
+
+    // Aplicar paginación
+    const rubros = await query
+      .skip(offset)
+      .take(limit)
+      .getMany();
+
+    // Transformar a DTOs con información adicional
+    const data = toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
+      ...rubro,
+      cantidadArticulos: rubro.articulosInsumo?.length || 0
+    })));
+
+    return {
+      data,
+      total,
+      page: Number(page),
+      limit: Number(limit),
+      totalPages: Math.ceil(total / limit),
+      hasNextPage: page < Math.ceil(total / limit),
+      hasPreviousPage: page > 1
+    };
+  }
+
+  /**
    * Obtiene la estructura jerárquica completa de rubros - mantener compatibilidad
    * @returns Árbol de rubros
    */

@@ -61,6 +61,44 @@ export class CategoriaController {
     return this.service.findAllActive(nombre, sucursalId);
   }
 
+  @Get('paginated')
+  @UseGuards(SucursalGuard)
+  @ApiOperation({ summary: 'Obtener categorías paginadas de una sucursal' })
+  @ApiHeader({
+    name: 'X-Sucursal-Id',
+    description: 'ID de la sucursal',
+    required: true,
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Número de página (inicia en 1)',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Cantidad de elementos por página',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Búsqueda por denominación',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista paginada de categorías',
+  })
+  async findAllPaginated(
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+    @Query('search') search?: string,
+    @SucursalId() sucursalId?: string,
+  ) {
+    return this.service.findAllPaginated(page, limit, search, sucursalId);
+  }
+
   @Get(':id')
   @UseGuards(SucursalGuard)
   @ApiOperation({ summary: 'Obtener una categoría por ID' })

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Put, Delete, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, UseGuards, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiHeader } from '@nestjs/swagger';
 import { CreateRubroArticuloDto, UpdateRubroArticuloDto } from 'src/domain/dtos/rubro-articulo/rubro-articulo.dto';
 import { RubroArticuloService } from './rubro-articulo.service';
@@ -57,6 +57,18 @@ export class RubroArticuloController {
     @SucursalId() sucursalId: string
   ): Promise<boolean> {
     return this.service.deleteRubro(id, sucursalId);
+  }
+
+  @Get('paginated')
+  @ApiOperation({ summary: 'Obtener rubros paginados con búsqueda' })
+  @ApiResponse({ status: 200, description: 'Lista paginada de rubros' })
+  async findAllPaginated(
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+    @Query('search') search: string = '',
+    @SucursalId() sucursalId: string
+  ) {
+    return this.service.findAllPaginated(page, limit, search, sucursalId);
   }
 
   @Get()

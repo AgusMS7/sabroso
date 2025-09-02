@@ -48,6 +48,19 @@ export class UnidadMedidaController {
     return this.service.findAllActive();
   }
 
+  @Get('paginated')
+  @ApiOperation({ summary: 'Obtener unidades de medida paginadas' })
+  @ApiResponse({ status: 200, description: 'Listado paginado', type: [SerializerUnidadMedidaDto] })
+  async findAllPaginated(
+    @Query('page') page: string,
+    @Query('limit') limit: string,
+    @Query('search') search?: string,
+  ) {
+    const pageNum = parseInt(page || '1', 10);
+    const limitNum = parseInt(limit || '10', 10);
+    return this.service.findAllPaginated(pageNum, limitNum, search);
+  }
+
   @Get('search')
   @ApiOperation({ summary: 'Buscar unidades de medida por texto' })
   @ApiResponse({ status: 200, description: 'Lista de unidades de medida encontradas', type: [SerializerUnidadMedidaDto] })

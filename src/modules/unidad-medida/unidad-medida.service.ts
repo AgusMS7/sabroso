@@ -224,6 +224,49 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
   }
 
   /**
+   * Obtiene unidades de medida con paginación y filtro opcional de búsqueda
+   * @param page Número de página (1-based)
+   * @param limit Cantidad por página
+   * @param search Texto a buscar en denominación o abreviatura
+   * @returns Objeto paginado con data, total, page, limit y totalPages
+   */
+  async findAllPaginated(
+    page: number = 1,
+    limit: number = 10,
+    search?: string
+  ): Promise<{ data: SerializerUnidadMedidaDto[]; total: number; page: number; limit: number; totalPages: number }>
+  {
+    try {
+      const qb = this.unidadMedidaRepository
+        .createQueryBuilder('unidadMedida')
+        .where('unidadMedida.deletedAt IS NULL');
+
+      if (search && search.trim() !== '') {
+        qb.andWhere(
+          '(LOWER(unidadMedida.denominacion) LIKE LOWER(:search) OR LOWER(unidadMedida.abreviatura) LIKE LOWER(:search))',
+          { search: `%${search.trim()}%` }
+        );
+      }
+
+      qb.orderBy('unidadMedida.denominacion', 'ASC')
+        .skip((page - 1) * limit)
+        .take(limit);
+
+      const [items, total] = await qb.getManyAndCount();
+
+      return {
+        data: toDtoList(SerializerUnidadMedidaDto, items.map(u => this.prepareDtoData(u))),
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit) || 1,
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
    * Verifica si una unidad de medida está siendo utilizada por algún artículo insumo
    * @param id ID de la unidad de medida
    * @returns true si está siendo utilizada

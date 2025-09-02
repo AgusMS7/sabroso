@@ -58,6 +58,58 @@ export class CategoriaService extends BaseService<
   }
 
   /**
+   * Obtiene categorías paginadas con filtros
+   * @param page Número de página (inicia en 1)
+   * @param limit Cantidad de elementos por página
+   * @param search Búsqueda por denominación
+   * @param sucursalId Filtro opcional por sucursal
+   * @returns Resultado paginado con categorías
+   */
+  async findAllPaginated(
+    page: number = 1,
+    limit: number = 10,
+    search?: string,
+    sucursalId?: string,
+  ) {
+    try {
+      const queryBuilder = this.categoriaRepository
+        .createQueryBuilder('categoria')
+        .leftJoinAndSelect('categoria.sucursal', 'sucursal')
+        .leftJoinAndSelect('categoria.articulosManufacturados', 'articulosManufacturados')
+        .where('categoria.deletedAt IS NULL');
+
+      if (search && search.trim() !== '') {
+        queryBuilder.andWhere(
+          'LOWER(categoria.denominacion) LIKE LOWER(:search)',
+          { search: `%${search.trim()}%` }
+        );
+      }
+
+      if (sucursalId) {
+        queryBuilder.andWhere('categoria.idSucursal = :sucursalId', { sucursalId });
+      }
+
+      const offset = (page - 1) * limit;
+      queryBuilder.skip(offset).take(limit);
+      queryBuilder.orderBy('categoria.denominacion', 'ASC');
+
+      const [categorias, total] = await queryBuilder.getManyAndCount();
+
+      const mappedCategorias = categorias.map((categoria) => this.mapEntityToDto(categoria));
+
+      return {
+        data: mappedCategorias,
+        total,
+        page: Number(page),
+        limit: Number(limit),
+        totalPages: Math.ceil(total / limit),
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
    * Encuentra una categoría por su ID y carga sus relaciones
    * @param id ID de la categoría
    * @param sucursalId Filtro opcional por sucursal
