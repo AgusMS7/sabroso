@@ -14,8 +14,6 @@ import {
   faSearch,
   faUserCheck,
   faUserSlash,
-  faTrash,
-  faUndo,
   faUserTag,
   faIdCard,
   faCrown,
@@ -207,6 +205,18 @@ export const UsuarioManagementTable = () => {
           </div>
           
           <div className="flex gap-3">
+            <Button
+              type="button"
+              content={
+                <>
+                  {/* Icono de casa reutilizando faUsers si no hay uno específico cargado */}
+                  <FontAwesomeIcon icon={faUsers} className="mr-2" />
+                  Volver al Dashboard
+                </>
+              }
+              callback={() => navigate('/employee')}
+              className="bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary"
+            />
             <Button
               type="button"
               content={

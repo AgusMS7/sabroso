@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PromocionService from '../../../API/Requests/PromocionRequests/PromocionService';
 import { PromocionDto, GetPromocionesQueryDto } from '../../../Interfaces/ABM/Promocion';
-import { SucursalDto } from '../../../Interfaces/ABM/Sucursal';
 import { useSucursal } from '../../../context/SucursalProvider';
 import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
@@ -17,16 +16,15 @@ import {
   faFilter,
   faRedo,
   faTimesCircle,
-  faCheckCircle,
-  faCalendarAlt,
   faDollarSign,
   faImage,
   faTrash,
   faEye,
+  faArrowLeft,
 } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
-import { formatearSoloFecha, formatDateToInputTypeDate } from '../../../Utils/DateUtils';
+import { formatearSoloFecha } from '../../../Utils/DateUtils';
 import EstadoProduccionPromocion from '../../Promociones/EstadoProduccionPromocion';
 import ModalActivacionPromocion from '../../Promociones/ModalActivacionPromocion';
 
@@ -90,8 +88,10 @@ export const ABMPromociones = () => {
         };
 
         // Procesar filtro de estado activa
-        if (currentAppliedFilters.activa === 'true') params.activa = true;
-        else if (currentAppliedFilters.activa === 'false') params.activa = false;
+  const activaValor = (currentAppliedFilters as any).activa;
+  if (activaValor === 'true') params.activa = true;
+  else if (activaValor === 'false') params.activa = false;
+  else if (typeof activaValor === 'boolean') params.activa = activaValor;
         else delete params.activa;
 
         // Limpiar filtros vacíos
@@ -409,22 +409,37 @@ export const ABMPromociones = () => {
     <div className="font-body min-h-screen bg-dark-primary p-4 md:p-8 lg:p-12">
       <ToastAlert />
       <div className="mx-auto max-w-screen-xl">
-        <div className="mb-6 flex items-center justify-between md:mb-8">
-          <h1 className="flex items-center font-display text-2xl font-bold text-text-dark-primary lg:text-3xl">
-            <FontAwesomeIcon icon={faTags} className="mr-3 text-accent-cyan" /> Gestión de
-            Promociones
-          </h1>
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faPlus} className="mr-2" />
-                Nueva Promoción
-              </>
-            }
-            callback={handleAddPromocion}
-            className="bg-accent-green hover:bg-accent-green-hover rounded-lg px-4 py-2 text-dark-primary shadow-sm"
-          />
+        <div className="mb-6 flex flex-col gap-4 md:mb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                content={
+                  <>
+                    <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
+                    Volver al Dashboard
+                  </>
+                }
+                callback={() => navigate('/employee')}
+                className="bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+              />
+              <h1 className="flex items-center font-display text-2xl font-bold text-text-dark-primary lg:text-3xl">
+                <FontAwesomeIcon icon={faTags} className="mr-3 text-accent-cyan" /> Gestión de
+                Promociones
+              </h1>
+            </div>
+            <Button
+              type="button"
+              content={
+                <>
+                  <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                  Nueva Promoción
+                </>
+              }
+              callback={handleAddPromocion}
+              className="bg-accent-green hover:bg-accent-green-hover rounded-lg px-4 py-2 text-dark-primary shadow-sm"
+            />
+          </div>
         </div>
 
         {renderFilters()}
@@ -627,7 +642,10 @@ export const ABMPromociones = () => {
                             return (
                               <Button
                                 type="button"
-                                callback={() => !estaVencida && handleToggleActiva(promo)}
+                                callback={() => {
+                                  if (estaVencida) return;
+                                  handleToggleActiva(promo);
+                                }}
                                 content={
                                   <FontAwesomeIcon icon={promo.activa ? faToggleOff : faToggleOn} />
                                 }

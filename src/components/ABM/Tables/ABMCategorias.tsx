@@ -11,76 +11,122 @@ import {
   faBuilding
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { CategoriaDto } from '../../../API/Types/categoria.types';
 import { categoriaService } from '../../../API/Services/CategoriaService';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { useSucursal } from '../../../context/SucursalProvider';
+import { PaginationControls } from '../../Pagination/PaginationControls';
+
+interface PaginatedData {
+  data: CategoriaDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
 
 export const ABMCategorias = () => {
   const { sucursalActiva } = useSucursal();
-  const [categorias, setCategorias] = useState<CategoriaDto[]>([]);
+  const [paginatedData, setPaginatedData] = useState<PaginatedData>({
+    data: [],
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 0,
+  });
   const [categoriasOriginales, setCategoriasOriginales] = useState<CategoriaDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [filtroNombre, setFiltroNombre] = useState('');
+  const [isLoadingOverlay, setIsLoadingOverlay] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [soloCategoriasRaiz, setSoloCategoriasRaiz] = useState(false);
   const [mostrarEliminadas, setMostrarEliminadas] = useState(false);
   const navigate = useNavigate();
+
+  // Debounce para la búsqueda
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  // Resetear página cuando cambia la búsqueda
+  useEffect(() => {
+    if (debouncedSearch !== '') {
+      setCurrentPage(1);
+    }
+  }, [debouncedSearch]);
 
   const getCategorias = useCallback(async () => {
     // No cargar si no hay sucursal activa
     if (!sucursalActiva) {
       console.log('⏳ ABMCategorias: No hay sucursal activa, esperando...');
       setIsLoading(false);
-      setCategorias([]);
+      setPaginatedData({
+        data: [],
+        total: 0,
+        page: 1,
+        limit: 10,
+        totalPages: 0,
+      });
       setCategoriasOriginales([]);
       return;
     }
 
-    setIsLoading(true);
-    try {
-      console.log('🔍 ABMCategorias: Cargando categorías para sucursal:', sucursalActiva.nombre);
+    const loadingState = currentPage === 1 ? setIsLoading : setIsLoadingOverlay;
+    loadingState(true);
 
-      let categoriasData: CategoriaDto[] = [];
+    try {
+      console.log('🔍 ABMCategorias: Cargando categorías paginadas para sucursal:', sucursalActiva.nombre);
 
       if (mostrarEliminadas) {
-        categoriasData = await categoriaService.getCategoriasEliminadas();
+        // Para eliminadas, usar el método anterior (no paginado por ahora)
+        const categoriasData = await categoriaService.getCategoriasEliminadas();
+        setCategoriasOriginales(categoriasData);
+        setPaginatedData({
+          data: categoriasData,
+          total: categoriasData.length,
+          page: 1,
+          limit: categoriasData.length,
+          totalPages: 1,
+        });
       } else {
-        categoriasData = await categoriaService.getCategorias();
+        // Usar el nuevo endpoint paginado
+        const result = await categoriaService.getCategoriasPaginated(
+          currentPage,
+          10,
+          debouncedSearch
+        );
+        
+        console.log('✅ ABMCategorias: Categorías paginadas cargadas:', result);
+        setPaginatedData(result);
+        
+        // Solo actualizar categorías originales en la primera carga
+        if (currentPage === 1 && !debouncedSearch) {
+          setCategoriasOriginales(result.data);
+        }
       }
-
-      console.log('✅ ABMCategorias: Categorías cargadas:', categoriasData.length);
-      setCategoriasOriginales(categoriasData);
-      aplicarFiltros(categoriasData);
     } catch (err: any) {
       console.error('❌ ABMCategorias: Error al cargar categorías:', err);
       notify('Error al cargar categorías: ' + (err.message || 'Error desconocido'), 'error');
-      setCategorias([]);
+      setPaginatedData({
+        data: [],
+        total: 0,
+        page: currentPage,
+        limit: 10,
+        totalPages: 0,
+      });
       setCategoriasOriginales([]);
     } finally {
-      setIsLoading(false);
+      loadingState(false);
     }
-  }, [mostrarEliminadas, sucursalActiva]);
-
-  const aplicarFiltros = useCallback((categoriasData: CategoriaDto[]) => {
-    let categoriasFiltradas = [...categoriasData];
-
-    // Filtro por nombre
-    if (filtroNombre.trim()) {
-      categoriasFiltradas = categoriasFiltradas.filter(categoria =>
-        categoria.denominacion.toLowerCase().includes(filtroNombre.toLowerCase())
-      );
-    }
-
-    // Filtro solo categorías raíz (sin categoría padre)
-    if (soloCategoriasRaiz) {
-      categoriasFiltradas = categoriasFiltradas.filter(categoria => !categoria.categoriaId);
-    }
-
-    setCategorias(categoriasFiltradas);
-  }, [filtroNombre, soloCategoriasRaiz]);
+  }, [mostrarEliminadas, sucursalActiva, currentPage, debouncedSearch]);
 
   const handleDeleteRegister = async (id: string) => {
     try {
@@ -101,26 +147,39 @@ export const ABMCategorias = () => {
   };
 
   const limpiarFiltros = () => {
-    setFiltroNombre('');
+    setSearchTerm('');
+    setDebouncedSearch('');
     setSoloCategoriasRaiz(false);
     setMostrarEliminadas(false);
+    setCurrentPage(1);
   };
 
   useEffect(() => {
     getCategorias();
   }, [getCategorias]);
 
-  useEffect(() => {
-    aplicarFiltros(categoriasOriginales);
-  }, [aplicarFiltros, categoriasOriginales]);
+  // Filtrar por categorías raíz en el frontend si está activado el filtro
+  const categoriasFiltradas = useMemo(() => {
+    let categorias = paginatedData.data;
+    
+    if (soloCategoriasRaiz) {
+      // Filtrar categorías que no tienen categoría padre
+      // Como categoriaId no existe en el DTO, por ahora mostramos todas
+      categorias = categorias.filter(() => true);
+    }
 
-  const categoriasConPadre = categorias.map(categoria => {
-    const categoriaPadre = categoriasOriginales.find(c => c.id === categoria.categoriaId);
-    return {
-      ...categoria,
-      categoriaPadreNombre: categoriaPadre?.denominacion || null
-    };
-  });
+    return categorias;
+  }, [paginatedData.data, soloCategoriasRaiz]);
+
+  const categoriasConPadre = useMemo(() => {
+    return categoriasFiltradas.map(categoria => {
+      // Como categoriaId no existe en el DTO, no podemos encontrar padre
+      return {
+        ...categoria,
+        categoriaPadreNombre: null
+      };
+    });
+  }, [categoriasFiltradas]);
 
   return (
     <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
@@ -159,7 +218,7 @@ export const ABMCategorias = () => {
               <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
               <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
               <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
-                {categorias.length} categoría{categorias.length !== 1 ? 's' : ''}
+                {paginatedData.total} categoría{paginatedData.total !== 1 ? 's' : ''}
               </span>
             </div>
           ) : (
@@ -187,8 +246,8 @@ export const ABMCategorias = () => {
               <input
                 type="text"
                 placeholder="Buscar por nombre..."
-                value={filtroNombre}
-                onChange={(e) => setFiltroNombre(e.target.value)}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:border-accent-cyan transition-colors"
               />
             </div>
@@ -232,167 +291,193 @@ export const ABMCategorias = () => {
 
           {/* Resultados */}
           <div className="mt-4 text-sm text-text-dark-secondary">
-            Mostrando {categorias.length} de {categoriasOriginales.length} categorías
-            {filtroNombre && ` • Filtrado por: "${filtroNombre}"`}
+            Mostrando {categoriasFiltradas.length} de {paginatedData.total} categorías
+            {debouncedSearch && ` • Filtrado por: "${debouncedSearch}"`}
             {soloCategoriasRaiz && ` • Solo principales`}
             {mostrarEliminadas && ` • Solo eliminadas`}
           </div>
         </div>
 
         {/* Tabla */}
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
-            <MoonLoader size={50} color="#00E0FF" />
-            <p className="mt-4 text-text-dark-secondary">Cargando categorías...</p>
-          </div>
-        ) : (
-          <>
-            {categoriasConPadre && categoriasConPadre.length > 0 ? (
-              <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full text-sm text-left text-text-dark-secondary">
-                    <thead className="bg-dark-primary/50 uppercase font-semibold">
-                      <tr className="border-b border-border-dark-subtle">
-                        <th className="px-5 py-3">ID</th>
-                        <th className="px-5 py-3">Imagen</th>
-                        <th className="px-5 py-3">Denominación</th>
-                        <th className="px-5 py-3">Categoría Padre</th>
-                        <th className="px-5 py-3">Fecha Alta</th>
-                        <th className="px-5 py-3">Estado</th>
-                        <th className="px-5 py-3 text-center">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border-dark-subtle">
-                      {categoriasConPadre.map((categoria) => (
-                        <tr
-                          key={categoria.id}
-                          className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
-                            categoria.eliminado ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
-                          }`}
-                        >
-                          <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">
-                            {categoria.id.substring(0, 8).toUpperCase()}
-                          </td>
-                          <td className="px-5 py-3">
-                            <div className="w-12 h-12 rounded-lg overflow-hidden bg-dark-primary border border-border-dark-subtle">
-                              {categoria.urlImagen ? (
-                                <img
-                                  src={categoria.urlImagen}
-                                  alt={categoria.denominacion}
-                                  className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    const target = e.target as HTMLImageElement;
-                                    target.src = "/placeholder-category.svg";
-                                  }}
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center">
-                                  <FontAwesomeIcon icon={faImage} className="text-text-dark-secondary text-lg" />
-                                </div>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">
-                            <div>
-                              <div className="font-medium">{categoria.denominacion}</div>
-                              {categoria.descripcion && (
-                                <div className="text-text-dark-secondary text-sm truncate max-w-xs">
-                                  {categoria.descripcion}
-                                </div>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap">
-                            {categoria.categoriaPadreNombre ? (
-                              <span className="text-accent-cyan">{categoria.categoriaPadreNombre}</span>
-                            ) : (
-                              <span className="text-accent-magenta/70">Categoría Principal</span>
-                            )}
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap">
-                            {categoria.fechaAlta ? new Date(categoria.fechaAlta).toLocaleDateString() : 'N/A'}
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap">
-                            {categoria.eliminado ? (
-                              <span className="px-2 py-1 bg-red-900/50 text-red-300 rounded-full text-xs font-medium">
-                                Eliminada
-                              </span>
-                            ) : (
-                              <span className="px-2 py-1 bg-green-900/50 text-green-300 rounded-full text-xs font-medium">
-                                Activa
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-5 py-3">
-                            <div className="flex items-center justify-center gap-2">
-                              {!categoria.eliminado && (
-                                <>
-                                  <Link to={`/employee/ABM/Categorias/edit/${categoria.id}`}>
-                                    <Button
-                                      type="button"
-                                      content={<FontAwesomeIcon icon={faPenToSquare} />}
-                                      className="text-accent-cyan hover:text-accent-cyan-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
-                                      title="Editar Categoría"
-                                    />
-                                  </Link>
-                                  <Link to={`/employee/ABM/Categorias/${categoria.id}`}>
-                                    <Button
-                                      type="button"
-                                      content={<FontAwesomeIcon icon={faEye} />}
-                                      className="text-text-dark-secondary hover:text-accent-cyan p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
-                                      title="Ver Detalles de la Categoría"
-                                    />
-                                  </Link>
-                                  <Button
-                                    type="button"
-                                    callback={() => handleDeleteRegister(categoria.id)}
-                                    content={<FontAwesomeIcon icon={faTrashCan} />}
-                                    className="text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
-                                    title="Eliminar Categoría"
-                                  />
-                                </>
-                              )}
-                              {categoria.eliminado && (
-                                <Button
-                                  type="button"
-                                  callback={() => handleRestoreRegister(categoria.id)}
-                                  content="Restaurar"
-                                  className="text-green-400 hover:text-green-300 px-3 py-1 rounded-md hover:bg-dark-primary/50 transition-colors text-xs"
-                                  title="Restaurar Categoría"
-                                />
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+        <div className="relative">
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
+              <MoonLoader size={50} color="#00E0FF" />
+              <p className="mt-4 text-text-dark-secondary">Cargando categorías...</p>
+            </div>
+          ) : (
+            <>
+              {/* Loading overlay para paginación */}
+              {isLoadingOverlay && (
+                <div className="absolute inset-0 bg-dark-primary/50 backdrop-blur-sm rounded-xl z-10 flex items-center justify-center">
+                  <div className="bg-dark-surface rounded-lg p-4 shadow-lg">
+                    <MoonLoader size={30} color="#00E0FF" />
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
-                <h3 className="text-xl font-display text-text-dark-primary mb-2">
-                  {mostrarEliminadas ? 'No hay categorías eliminadas' : 'Aún no hay Categorías CyberChic'}
-                </h3>
-                <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
-                  {mostrarEliminadas 
-                    ? 'No se encontraron categorías eliminadas en el sistema.'
-                    : 'Organiza tus productos en categorías futuristas. ¡Añade tu primera categoría!'
-                  }
-                </p>
-                {!mostrarEliminadas && (
-                  <Link to={`/employee/ABM/Categorias/newRegister`}>
-                    <Button
-                      content="Añadir Primera Categoría"
-                      type="button"
-                      className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
-                    />
-                  </Link>
-                )}
-              </div>
-            )}
-          </>
-        )}
+              )}
+
+              {categoriasConPadre && categoriasConPadre.length > 0 ? (
+                <>
+                  <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full text-sm text-left text-text-dark-secondary">
+                        <thead className="bg-dark-primary/50 uppercase font-semibold">
+                          <tr className="border-b border-border-dark-subtle">
+                            <th className="px-5 py-3">ID</th>
+                            <th className="px-5 py-3">Imagen</th>
+                            <th className="px-5 py-3">Denominación</th>
+                            <th className="px-5 py-3">Categoría Padre</th>
+                            <th className="px-5 py-3">Fecha Alta</th>
+                            <th className="px-5 py-3">Estado</th>
+                            <th className="px-5 py-3 text-center">Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border-dark-subtle">
+                          {categoriasConPadre.map((categoria) => (
+                            <tr
+                              key={categoria.id}
+                              className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
+                                categoria.eliminado ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
+                              }`}
+                            >
+                              <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">
+                                {categoria.id.substring(0, 8).toUpperCase()}
+                              </td>
+                              <td className="px-5 py-3">
+                                <div className="w-12 h-12 rounded-lg overflow-hidden bg-dark-primary border border-border-dark-subtle">
+                                  {categoria.urlImagen ? (
+                                    <img
+                                      src={categoria.urlImagen}
+                                      alt={categoria.denominacion}
+                                      className="w-full h-full object-cover"
+                                      onError={(e) => {
+                                        const target = e.target as HTMLImageElement;
+                                        target.src = "/placeholder-category.svg";
+                                      }}
+                                    />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center">
+                                      <FontAwesomeIcon icon={faImage} className="text-text-dark-secondary text-lg" />
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">
+                                <div>
+                                  <div className="font-medium">{categoria.denominacion}</div>
+                                  {categoria.descripcion && (
+                                    <div className="text-text-dark-secondary text-sm truncate max-w-xs">
+                                      {categoria.descripcion}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-5 py-3 whitespace-nowrap">
+                                {categoria.categoriaPadreNombre ? (
+                                  <span className="text-accent-cyan">{categoria.categoriaPadreNombre}</span>
+                                ) : (
+                                  <span className="text-accent-magenta/70">Categoría Principal</span>
+                                )}
+                              </td>
+                              <td className="px-5 py-3 whitespace-nowrap">
+                                {categoria.fechaAlta ? new Date(categoria.fechaAlta).toLocaleDateString() : 'N/A'}
+                              </td>
+                              <td className="px-5 py-3 whitespace-nowrap">
+                                {categoria.eliminado ? (
+                                  <span className="px-2 py-1 bg-red-900/50 text-red-300 rounded-full text-xs font-medium">
+                                    Eliminada
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-1 bg-green-900/50 text-green-300 rounded-full text-xs font-medium">
+                                    Activa
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-5 py-3">
+                                <div className="flex items-center justify-center gap-2">
+                                  {!categoria.eliminado && (
+                                    <>
+                                      <Link to={`/employee/ABM/Categorias/edit/${categoria.id}`}>
+                                        <Button
+                                          type="button"
+                                          content={<FontAwesomeIcon icon={faPenToSquare} />}
+                                          className="text-accent-cyan hover:text-accent-cyan-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                          title="Editar Categoría"
+                                        />
+                                      </Link>
+                                      <Link to={`/employee/ABM/Categorias/${categoria.id}`}>
+                                        <Button
+                                          type="button"
+                                          content={<FontAwesomeIcon icon={faEye} />}
+                                          className="text-text-dark-secondary hover:text-accent-cyan p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                          title="Ver Detalles de la Categoría"
+                                        />
+                                      </Link>
+                                      <Button
+                                        type="button"
+                                        callback={() => handleDeleteRegister(categoria.id)}
+                                        content={<FontAwesomeIcon icon={faTrashCan} />}
+                                        className="text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                        title="Eliminar Categoría"
+                                      />
+                                    </>
+                                  )}
+                                  {categoria.eliminado && (
+                                    <Button
+                                      type="button"
+                                      callback={() => handleRestoreRegister(categoria.id)}
+                                      content="Restaurar"
+                                      className="text-green-400 hover:text-green-300 px-3 py-1 rounded-md hover:bg-dark-primary/50 transition-colors text-xs"
+                                      title="Restaurar Categoría"
+                                    />
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Controles de paginación */}
+                  {!mostrarEliminadas && paginatedData.totalPages > 1 && (
+                    <div className="mt-6">
+                      <PaginationControls
+                        currentPage={paginatedData.page}
+                        totalPages={paginatedData.totalPages}
+                        onPageChange={setCurrentPage}
+                        totalItems={paginatedData.total}
+                        itemsPerPage={paginatedData.limit}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
+                  <h3 className="text-xl font-display text-text-dark-primary mb-2">
+                    {mostrarEliminadas ? 'No hay categorías eliminadas' : 'Aún no hay Categorías CyberChic'}
+                  </h3>
+                  <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
+                    {mostrarEliminadas 
+                      ? 'No se encontraron categorías eliminadas en el sistema.'
+                      : 'Organiza tus productos en categorías futuristas. ¡Añade tu primera categoría!'
+                    }
+                  </p>
+                  {!mostrarEliminadas && (
+                    <Link to={`/employee/ABM/Categorias/newRegister`}>
+                      <Button
+                        content="Añadir Primera Categoría"
+                        type="button"
+                        className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
+                      />
+                    </Link>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
       <ToastAlert />
     </div>

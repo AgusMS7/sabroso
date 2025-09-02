@@ -2,13 +2,15 @@ import React, { useState, useEffect } from 'react';
 import EbCard from '../../components/EbCard/EbCard';
 import EbButton from '../../components/EbButton/EbButton';
 import { notify } from '../../components/Toast/ToastAlert';
-import { cocineroService } from '../../services/cocineroService';
+import { cocineroService } from '../../Services/cocineroService';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
 import { PedidoCard } from '../../components/Dashboard/PedidoCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faUtensils, faSync, faFireAlt } from '@fortawesome/free-solid-svg-icons';
+import { faUtensils, faSync, faFireAlt, faArrowLeft } from '@fortawesome/free-solid-svg-icons';
+import { useNavigate } from 'react-router-dom';
 
 const CocineroView: React.FC = () => {
+  const navigate = useNavigate();
   const [pedidosCocina, setPedidosCocina] = useState<PedidoCompleto[]>([]);
   const [loading, setLoading] = useState(true);
   const [completandoPedido, setCompletandoPedido] = useState<string | null>(null);
@@ -60,6 +62,15 @@ const CocineroView: React.FC = () => {
 
   return (
     <div className="container mx-auto min-h-screen space-y-8 bg-dark-primary p-6">
+      <div className="flex justify-start">
+        <button
+          onClick={() => navigate('/employee')}
+          className="flex items-center gap-2 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+        >
+          <FontAwesomeIcon icon={faArrowLeft} />
+          Volver al Dashboard
+        </button>
+      </div>
       {/* Header */}
       <div className="mb-8 text-center">
         <div className="mb-4 flex items-center justify-center space-x-3">

@@ -79,6 +79,30 @@ class CategoriaService {
   }
 
   /**
+   * Obtener categorías paginadas
+   */
+  async getCategoriasPaginated(page: number = 1, limit: number = 10, search?: string, token?: string) {
+    try {
+      const params: any = { page, limit };
+      if (search && search.trim() !== '') {
+        params.search = search.trim();
+      }
+
+      return await apiService.get<{
+        data: CategoriaDto[];
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+      }>(`${this.endpoint}/paginated`, params, { token });
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener categorías paginadas';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
    * Obtener categorías padre (sin categoría padre)
    */
   async getCategoriasPadre(token?: string): Promise<CategoriaDto[]> {
@@ -111,26 +135,26 @@ class CategoriaService {
   }
 
   /**
-   * Obtener categoría completa (con subcategorías)
-   */
-  async getCategoriaCompleta(id: string, token?: string): Promise<CategoriaDto> {
-    try {
-      // Obtenemos la categoría principal
-      const categoria = await this.getCategoriaById(id, token);
-      
-      // Obtenemos las subcategorías
-      const subcategorias = await this.getSubcategorias(id, token);
-      
-      return {
-        ...categoria,
-        subcategorias
-      };
-    } catch (error: any) {
-      const message = error.response?.data?.message || 'Error al obtener categoría completa';
-      notify(message, 'error');
-      throw error;
+     * Obtener categoría completa (con subcategorías)
+     */
+    async getCategoriaCompleta(id: string, token?: string): Promise<CategoriaDto & { subcategorias: CategoriaDto[] }> {
+      try {
+        // Obtenemos la categoría principal
+        const categoria = await this.getCategoriaById(id, token);
+        
+        // Obtenemos las subcategorías
+        const subcategorias = await this.getSubcategorias(id, token);
+        
+        return {
+          ...categoria,
+          subcategorias
+        };
+      } catch (error: any) {
+        const message = error.response?.data?.message || 'Error al obtener categoría completa';
+        notify(message, 'error');
+        throw error;
+      }
     }
-  }
 
   /**
    * Obtener subcategorías de una categoría padre

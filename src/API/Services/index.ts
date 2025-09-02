@@ -21,6 +21,9 @@ export { default as FacturaService } from './FacturaService';
 export { default as RankingService } from './RankingService';
 export { default as RegistroService } from './RegistroService';
 
+// Servicios de clases estáticas
+export { RubroArticuloService } from './RubroArticuloService';
+
 // Re-exportar tipos para conveniencia
 export * from '../Types/usuario.types';
 export * from '../Types/cliente.types';

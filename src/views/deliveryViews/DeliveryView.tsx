@@ -19,12 +19,15 @@ import {
   faRoute,
   faFlag
 } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
+import { useNavigate } from 'react-router-dom';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useUser } from '../../context/UserProvider';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
 import { useDevelopmentContext } from '../../components/Auth0/Auth0ProviderWithNavigate';
 
 const DeliveryView: React.FC = () => {
+  const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
   const { userRole } = useUser();
   const devContext = useDevelopmentContext();
@@ -252,6 +255,15 @@ const DeliveryView: React.FC = () => {
 
   return (
     <div className="container mx-auto p-6 space-y-8 bg-dark-primary min-h-screen">
+      <div className="flex justify-start">
+        <button
+          onClick={() => navigate('/employee')}
+          className="flex items-center gap-2 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+        >
+          <FontAwesomeIcon icon={faArrowLeft} />
+          Volver al Dashboard
+        </button>
+      </div>
       {/* Header */}
       <div className="text-center mb-8">
         <div className="flex items-center justify-center space-x-3 mb-4">

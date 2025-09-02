@@ -1,6 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faEye,
   faPenToSquare,
   faPlus,
   faRulerCombined,
@@ -15,55 +14,57 @@ import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { useAuth0 } from '@auth0/auth0-react';
-import { apiService } from '../../../API/Services/ApiService';
+// import { apiService } from '../../../API/Services/ApiService';
+import { PaginationControls } from '../../Pagination/PaginationControls';
+import { unidadMedidaService, PaginatedUnidadMedida } from '../../../API/Services/UnidadMedidaService';
 
 export const ABMUnidadDeMedida = () => {
   const [unidadesMedida, setUnidadesMedida] = useState<UnidadDeMedida[]>([]);
   const [filteredUnidades, setFilteredUnidades] = useState<UnidadDeMedida[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingOverlay, setIsLoadingOverlay] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalItems, setTotalItems] = useState(0);
+  const ITEMS_PER_PAGE = 10;
   const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
 
   const getUnidadesDeMedida = useCallback(async () => {
-    setIsLoading(true);
+    const loadingSetter = currentPage === 1 ? setIsLoading : setIsLoadingOverlay;
+    loadingSetter(true);
     try {
-      console.log('🔍 ABMUnidadDeMedida: Cargando unidades de medida (datos maestros globales)');
-
+      console.log('🔍 ABMUnidadDeMedida: Cargando unidades de medida paginadas');
       const token = await getAccessTokenSilently();
-      // Unidades de medida son datos maestros globales, no requieren header de sucursal
-      const data = await apiService.get<UnidadDeMedida[]>(
-        'unidades-medida',
-        undefined,
-        { token, skipSucursalHeader: true }
+      const result: PaginatedUnidadMedida = await unidadMedidaService.getPaginated(
+        currentPage,
+        ITEMS_PER_PAGE,
+        searchTerm,
+        token
       );
-
-      console.log('✅ ABMUnidadDeMedida: Unidades de medida cargadas:', data.length);
-      setUnidadesMedida(data);
-      setFilteredUnidades(data);
+      console.log('✅ ABMUnidadDeMedida: Datos paginados:', result);
+      setUnidadesMedida(result.data);
+      setFilteredUnidades(result.data); // Filtros en backend (search)
+      setTotalPages(result.totalPages);
+      setTotalItems(result.total);
     } catch (err: any) {
       console.error('❌ ABMUnidadDeMedida: Error al cargar unidades:', err);
-      if (err.response?.status === 500) {
-        notify('Error en el servidor (500). Verifica que el backend esté funcionando.', 'error');
-      } else {
-        notify(`Error al cargar unidades: ${err.message}`, 'error');
-      }
+      notify(err.message || 'Error al cargar unidades de medida', 'error');
       setUnidadesMedida([]);
       setFilteredUnidades([]);
+      setTotalPages(0);
+      setTotalItems(0);
     } finally {
-      setIsLoading(false);
+      loadingSetter(false);
     }
-  }, [getAccessTokenSilently]);
+  }, [getAccessTokenSilently, currentPage, searchTerm]);
 
   const handleDeleteRegister = async (id?: number | string) => {
     if (id === undefined) return;
     try {
       const token = await getAccessTokenSilently();
-      await apiService.delete<void>(
-        `unidades-medida/${id}`,
-        { token, skipSucursalHeader: true }
-      );
-      notify('Unidad de medida eliminada (soft delete) correctamente', 'success');
+      await unidadMedidaService.delete(String(id), token);
       getUnidadesDeMedida();
     } catch (err: any) {
       console.error('❌ ABMUnidadDeMedida: Error al eliminar unidad:', err);
@@ -73,20 +74,12 @@ export const ABMUnidadDeMedida = () => {
 
   const handleSearch = (term: string) => {
     setSearchTerm(term);
-    if (term.trim() === '') {
-      setFilteredUnidades(unidadesMedida);
-    } else {
-      const filtered = unidadesMedida.filter(unidad =>
-        unidad.denominacion?.toLowerCase().includes(term.toLowerCase()) ||
-        unidad.abreviatura?.toLowerCase().includes(term.toLowerCase())
-      );
-      setFilteredUnidades(filtered);
-    }
+    setCurrentPage(1);
   };
 
   useEffect(() => {
     getUnidadesDeMedida();
-  }, []);
+  }, [getUnidadesDeMedida]);
 
   return (
     <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
@@ -157,55 +150,72 @@ export const ABMUnidadDeMedida = () => {
         ) : (
           <>
             {filteredUnidades && filteredUnidades.length > 0 ? (
-              <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full text-sm text-left text-text-dark-secondary">
-                    <thead className="bg-dark-primary/50 uppercase font-semibold">
-                      <tr className="border-b border-border-dark-subtle">
-                        <th className="px-5 py-3">ID</th>
-                        <th className="px-5 py-3">Denominación</th>
-                        <th className="px-5 py-3">Abreviatura</th>
-                        <th className="px-5 py-3 text-center">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border-dark-subtle">
-                      {filteredUnidades.map((unidad) => (
-                        <tr
-                          key={unidad.id != null ? unidad.id : `unidad-${Math.random()}`}
-                          className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
-                            unidad.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
-                          }`}
-                        >
-                          <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{unidad.id}</td>
-                          <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{unidad.denominacion}</td>
-                          <td className="px-5 py-3 whitespace-nowrap">{unidad.abreviatura}</td>
-                          <td className="px-5 py-3">
-                            <div className="flex items-center justify-center gap-2">
-                              <Link to={`/employee/ABM/UnidadDeMedida/edit/${unidad.id}`}>
+              <>
+                <div className="bg-dark-surface shadow-card-dark rounded-xl overflow-hidden relative">
+                  {isLoadingOverlay && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-dark-primary/60 backdrop-blur-sm z-10">
+                      <MoonLoader size={32} color="#00E0FF" />
+                    </div>
+                  )}
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-sm text-left text-text-dark-secondary">
+                      <thead className="bg-dark-primary/50 uppercase font-semibold">
+                        <tr className="border-b border-border-dark-subtle">
+                          <th className="px-5 py-3">ID</th>
+                          <th className="px-5 py-3">Denominación</th>
+                          <th className="px-5 py-3">Abreviatura</th>
+                          <th className="px-5 py-3 text-center">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-dark-subtle">
+                        {filteredUnidades.map((unidad) => (
+                          <tr
+                            key={unidad.id != null ? unidad.id : `unidad-${Math.random()}`}
+                            className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
+                              unidad.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
+                            }`}
+                          >
+                            <td className="px-5 py-3 font-medium text-text-dark-primary whitespace-nowrap">{unidad.id}</td>
+                            <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{unidad.denominacion}</td>
+                            <td className="px-5 py-3 whitespace-nowrap">{unidad.abreviatura}</td>
+                            <td className="px-5 py-3">
+                              <div className="flex items-center justify-center gap-2">
+                                <Link to={`/employee/ABM/UnidadDeMedida/edit/${unidad.id}`}>
+                                  <Button
+                                    type="button"
+                                    content={<FontAwesomeIcon icon={faPenToSquare} />}
+                                    className="text-accent-cyan hover:text-accent-cyan-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
+                                    title="Editar Unidad de Medida"
+                                  />
+                                </Link>
                                 <Button
                                   type="button"
-                                  content={<FontAwesomeIcon icon={faPenToSquare} />}
-                                  className="text-accent-cyan hover:text-accent-cyan-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
-                                  title="Editar Unidad de Medida"
+                                  callback={() => handleDeleteRegister(unidad.id)}
+                                  content={<FontAwesomeIcon icon={faTrashCan} />}
+                                  className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${unidad.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                  disabled={!!unidad.deletedAt}
+                                  title={unidad.deletedAt ? 'Unidad ya eliminada' : 'Eliminar Unidad de Medida'}
                                 />
-                              </Link>
-
-                              <Button
-                                type="button"
-                                callback={() => handleDeleteRegister(unidad.id)}
-                                content={<FontAwesomeIcon icon={faTrashCan} />}
-                                className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${unidad.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                disabled={!!unidad.deletedAt}
-                                title={unidad.deletedAt ? "Unidad ya eliminada" : "Eliminar Unidad de Medida"}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {totalPages > 1 && (
+                    <div className="border-t border-border-dark-subtle bg-dark-hover px-6 py-4">
+                      <PaginationControls
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        onPageChange={setCurrentPage}
+                        totalItems={totalItems}
+                        itemsPerPage={ITEMS_PER_PAGE}
+                      />
+                    </div>
+                  )}
                 </div>
-              </div>
+              </>
             ) : (
               <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
                 {searchTerm ? (
@@ -241,7 +251,7 @@ export const ABMUnidadDeMedida = () => {
           </>
         )}
       </div>
-      <ToastAlert />
+  <ToastAlert />
     </div>
   );
 };

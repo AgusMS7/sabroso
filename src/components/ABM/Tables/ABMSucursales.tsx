@@ -15,12 +15,12 @@ import {
   faFilter,
   faRedo,
   faTimesCircle,
-  faCheckCircle,
   faClock,
   faMapMarkerAlt,
   faTrash,
   faEye,
   faSync,
+  faArrowLeft,
 } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
@@ -62,11 +62,6 @@ const ABMSucursales = () => {
           page: page,
           limit: ITEMS_PER_PAGE_SUCURSALES,
         };
-
-        // Procesar filtro de estado activa
-        if (currentAppliedFilters.activa === 'true') params.activa = true;
-        else if (currentAppliedFilters.activa === 'false') params.activa = false;
-        else delete params.activa;
 
         // Limpiar filtros vacíos
         if (params.id === '') delete params.id;
@@ -131,8 +126,13 @@ const ABMSucursales = () => {
   };
 
   const handleApplyFilters = () => {
-    setCurrentPage(1);
-    setActiveFilters(filters as GetSucursalesQueryDto);
+  const applied: GetSucursalesQueryDto = {};
+  if (filters.nombre) applied.nombre = filters.nombre;
+  if (filters.id) applied.id = filters.id;
+  if (filters.activa === 'true') applied.activa = true;
+  else if (filters.activa === 'false') applied.activa = false;
+  setCurrentPage(1);
+  setActiveFilters(applied);
   };
 
   const handleClearFilters = () => {
@@ -323,6 +323,17 @@ const ABMSucursales = () => {
             Sucursales
           </h1>
           <div className="flex gap-3">
+            <Button
+              type="button"
+              content={
+                <>
+                  <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
+                  Volver al Dashboard
+                </>
+              }
+              callback={() => navigate('/employee')}
+              className="bg-dark-hover hover:bg-dark-hover-strong rounded-lg px-4 py-2 text-text-dark-secondary"
+            />
             <Button
               type="button"
               content={

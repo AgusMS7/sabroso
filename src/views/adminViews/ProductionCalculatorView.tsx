@@ -12,8 +12,10 @@ import {
   faSpinner,
   faSearch,
   faDownload,
-  faRefresh
+  faRefresh,
+  faArrowLeft
 } from '@fortawesome/free-solid-svg-icons';
+import { useNavigate } from 'react-router-dom';
 import { productionCalculatorService } from '../../API/Services/ProductionCalculatorService';
 import { productionSummaryService, ProductionSummaryResponse } from '../../API/Services/ProductionSummaryService';
 import { useSucursal } from '../../context/SucursalProvider';
@@ -33,6 +35,7 @@ interface ProductionCapacityData {
 // ProductionSummary reemplazado por ProductionSummaryResponse
 
 export const ProductionCalculatorView: React.FC = () => {
+  const navigate = useNavigate();
   const { sucursalActiva } = useSucursal();
   const [productionData, setProductionData] = useState<ProductionCapacityData[]>([]); // manufacturados para simulación
   const [filteredData, setFilteredData] = useState<ProductionCapacityData[]>([]);
@@ -630,6 +633,17 @@ export const ProductionCalculatorView: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+
+        {/* Botón Volver al Dashboard */}
+        <div className="mb-6">
+          <button
+            onClick={() => navigate('/employee')}
+            className="flex items-center gap-2 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+          >
+            <FontAwesomeIcon icon={faArrowLeft} />
+            Volver al Dashboard
+          </button>
         </div>
 
         {/* Tabs */}

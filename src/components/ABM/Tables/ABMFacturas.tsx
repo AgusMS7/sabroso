@@ -16,8 +16,8 @@ import {
   faRedo,
   faExclamationCircle,
   faCheckCircle,
-  faPlus,
-  faRefresh
+  faRefresh,
+  faArrowLeft
 } from '@fortawesome/free-solid-svg-icons';
 
 // Importar el nuevo servicio
@@ -28,7 +28,7 @@ import facturaService, {
   GetFacturasQueryDto,
   PaginatedFacturasResponse,
   AnularFacturaDto
-} from '../../../services/FacturaService';
+} from '../../../Services/FacturaService';
 
 import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
@@ -354,11 +354,23 @@ export const ABMFacturas: React.FC = () => {
         
         {/* Header */}
         <div className="flex items-center justify-between mb-6 md:mb-8">
-          <h1 className="text-2xl lg:text-3xl font-bold text-text-dark-primary flex items-center">
-            <FontAwesomeIcon icon={faReceipt} className="mr-3 text-accent-cyan" />
-            {userRole === employeeRoles.DELIVERY ? 'Facturas de Delivery' : 'Gestión de Facturas'}
-          </h1>
-          
+          <div className="flex items-center gap-4">
+            <Button
+              type="button"
+              callback={() => navigate('/employee')}
+              content={
+                <>
+                  <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
+                  Volver al Dashboard
+                </>
+              }
+              className="bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+            />
+            <h1 className="text-2xl lg:text-3xl font-bold text-text-dark-primary flex items-center">
+              <FontAwesomeIcon icon={faReceipt} className="mr-3 text-accent-cyan" />
+              {userRole === employeeRoles.DELIVERY ? 'Facturas de Delivery' : 'Gestión de Facturas'}
+            </h1>
+          </div>
           <div className="flex gap-3">
             <Button
               type="button"
