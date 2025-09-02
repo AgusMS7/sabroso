@@ -313,6 +313,35 @@ export class ArticuloManufacturadoService {
   }
 
   /**
+   * Obtener artículo con detalles completos (insumos)
+   * ✅ MIGRADO: Ahora usa ApiService con headers X-Sucursal-Id automáticos
+   */
+  async getArticuloWithDetails(id: string, token?: string): Promise<ArticuloManufacturadoDto> {
+    try {
+      console.log('🔍 Frontend GET ARTICULO WITH DETAILS - ID:', id);
+
+      const response = await apiService.get<ArticuloManufacturadoDto>(
+        `${this.endpoint}/${id}/details`,
+        undefined,
+        { token }
+      );
+
+      console.log('✅ Artículo con detalles obtenido:', response);
+      return response;
+    } catch (error: any) {
+      console.error(`❌ Error al obtener artículo con detalles ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+
+      const message = error.response?.data?.message || 'Error al obtener detalles del artículo';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
    * Obtener capacidad de producción de un artículo específico
    * ✅ MIGRADO: Ahora usa ApiService con headers X-Sucursal-Id automáticos
    */

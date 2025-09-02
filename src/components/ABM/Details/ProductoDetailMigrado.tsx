@@ -44,13 +44,14 @@ export const ProductoDetailMigrado = () => {
       
       setIsLoading(true);
       try {
-        console.log('🔍 ProductoDetail: Cargando producto:', id);
+        console.log('🔍 ProductoDetail: Cargando producto con detalles:', id);
         
-        // Cargar datos del producto
-        const productoData = await articuloManufacturadoService.getArticuloById(id);
+        // Cargar datos del producto CON DETALLES usando el nuevo método
+        const productoData = await articuloManufacturadoService.getArticuloWithDetails(id);
         setProducto(productoData);
         
         console.log('✅ ProductoDetail: Producto cargado:', productoData.denominacion);
+        console.log('🔍 ProductoDetail: Detalles de insumos:', productoData.detalles);
 
         // Cargar datos de la categoría si existe
         if (productoData.categoriaId) {
@@ -249,6 +250,99 @@ export const ProductoDetailMigrado = () => {
             </div>
           </div>
 
+          {/* Sección de Ingredientes/Insumos */}
+          {producto.detalles && producto.detalles.length > 0 && (
+            <div className="border-t border-border-dark-subtle p-6 lg:p-8">
+              <h3 className="text-lg font-semibold text-text-dark-primary mb-6 flex items-center gap-3">
+                <FontAwesomeIcon icon={faListAlt} className="text-accent-cyan" />
+                Ingredientes del Producto
+              </h3>
+              
+              <div className="overflow-x-auto">
+                <table className="min-w-full">
+                  <thead>
+                    <tr className="border-b border-border-dark-subtle">
+                      <th className="text-left py-3 px-4 text-text-dark-secondary font-semibold">Ingrediente</th>
+                      <th className="text-center py-3 px-4 text-text-dark-secondary font-semibold">Cantidad</th>
+                      <th className="text-center py-3 px-4 text-text-dark-secondary font-semibold">Unidad</th>
+                      <th className="text-right py-3 px-4 text-text-dark-secondary font-semibold">Precio Unit.</th>
+                      <th className="text-right py-3 px-4 text-text-dark-secondary font-semibold">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-dark-subtle">
+                    {producto.detalles.map((detalle, index) => {
+                      const cantidad = parseFloat(String(detalle.cantidad || 0));
+                      const precioUnitario = parseFloat(String(detalle.articuloInsumo?.precioCompra || 0));
+                      const subtotal = cantidad * precioUnitario;
+                      
+                      return (
+                        <tr key={detalle.id || index} className="hover:bg-dark-surface/30 transition-colors">
+                          <td className="py-4 px-4">
+                            <div className="flex flex-col">
+                              <span className="text-text-dark-primary font-medium">
+                                {detalle.articuloInsumo?.denominacion || 'Ingrediente desconocido'}
+                              </span>
+                              {detalle.articuloInsumo?.id && (
+                                <span className="text-text-dark-secondary text-xs font-mono">
+                                  ID: {detalle.articuloInsumo.id.slice(-8)}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-4 px-4 text-center">
+                            <span className="text-accent-cyan font-semibold">
+                              {cantidad.toFixed(2)}
+                            </span>
+                          </td>
+                          <td className="py-4 px-4 text-center">
+                            <span className="text-text-dark-primary">
+                              {detalle.unidadMedida?.denominacion || 
+                               detalle.articuloInsumo?.unidadMedida?.denominacion || 
+                               'N/A'}
+                            </span>
+                          </td>
+                          <td className="py-4 px-4 text-right">
+                            <span className="text-text-dark-primary">
+                              ${precioUnitario.toFixed(2)}
+                            </span>
+                          </td>
+                          <td className="py-4 px-4 text-right">
+                            <span className="text-accent-cyan font-semibold">
+                              ${subtotal.toFixed(2)}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-accent-cyan/30 bg-dark-surface/20">
+                      <td colSpan={4} className="py-4 px-4 text-right font-semibold text-text-dark-primary">
+                        Costo Total Estimado:
+                      </td>
+                      <td className="py-4 px-4 text-right">
+                        <span className="text-accent-cyan font-bold text-lg">
+                          ${producto.detalles.reduce((total, detalle) => {
+                            const cantidad = parseFloat(String(detalle.cantidad || 0));
+                            const precio = parseFloat(String(detalle.articuloInsumo?.precioCompra || 0));
+                            return total + (cantidad * precio);
+                          }, 0).toFixed(2)}
+                        </span>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              
+              {producto.detalles.length === 0 && (
+                <div className="text-center py-8">
+                  <FontAwesomeIcon icon={faListAlt} className="text-text-dark-secondary text-4xl mb-4" />
+                  <p className="text-text-dark-secondary">Este producto no tiene ingredientes configurados</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Información adicional */}
           <div className="border-t border-border-dark-subtle p-6 lg:p-8">
             <h3 className="text-lg font-semibold text-text-dark-primary mb-4">
@@ -261,11 +355,11 @@ export const ProductoDetailMigrado = () => {
                 <span className="text-text-dark-primary font-mono ml-2">{producto.id}</span>
               </div>
               
-              {producto.createdAt && (
+              {producto.fechaAlta && (
                 <div>
                   <span className="text-text-dark-secondary">Fecha de Creación:</span>
                   <span className="text-text-dark-primary ml-2">
-                    {new Date(producto.createdAt).toLocaleDateString('es-ES', {
+                    {new Date(producto.fechaAlta).toLocaleDateString('es-ES', {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric',
@@ -276,11 +370,11 @@ export const ProductoDetailMigrado = () => {
                 </div>
               )}
 
-              {producto.updatedAt && (
+              {producto.fechaModificacion && (
                 <div>
                   <span className="text-text-dark-secondary">Última Modificación:</span>
                   <span className="text-text-dark-primary ml-2">
-                    {new Date(producto.updatedAt).toLocaleDateString('es-ES', {
+                    {new Date(producto.fechaModificacion).toLocaleDateString('es-ES', {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric',

@@ -9,6 +9,7 @@ import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
 // updateProducto removido - ahora usamos ArticulosManufacturadosService.updateCompleto
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
 import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
+import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
 import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
 import { Button } from '../../Botones/Button';
 import { ClipLoader } from 'react-spinners';
@@ -344,7 +345,7 @@ export const ProductoAddOrUpdate = () => {
 
       try {
         console.log('🔄 Intentando con endpoint /details...');
-        response = await ArticulosManufacturadosService.detailCompletoV2(id);
+        response = await articuloManufacturadoService.getArticuloWithDetails(id);
         console.log('✅ Endpoint /details funciona correctamente');
       } catch (detailsError) {
         console.log('❌ Endpoint /details falló, usando fallback inmediatamente');
@@ -360,7 +361,7 @@ export const ProductoAddOrUpdate = () => {
         response = { data: productoData };
       }
 
-      const productoCompletoData = response.data;
+      const productoCompletoData = fallbackUsed ? (response as any).data : response;
 
       console.log('Datos completos del producto recibidos:', productoCompletoData);
 

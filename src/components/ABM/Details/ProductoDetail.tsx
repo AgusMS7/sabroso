@@ -6,6 +6,7 @@ import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufactu
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
 import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
+import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
 import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
@@ -30,8 +31,7 @@ export const ProductoDetail = () => {
     try {
       // Intentar usar el nuevo endpoint que devuelve producto + detalles completos
       try {
-        const response = await ArticulosManufacturadosService.detailCompletoV2(id);
-        const productoCompletoData = response.data;
+        const productoCompletoData = await articuloManufacturadoService.getArticuloWithDetails(id);
         
         console.log('Datos completos del producto recibidos:', productoCompletoData);
         
@@ -46,9 +46,9 @@ export const ProductoDetail = () => {
           urlImagen: productoCompletoData.urlImagen,
           categoriaId: productoCompletoData.categoriaId,
           categoria: productoCompletoData.categoria,
-          fechaAlta: productoCompletoData.createdAt,
-          fechaModificacion: productoCompletoData.updatedAt,
-          fechaBaja: productoCompletoData.deletedAt
+          fechaAlta: productoCompletoData.fechaAlta,
+          fechaModificacion: productoCompletoData.fechaModificacion,
+          fechaBaja: undefined // El DTO no tiene este campo por defecto
         };
         
         setProducto(productoData);
@@ -69,10 +69,14 @@ export const ProductoDetail = () => {
               id: detalle.articuloInsumo?.id,
               denominacion: detalle.articuloInsumo?.denominacion,
               precioCompra: parseFloat(detalle.articuloInsumo?.precioCompra) || 0,
-              unidadMedida: detalle.articuloInsumo?.unidadMedida
+              unidadMedida: detalle.articuloInsumo?.unidadMedida,
+              // Agregar campos faltantes para evitar errores de tipo
+              urlImagen: detalle.articuloInsumo?.urlImagen || '',
+              stockActual: detalle.articuloInsumo?.stockActual || 0,
+              stockMinimo: detalle.articuloInsumo?.stockMinimo || 0
             },
             unidadMedida: detalle.articuloInsumo?.unidadMedida
-          }));
+          })) as DetalleProducto[];
           
           console.log('Detalles procesados para el frontend:', detalleData);
         }
