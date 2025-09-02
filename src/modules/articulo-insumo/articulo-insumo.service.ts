@@ -781,6 +781,7 @@ export class ArticuloInsumoService extends BaseService<
    * @param limit Número de elementos por página
    * @param search Término de búsqueda opcional para filtrar por denominación
    * @param sucursalId Filtro opcional por sucursal
+   * @param esParaElaborar Filtro opcional por tipo de insumo
    * @returns Resultado paginado con artículos insumo
    */
   async findAllActivePaginated(
@@ -788,6 +789,7 @@ export class ArticuloInsumoService extends BaseService<
     limit: number,
     search?: string,
     sucursalId?: string,
+    esParaElaborar?: boolean,
   ): Promise<{
     data: SerializerArticuloInsumoDto[];
     total: number;
@@ -816,6 +818,14 @@ export class ArticuloInsumoService extends BaseService<
         queryBuilder.andWhere('articuloInsumo.denominacion ILIKE :search', { 
           search: `%${search.trim()}%` 
         });
+      }
+
+      // Filtro por esParaElaborar
+      if (esParaElaborar !== undefined) {
+        console.log('🔍 SERVICE - Aplicando filtro esParaElaborar:', { esParaElaborar });
+        queryBuilder.andWhere('articuloInsumo.esParaElaborar = :esParaElaborar', { esParaElaborar });
+      } else {
+        console.log('🔍 SERVICE - No se aplica filtro esParaElaborar (valor undefined)');
       }
 
       // Calcular offset

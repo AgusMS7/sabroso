@@ -123,11 +123,13 @@ export class ArticuloInsumoController {
   @ApiQuery({ name: 'page', required: false, description: 'Número de página (por defecto: 1)' })
   @ApiQuery({ name: 'limit', required: false, description: 'Elementos por página (por defecto: 10)' })
   @ApiQuery({ name: 'search', required: false, description: 'Buscar por denominación' })
+  @ApiQuery({ name: 'esParaElaborar', required: false, description: 'Filtrar por tipo: true=para elaborar, false=producto final' })
   @ApiResponse({ status: 200, description: 'Lista paginada de artículos insumo' })
   async findAllPaginated(
     @Query('page') page = 1,
     @Query('limit') limit = 10,
     @Query('search') search?: string,
+    @Query('esParaElaborar') esParaElaborar?: boolean,
     @SucursalId() sucursalId?: string,
   ): Promise<{
     data: SerializerArticuloInsumoDto[];
@@ -138,7 +140,24 @@ export class ArticuloInsumoController {
   }> {
     const pageNum = Number(page) || 1;
     const limitNum = Number(limit) || 10;
-    return this.service.findAllActivePaginated(pageNum, limitNum, search, sucursalId);
+    
+    console.log('🔍 CONTROLLER - Parámetros recibidos:', {
+      page,
+      limit,
+      search,
+      esParaElaborar,
+      typeOfEsParaElaborar: typeof esParaElaborar
+    });
+    
+    // Convertir string a boolean si es necesario
+    let filterEsParaElaborar: boolean | undefined = undefined;
+    if (esParaElaborar !== undefined) {
+      filterEsParaElaborar = String(esParaElaborar) === 'true';
+    }
+    
+    console.log('🔍 CONTROLLER - Filtro convertido:', { filterEsParaElaborar });
+    
+    return this.service.findAllActivePaginated(pageNum, limitNum, search, sucursalId, filterEsParaElaborar);
   }
 
   @Get()
