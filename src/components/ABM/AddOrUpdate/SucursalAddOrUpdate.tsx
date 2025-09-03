@@ -12,6 +12,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 
 import SucursalService from '../../../API/Requests/SucursalRequests/SucursalService';
+import EmpresaService from '../../../API/Requests/EmpresaRequests/EmpresaService';
 import {
   CreateSucursalDto,
   UpdateSucursalDto,
@@ -68,8 +69,7 @@ const SucursalAddOrUpdate = () => {
         console.log('🔄 Cargando datos iniciales...');
 
         // Cargar información de la empresa
-        const empresaResponse = await fetch('http://localhost:3000/api/empresa/info');
-        const empresa = await empresaResponse.json();
+        const empresa = await EmpresaService.getEmpresaInfo();
         console.log('✅ Empresa cargada:', empresa);
 
         setEmpresaInfo(empresa);
