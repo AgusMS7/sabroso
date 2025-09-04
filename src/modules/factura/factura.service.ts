@@ -81,13 +81,14 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
     facturaAltaDto: AltaPedidoFacturaDto
   ): Promise<Factura> {
     try {
-      // Validar datos de factura
-      this.validateFacturaAltaDto(facturaAltaDto);
-      
+
+      const normalizeNumber = (value?: number): number | undefined =>
+        typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
       // Crear factura
       const factura = this.facturaRepository.create({
-        mpMerchantOrderId: facturaAltaDto.mpMerchantOrderId,
-        mpPaymentId: facturaAltaDto.mpPaymentId,
+        mpMerchantOrderId: normalizeNumber(facturaAltaDto.mpMerchantOrderId),
+        mpPaymentId: normalizeNumber(facturaAltaDto.mpPaymentId),
         mpPreferenceId: facturaAltaDto.mpPreferenceId,
         mpPaymentType: facturaAltaDto.mpPaymentType,
         formaPago: facturaAltaDto.formaPago,
@@ -116,25 +117,7 @@ export class FacturaService extends BaseService<Factura, CreateFacturaDto, Updat
     }
   }
 
-  /**
-   * Valida los datos de alta de factura según forma de pago
-   */
-  private validateFacturaAltaDto(facturaAltaDto: AltaPedidoFacturaDto): void {
-    if (facturaAltaDto.formaPago === FormaPago.MERCADO_PAGO) {
-      if (!facturaAltaDto.mpPaymentId) {
-        throw new BadRequestException('El campo mpPaymentId es obligatorio cuando el método de pago es MERCADO_PAGO.');
-      }
-      if (!facturaAltaDto.mpMerchantOrderId) {
-        throw new BadRequestException('El campo mpMerchantOrderId es obligatorio cuando el método de pago es MERCADO_PAGO.');
-      }
-      if (!facturaAltaDto.mpPreferenceId) {
-        throw new BadRequestException('El campo mpPreferenceId es obligatorio cuando el método de pago es MERCADO_PAGO.');
-      }
-      if (!facturaAltaDto.mpPaymentType) {
-        throw new BadRequestException('El campo mpPaymentType es obligatorio cuando el método de pago es MERCADO_PAGO.');
-      }
-    }
-  }
+
 
   /**
    * Crea una factura después de pago en efectivo

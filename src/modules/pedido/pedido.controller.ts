@@ -308,6 +308,30 @@ export class PedidoController extends BaseController<Pedido, CreatePedidoDto, Up
     // Convertir carrito a formato de alta de pedido normal
     const carritoConvertido = await this.service.convertirCarritoADetallePedido(altaPedidoDto.carrito);
 
+    // Función helper para convertir IDs de Mercado Pago (evita NaN)
+    const convertirMpId = (valor: any, prefijo: string): number | undefined => {
+      console.log(`🔍 [DEBUG] Convirtiendo valor: "${valor}" (tipo: ${typeof valor}) con prefijo: "${prefijo}"`);
+
+      if (!valor) {
+        console.log(`🔍 [DEBUG] Valor es falsy, retornando undefined`);
+        return undefined;
+      }
+
+      if (typeof valor === 'number') {
+        console.log(`🔍 [DEBUG] Valor ya es número: ${valor}`);
+        return Number.isFinite(valor) ? valor : undefined;
+      }
+
+      let cadena = String(valor);
+      if (cadena.startsWith(prefijo)) {
+        cadena = cadena.slice(prefijo.length);
+      }
+
+      const numero = Number(cadena);
+      console.log(`🔍 [DEBUG] Valor normalizado convertido a número: ${numero}`);
+      return Number.isFinite(numero) ? numero : undefined;
+    };
+
     const altaPedidoNormal: AltaPedidoDto = {
       auth0Id: altaPedidoDto.auth0Id,
       tipoEnvio: altaPedidoDto.tipoEnvio,
@@ -315,12 +339,102 @@ export class PedidoController extends BaseController<Pedido, CreatePedidoDto, Up
       tiempoEstimadoFinalizacion: altaPedidoDto.tiempoEstimadoFinalizacion,
       factura: {
         formaPago: altaPedidoDto.factura.formaPago as FormaPago,
-        ...altaPedidoDto.factura.datosAdicionales
+        mpPaymentId: convertirMpId(altaPedidoDto.factura.datosAdicionales?.mpPaymentId, 'MP_HARDCODED_'),
+        mpMerchantOrderId: convertirMpId(altaPedidoDto.factura.datosAdicionales?.mpMerchantOrderId, 'MO_'),
+        mpPreferenceId: altaPedidoDto.factura.datosAdicionales?.mpPreferenceId,
+        mpPaymentType: altaPedidoDto.factura.datosAdicionales?.mpPaymentType
       },
       productos: carritoConvertido
     };
 
     return this.service.altaPedido(altaPedidoNormal, sucursalId);
+  }
+
+  @Post('alta-desde-carrito-mercadopago-delivery')
+  @ApiOperation({ summary: 'Crear pedido desde carrito con Mercado Pago y DELIVERY (simulado)' })
+  @ApiResponse({ status: 201, description: 'Pedido creado exitosamente con Mercado Pago y DELIVERY', type: SerializerPedidoDto })
+  async altaPedidoMercadoPagoDelivery(
+    @SucursalId() sucursalId: string,
+    @Body() altaPedidoDto: AltaPedidoDesdeCarritoDto,
+  ): Promise<SerializerPedidoDto> {
+    // Validar que sea DELIVERY
+    if (altaPedidoDto.tipoEnvio !== 'DELIVERY') {
+      throw new BadRequestException('Este endpoint solo acepta pedidos con tipo de envío DELIVERY');
+    }
+
+    // Validar que tenga domicilio
+    if (!altaPedidoDto.idDomicilioEntrega) {
+      throw new BadRequestException('El campo idDomicilioEntrega es obligatorio para DELIVERY');
+    }
+
+    // Validar que sea Mercado Pago
+    if (altaPedidoDto.factura.formaPago !== 'MERCADO_PAGO') {
+      throw new BadRequestException('Este endpoint solo acepta pagos con Mercado Pago');
+    }
+
+    // Debug: Log de los datos recibidos
+    console.log('🔍 [DEBUG] Datos de Mercado Pago recibidos:', {
+      datosAdicionales: altaPedidoDto.factura.datosAdicionales,
+      mpPaymentId: altaPedidoDto.factura.datosAdicionales?.mpPaymentId,
+      mpMerchantOrderId: altaPedidoDto.factura.datosAdicionales?.mpMerchantOrderId,
+      mpPreferenceId: altaPedidoDto.factura.datosAdicionales?.mpPreferenceId,
+      mpPaymentType: altaPedidoDto.factura.datosAdicionales?.mpPaymentType
+    });
+
+    // Convertir carrito a formato de alta de pedido normal
+    const carritoConvertido = await this.service.convertirCarritoADetallePedido(altaPedidoDto.carrito);
+
+    // Función helper para convertir IDs de Mercado Pago (evita NaN)
+    const convertirMpId = (valor: any, prefijo: string): number | undefined => {
+      console.log(`🔍 [DEBUG] Convirtiendo valor: "${valor}" (tipo: ${typeof valor}) con prefijo: "${prefijo}"`);
+
+      if (!valor) {
+        console.log(`🔍 [DEBUG] Valor es falsy, retornando undefined`);
+        return undefined;
+      }
+
+      if (typeof valor === 'number') {
+        console.log(`🔍 [DEBUG] Valor ya es número: ${valor}`);
+        return Number.isFinite(valor) ? valor : undefined;
+      }
+
+      let cadena = String(valor);
+      if (cadena.startsWith(prefijo)) {
+        cadena = cadena.slice(prefijo.length);
+      }
+
+      const numero = Number(cadena);
+      console.log(`🔍 [DEBUG] Valor normalizado convertido a número: ${numero}`);
+      return Number.isFinite(numero) ? numero : undefined;
+    };
+
+    const mpPaymentId = convertirMpId(altaPedidoDto.factura.datosAdicionales?.mpPaymentId, 'MP_HARDCODED_');
+    const mpMerchantOrderId = convertirMpId(altaPedidoDto.factura.datosAdicionales?.mpMerchantOrderId, 'MO_');
+
+    // Debug: Log de los datos convertidos
+    console.log('🔍 [DEBUG] Datos convertidos:', {
+      mpPaymentId,
+      mpMerchantOrderId,
+      mpPreferenceId: altaPedidoDto.factura.datosAdicionales?.mpPreferenceId,
+      mpPaymentType: altaPedidoDto.factura.datosAdicionales?.mpPaymentType
+    });
+
+    const altaPedidoNormal: AltaPedidoDto = {
+      auth0Id: altaPedidoDto.auth0Id,
+      tipoEnvio: altaPedidoDto.tipoEnvio,
+      idDomicilioEntrega: altaPedidoDto.idDomicilioEntrega,
+      tiempoEstimadoFinalizacion: altaPedidoDto.tiempoEstimadoFinalizacion,
+      factura: {
+        formaPago: altaPedidoDto.factura.formaPago as FormaPago,
+        mpPaymentId,
+        mpMerchantOrderId,
+        mpPreferenceId: altaPedidoDto.factura.datosAdicionales?.mpPreferenceId,
+        mpPaymentType: altaPedidoDto.factura.datosAdicionales?.mpPaymentType
+      },
+      productos: carritoConvertido
+    };
+
+    return this.service.altaPedidoMercadoPagoDelivery(altaPedidoNormal, sucursalId);
   }
 
   // =============== ENDPOINTS DE MERCADOPAGO ===============

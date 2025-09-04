@@ -294,6 +294,106 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
   }
 
   /**
+   * Crear pedido con Mercado Pago y DELIVERY (simulado)
+   * Este método simula que el pago se realizó correctamente con Mercado Pago
+   */
+  async altaPedidoMercadoPagoDelivery(altaPedidoDto: AltaPedidoDto, sucursalId?: string): Promise<SerializerPedidoDto> {
+    try {
+      console.log('🚀 [altaPedidoMercadoPagoDelivery] Iniciando creación de pedido con MP y DELIVERY');
+      
+      // Variables para totales
+      let total = 0;
+      let totalCosto = 0;
+      
+      // Obtener y validar detalles
+      const detallesPedido = await this.getValidDetallesPedido(altaPedidoDto.productos);
+      
+      // VALIDAR STOCK ANTES DE CREAR EL PEDIDO
+      const stockValidation = await this.validarStockDetallado(altaPedidoDto.productos);
+      if (!stockValidation.esValido) {
+        throw new BadRequestException(`Stock insuficiente: ${stockValidation.errores.join(', ')}`);
+      }
+
+      // Calcular totales
+      for (const detalle of detallesPedido) {
+        total += detalle.subtotal;
+        totalCosto += detalle.subtotalCosto;
+      }
+
+      // Obtener cliente
+      const cliente = await this.clienteService.findByAuth0Id(altaPedidoDto.auth0Id);
+      if (!cliente) {
+        throw new BadRequestException('Cliente no encontrado');
+      }
+
+      // Validar sucursalId (siguiendo patrón de altaPedido)
+      if (!sucursalId) throw new BadRequestException('Sucursal ID requerido');
+
+      // Obtener domicilio si es DELIVERY
+      let domicilioEntrega: Domicilio | null = null;
+      if (altaPedidoDto.tipoEnvio === 'DELIVERY' && altaPedidoDto.idDomicilioEntrega) {
+        domicilioEntrega = await this.domicilioService.findOne(altaPedidoDto.idDomicilioEntrega);
+        if (!domicilioEntrega) {
+          throw new BadRequestException('Domicilio de entrega no encontrado');
+        }
+      }
+
+      // Calcular hora estimada (corregido nombre de campo)
+      const horaEstimadaFinalizacion = new Date();
+      horaEstimadaFinalizacion.setMinutes(
+        horaEstimadaFinalizacion.getMinutes() + Number(altaPedidoDto.tiempoEstimadoFinalizacion || 0)
+      );
+
+      // Crear pedido con estado PAGADO (simulando pago exitoso) siguiendo el patrón de altaPedido
+      const pedidoData = {
+        cliente: cliente,
+        fechaPedido: new Date(),
+        horaEstimadaFinalizacion: horaEstimadaFinalizacion,
+        tipoEnvio: altaPedidoDto.tipoEnvio,
+        formaPago: altaPedidoDto.factura.formaPago,
+        totalCosto: Number(totalCosto),
+        total: Number(total),
+        estado: EstadoPedido.PENDIENTE_PAGO,
+        idSucursal: sucursalId,
+        ...(domicilioEntrega && { domicilioEntrega })
+      };
+
+      const pedido = this.pedidoRepository.create(pedidoData);
+      const savedPedido = await this.pedidoRepository.save(pedido);
+      console.log('✅ [altaPedidoMercadoPagoDelivery] Pedido creado exitosamente:', savedPedido.id);
+
+      // Debug: Log de los datos de factura recibidos
+      console.log('🔍 [DEBUG] Datos de factura recibidos en servicio:', altaPedidoDto.factura);
+
+      // Crear factura con datos de Mercado Pago
+      if (altaPedidoDto.factura.formaPago) {
+        await this.facturaService.saveFacturaFromPedidoAlta(
+          savedPedido,
+          altaPedidoDto.factura
+        );
+      }
+
+      console.log('✅ [altaPedidoMercadoPagoDelivery] Factura creada exitosamente');
+
+      // Guardar detalles del pedido (SIN restar stock - se hará cuando el cajero confirme)
+      for (const detalle of detallesPedido) {
+        detalle.pedido = savedPedido;
+        await this.detallePedidoRepository.save(detalle);
+      }
+
+      // Transformar a DTO
+      return toDto(SerializerPedidoDto, this.mapPedidoToDto(savedPedido));
+      
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      console.error('❌ [altaPedidoMercadoPagoDelivery] Error detallado:', error);
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
    * Validar y construir detalles de pedido
    */
   private async getValidDetallesPedido(productos: AltaPedidoDetallePedidoDto[]): Promise<DetallePedido[]> {
