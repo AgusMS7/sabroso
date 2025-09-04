@@ -22,6 +22,10 @@ export const EmployeeMain = () => {
       navigate('/', { replace: true });
     } else {
       console.log('🔍 [EmployeeMain] Usuario autorizado para dashboard');
+      // Si es delivery, redirigir a su dashboard específico
+      if (userRole === employeeRoles.DELIVERY) {
+        navigate('/employee/delivery', { replace: true });
+      }
     }
   }, [userRole, navigate]);
 
