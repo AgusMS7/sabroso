@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull } from 'typeorm';
+import { Repository, IsNull, In } from 'typeorm';
 import { Delivery, EstadoDelivery } from '../../domain/entities/delivery.entity';
 import { User } from '../../domain/entities/user.entity';
 import { Pedido } from '../../domain/entities/pedido.entity';
@@ -277,21 +277,48 @@ export class DeliveryService {
 
     console.log(`Delivery encontrado: ${delivery.id} - ${delivery.nombre} ${delivery.apellido}`);
 
-    // Buscar pedidos asignados a este delivery
-    const pedidos = await this.pedidoRepository.find({
-      where: { 
-        delivery: { id: delivery.id },
-        estado: EstadoPedido.EN_CAMINO,
-        deletedAt: IsNull() 
-      },
-      relations: [
-        'cliente',
-        'domicilioEntrega',
-        'detallesPedido',
-        'detallesPedido.articuloManufacturado',
-        'factura'
-      ]
-    });
+    // Buscar pedidos asignados a este delivery (incluye pendientes de entrega y en camino)
+    // 1) Si el delivery tiene pedidoActualId, priorizarlo aunque no exista relación en el pedido
+    let pedidos = [] as Pedido[];
+    const estadosVisibles = In([EstadoPedido.PENDIENTE_ENTREGA, EstadoPedido.EN_CAMINO]);
+
+    if (delivery.pedidoActualId) {
+      const pedidoDirecto = await this.pedidoRepository.findOne({
+        where: {
+          id: delivery.pedidoActualId,
+          estado: estadosVisibles as any,
+          deletedAt: IsNull()
+        },
+        relations: [
+          'cliente',
+          'domicilioEntrega',
+          'detallesPedido',
+          'detallesPedido.articuloManufacturado',
+          'factura'
+        ]
+      });
+      if (pedidoDirecto) {
+        pedidos = [pedidoDirecto];
+      }
+    }
+
+    // 2) Respaldo: buscar por relación delivery si no se encontró por pedidoActualId
+    if (pedidos.length === 0) {
+      pedidos = await this.pedidoRepository.find({
+        where: {
+          delivery: { id: delivery.id },
+          estado: estadosVisibles as any,
+          deletedAt: IsNull()
+        },
+        relations: [
+          'cliente',
+          'domicilioEntrega',
+          'detallesPedido',
+          'detallesPedido.articuloManufacturado',
+          'factura'
+        ]
+      });
+    }
 
     return pedidos.map(pedido => ({
       id: pedido.id,
