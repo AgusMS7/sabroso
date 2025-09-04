@@ -87,17 +87,25 @@ export const CarritoView = () => {
       const domiciliosData = await DomicilioService.getDomiciliosByAuth0Id(user.sub);
 
       if (domiciliosData && Array.isArray(domiciliosData)) {
-        // Adaptar tipos: convertir id string a number si es necesario
+        // Mantener los IDs como strings (UUIDs) - NO convertir a números
         const adaptados = domiciliosData.map((d: any) => ({
           ...d,
-          id: typeof d.id === 'string' ? parseInt(d.id, 10) || 0 : d.id,
-        }));
+          id: d.id, // Mantener como string UUID
+        })).filter(d => d.id && d.id !== '0' && d.id !== 'null'); // Filtrar domicilios con ID válido
+        
+        console.log('🏠 Domicilios adaptados:', adaptados);
         setDomicilios(adaptados as any);
-        if (domiciliosData.length > 0 && !informacionPedido.idDomicilioEntrega) {
+        
+        if (adaptados.length > 0 && !informacionPedido.idDomicilioEntrega) {
           const firstId = adaptados[0]?.id;
-            setInformacionPedido((prev) => ({ ...prev, idDomicilioEntrega: firstId } as any));
+          console.log('🏠 Estableciendo primer domicilio:', firstId);
+          setInformacionPedido((prev) => ({ ...prev, idDomicilioEntrega: firstId } as any));
+        } else if (adaptados.length === 0) {
+          console.log('🏠 No hay domicilios válidos, limpiando selección');
+          setInformacionPedido((prev) => ({ ...prev, idDomicilioEntrega: null }));
         }
       } else {
+        console.log('🏠 No hay datos de domicilios');
         setDomicilios([]);
         setInformacionPedido((prev) => ({ ...prev, idDomicilioEntrega: null }));
       }
@@ -668,6 +676,24 @@ export const CarritoView = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart]);
 
+  // Debug: Log del estado de validación cuando cambia
+  useEffect(() => {
+    const domicilioValido = informacionPedido.idDomicilioEntrega && 
+                           (typeof informacionPedido.idDomicilioEntrega === 'string' ? 
+                            (informacionPedido.idDomicilioEntrega as string).length > 0 : 
+                            (informacionPedido.idDomicilioEntrega as number) > 0);
+    console.log('🔍 [DEBUG] Estado de validación actualizado:', {
+      validacionCarrito,
+      erroresCarrito,
+      advertenciasCarrito,
+      esValido: validacionCarrito?.esValido,
+      domicilio: informacionPedido.idDomicilioEntrega,
+      domicilioValido,
+      tipoEnvio: informacionPedido.tipoEnvio,
+      domiciliosDisponibles: domicilios.length
+    });
+  }, [validacionCarrito, erroresCarrito, advertenciasCarrito, informacionPedido.idDomicilioEntrega, informacionPedido.tipoEnvio, domicilios.length]);
+
   const handleCrearPedido = async () => {
     console.log('🟢 [handleCrearPedido] Iniciado');
     console.log('🟢 Estado inicial:', {
@@ -870,7 +896,7 @@ export const CarritoView = () => {
       tipoEnvio: (informacionPedido.tipoEnvio === CartConstants.DELIVERY ? 'DELIVERY' : 'TAKE_AWAY') as 'DELIVERY' | 'TAKE_AWAY',
       idDomicilioEntrega:
         informacionPedido.tipoEnvio === CartConstants.DELIVERY
-          ? String(informacionPedido.idDomicilioEntrega) // Convertir a string
+          ? informacionPedido.idDomicilioEntrega // Ya es string UUID
           : undefined, // Use undefined en lugar de null
       tiempoEstimadoFinalizacion: deliveryEstimate.estimatedMinutes,
       factura: {
@@ -947,8 +973,18 @@ export const CarritoView = () => {
     if (isSubmittingOrder) razones.push('enviandoPedido');
     if (cartItems.length === 0) razones.push('sinItems');
     if (informacionPedido.tipoEnvio === 'DELIVERY') razones.push('deliveryNoEfectivo');
-    if (validacionCarrito && !validacionCarrito.esValido) razones.push('validacionCarritoInvalida');
-    if (erroresCarrito.length > 0) razones.push('erroresCarrito');
+    if (validacionCarrito && !validacionCarrito.esValido) {
+      razones.push('validacionCarritoInvalida');
+      console.log('🔍 [DEBUG] Validación carrito inválida:', {
+        validacionCarrito,
+        errores: validacionCarrito.errores,
+        advertencias: validacionCarrito.advertencias
+      });
+    }
+    if (erroresCarrito.length > 0) {
+      razones.push('erroresCarrito');
+      console.log('🔍 [DEBUG] Errores en carrito:', erroresCarrito);
+    }
     return razones;
   };
 
@@ -1046,6 +1082,254 @@ export const CarritoView = () => {
     } finally {
       setIsLoadingMP(false);
     }
+  };
+
+  // Nueva función para crear pedido con Mercado Pago y DELIVERY
+  const handleCrearPedidoMercadoPagoDelivery = async () => {
+    console.log('🟢 [handleCrearPedidoMercadoPagoDelivery] Iniciado');
+    
+    if (!isAuthenticated || !user?.sub) {
+      notify('Debes iniciar sesión para realizar un pedido.', 'info');
+      loginWithRedirect({
+        appState: { returnTo: window.location.pathname },
+      });
+      return;
+    }
+    
+    if (cart.length === 0) {
+      notify('Tu carrito está vacío.', 'warning');
+      return;
+    }
+
+    // Validar que el tipo de envío sea DELIVERY
+    if (informacionPedido.tipoEnvio !== 'DELIVERY') {
+      notify('Este botón es solo para pedidos con delivery.', 'warning');
+      return;
+    }
+
+    // Validar que tenga domicilio seleccionado
+    if (!informacionPedido.idDomicilioEntrega) {
+      notify('Por favor, selecciona un domicilio de entrega.', 'warning');
+      setMostrarFormulario(true);
+      return;
+    }
+
+    // Validar que el domicilio sea válido (string UUID)
+    const domicilioValido = informacionPedido.idDomicilioEntrega && 
+                           typeof informacionPedido.idDomicilioEntrega === 'string' && 
+                           (informacionPedido.idDomicilioEntrega as string).length > 0;
+    
+    if (!domicilioValido) {
+      notify('El domicilio seleccionado no es válido. Por favor, selecciona otro domicilio.', 'warning');
+      return;
+    }
+
+    console.log('🏠 Validación de domicilio:', {
+      idDomicilioEntrega: informacionPedido.idDomicilioEntrega,
+      tipo: typeof informacionPedido.idDomicilioEntrega,
+      esValido: domicilioValido
+    });
+
+    // 1. Validar horarios de negocio
+    const businessHoursValidation = BusinessHoursValidator.canPlaceOrder();
+    if (!businessHoursValidation.isOpen) {
+      notify(businessHoursValidation.message, 'warning');
+      const schedule = BusinessHoursValidator.getBusinessSchedule();
+      notify(`Horarios de atención: ${schedule.join(' | ')}`, 'info');
+      return;
+    }
+    console.log('✅ Horarios validados:', businessHoursValidation.message);
+
+    // 2. Validar stock de productos (unificada)
+    console.log('📦 Validando stock de productos (unificado)...');
+    const carritoValido = await validarCarritoUnificadoBackend();
+    console.log('📦 Resultado validación carrito:', carritoValido);
+    if (!carritoValido) {
+      console.warn('⛔ Carrito inválido en revalidación, se aborta creación');
+      return;
+    }
+    console.log('✅ Stock validado correctamente');
+
+    setIsSubmittingOrder(true);
+
+    try {
+      // Obtener información detallada de promociones desde localStorage
+      console.log('🎯 Obteniendo información detallada de promociones...');
+      const promocionesData = localStorage.getItem('promociones');
+      let promocionesInfo: any = {};
+      
+      if (promocionesData) {
+        try {
+          promocionesInfo = JSON.parse(promocionesData);
+          console.log('🎯 Promociones disponibles:', Object.keys(promocionesInfo));
+        } catch (error) {
+          console.warn('⚠️ Error al parsear promociones del localStorage:', error);
+        }
+      }
+
+      // Enriquecer items del carrito con información detallada de promociones
+      console.log('🔍 Enriqueciendo items del carrito con detalles de promociones...');
+      const cartItemsEnriquecidos = cart.map((item: any) => {
+        if (item.tipo === 'PROMOCION' && item.idPromocion && promocionesInfo[item.idPromocion]) {
+          const promoInfo = promocionesInfo[item.idPromocion];
+          console.log(`🎯 Enriqueciendo promoción ${item.idPromocion}:`, {
+            nombre: promoInfo.nombre,
+            detalles: promoInfo.detalles?.length || 0,
+            articulos: promoInfo.detalles?.map((d: any) => ({
+              id: d.articuloId,
+              nombre: d.articulo,
+              cantidad: d.cantidad
+            })) || []
+          });
+          
+          return {
+            ...item,
+            detallesPromocion: promoInfo.detalles || [],
+            promocion: promoInfo
+          };
+        }
+        return item;
+      });
+
+      console.log('✅ Items del carrito enriquecidos:', cartItemsEnriquecidos.length);
+      
+      // Transformar items del carrito usando la función auxiliar con datos enriquecidos
+      const itemsCarritoUnificado = transformCartToUnifiedFormat(cartItemsEnriquecidos);
+      
+      if (itemsCarritoUnificado.length === 0) {
+        notify('No hay productos válidos en el carrito para procesar', 'error');
+        setIsSubmittingOrder(false);
+        return;
+      }
+
+      console.log('🔄 Items transformados para carrito unificado:', itemsCarritoUnificado);
+
+      // Crear carrito unificado
+      const carritoUnificado = {
+        items: itemsCarritoUnificado,
+        observaciones: 'Pedido desde cliente web con Mercado Pago'
+      };
+
+      // Calcular tiempo estimado de entrega
+      console.log('⏱️ Calculando tiempo estimado de entrega...');
+      const deliveryCalculator = DeliveryTimeCalculator.getInstance();
+      const orderItems = cartItems.map((item) => ({
+        product: item,
+        quantity:
+          cart.find((c) => String(c.idArticuloManufacturado) === String(item.idArticuloManufacturado))
+            ?.cantidad || 1,
+      }));
+
+      let deliveryEstimate;
+      try {
+        deliveryEstimate = await deliveryCalculator.getBackendForecast(
+          orderItems,
+          'delivery'
+        );
+        console.log('✅ Usando pronóstico del backend');
+      } catch (error) {
+        console.warn('⚠️ Error con pronóstico del backend, usando cálculo local:', error);
+        deliveryEstimate = await deliveryCalculator.calculateDeliveryTime(
+          orderItems,
+          'delivery'
+        );
+      }
+
+      // Estructura para el endpoint /alta-desde-carrito con Mercado Pago
+      const altaPedidoDto = {
+        auth0Id: user?.sub || '',
+        tipoEnvio: 'DELIVERY' as 'DELIVERY',
+        idDomicilioEntrega: informacionPedido.idDomicilioEntrega, // Ya es string UUID
+        tiempoEstimadoFinalizacion: deliveryEstimate.estimatedMinutes,
+        factura: {
+          formaPago: 'MERCADO_PAGO',
+          datosAdicionales: {
+            mpPaymentId: 'MP_HARDCODED_' + Date.now(), // Hardcodeado para testing
+            mpStatus: 'approved', // Hardcodeado para testing
+            mpTransactionId: 'TXN_' + Math.random().toString(36).substr(2, 9), // Hardcodeado para testing
+            mpAmount: totalCalculado, // Monto total hardcodeado
+            mpCurrency: 'ARS', // Moneda hardcodeada
+            mpDescription: 'Pedido con Mercado Pago - Delivery', // Descripción hardcodeada
+            mpMerchantOrderId: 'MO_' + Math.random().toString(36).substring(2, 10), // Hardcodeado requerido
+            mpPreferenceId: 'PREF_' + Math.random().toString(36).substring(2, 12), // Hardcodeado requerido
+            mpPaymentType: 'credit_card' // Hardcodeado requerido
+          }
+        },
+        carrito: carritoUnificado,
+      };
+
+      console.log('🏠 Domicilio seleccionado para envío:', {
+        idDomicilioEntrega: informacionPedido.idDomicilioEntrega,
+        tipo: typeof informacionPedido.idDomicilioEntrega,
+        domiciliosDisponibles: domicilios.length
+      });
+
+      console.log('📤 Enviando pedido con Mercado Pago y DELIVERY:', altaPedidoDto);
+
+      // Verificar sucursal en localStorage
+      const sucursalActivaRaw = localStorage.getItem('sucursalActiva');
+      if (!sucursalActivaRaw) {
+        console.warn('⚠️ No hay sucursalActiva en localStorage: se aborta envío');
+        notify('No hay sucursal seleccionada. Selecciona una sucursal antes de confirmar.', 'warning');
+        setIsSubmittingOrder(false);
+        return;
+      }
+
+      console.log('🔐 Obteniendo token Auth0...');
+      const token = isAuthenticated ? await getAccessTokenSilently().catch(e => { 
+        console.error('❌ Error obteniendo token:', e); 
+        return undefined; 
+      }) : undefined;
+      console.log('🔐 Token listo? ', !!token);
+
+      // Enviar pedido al backend usando el nuevo endpoint específico para Mercado Pago + DELIVERY
+      // NOTA: Los datos de Mercado Pago están hardcodeados para testing
+      console.log('🚀 Enviando pedido al backend con datos hardcodeados de MP usando endpoint específico...');
+      const nuevoPedidoResponse = await CarritoUnificadoService.crearPedidoMercadoPagoDelivery(altaPedidoDto as any, token);
+
+      // Notificación de éxito
+      notify('¡Pedido creado exitosamente con Mercado Pago!', 'success');
+      notify(
+        `Tiempo estimado de entrega: ${deliveryEstimate.estimatedTime} (${deliveryEstimate.estimatedMinutes} min)`,
+        'info'
+      );
+
+      resetCart(); // Limpiar carrito
+
+      // Guardar información del pedido para la siguiente vista
+      if (nuevoPedidoResponse && nuevoPedidoResponse.id) {
+        localStorage.setItem('ultimoPedidoId', nuevoPedidoResponse.id);
+        localStorage.setItem(
+          'ultimoPedidoTiempo',
+          JSON.stringify({
+            minutos: deliveryEstimate.estimatedMinutes,
+            hora: deliveryEstimate.estimatedTime,
+            fecha: deliveryEstimate.estimatedDateTime.toISOString(),
+            complejidad: deliveryEstimate.complexity,
+          })
+        );
+      }
+
+      navigate('/TuPedido');
+    } catch (error: any) {
+      console.error('❌ Error al crear el pedido con Mercado Pago:', error);
+      
+      // Manejo específico de errores
+      if (error.response?.status === 500) {
+        const errorMessage = error.response?.data?.message || error.message;
+        console.error('❌ Error 500 del servidor:', errorMessage);
+        notify(`Error del servidor: ${errorMessage}`, 'error');
+      } else if (error.response?.status === 400) {
+        const errorMessage = error.response?.data?.message || error.message;
+        console.error('❌ Error 400 - Datos inválidos:', errorMessage);
+        notify(`Datos inválidos: ${errorMessage}`, 'error');
+      } else {
+        notify('Hubo un error al procesar tu pedido con Mercado Pago. Por favor, inténtalo de nuevo.', 'error');
+      }
+    }
+
+    setIsSubmittingOrder(false);
+    console.log('🟢 [handleCrearPedidoMercadoPagoDelivery] Finalizado');
   };
 
   const totalCalculado = calcularSubtotal(cartItems, cart);
@@ -1376,6 +1660,32 @@ export const CarritoView = () => {
                   </div>
                 )}
 
+                {/* Debug: Mostrar estado de validación */}
+                {process.env.NODE_ENV === 'development' && (
+                  <div className="mb-4 rounded-md border border-blue-500/40 bg-blue-500/10 p-3 text-xs text-blue-300">
+                    <p className="mb-1 font-semibold">🔍 Debug - Estado de Validación</p>
+                    <div className="space-y-1">
+                      <p>• Validación válida: {validacionCarrito?.esValido ? '✅' : '❌'}</p>
+                      <p>• Errores: {erroresCarrito.length}</p>
+                      <p>• Advertencias: {advertenciasCarrito.length}</p>
+                      <p>• Domicilio ID: {informacionPedido.idDomicilioEntrega || 'null'}</p>
+                      <p>• Domicilio válido: {(informacionPedido.idDomicilioEntrega && typeof informacionPedido.idDomicilioEntrega === 'string' && (informacionPedido.idDomicilioEntrega as string).length > 0) ? '✅' : '❌'}</p>
+                      <p>• Domicilios disponibles: {domicilios.length}</p>
+                      <p>• Tipo envío: {informacionPedido.tipoEnvio}</p>
+                      {erroresCarrito.length > 0 && (
+                        <div className="mt-2">
+                          <p className="font-semibold">Errores específicos:</p>
+                          <ul className="list-inside list-disc">
+                            {erroresCarrito.map((e, i) => (
+                              <li key={i}>{e}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {!stockOk && productosSinStock.length > 0 && (
                   <div className="mb-4 rounded-lg border border-accent-magenta/30 bg-accent-magenta/10 p-3 text-sm text-accent-magenta">
                     <p className="mb-1 flex items-center font-semibold">
@@ -1480,18 +1790,42 @@ export const CarritoView = () => {
                           <select
                             value={
                               informacionPedido.idDomicilioEntrega != null
-                                ? String(informacionPedido.idDomicilioEntrega)
+                                ? informacionPedido.idDomicilioEntrega
                                 : ''
                             }
                             onChange={(e) => {
                               const selectedId = e.target.value;
-                              setInformacionPedido((prev) => ({
-                                ...prev,
-                                idDomicilioEntrega:
-                                  selectedId === 'nuevo' ? null : Number(selectedId),
-                              }));
-                              if (selectedId === 'nuevo') setMostrarFormulario(true);
-                              else setMostrarFormulario(false);
+                              console.log('🏠 Domicilio seleccionado:', selectedId);
+                              
+                              if (selectedId === 'nuevo') {
+                                setInformacionPedido((prev) => ({
+                                  ...prev,
+                                  idDomicilioEntrega: null,
+                                }));
+                                setMostrarFormulario(true);
+                              } else if (selectedId === '') {
+                                setInformacionPedido((prev) => ({
+                                  ...prev,
+                                  idDomicilioEntrega: null,
+                                }));
+                                setMostrarFormulario(false);
+                              } else {
+                                // Validar que sea un UUID válido (string con longitud > 0)
+                                if (selectedId && selectedId.length > 0) {
+                                  console.log('🏠 Estableciendo domicilio válido:', selectedId);
+                                  setInformacionPedido((prev) => ({
+                                    ...prev,
+                                    idDomicilioEntrega: selectedId as string,
+                                  }));
+                                } else {
+                                  console.warn('🏠 ID de domicilio inválido:', selectedId);
+                                  setInformacionPedido((prev) => ({
+                                    ...prev,
+                                    idDomicilioEntrega: null,
+                                  }));
+                                }
+                                setMostrarFormulario(false);
+                              }
                             }}
                             className="w-full appearance-none rounded-lg border-2 border-gray-600 bg-gray-800 bg-right bg-no-repeat px-4 py-3 pr-8 text-white shadow-md transition-colors duration-300 hover:bg-gray-700 focus:border-accent-cyan focus:outline-none focus:ring-2 focus:ring-accent-cyan"
                             style={{
@@ -1503,9 +1837,9 @@ export const CarritoView = () => {
                             <option value="" disabled className="bg-gray-800 text-gray-400">
                               Selecciona tu base...
                             </option>
-                            {domicilios.map((dom) => (
+                            {domicilios.map((dom, index) => (
                               <option
-                                key={dom.id}
+                                key={`domicilio-${dom.id || index}`}
                                 value={dom.id!.toString()}
                                 className="bg-gray-800 text-white"
                               >
@@ -1533,7 +1867,7 @@ export const CarritoView = () => {
                                 setDomicilios((prev) => [...prev, nuevoDomicilio]);
                                 setInformacionPedido((prev) => ({
                                   ...prev,
-                                  idDomicilioEntrega: nuevoDomicilio.id,
+                                  idDomicilioEntrega: nuevoDomicilio.id as string,
                                 }));
                                 setMostrarFormulario(false);
                               }}
@@ -1601,6 +1935,35 @@ export const CarritoView = () => {
                           erroresCarrito.length > 0
                         }
                       />
+                      
+                      {/* Nuevo botón para Mercado Pago con DELIVERY */}
+                      {informacionPedido.tipoEnvio === 'DELIVERY' && (
+                        <Button
+                          type="button"
+                          content={
+                            isSubmittingOrder ? (
+                              <span className="flex items-center justify-center">
+                                <FontAwesomeIcon icon={faSpinner} className="mr-2 animate-spin" />{' '}
+                                Procesando...
+                              </span>
+                            ) : (
+                              'Confirmar Pedido (Mercado Pago + Delivery)'
+                            )
+                          }
+                          callback={handleCrearPedidoMercadoPagoDelivery}
+                          className="flex w-full items-center justify-center rounded-lg bg-purple-600 px-6 py-3 text-lg font-bold text-white transition-all duration-300 hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-gray-600 disabled:text-gray-300 disabled:opacity-60 disabled:shadow-none disabled:hover:bg-gray-600"
+                          title="Confirmar pedido con Mercado Pago y envío a domicilio"
+                          disabled={
+                            isLoadingMP ||
+                            isSubmittingOrder ||
+                            cartItems.length === 0 ||
+                            !informacionPedido.idDomicilioEntrega ||
+                            (validacionCarrito && !validacionCarrito.esValido) ||
+                            erroresCarrito.length > 0
+                          }
+                        />
+                      )}
+                      
                       <Button
                         type="button"
                         content={
