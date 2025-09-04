@@ -22,6 +22,11 @@ export const PedidoClienteView = () => {
   const [pedidos, setPedidos] = useState<PedidoPlanilla[]>([]);
   const [isLoading, setLoading] = useState<boolean>(true);
   const [hasTriedAuth, setHasTriedAuth] = useState<boolean>(false);
+  // Paginación (en proceso e historial)
+  const [pageProceso, setPageProceso] = useState(1);
+  const [pageSizeProceso, setPageSizeProceso] = useState(10);
+  const [pageHist, setPageHist] = useState(1);
+  const [pageSizeHist, setPageSizeHist] = useState(10);
   const navigate = useNavigate();
   const { user, isAuthenticated, loginWithRedirect, isLoading: auth0Loading } = useAuth0();
   const fetchingRef = useRef<boolean>(false);
@@ -190,8 +195,12 @@ export const PedidoClienteView = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-dark-subtle">
-                  {listaPedidos
+                  {(listaPedidos
                     .sort((a, b) => parsearFecha(b.fechaPedido).getTime() - parsearFecha(a.fechaPedido).getTime())
+                    .slice(
+                      (esHistorial ? pageHist : pageProceso - 1) * (esHistorial ? pageSizeHist : pageSizeProceso),
+                      (esHistorial ? pageHist : pageProceso - 1) * (esHistorial ? pageSizeHist : pageSizeProceso) + (esHistorial ? pageSizeHist : pageSizeProceso)
+                    ))
                     .map((pedido) => {
                       const statusInfo = getStatusStylesForPlanilla(pedido.estado);
                       return (
@@ -233,6 +242,59 @@ export const PedidoClienteView = () => {
                 </tbody>
               </table>
             </div>
+            {/* Controles de paginación */}
+            <div className="flex items-center justify-between p-3 border-t border-border-dark-subtle">
+              <div className="text-xs text-text-dark-secondary">
+                Página {esHistorial ? pageHist : pageProceso} de {Math.max(1, Math.ceil(listaPedidos.length / (esHistorial ? pageSizeHist : pageSizeProceso)))}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  className="rounded-md bg-dark-input px-3 py-1 text-xs text-text-dark-primary hover:text-accent-cyan disabled:opacity-50"
+                  onClick={() => esHistorial ? setPageHist(Math.max(1, pageHist - 1)) : setPageProceso(Math.max(1, pageProceso - 1))}
+                  disabled={(esHistorial ? pageHist : pageProceso) === 1}
+                >
+                  Anterior
+                </button>
+                {/* Números de página */}
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.max(1, Math.ceil(listaPedidos.length / (esHistorial ? pageSizeHist : pageSizeProceso))) }).map((_, idx) => {
+                    const num = idx + 1;
+                    const isActive = (esHistorial ? pageHist : pageProceso) === num;
+                    return (
+                      <button
+                        key={`pg-${esHistorial ? 'hist' : 'proc'}-${num}`}
+                        onClick={() => esHistorial ? setPageHist(num) : setPageProceso(num)}
+                        className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                      >
+                        {num}
+                      </button>
+                    );
+                  })}
+                </div>
+                <select
+                  value={esHistorial ? pageSizeHist : pageSizeProceso}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (esHistorial) { setPageSizeHist(val); setPageHist(1); } else { setPageSizeProceso(val); setPageProceso(1); }
+                  }}
+                  className="bg-dark-input rounded-md border border-border-dark-subtle p-1.5 text-text-dark-primary"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                </select>
+                <button
+                  className="rounded-md bg-dark-input px-3 py-1 text-xs text-text-dark-primary hover:text-accent-cyan disabled:opacity-50"
+                  onClick={() => {
+                    const totalPages = Math.max(1, Math.ceil(listaPedidos.length / (esHistorial ? pageSizeHist : pageSizeProceso)));
+                    esHistorial ? setPageHist(Math.min(totalPages, pageHist + 1)) : setPageProceso(Math.min(totalPages, pageProceso + 1));
+                  }}
+                  disabled={(esHistorial ? pageHist : pageProceso) >= Math.ceil(listaPedidos.length / (esHistorial ? pageSizeHist : pageSizeProceso))}
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center">
@@ -261,7 +323,6 @@ export const PedidoClienteView = () => {
         </header>
         
         {renderTablaPedidos(pedidosEnProceso, 'Transmisiones Activas (En Proceso)', faHourglassHalf, false)}
-        {renderTablaPedidos(pedidosFinalizados, 'Registros Archivados (Historial)', faHistory, true)}
 
       </div>
     </div>

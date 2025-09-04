@@ -412,6 +412,12 @@ export const ABMPedidos = () => {
             />
             {userRole === employeeRoles.DELIVERY ? 'Mis Pedidos de Delivery' : 'Gestión de Pedidos'}
           </h1>
+          <Button
+            type="button"
+            content="Volver al Dashboard"
+            callback={() => navigate('/employee')}
+            className="bg-dark-surface hover:bg-dark-hover text-text-dark-secondary hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+          />
         </div>
 
         {renderFilters()}

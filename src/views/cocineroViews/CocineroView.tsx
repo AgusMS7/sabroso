@@ -14,6 +14,8 @@ const CocineroView: React.FC = () => {
   const [pedidosCocina, setPedidosCocina] = useState<PedidoCompleto[]>([]);
   const [loading, setLoading] = useState(true);
   const [completandoPedido, setCompletandoPedido] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(8);
 
   useEffect(() => {
     cargarPedidosCocina();
@@ -103,7 +105,9 @@ const CocineroView: React.FC = () => {
             Pedidos en Preparación ({pedidosCocina.length})
           </h2>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {pedidosCocina.map((pedido) => (
+            {pedidosCocina
+              .slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize)
+              .map((pedido) => (
               <PedidoCard
                 key={pedido.id}
                 pedido={pedido}
@@ -112,6 +116,52 @@ const CocineroView: React.FC = () => {
                 variant="cocina"
               />
             ))}
+          </div>
+          {/* Paginación */}
+          <div className="mt-6 flex items-center justify-between">
+            <div className="text-sm text-text-dark-secondary">
+              Página {page} de {Math.max(1, Math.ceil(pedidosCocina.length / pageSize))}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                className="rounded-md bg-dark-surface px-3 py-1 text-sm text-text-dark-primary hover:text-accent-cyan disabled:opacity-50"
+                onClick={() => setPage(Math.max(1, page - 1))}
+                disabled={page === 1}
+              >
+                Anterior
+              </button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.max(1, Math.ceil(pedidosCocina.length / pageSize)) }).map((_, idx) => {
+                  const num = idx + 1;
+                  const isActive = page === num;
+                  return (
+                    <button
+                      key={`pg-coc-${num}`}
+                      onClick={() => setPage(num)}
+                      className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                    >
+                      {num}
+                    </button>
+                  );
+                })}
+              </div>
+              <select
+                value={pageSize}
+                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                className="bg-dark-input rounded-md border border-border-dark-subtle p-2 text-text-dark-primary"
+              >
+                <option value={6}>6</option>
+                <option value={8}>8</option>
+                <option value={12}>12</option>
+              </select>
+              <button
+                className="rounded-md bg-dark-surface px-3 py-1 text-sm text-text-dark-primary hover:text-accent-cyan disabled:opacity-50"
+                onClick={() => setPage(Math.min(Math.ceil(pedidosCocina.length / pageSize), page + 1))}
+                disabled={page >= Math.ceil(pedidosCocina.length / pageSize)}
+              >
+                Siguiente
+              </button>
+            </div>
           </div>
         </div>
       ) : (
