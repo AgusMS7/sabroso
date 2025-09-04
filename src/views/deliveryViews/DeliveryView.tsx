@@ -270,17 +270,7 @@ const DeliveryView: React.FC = () => {
 
   return (
     <div className="container mx-auto p-6 space-y-8 bg-dark-primary min-h-screen">
-      {isAdmin && (
-        <div className="flex justify-start">
-          <button
-            onClick={() => navigate('/employee')}
-            className="flex items-center gap-2 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          >
-            <FontAwesomeIcon icon={faArrowLeft} />
-            Volver al Dashboard
-          </button>
-        </div>
-      )}
+      {/* Botón de volver al dashboard removido para una experiencia enfocada del delivery */}
       {/* Header */}
       <div className="text-center mb-8">
         <div className="flex items-center justify-center space-x-3 mb-4">

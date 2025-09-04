@@ -72,7 +72,13 @@ export const DashboardHeaderButton = () => {
   return (
     <div className="relative inline-block pl-3 text-left">
       <Link
-        to={userRole === employeeRoles.DELIVERY ? "/employee/delivery" : "/employee"}
+        to={userRole === employeeRoles.DELIVERY
+          ? "/employee/delivery"
+          : userRole === employeeRoles.COCINERO
+            ? "/cocinero"
+            : userRole === employeeRoles.ADMINISTRADOR
+              ? "/employee"
+              : "/employee/cajero-extendido"}
         className="flex w-full items-center justify-center gap-x-1.5 rounded-md p-2 transition-all duration-300 hover:bg-sabroso-500/10 dark:hover:bg-sabroso-500/20 group text-base lg:text-lg font-medium text-sabroso-500 dark:text-sabroso-400"
       >
         Dashboard

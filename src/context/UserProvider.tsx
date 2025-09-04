@@ -40,6 +40,12 @@ interface UserProviderProps extends PropsWithChildren {}
 export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
   const { user, isAuthenticated, getAccessTokenSilently } = useAuth0Enhanced();
   const devContext = useDevelopmentContext();
+  const normalizeRole = (rol: string | null | undefined): string => {
+    if (!rol) return 'cliente';
+    const r = rol.toLowerCase();
+    if (r === 'empleado') return 'cajero';
+    return r;
+  };
   const [userRole, setUserRole] = useState<string>('cliente');
   const [userId, setUserId] = useState<string | null>(null);
   const [clienteId, setClienteId] = useState<string | null>(null);
@@ -135,7 +141,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       setError(null);
 
       if (devContext?.isDevelopmentMode && devContext.mockUser) {
-        setUserRole(devContext.mockUser.role);
+        setUserRole(normalizeRole(devContext.mockUser.role));
       }
     }
   }, [user?.sub, user?.email, devContext?.mockUser?.sub, devContext?.isDevelopmentMode]);
@@ -168,7 +174,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
               const usuarioBackend = await consultarUsuarioPorAuth0Id(user.sub as string, '');
 
               if (usuarioBackend && usuarioBackend.role) {
-                setUserRole(usuarioBackend.role);
+                setUserRole(normalizeRole(usuarioBackend.role));
                 if (usuarioBackend.id) {
                   setUserId(usuarioBackend.id);
                 }
@@ -204,25 +210,25 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
             let rol = null;
 
             if (devContext?.isDevelopmentMode && devContext.mockUser) {
-              rol = devContext.mockUser.role;
+              rol = normalizeRole(devContext.mockUser.role);
             } else {
               if (decodedToken['https://api-test/roles'] && Array.isArray(decodedToken['https://api-test/roles']) && decodedToken['https://api-test/roles'].length > 0) {
-                rol = decodedToken['https://api-test/roles'][0];
+                rol = normalizeRole(decodedToken['https://api-test/roles'][0]);
               }
               else if (decodedToken['https://sabroso.com/roles'] && Array.isArray(decodedToken['https://sabroso.com/roles']) && decodedToken['https://sabroso.com/roles'].length > 0) {
-                rol = decodedToken['https://sabroso.com/roles'][0];
+                rol = normalizeRole(decodedToken['https://sabroso.com/roles'][0]);
               }
               else if (decodedToken.roles && Array.isArray(decodedToken.roles) && decodedToken.roles.length > 0) {
-                rol = decodedToken.roles[0];
+                rol = normalizeRole(decodedToken.roles[0]);
               }
               else if (decodedToken.role) {
-                rol = decodedToken.role;
+                rol = normalizeRole(decodedToken.role);
               }
               else if (decodedToken.app_metadata && decodedToken.app_metadata.roles && Array.isArray(decodedToken.app_metadata.roles)) {
-                rol = decodedToken.app_metadata.roles[0];
+                rol = normalizeRole(decodedToken.app_metadata.roles[0]);
               }
               else if (decodedToken.user_metadata && decodedToken.user_metadata.role) {
-                rol = decodedToken.user_metadata.role;
+                rol = normalizeRole(decodedToken.user_metadata.role);
               }
             }
 
@@ -230,12 +236,12 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
               const usuarioBackend = await consultarUsuarioPorAuth0Id(user.sub as string, token);
 
               if (usuarioBackend && usuarioBackend.role) {
-                setUserRole(usuarioBackend.role);
+                setUserRole(normalizeRole(usuarioBackend.role));
                 if (usuarioBackend.id) {
                   setUserId(usuarioBackend.id);
                 }
               } else if (rol) {
-                setUserRole(rol);
+                setUserRole(normalizeRole(rol));
               } else {
                 const resultado = await verificarOCrearUsuario(
                   user.sub as string,
@@ -245,7 +251,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
                 );
 
                 if (resultado && resultado.usuario && resultado.usuario.role) {
-                  setUserRole(resultado.usuario.role);
+                  setUserRole(normalizeRole(resultado.usuario.role));
                   if (resultado.usuario.id) {
                     setUserId(resultado.usuario.id);
                   }
@@ -255,7 +261,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
               }
             } catch (backendError) {
               if (rol) {
-                setUserRole(rol);
+                setUserRole(normalizeRole(rol));
               } else {
                 setUserRole('cliente');
               }
