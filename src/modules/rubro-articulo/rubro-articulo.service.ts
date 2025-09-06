@@ -59,11 +59,53 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
       throw new BadRequestException('Un rubro no puede ser su propio padre');
     }
 
-    const updatedRubro = await this.rubroArticuloRepository.save({
-      ...rubro,
-      ...updateDto,
-      rubroPadre: updateDto.rubroPadreId ? { id: updateDto.rubroPadreId } : undefined
+    // Determinar qué hacer con rubroPadre
+    let rubroPadreToSet: any;
+    
+    if (updateDto.rubroPadreId === null) {
+      // Remover padre explícitamente
+      rubroPadreToSet = null;
+    } else if (updateDto.rubroPadreId) {
+      // Si hay un rubroPadreId válido, asignar la relación
+      rubroPadreToSet = { id: updateDto.rubroPadreId };
+    } else {
+      // Si rubroPadreId no está definido, mantener el padre actual
+      rubroPadreToSet = rubro.rubroPadre;
+    }
+
+    // Para el caso de remover padre, usar update directo del repositorio
+    if (rubroPadreToSet === null) {
+      
+      // Primero actualizar los campos básicos
+      await this.rubroArticuloRepository.update(id, {
+        denominacion: updateDto.denominacion || rubro.denominacion,
+        activo: updateDto.activo !== undefined ? updateDto.activo : rubro.activo,
+      });
+      
+      // Luego actualizar la relación a null usando un query más específico
+      await this.rubroArticuloRepository.query(
+        'UPDATE rubro_articulo SET id_rubro_padre = NULL WHERE id = $1',
+        [id]
+      );
+      
+    } else {
+      // Para otros casos, usar el método tradicional
+      await this.rubroArticuloRepository.save({
+        ...rubro,
+        ...updateDto,
+        rubroPadre: rubroPadreToSet
+      });
+    }
+
+    // Obtener el rubro actualizado
+    const updatedRubro = await this.rubroArticuloRepository.findOne({
+      where: { id },
+      relations: ['rubroPadre']
     });
+
+    if (!updatedRubro) {
+      throw new NotFoundException(`Rubro con ID ${id} no encontrado después de la actualización`);
+    }
 
     return this.getOneWithSucursal(updatedRubro.id, sucursalId);
   }
