@@ -144,9 +144,27 @@ export const IngredientesDetail = () => {
             { label: 'Para Elaborar', value: insumo.esParaElaborar ? 'Sí' : 'No' },
             { label: 'Unidad de Medida', value: insumo.unidadMedida?.denominacion || 'N/A' },
             { label: 'Categoría (Rubro)', value: insumo.rubroArticulo?.denominacion || 'N/A' },
-            { label: 'Fecha de Alta', value: insumo.createdAt ? new Date(insumo.createdAt).toLocaleDateString() : 'N/A' },
-            { label: 'Última Modificación', value: insumo.updatedAt ? new Date(insumo.updatedAt).toLocaleDateString() : 'N/A' },
-            { label: 'Fecha de Baja', value: insumo.deletedAt ? new Date(insumo.deletedAt).toLocaleDateString() : 'Activo',
+            { label: 'Fecha de Alta', value: insumo.createdAt ? new Date(insumo.createdAt).toLocaleDateString('es-ES', { 
+              year: 'numeric', 
+              month: 'long', 
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            }) : 'N/A' },
+            { label: 'Última Modificación', value: insumo.updatedAt ? new Date(insumo.updatedAt).toLocaleDateString('es-ES', { 
+              year: 'numeric', 
+              month: 'long', 
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            }) : 'N/A' },
+            { label: 'Fecha de Baja', value: insumo.deletedAt ? new Date(insumo.deletedAt).toLocaleDateString('es-ES', { 
+              year: 'numeric', 
+              month: 'long', 
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            }) : 'Activo',
               className: insumo.deletedAt ? 'text-accent-magenta' : 'text-green-400'
             }
           ].map(item => (

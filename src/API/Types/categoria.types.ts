@@ -13,8 +13,8 @@ export interface CreateCategoriaDto {
 export interface CategoriaDto {
   id: string;
   denominacion: string;
-  fechaAlta?: Date;
-  fechaModificacion?: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
   eliminado?: boolean;
   descripcion?: string;
   urlImagen?: string;

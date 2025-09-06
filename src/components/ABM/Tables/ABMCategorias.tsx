@@ -380,7 +380,11 @@ export const ABMCategorias = () => {
                                 )}
                               </td>
                               <td className="px-5 py-3 whitespace-nowrap">
-                                {categoria.fechaAlta ? new Date(categoria.fechaAlta).toLocaleDateString() : 'N/A'}
+                                {categoria.createdAt ? new Date(categoria.createdAt).toLocaleDateString('es-ES', { 
+                                  year: 'numeric', 
+                                  month: 'short', 
+                                  day: 'numeric'
+                                }) : 'N/A'}
                               </td>
                               <td className="px-5 py-3 whitespace-nowrap">
                                 {categoria.eliminado ? (

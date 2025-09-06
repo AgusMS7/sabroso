@@ -41,9 +41,11 @@ export const RubroArticuloAddOrUpdate = () => {
       const token = await getAccessTokenSilently();
       const dataToSend = {
         denominacion: categoria.denominacion || '',
-        rubroPadreId: categoria.idRubroPadre ? String(categoria.idRubroPadre) : undefined,
+        rubroPadreId: categoria.idRubroPadre ? String(categoria.idRubroPadre) : null,
         activo: categoria.activo === undefined ? true : categoria.activo
       };
+
+      console.log('🔍 dataToSend:', dataToSend);
 
       if (!isNew && id) {
         await updateThrottled({
