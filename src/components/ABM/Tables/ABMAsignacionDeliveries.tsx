@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { DeliveryDto, AsignarPedidoDeliveryDto } from '../../../Interfaces/Delivery';
 import { DeliveryService } from '../../../API/Services/DeliveryService';
-import { PedidoService } from '../../../API/Services/PedidoService';
+import { PedidoService, PedidoPendiente } from '../../../API/Services/PedidoService';
 import { useAuth0 } from '@auth0/auth0-react';
 import { notify } from '../../Toast/ToastAlert';
 import EbButton from '../../EbButton/EbButton';
@@ -20,23 +20,6 @@ import {
   faUserCheck
 } from '@fortawesome/free-solid-svg-icons';
 
-interface PedidoPendiente {
-  id: string;
-  fechaPedido: string;
-  total: number;
-  cliente: {
-    nombre: string;
-    apellido: string;
-    telefono: string;
-  };
-  domicilioEntrega?: {
-    calle: string;
-    numero: number;
-    localidad: string;
-  };
-  tipoEnvio: string;
-  estado: string;
-}
 
 const ABMAsignacionDeliveries: React.FC = () => {
   const { getAccessTokenSilently } = useAuth0();
@@ -45,6 +28,8 @@ const ABMAsignacionDeliveries: React.FC = () => {
   const [pedidosPendientes, setPedidosPendientes] = useState<PedidoPendiente[]>([]);
   const [loading, setLoading] = useState(true);
   const [asignando, setAsignando] = useState<string | null>(null);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [creatingDeliveries, setCreatingDeliveries] = useState(false);
 
   useEffect(() => {
     cargarDatos();
@@ -54,15 +39,32 @@ const ABMAsignacionDeliveries: React.FC = () => {
     setLoading(true);
     try {
       const token = await getAccessTokenSilently();
+      console.log('🔍 [DEBUG] Cargando datos de asignación de deliveries...');
+
       const [deliveriesData, pedidosData] = await Promise.all([
         DeliveryService.getDeliveriesDisponibles(token),
-        PedidoService.getPedidosPendientesEntrega(token)
+        PedidoService.getInstance().getPedidosPendientesEntrega(token)
       ]);
-      setDeliveriesDisponibles(deliveriesData);
-      setPedidosPendientes(pedidosData);
+
+      console.log('🔍 [DEBUG] Deliveries disponibles:', deliveriesData?.length || 0);
+      console.log('🔍 [DEBUG] Pedidos pendientes:', pedidosData?.length || 0);
+
+      setDeliveriesDisponibles(deliveriesData || []);
+      setPedidosPendientes(pedidosData || []);
+
+      // Notificar si no hay datos
+      if ((!deliveriesData || deliveriesData.length === 0) && (!pedidosData || pedidosData.length === 0)) {
+        notify('No hay deliveries disponibles ni pedidos pendientes de entrega', 'warning');
+      } else if (!deliveriesData || deliveriesData.length === 0) {
+        notify('No hay deliveries disponibles para asignar', 'warning');
+      } else if (!pedidosData || pedidosData.length === 0) {
+        notify('No hay pedidos pendientes de entrega', 'warning');
+      } else {
+        notify(`Cargados ${deliveriesData.length} deliveries y ${pedidosData.length} pedidos`, 'success');
+      }
     } catch (error) {
-      console.error('Error al cargar datos:', error);
-      notify('Error al cargar datos', 'error');
+      console.error('❌ [ERROR] Error al cargar datos:', error);
+      notify('Error al cargar datos de asignación', 'error');
     } finally {
       setLoading(false);
     }
@@ -105,6 +107,72 @@ const ABMAsignacionDeliveries: React.FC = () => {
     }).format(precio);
   };
 
+  const crearDeliveriesPrueba = async () => {
+    setCreatingDeliveries(true);
+    try {
+      const token = await getAccessTokenSilently();
+
+      // Crear 3 deliveries de prueba
+      const deliveriesPrueba = [
+        {
+          nombre: 'Ana',
+          apellido: 'Delivery',
+          telefono: '351-987-6543',
+          dni: '12345678',
+          email: 'ana@sabroso.com',
+          vehiculo: 'Moto Honda',
+          patente: 'ABC123',
+          fechaInicio: new Date().toISOString().split('T')[0],
+          idUsuario: '550e8400-e29b-41d4-a716-446655440073' // Usuario delivery de prueba
+        },
+        {
+          nombre: 'Carlos',
+          apellido: 'Express',
+          telefono: '351-555-1234',
+          dni: '87654321',
+          email: 'carlos@sabroso.com',
+          vehiculo: 'Moto Yamaha',
+          patente: 'XYZ789',
+          fechaInicio: new Date().toISOString().split('T')[0],
+          idUsuario: '550e8400-e29b-41d4-a716-446655440073'
+        },
+        {
+          nombre: 'María',
+          apellido: 'Rápido',
+          telefono: '351-555-5678',
+          dni: '11223344',
+          email: 'maria@sabroso.com',
+          vehiculo: 'Auto Fiat',
+          patente: 'DEF456',
+          fechaInicio: new Date().toISOString().split('T')[0],
+          idUsuario: '550e8400-e29b-41d4-a716-446655440073'
+        }
+      ];
+
+      let creados = 0;
+      for (const delivery of deliveriesPrueba) {
+        try {
+          await DeliveryService.createDelivery(delivery, token);
+          creados++;
+        } catch (error) {
+          console.warn(`No se pudo crear delivery ${delivery.nombre}:`, error);
+        }
+      }
+
+      if (creados > 0) {
+        notify(`Se crearon ${creados} deliveries de prueba exitosamente`, 'success');
+        await cargarDatos();
+      } else {
+        notify('No se pudieron crear deliveries de prueba', 'warning');
+      }
+    } catch (error) {
+      console.error('Error creando deliveries de prueba:', error);
+      notify('Error al crear deliveries de prueba', 'error');
+    } finally {
+      setCreatingDeliveries(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -133,6 +201,24 @@ const ABMAsignacionDeliveries: React.FC = () => {
           <FontAwesomeIcon icon={faSync} className="mr-2" />
           Actualizar
         </EbButton>
+        <EbButton onClick={() => setShowDiagnostics(true)} btnType="outline">
+          <FontAwesomeIcon icon={faSearch} className="mr-2" />
+          Diagnóstico
+        </EbButton>
+        {deliveriesDisponibles.length === 0 && (
+          <EbButton
+            onClick={crearDeliveriesPrueba}
+            btnType="primary"
+            disabled={creatingDeliveries}
+          >
+            {creatingDeliveries ? (
+              <FontAwesomeIcon icon={faSync} className="animate-spin mr-2" />
+            ) : (
+              <FontAwesomeIcon icon={faMotorcycle} className="mr-2" />
+            )}
+            Crear Deliveries de Prueba
+          </EbButton>
+        )}
       </div>
 
       {/* Stats */}
@@ -171,7 +257,10 @@ const ABMAsignacionDeliveries: React.FC = () => {
           {deliveriesDisponibles.length === 0 ? (
             <div className="text-center py-12">
               <FontAwesomeIcon icon={faMotorcycle} className="h-16 w-16 text-gray-400 mb-4" />
-              <p className="text-text-dark-secondary">No hay deliveries disponibles</p>
+              <p className="text-text-dark-secondary mb-2">No hay deliveries disponibles</p>
+              <p className="text-sm text-text-dark-secondary/70">
+                Los deliveries deben estar en estado "DISPONIBLE" y sin pedido asignado
+              </p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -217,7 +306,10 @@ const ABMAsignacionDeliveries: React.FC = () => {
           {pedidosPendientes.length === 0 ? (
             <div className="text-center py-12">
               <FontAwesomeIcon icon={faCheckCircle} className="h-16 w-16 text-green-400 mb-4" />
-              <p className="text-text-dark-secondary">No hay pedidos pendientes de entrega</p>
+              <p className="text-text-dark-secondary mb-2">No hay pedidos pendientes de entrega</p>
+              <p className="text-sm text-text-dark-secondary/70">
+                Los pedidos deben estar en estado "PENDIENTE_ENTREGA" para poder asignarlos
+              </p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -298,6 +390,107 @@ const ABMAsignacionDeliveries: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Modal de Diagnóstico */}
+      {showDiagnostics && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-dark-surface rounded-xl p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-display text-accent-cyan">Diagnóstico del Sistema</h3>
+              <button
+                onClick={() => setShowDiagnostics(false)}
+                className="text-text-dark-secondary hover:text-text-dark-primary text-xl"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-6">
+              <div className="bg-dark-primary p-4 rounded-lg">
+                <h4 className="font-medium text-text-dark-primary mb-3">Estado Actual:</h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-text-dark-secondary">Deliveries Disponibles:</span>
+                    <span className={`ml-2 font-bold ${deliveriesDisponibles.length > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      {deliveriesDisponibles.length}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-text-dark-secondary">Pedidos Pendientes:</span>
+                    <span className={`ml-2 font-bold ${pedidosPendientes.length > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      {pedidosPendientes.length}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-dark-primary p-4 rounded-lg">
+                <h4 className="font-medium text-text-dark-primary mb-3">Posibles Causas:</h4>
+                <ul className="space-y-2 text-sm text-text-dark-secondary">
+                  <li className="flex items-start">
+                    <span className="text-red-400 mr-2">•</span>
+                    <span>No hay deliveries registrados en el sistema</span>
+                  </li>
+                  <li className="flex items-start">
+                    <span className="text-red-400 mr-2">•</span>
+                    <span>Los deliveries no están en estado "DISPONIBLE"</span>
+                  </li>
+                  <li className="flex items-start">
+                    <span className="text-yellow-400 mr-2">•</span>
+                    <span>Los deliveries tienen pedidos asignados actualmente</span>
+                  </li>
+                  <li className="flex items-start">
+                    <span className="text-red-400 mr-2">•</span>
+                    <span>No hay pedidos en estado "PENDIENTE_ENTREGA"</span>
+                  </li>
+                  <li className="flex items-start">
+                    <span className="text-blue-400 mr-2">•</span>
+                    <span>Problema de conexión con el servidor</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="bg-dark-primary p-4 rounded-lg">
+                <h4 className="font-medium text-text-dark-primary mb-3">Solución Sugerida:</h4>
+                <div className="text-sm text-text-dark-secondary space-y-2">
+                  <p>1. <strong>Verificar deliveries:</strong> Asegúrate de que existan deliveries registrados y estén disponibles</p>
+                  <p>2. <strong>Verificar pedidos:</strong> Confirma que existan pedidos en estado "PENDIENTE_ENTREGA"</p>
+                  <p>3. <strong>Actualizar estados:</strong> Los pedidos deben pasar por PREPARACIÓN → PAGADO → PENDIENTE_ENTREGA</p>
+                  <p>4. <strong>Revisar permisos:</strong> Asegúrate de tener permisos de administrador</p>
+                  <p>5. <strong>Verificar sucursal:</strong> Confirma que estés trabajando en la sucursal correcta</p>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <EbButton onClick={cargarDatos} btnType="ghost">
+                  <FontAwesomeIcon icon={faSync} className="mr-2" />
+                  Recargar Datos
+                </EbButton>
+                {deliveriesDisponibles.length === 0 && (
+                  <EbButton
+                    onClick={() => {
+                      setShowDiagnostics(false);
+                      crearDeliveriesPrueba();
+                    }}
+                    btnType="primary"
+                    disabled={creatingDeliveries}
+                  >
+                    {creatingDeliveries ? (
+                      <FontAwesomeIcon icon={faSync} className="animate-spin mr-2" />
+                    ) : (
+                      <FontAwesomeIcon icon={faMotorcycle} className="mr-2" />
+                    )}
+                    Crear Deliveries
+                  </EbButton>
+                )}
+                <EbButton onClick={() => setShowDiagnostics(false)} btnType="outline">
+                  Cerrar
+                </EbButton>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -14,6 +14,25 @@ import {
 } from '../Types/pedido.types';
 import { notify } from '../../components/Toast/ToastAlert';
 
+// Interface para pedidos pendientes de entrega (para asignación a deliveries)
+export interface PedidoPendiente {
+  id: string;
+  fechaPedido: string;
+  total: number;
+  cliente: {
+    nombre: string;
+    apellido: string;
+    telefono: string;
+  };
+  domicilioEntrega?: {
+    calle: string;
+    numero: number;
+    localidad: string;
+  };
+  tipoEnvio: string;
+  estado: string;
+}
+
 export class PedidoService {
   private static instance: PedidoService;
   private endpoint = 'pedidos';
@@ -310,6 +329,19 @@ export class PedidoService {
       return [...pendientesEntregaArray, ...enCaminoArray];
     } catch (error) {
       notify('Error al obtener pedidos para delivery', 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener pedidos pendientes de entrega (para asignación a deliveries)
+   */
+  async getPedidosPendientesEntrega(token?: string): Promise<PedidoPendiente[]> {
+    try {
+      return await apiService.get<PedidoPendiente[]>(`${this.endpoint}/pendiente-entrega`, undefined, { token });
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener pedidos pendientes de entrega';
+      notify(message, 'error');
       throw error;
     }
   }
