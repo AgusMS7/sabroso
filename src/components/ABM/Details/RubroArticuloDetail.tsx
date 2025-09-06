@@ -81,10 +81,22 @@ export const RubroArticuloDetail = () => {
              'No posee',
       icon: faSitemap
     },
-    { label: 'Fecha de Alta', value: categoria.fechaAlta ? new Date(categoria.fechaAlta).toLocaleDateString() : 'N/A' },
-    { label: 'Fecha de Modificación', value: categoria.fechaModificacion ? new Date(categoria.fechaModificacion).toLocaleDateString() : 'N/A' },
-    { label: 'Estado', value: categoria.fechaBaja ? 'Eliminado' : 'Activo',
-      className: categoria.fechaBaja ? 'text-accent-magenta' : 'text-green-400'
+    { label: 'Fecha de Alta', value: categoria.createdAt ? new Date(categoria.createdAt).toLocaleDateString('es-ES', { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }) : 'N/A' },
+    { label: 'Fecha de Modificación', value: categoria.updatedAt ? new Date(categoria.updatedAt).toLocaleDateString('es-ES', { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }) : 'N/A' },
+    { label: 'Estado', value: categoria.deletedAt ? 'Eliminado' : 'Activo',
+      className: categoria.deletedAt ? 'text-accent-magenta' : 'text-green-400'
     }
   ];
 
