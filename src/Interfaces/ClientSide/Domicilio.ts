@@ -1,5 +1,5 @@
 export interface Domicilio {
-  id: number | null;
+  id: string | null; // Cambiado a string para UUIDs
   calle: string | null;
   numero: string | null;
   localidad: string | null;

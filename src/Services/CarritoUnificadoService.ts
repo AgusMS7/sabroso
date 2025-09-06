@@ -39,6 +39,21 @@ export class CarritoUnificadoService {
   }
 
   /**
+   * Crear pedido desde carrito con Mercado Pago y DELIVERY (simulado)
+   */
+  static async crearPedidoMercadoPagoDelivery(datos: AltaPedidoDesdeCarrito, token?: string): Promise<any> {
+    try {
+      console.log('[CarritoUnificadoService] → POST pedidos/alta-desde-carrito-mercadopago-delivery', { datos, hasToken: !!token });
+      const resp = await ApiService.post('pedidos/alta-desde-carrito-mercadopago-delivery', datos, { token });
+      console.log('[CarritoUnificadoService] ← OK pedidos/alta-desde-carrito-mercadopago-delivery', resp);
+      return resp;
+    } catch (error) {
+      console.error('Error creando pedido con Mercado Pago y DELIVERY:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Helpers para el manejo del carrito
    */
   

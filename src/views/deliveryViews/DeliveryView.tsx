@@ -54,15 +54,9 @@ const DeliveryView: React.FC = () => {
   const cargarDatos = async () => {
     setLoading(true);
     try {
-
-
-      if (isAdmin) {
-        // Para administradores, cargar datos básicos sin autenticación
-        await cargarDatosPublicos();
-      } else {
-        // Para delivery, intentar cargar perfil desde datos públicos
-        await cargarDatosPublicos();
-      }
+      // Intentar cargar perfil y pedidos con autenticación (con fallbacks internos)
+      await cargarPerfilDelivery();
+      await cargarPedidosAsignados();
     } catch (error) {
       console.error('Error al cargar datos:', error);
     } finally {
@@ -148,9 +142,13 @@ const DeliveryView: React.FC = () => {
       }
 
       if (isAdmin) {
-        // Para administradores, como el endpoint autenticado falla, mostrar lista vacía por ahora
-        console.log('Admin - usando datos mockeados hasta que funcione la autenticación');
-        setPedidosAsignados([]);
+        // En modo admin, intenta cargar también con autenticación si hay token
+        try {
+          const pedidos = await DeliveryService.getMisPedidos(token!);
+          setPedidosAsignados(pedidos);
+        } catch {
+          setPedidosAsignados([]);
+        }
       } else {
         // Para delivery, intentar obtener pedidos asignados
         try {
@@ -158,7 +156,24 @@ const DeliveryView: React.FC = () => {
           setPedidosAsignados(pedidos);
         } catch (deliveryError) {
           console.log('Error de autenticación en getMisPedidos, usando fallback');
-          setPedidosAsignados([]);
+          // Fallback: si existe perfil con pedidoActualId, mostrar tarjeta mínima
+          if (perfilDelivery?.pedidoActualId) {
+            setPedidosAsignados([{
+              id: perfilDelivery.pedidoActualId,
+              fechaPedido: new Date().toISOString(),
+              horaEstimadaFinalizacion: new Date().toISOString(),
+              total: 0,
+              estado: 'EN_CAMINO',
+              tipoEnvio: 'DELIVERY',
+              formaPago: 'EFECTIVO',
+              cliente: { id: '', nombre: 'Cliente', apellido: '', telefono: '', email: '' },
+              domicilioEntrega: null,
+              detalles: [],
+              factura: null
+            } as any]);
+          } else {
+            setPedidosAsignados([]);
+          }
         }
       }
     } catch (error) {
@@ -255,15 +270,7 @@ const DeliveryView: React.FC = () => {
 
   return (
     <div className="container mx-auto p-6 space-y-8 bg-dark-primary min-h-screen">
-      <div className="flex justify-start">
-        <button
-          onClick={() => navigate('/employee')}
-          className="flex items-center gap-2 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-        >
-          <FontAwesomeIcon icon={faArrowLeft} />
-          Volver al Dashboard
-        </button>
-      </div>
+      {/* Botón de volver al dashboard removido para una experiencia enfocada del delivery */}
       {/* Header */}
       <div className="text-center mb-8">
         <div className="flex items-center justify-center space-x-3 mb-4">

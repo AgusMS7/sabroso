@@ -6,7 +6,7 @@ export interface Pedido {
   mpStatus?: string | null;
   tipoEnvio: string | null;
   factura?: Factura | null;
-  idDomicilioEntrega: null | number;
+  idDomicilioEntrega: null | string; // Cambiado a string para UUIDs
   auth0Id: string | undefined;
   tiempoEstimadoFinalizacion: number;
   productos: DetallePedido[] | null;

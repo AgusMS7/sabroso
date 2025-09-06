@@ -22,6 +22,17 @@ export const EmployeeMain = () => {
       navigate('/', { replace: true });
     } else {
       console.log('🔍 [EmployeeMain] Usuario autorizado para dashboard');
+      // Redirecciones por rol
+      if (userRole === employeeRoles.DELIVERY) {
+        navigate('/employee/delivery', { replace: true });
+      } else if (userRole === employeeRoles.COCINERO) {
+        navigate('/cocinero', { replace: true });
+      } else if (userRole === employeeRoles.ADMINISTRADOR) {
+        // Para administrador, permanecer en este dashboard general
+      } else {
+        // Para otros empleados (cajero, cocinero, etc.) ir al cajero extendido
+        navigate('/employee/cajero-extendido', { replace: true });
+      }
     }
   }, [userRole, navigate]);
 
