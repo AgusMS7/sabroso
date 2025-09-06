@@ -157,12 +157,6 @@ export const Footer = () => {
       {/* Pie del footer */}
       <div className="border-t border-border-dark-subtle bg-dark-primary">
         <div className="container mx-auto flex flex-col md:flex-row items-center justify-between py-5 px-6">
-          <p className="text-sm text-text-dark-secondary flex items-center gap-1.5 font-body">
-            &copy; {currentYear} Sabroso. Todos los derechos reservados.
-            <span className="hidden sm:inline">| Desarrollado con</span>
-            <FontAwesomeIcon icon={faHeart} className="text-accent-magenta mx-1" />
-            <span className="hidden sm:inline">por el equipo de desarrollo</span>
-          </p>
         </div>
       </div>
     </footer>
