@@ -289,8 +289,8 @@ export const CategoriaDetail = () => {
                     Fecha de Alta
                   </label>
                   <p className="text-text-dark-primary bg-dark-primary/50 px-3 py-2 rounded-lg">
-                    {categoria.fechaAlta 
-                      ? new Date(categoria.fechaAlta).toLocaleDateString('es-ES', {
+                    {categoria.createdAt 
+                      ? new Date(categoria.createdAt).toLocaleDateString('es-ES', {
                           year: 'numeric',
                           month: 'long',
                           day: 'numeric'
@@ -305,8 +305,8 @@ export const CategoriaDetail = () => {
                     Última Modificación
                   </label>
                   <p className="text-text-dark-primary bg-dark-primary/50 px-3 py-2 rounded-lg">
-                    {categoria.fechaModificacion 
-                      ? new Date(categoria.fechaModificacion).toLocaleDateString('es-ES', {
+                    {categoria.updatedAt 
+                      ? new Date(categoria.updatedAt).toLocaleDateString('es-ES', {
                           year: 'numeric',
                           month: 'long',
                           day: 'numeric'
