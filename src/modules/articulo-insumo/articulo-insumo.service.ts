@@ -976,6 +976,7 @@ export class ArticuloInsumoService extends BaseService<
     const dto: SerializerArticuloInsumoDto = {
       id: entity.id,
       createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
       deletedAt: entity.deletedAt,
 
       denominacion: entity.denominacion,
