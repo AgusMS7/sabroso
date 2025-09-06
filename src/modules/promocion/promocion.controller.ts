@@ -433,4 +433,110 @@ export class PromocionController {
   ): Promise<void> {
     return this.service.hardDeleteWithImage(id);
   }
+
+  @Get('check-articulo-manufacturado/:id')
+  @ApiOperation({ summary: 'Verificar si un artículo manufacturado está en promociones activas' })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de verificación del artículo',
+    schema: {
+      type: 'object',
+      properties: {
+        inActivePromotion: { type: 'boolean' }
+      }
+    }
+  })
+  async checkArticuloManufacturadoInPromotions(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<{ inActivePromotion: boolean }> {
+    const inActivePromotion = await this.service.isArticuloManufacturadoInActivePromotions(id);
+    return { inActivePromotion };
+  }
+
+  @Get('check-articulo-insumo/:id')
+  @ApiOperation({ summary: 'Verificar si un insumo está en promociones activas' })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de verificación del insumo',
+    schema: {
+      type: 'object',
+      properties: {
+        inActivePromotion: { type: 'boolean' }
+      }
+    }
+  })
+  async checkArticuloInsumoInPromotions(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<{ inActivePromotion: boolean }> {
+    const inActivePromotion = await this.service.isArticuloInsumoInActivePromotions(id);
+    return { inActivePromotion };
+  }
+
+  @Post('check-multiple-articulos-manufacturados')
+  @ApiOperation({ summary: 'Verificar múltiples artículos manufacturados en promociones activas' })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de verificación de los artículos',
+    schema: {
+      type: 'object',
+      additionalProperties: { type: 'boolean' }
+    }
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        articuloIds: {
+          type: 'array',
+          items: { type: 'string' }
+        }
+      }
+    }
+  })
+  async checkMultipleArticulosManufacturadosInPromotions(
+    @SucursalId() sucursalId: string,
+    @Body() body: { articuloIds: string[] },
+  ): Promise<Record<string, boolean>> {
+    const resultMap = await this.service.checkMultipleArticulosManufacturadosInPromotions(body.articuloIds);
+    const result: Record<string, boolean> = {};
+    resultMap.forEach((value, key) => {
+      result[key] = value;
+    });
+    return result;
+  }
+
+  @Post('check-multiple-articulos-insumos')
+  @ApiOperation({ summary: 'Verificar múltiples insumos en promociones activas' })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de verificación de los insumos',
+    schema: {
+      type: 'object',
+      additionalProperties: { type: 'boolean' }
+    }
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        insumoIds: {
+          type: 'array',
+          items: { type: 'string' }
+        }
+      }
+    }
+  })
+  async checkMultipleInsumosInPromotions(
+    @SucursalId() sucursalId: string,
+    @Body() body: { insumoIds: string[] },
+  ): Promise<Record<string, boolean>> {
+    const resultMap = await this.service.checkMultipleInsumosInPromotions(body.insumoIds);
+    const result: Record<string, boolean> = {};
+    resultMap.forEach((value, key) => {
+      result[key] = value;
+    });
+    return result;
+  }
 }

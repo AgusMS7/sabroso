@@ -1512,4 +1512,154 @@ export class PromocionService extends BaseService<
       .where('promocion.deletedAt IS NULL')
       .andWhere('detalles.deletedAt IS NULL');
   }
+
+  /**
+   * Verifica si un artículo manufacturado está siendo usado en promociones activas
+   * @param articuloManufacturadoId ID del artículo manufacturado
+   * @returns true si está en promociones activas, false si no
+   */
+  async isArticuloManufacturadoInActivePromotions(articuloManufacturadoId: string): Promise<boolean> {
+    try {
+      const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+      
+      const count = await this.promocionRepository
+        .createQueryBuilder('promocion')
+        .innerJoin('promocion.detalles', 'detalle')
+        .innerJoin('detalle.articuloManufacturado', 'articuloManufacturado')
+        .where('promocion.activa = :activa', { activa: true })
+        .andWhere('promocion.deletedAt IS NULL')
+        .andWhere('detalle.deletedAt IS NULL')
+        .andWhere('detalle.articuloManufacturado IS NOT NULL')
+        .andWhere('promocion.fechaDesde <= :currentDate', { currentDate })
+        .andWhere('promocion.fechaHasta >= :currentDate', { currentDate })
+        .andWhere('articuloManufacturado.id = :articuloManufacturadoId', { articuloManufacturadoId })
+        .getCount();
+
+      return count > 0;
+    } catch (error) {
+      console.error('Error al verificar promociones activas por artículo manufacturado:', error);
+      return false; // En caso de error, permitir eliminación para no bloquear la operación
+    }
+  }
+
+  /**
+   * Verifica si un artículo insumo está siendo usado en promociones activas
+   * @param articuloInsumoId ID del artículo insumo
+   * @returns true si está en promociones activas, false si no
+   */
+  async isArticuloInsumoInActivePromotions(articuloInsumoId: string): Promise<boolean> {
+    try {
+      const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+      
+      const count = await this.promocionRepository
+        .createQueryBuilder('promocion')
+        .innerJoin('promocion.detalles', 'detalle')
+        .innerJoin('detalle.articuloInsumo', 'articuloInsumo')
+        .where('promocion.activa = true')
+        .andWhere('promocion.deletedAt IS NULL')
+        .andWhere('detalle.deletedAt IS NULL')
+        .andWhere('promocion.fechaDesde <= :currentDate', { currentDate })
+        .andWhere('promocion.fechaHasta >= :currentDate', { currentDate })
+        .andWhere('articuloInsumo.id = :articuloInsumoId', { articuloInsumoId })
+        .getCount();
+
+      return count > 0;
+    } catch (error) {
+      console.error('Error al verificar promociones activas por artículo insumo:', error);
+      return false; // En caso de error, permitir eliminación para no bloquear la operación
+    }
+  }
+
+  /**
+   * Verifica múltiples artículos manufacturados a la vez
+   * @param articuloIds Array de IDs de artículos manufacturados
+   * @returns Map con ID del artículo como key y boolean como value
+   */
+  async checkMultipleArticulosManufacturadosInPromotions(articuloIds: string[]): Promise<Map<string, boolean>> {
+    const result = new Map<string, boolean>();
+    
+    if (articuloIds.length === 0) return result;
+
+    try {
+      const currentDate = new Date().toISOString().split('T')[0];
+      
+      const promociones = await this.promocionRepository
+        .createQueryBuilder('promocion')
+        .innerJoin('promocion.detalles', 'detalle')
+        .innerJoin('detalle.articuloManufacturado', 'articuloManufacturado')
+        .select(['articuloManufacturado.id'])
+        .where('promocion.activa = :activa', { activa: true })
+        .andWhere('promocion.deletedAt IS NULL')
+        .andWhere('detalle.deletedAt IS NULL')
+        .andWhere('detalle.articuloManufacturado IS NOT NULL')
+        .andWhere('promocion.fechaDesde <= :currentDate', { currentDate })
+        .andWhere('promocion.fechaHasta >= :currentDate', { currentDate })
+        .andWhere('articuloManufacturado.id IN (:...articuloIds)', { articuloIds })
+        .getRawMany();
+
+
+      // Inicializar todos como false
+      articuloIds.forEach(id => result.set(id, false));
+      
+      // Marcar los que están en promociones como true
+      promociones.forEach(promo => {
+        if (promo.articuloManufacturado_id) {
+          result.set(promo.articuloManufacturado_id, true);
+        }
+      });
+
+
+    } catch (error) {
+      console.error('Error al verificar múltiples artículos manufacturados:', error);
+      // En caso de error, marcar todos como false para no bloquear
+      articuloIds.forEach(id => result.set(id, false));
+    }
+
+    return result;
+  }
+
+  /**
+   * Verifica múltiples insumos a la vez
+   * @param insumoIds Array de IDs de insumos
+   * @returns Map con ID del insumo como key y boolean como value
+   */
+  async checkMultipleInsumosInPromotions(insumoIds: string[]): Promise<Map<string, boolean>> {
+    const result = new Map<string, boolean>();
+    
+    if (insumoIds.length === 0) return result;
+
+    try {
+      const currentDate = new Date().toISOString().split('T')[0];
+      
+      const promociones = await this.promocionRepository
+        .createQueryBuilder('promocion')
+        .innerJoin('promocion.detalles', 'detalle')
+        .innerJoin('detalle.articuloInsumo', 'articuloInsumo')
+        .select(['articuloInsumo.id'])
+        .where('promocion.activa = true')
+        .andWhere('promocion.deletedAt IS NULL')
+        .andWhere('detalle.deletedAt IS NULL')
+        .andWhere('promocion.fechaDesde <= :currentDate', { currentDate })
+        .andWhere('promocion.fechaHasta >= :currentDate', { currentDate })
+        .andWhere('articuloInsumo.id IN (:...insumoIds)', { insumoIds })
+        .getRawMany();
+
+      // Inicializar todos como false
+      insumoIds.forEach(id => result.set(id, false));
+      
+      // Marcar los que están en promociones como true
+      promociones.forEach(promo => {
+        if (promo.articuloInsumo_id) {
+          result.set(promo.articuloInsumo_id, true);
+        }
+      });
+
+    } catch (error) {
+      console.error('Error al verificar múltiples insumos:', error);
+      // En caso de error, marcar todos como false para no bloquear
+      insumoIds.forEach(id => result.set(id, false));
+    }
+
+    return result;
+  }
 }
