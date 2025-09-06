@@ -20,6 +20,7 @@ import { useSucursal } from '../../../context/SucursalProvider';
 import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
 import { ArticuloManufacturadoDto } from '../../../API/Types/articulo.types';
 import { apiService } from '../../../API/Services/ApiService';
+import { promotionCheckService } from '../../../API/Services/PromotionCheckService';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -33,8 +34,31 @@ export const ABMProductos = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
+  const [productsInPromotions, setProductsInPromotions] = useState<Map<string, boolean>>(new Map());
   const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
+
+  const checkPromotionsForProducts = useCallback(async (products: ArticuloManufacturadoDto[]) => {
+    try {
+      const token = await getAccessTokenSilently();
+      const productIds = products.map(p => p.id);
+            
+      const promotionMap = await promotionCheckService.checkMultipleArticulosManufacturadosInPromotions(
+        productIds, 
+        token
+      );
+      
+      setProductsInPromotions(promotionMap);
+  
+      
+    } catch (error) {
+      console.error('❌ ABMProductos: Error al verificar promociones:', error);
+      // En caso de error, limpiar el mapa para no bloquear eliminaciones
+      setProductsInPromotions(new Map());
+    } finally {
+      // Limpieza opcional
+    }
+  }, [getAccessTokenSilently]);
 
   const getProductos = useCallback(async (page: number = 1) => {
     // No cargar si no hay sucursal activa
@@ -66,6 +90,11 @@ export const ABMProductos = () => {
       setTotalItems(total || 0);
       setTotalPages(Math.ceil((total || 0) / ITEMS_PER_PAGE));
       setCurrentPage(currentPageFromAPI || page);
+
+      // Verificar promociones para los productos cargados
+      if (data && data.length > 0) {
+        await checkPromotionsForProducts(data);
+      }
 
     } catch (err) {
       const error = err as AxiosError;
@@ -239,12 +268,21 @@ export const ABMProductos = () => {
                           return (
                             <tr
                               key={producto.id}
-                              className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
-                                producto.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
-                              }`}
+                              className={`hover:bg-dark-primary/30 transition-colors duration-150 even:bg-dark-primary/10`}
                             >
                              
-                              <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{producto.denominacion}</td>
+                              <td className="px-5 py-3">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-text-dark-primary whitespace-nowrap">
+                                    {producto.denominacion}
+                                  </span>
+                                  {productsInPromotions.get(producto.id) && (
+                                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium bg-accent-magenta/20 text-accent-magenta rounded-full border border-accent-magenta/30">
+                                      📢 En promoción
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
                               <td className="px-5 py-3">
                                 <img
                                   src={producto.urlImagen || "/burga.jpg"}
@@ -285,9 +323,17 @@ export const ABMProductos = () => {
                                     type="button"
                                     callback={() => handleDeleteRegister(producto.id)}
                                     content={<FontAwesomeIcon icon={faTrashCan} />}
-                                    className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${producto.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                    disabled={!!producto.deletedAt}
-                                    title={producto.deletedAt ? "Producto ya eliminado" : "Eliminar Producto"}
+                                    className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${
+                                      productsInPromotions.get(producto.id) 
+                                        ? 'opacity-50 cursor-not-allowed' 
+                                        : ''
+                                    }`}
+                                    disabled={productsInPromotions.get(producto.id) || false}
+                                    title={
+                                      productsInPromotions.get(producto.id)
+                                        ? "No se puede eliminar: producto en promoción activa"
+                                        : "Eliminar Producto"
+                                    }
                                   />
                                 </div>
                               </td>

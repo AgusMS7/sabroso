@@ -20,6 +20,7 @@ import { useSucursal } from '../../../context/SucursalProvider';
 import { insumoService } from '../../../API/Services/InsumoService';
 import { PaginationControls } from '../../Pagination/PaginationControls';
 import { AxiosError } from 'axios';
+import { promotionCheckService } from '../../../API/Services/PromotionCheckService';
 
 export const ABMIngredientes = () => {
   const { sucursalActiva } = useSucursal();
@@ -32,8 +33,30 @@ export const ABMIngredientes = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [itemsPerPage] = useState(10); // Fijo por simplicidad, se puede hacer configurable
+  const [insumosInPromotions, setInsumosInPromotions] = useState<Map<string, boolean>>(new Map());
   const navigate = useNavigate();
   const porcentajeStockMinimo = 1.2;
+
+  const checkPromotionsForInsumos = useCallback(async (insumos: InsumoDto[]) => {
+    try {
+      const token = await getAccessTokenSilently();
+      const insumoIds = insumos.map(i => i.id).filter((id): id is string => id !== undefined);
+            
+      const promotionMap = await promotionCheckService.checkMultipleInsumosInPromotions(
+        insumoIds, 
+        token
+      );
+      
+      setInsumosInPromotions(promotionMap);
+          
+    } catch (error) {
+      console.error('❌ Error al verificar promociones:', error);
+      // En caso de error, limpiar el mapa para no bloquear eliminaciones
+      setInsumosInPromotions(new Map());
+    } finally {
+      // Limpieza opcional
+    }
+  }, [getAccessTokenSilently]);
 
   const getInsumos = useCallback(async (page = 1, search = '', filter = 'all') => {
     // No cargar si no hay sucursal activa
@@ -81,6 +104,11 @@ export const ABMIngredientes = () => {
       setTotalItems(response.total);
       setTotalPages(Math.ceil(response.total / response.limit));
       setCurrentPage(response.page);
+
+      // Verificar promociones para los insumos cargados
+      if (response.data && response.data.length > 0) {
+        await checkPromotionsForInsumos(response.data);
+      }
     } catch (err: any) {
       console.error('❌ ABMIngredientes: Error al cargar insumos:', err);
       notify(err.message || 'Error al cargar insumos', 'error');
@@ -278,7 +306,18 @@ export const ABMIngredientes = () => {
                               insumo.deletedAt != null ? 'bg-red-900/30 hover:bg-red-800/50 opacity-70' : 'even:bg-dark-primary/10'
                             }`}
                           >
-                            <td className="px-5 py-3 text-text-dark-primary whitespace-nowrap">{insumo.denominacion}</td>
+                            <td className="px-5 py-3">
+                              <div className="flex items-center gap-2">
+                                <span className="text-text-dark-primary whitespace-nowrap">
+                                  {insumo.denominacion}
+                                </span>
+                                {insumo.id && insumosInPromotions.get(insumo.id) && (
+                                  <span className="inline-flex items-center px-2 py-1 text-xs font-medium bg-accent-magenta/20 text-accent-magenta rounded-full border border-accent-magenta/30">
+                                    📢 En promoción
+                                  </span>
+                                )}
+                              </div>
+                            </td>
                             <td className="px-5 py-3">
                               <img
                                 src={insumo.urlImagen?.toString() || '/placeholder-image.svg'}
@@ -346,9 +385,19 @@ export const ABMIngredientes = () => {
                                   type="button"
                                   callback={() => handleDeleteRegister(insumo.id)}
                                   content={<FontAwesomeIcon icon={faTrashCan} />}
-                                  className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${insumo.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                  disabled={!!insumo.deletedAt}
-                                  title={insumo.deletedAt ? "Ingrediente ya eliminado" : "Eliminar Insumo"}
+                                  className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${
+                                    insumo.deletedAt || (insumo.id ? insumosInPromotions.get(insumo.id) : false)
+                                      ? 'opacity-50 cursor-not-allowed' 
+                                      : ''
+                                  }`}
+                                  disabled={!!insumo.deletedAt || (insumo.id ? insumosInPromotions.get(insumo.id) : false) || false}
+                                  title={
+                                    insumo.deletedAt 
+                                      ? "Ingrediente ya eliminado" 
+                                      : (insumo.id ? insumosInPromotions.get(insumo.id) : false)
+                                      ? "No se puede eliminar: insumo en promoción activa"
+                                      : "Eliminar Insumo"
+                                  }
                                 />
                               </div>
                             </td>
