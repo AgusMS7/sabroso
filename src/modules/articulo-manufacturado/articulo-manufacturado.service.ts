@@ -1110,79 +1110,97 @@ export class ArticuloManufacturadoService extends BaseService<
       const hastaFin = new Date(hasta);
       hastaFin.setHours(23, 59, 59, 999);
 
-      // Consulta filtrada por sucursal
-      const result = await this.articuloManufacturadoRepository
+      console.log(`[Ranking] Buscando productos para sucursal: ${sucursalId}`);
+      console.log(`[Ranking] Período: ${desdeInicio.toISOString()} - ${hastaFin.toISOString()}`);
+
+      // CONSULTA DIRECTA: Obtener TODOS los productos manufacturados de la sucursal
+      const todosLosProductos = await this.articuloManufacturadoRepository
         .createQueryBuilder('am')
         .select('am.id', 'id')
         .addSelect('am.denominacion', 'denominacion')
         .addSelect('am.precioVenta', 'precioVenta')
         .addSelect('am.costo', 'costo')
-        .addSelect('SUM(dp.cantidad)', 'cantidadVendida')
-        .addSelect('SUM(dp.subtotal)', 'ventaTotal')
-        .addSelect('SUM(dp.subtotalCosto)', 'costoTotal')
-        .addSelect('SUM(dp.subtotal) - SUM(dp.subtotalCosto)', 'utilidadTotal')
-        .innerJoin(
-          'detalle_pedido',
-          'dp',
-          'dp.id_articulo_manufacturado = am.id',
-        )
-        .innerJoin('pedido', 'p', 'p.id = dp.id_pedido')
-        .where('p.created_at BETWEEN :desde AND :hasta', {
-          desde: desdeInicio,
-          hasta: hastaFin,
-        })
-        .andWhere('am.deleted_at IS NULL')
-        .andWhere('dp.deleted_at IS NULL')
-        .andWhere('p.deleted_at IS NULL')
+        .where('am.deleted_at IS NULL')
         .andWhere('am.id_sucursal = :sucursalId', { sucursalId })
-        .andWhere('p.id_sucursal = :sucursalId', { sucursalId })
-        .groupBy('am.id, am.denominacion, am.precioVenta, am.costo')
-        .orderBy('"cantidadVendida"', 'DESC')
+        .orderBy('am.denominacion', 'ASC')
+        .setParameters({ sucursalId })
         .getRawMany();
 
-      // Si no hay datos reales, generar datos de demostración de la sucursal
-      if (result.length === 0) {
-        const articulosManufacturados =
-          await this.articuloManufacturadoRepository.find({
-            where: {
-              deletedAt: IsNull(),
-              sucursal: { id: sucursalId }
-            },
-            take: 5,
-            relations: ['categoria'],
-          });
+      console.log(`[Ranking] Productos manufacturados encontrados:`, todosLosProductos.length);
 
-        return articulosManufacturados
-          .map((articulo) => {
-            const cantidadDemo = Math.floor(Math.random() * 20) + 5;
-            const ventaTotal = cantidadDemo * (articulo.precioVenta || 25);
-            const costoTotal = cantidadDemo * (articulo.costo || 10);
+      // Mostrar detalles de los productos encontrados
+      todosLosProductos.forEach((producto, index) => {
+        console.log(`[Ranking] Producto ${index + 1}: ${producto.denominacion} (ID: ${producto.id})`);
+      });
 
-            return {
-              id: articulo.id,
-              denominacion: articulo.denominacion,
-              cantidadVendida: cantidadDemo,
-              precioVenta: articulo.precioVenta || 25,
-              costo: articulo.costo || 10,
-              ventaTotal: ventaTotal,
-              costoTotal: costoTotal,
-              utilidadTotal: ventaTotal - costoTotal,
-            };
-          })
-          .sort((a, b) => b.cantidadVendida - a.cantidadVendida);
+      if (todosLosProductos.length === 0) {
+        console.log(`[Ranking] ⚠️ No se encontraron productos manufacturados para la sucursal ${sucursalId}`);
+        return [];
       }
 
-      return result.map((item) => ({
-        id: item.id,
-        denominacion: item.denominacion,
-        cantidadVendida: Number(item.cantidadVendida || 0),
-        precioVenta: Number(item.precioVenta || 0),
-        costo: Number(item.costo || 0),
-        ventaTotal: Number(item.ventaTotal || 0),
-        costoTotal: Number(item.costoTotal || 0),
-        utilidadTotal: Number(item.utilidadTotal || 0),
-      }));
+      // CONSULTA DE VENTAS: Obtener estadísticas de ventas para cada producto
+      const ventasPorProducto = await this.articuloManufacturadoRepository
+        .createQueryBuilder('am')
+        .select('am.id', 'id')
+        .addSelect('am.denominacion', 'denominacion')
+        .addSelect('COALESCE(SUM(dp.cantidad), 0)', 'cantidadVendida')
+        .addSelect('COALESCE(SUM(dp.subtotal), 0)', 'ventaTotal')
+        .addSelect('COALESCE(SUM(dp.subtotalCosto), 0)', 'costoTotal')
+        .leftJoin('detalle_pedido', 'dp', 'dp.id_articulo_manufacturado = am.id')
+        .leftJoin('pedido', 'p', 'p.id = dp.id_pedido')
+        .where('am.deleted_at IS NULL')
+        .andWhere('am.id_sucursal = :sucursalId', { sucursalId })
+        .andWhere('p.created_at BETWEEN :desde AND :hasta')
+        .andWhere('p.deleted_at IS NULL')
+        .andWhere('dp.deleted_at IS NULL')
+        .andWhere('p.id_sucursal = :sucursalId')
+        .groupBy('am.id, am.denominacion')
+        .setParameters({ desde: desdeInicio, hasta: hastaFin, sucursalId })
+        .getRawMany();
+
+      console.log(`[Ranking] Estadísticas de ventas encontradas:`, ventasPorProducto.length);
+
+      // Crear mapa de ventas
+      const ventasMap = new Map<string, any>();
+      ventasPorProducto.forEach(item => {
+        ventasMap.set(item.id, {
+          cantidadVendida: Number(item.cantidadVendida || 0),
+          ventaTotal: Number(item.ventaTotal || 0),
+          costoTotal: Number(item.costoTotal || 0),
+          utilidadTotal: Number(item.ventaTotal || 0) - Number(item.costoTotal || 0),
+        });
+      });
+
+      // Crear resultado final
+      const resultadoCompleto = todosLosProductos.map(articulo => {
+        const ventas = ventasMap.get(articulo.id);
+
+        return {
+          id: articulo.id,
+          denominacion: articulo.denominacion,
+          cantidadVendida: ventas?.cantidadVendida || 0,
+          precioVenta: Number(articulo.precioVenta || 0),
+          costo: Number(articulo.costo || 0),
+          ventaTotal: ventas?.ventaTotal || 0,
+          costoTotal: ventas?.costoTotal || 0,
+          utilidadTotal: ventas?.utilidadTotal || 0,
+        };
+      });
+
+      console.log(`[Ranking] Resultado final: ${resultadoCompleto.length} productos`);
+      console.log(`[Ranking] Productos con ventas: ${resultadoCompleto.filter(p => p.cantidadVendida > 0).length}`);
+      console.log(`[Ranking] Productos sin ventas: ${resultadoCompleto.filter(p => p.cantidadVendida === 0).length}`);
+
+      // Ordenar por cantidad vendida (descendente), luego por nombre
+      return resultadoCompleto.sort((a, b) => {
+        if (b.cantidadVendida !== a.cantidadVendida) {
+          return b.cantidadVendida - a.cantidadVendida;
+        }
+        return a.denominacion.localeCompare(b.denominacion);
+      });
+
     } catch (error) {
+      console.error('[Ranking] Error:', error);
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
