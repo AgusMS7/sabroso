@@ -63,6 +63,40 @@ export class DeliveryController {
     return this.deliveryService.findDisponibles();
   }
 
+  @Get('debug-info')
+  @ApiOperation({ summary: 'Obtener información de debugging de todos los deliveries' })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista completa de deliveries con información de usuario',
+  })
+  async getDebugInfo(): Promise<any[]> {
+    return this.deliveryService.getDebugInfo();
+  }
+
+  @Post('verificar-o-crear')
+  @UseGuards(FlexibleAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Verificar delivery del usuario autenticado, creándolo si no existe' })
+  @ApiResponse({
+    status: 200,
+    description: 'Delivery verificado/encontrado',
+    type: DeliveryResponseDto,
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Delivery creado exitosamente',
+    type: DeliveryResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Datos insuficientes para crear delivery' })
+  async verificarOCrearDelivery(@Request() req): Promise<DeliveryResponseDto> {
+    console.log('Usuario en verificarOCrearDelivery:', req.user);
+    const auth0Id = req.user?.sub;
+    if (!auth0Id) {
+      throw new NotFoundException('Usuario no autenticado correctamente');
+    }
+    return this.deliveryService.verificarOCrearDelivery(auth0Id);
+  }
+
   @Get('test-auth')
   @ApiOperation({ summary: 'Probar autenticación JWT' })
   @ApiResponse({ status: 200, description: 'Token válido' })

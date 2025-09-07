@@ -92,20 +92,113 @@ export class DeliveryService {
     return this.mapToResponseDto(delivery);
   }
 
+  async verificarOCrearDelivery(auth0Id: string): Promise<DeliveryResponseDto> {
+    console.log(`🔍 [DeliveryService] Verificando/Creando delivery para auth0Id: ${auth0Id}`);
+
+    // Primero verificar que el usuario existe
+    const usuario = await this.userRepository.findOne({
+      where: { auth0Id, deletedAt: IsNull() }
+    });
+
+    if (!usuario) {
+      console.log(`❌ [DeliveryService] Usuario no encontrado para auth0Id: ${auth0Id}`);
+      throw new NotFoundException(`Usuario no encontrado para auth0Id: ${auth0Id}`);
+    }
+
+    console.log(`✅ [DeliveryService] Usuario encontrado: ${usuario.id} - ${usuario.username} - Role: ${usuario.role}`);
+
+    // Buscar si ya existe un delivery para este usuario
+    let delivery = await this.deliveryRepository.findOne({
+      where: { usuario: { auth0Id }, deletedAt: IsNull() },
+      relations: ['usuario']
+    });
+
+    if (delivery) {
+      console.log(`✅ [DeliveryService] Delivery ya existe: ${delivery.id} - ${delivery.nombre} ${delivery.apellido}`);
+      return this.mapToResponseDto(delivery);
+    }
+
+    // Si no existe, crear uno automáticamente
+    console.log(`🔧 [DeliveryService] Creando delivery automáticamente para usuario: ${usuario.username}`);
+
+    try {
+      const nuevoDelivery = this.deliveryRepository.create({
+        nombre: 'Delivery', // Nombre genérico
+        apellido: usuario.username || 'Usuario', // Usar username como apellido
+        telefono: '000-000-0000', // Teléfono placeholder
+        dni: '00000000', // DNI placeholder
+        email: `delivery.${usuario.username || 'usuario'}@sabroso.com`, // Email generado
+        vehiculo: 'Vehículo pendiente',
+        patente: 'PENDIENTE',
+        fechaInicio: new Date().toISOString().split('T')[0], // Fecha actual
+        estado: EstadoDelivery.DISPONIBLE,
+        usuario
+      });
+
+      const deliveryGuardado = await this.deliveryRepository.save(nuevoDelivery);
+      console.log(`✅ [DeliveryService] Delivery creado exitosamente: ${deliveryGuardado.id} - ${deliveryGuardado.nombre} ${deliveryGuardado.apellido}`);
+
+      // Recargar con relaciones para devolver el DTO completo
+      const deliveryCompleto = await this.deliveryRepository.findOne({
+        where: { id: deliveryGuardado.id },
+        relations: ['usuario']
+      });
+
+      return this.mapToResponseDto(deliveryCompleto!);
+    } catch (error) {
+      console.log(`❌ [DeliveryService] Error al crear delivery: ${error.message}`);
+      throw new BadRequestException(`Error al crear delivery automáticamente: ${error.message}`);
+    }
+  }
+
   async findByAuth0Id(auth0Id: string): Promise<DeliveryResponseDto> {
-    console.log(`Buscando delivery para auth0Id: ${auth0Id}`);
-    
-    const delivery = await this.deliveryRepository.findOne({
+    console.log(`🔍 [DeliveryService] Buscando delivery para auth0Id: ${auth0Id}`);
+
+    // Primero verificar que el usuario existe
+    const usuario = await this.userRepository.findOne({
+      where: { auth0Id, deletedAt: IsNull() }
+    });
+
+    if (!usuario) {
+      console.log(`❌ [DeliveryService] Usuario no encontrado para auth0Id: ${auth0Id}`);
+      throw new NotFoundException(`Usuario no encontrado para auth0Id: ${auth0Id}`);
+    }
+
+    console.log(`✅ [DeliveryService] Usuario encontrado: ${usuario.id} - ${usuario.username} - Role: ${usuario.role}`);
+
+    let delivery = await this.deliveryRepository.findOne({
       where: { usuario: { auth0Id }, deletedAt: IsNull() },
       relations: ['usuario']
     });
 
     if (!delivery) {
-      console.log(`No se encontró delivery para auth0Id: ${auth0Id}`);
-      throw new NotFoundException('Delivery no encontrado para este usuario');
+      console.log(`⚠️ [DeliveryService] No se encontró delivery para auth0Id: ${auth0Id} (usuario: ${usuario.username})`);
+      console.log(`🔧 [DeliveryService] Intentando crear delivery automáticamente...`);
+
+      try {
+        // Intentar crear el delivery automáticamente
+        const deliveryResponse = await this.verificarOCrearDelivery(auth0Id);
+        console.log(`✅ [DeliveryService] Delivery creado automáticamente en findByAuth0Id: ${deliveryResponse.id}`);
+        return deliveryResponse;
+      } catch (createError) {
+        console.log(`❌ [DeliveryService] Error al crear delivery automáticamente: ${createError.message}`);
+
+        // Listar todos los deliveries para debugging
+        const allDeliveries = await this.deliveryRepository.find({
+          relations: ['usuario'],
+          where: { deletedAt: IsNull() }
+        });
+
+        console.log(`📋 [DeliveryService] Deliveries existentes:`);
+        allDeliveries.forEach(d => {
+          console.log(`   - ${d.id}: ${d.nombre} ${d.apellido} - Usuario: ${d.usuario?.username} (${d.usuario?.auth0Id})`);
+        });
+
+        throw new NotFoundException(`Delivery no encontrado y no se pudo crear automáticamente. Usuario: ${usuario.username}, Auth0Id: ${auth0Id}. Error: ${createError.message}`);
+      }
     }
 
-    console.log(`Delivery encontrado: ${delivery.id} - ${delivery.nombre} ${delivery.apellido}`);
+    console.log(`✅ [DeliveryService] Delivery encontrado: ${delivery.id} - ${delivery.nombre} ${delivery.apellido} - Estado: ${delivery.estado}`);
     return this.mapToResponseDto(delivery);
   }
 
@@ -262,20 +355,40 @@ export class DeliveryService {
   }
 
   async getPedidosAsignados(deliveryAuth0Id: string): Promise<any[]> {
-    console.log(`Buscando pedidos asignados para delivery auth0Id: ${deliveryAuth0Id}`);
-    
+    console.log(`🔍 [DeliveryService] Buscando pedidos asignados para delivery auth0Id: ${deliveryAuth0Id}`);
+
     // Buscar el delivery por auth0Id
-    const delivery = await this.deliveryRepository.findOne({
+    let delivery = await this.deliveryRepository.findOne({
       where: { usuario: { auth0Id: deliveryAuth0Id }, deletedAt: IsNull() },
       relations: ['usuario']
     });
 
     if (!delivery) {
-      console.log(`No se encontró delivery para auth0Id: ${deliveryAuth0Id}`);
-      throw new NotFoundException('Delivery no encontrado');
+      console.log(`⚠️ [DeliveryService] No se encontró delivery para auth0Id: ${deliveryAuth0Id}`);
+      console.log(`🔧 [DeliveryService] Intentando crear delivery automáticamente...`);
+
+      try {
+        // Intentar crear el delivery automáticamente antes de buscar pedidos
+        await this.verificarOCrearDelivery(deliveryAuth0Id);
+
+        // Reintentar la búsqueda después de crear el delivery
+        delivery = await this.deliveryRepository.findOne({
+          where: { usuario: { auth0Id: deliveryAuth0Id }, deletedAt: IsNull() },
+          relations: ['usuario']
+        });
+
+        if (!delivery) {
+          throw new NotFoundException('No se pudo encontrar el delivery incluso después de crearlo');
+        }
+
+        console.log(`✅ [DeliveryService] Delivery creado automáticamente en getPedidosAsignados: ${delivery.id}`);
+      } catch (createError) {
+        console.log(`❌ [DeliveryService] Error al crear delivery automáticamente: ${createError.message}`);
+        throw new NotFoundException(`Delivery no encontrado y no se pudo crear automáticamente. Error: ${createError.message}`);
+      }
     }
 
-    console.log(`Delivery encontrado: ${delivery.id} - ${delivery.nombre} ${delivery.apellido}`);
+    console.log(`✅ [DeliveryService] Delivery encontrado: ${delivery.id} - ${delivery.nombre} ${delivery.apellido} - Estado: ${delivery.estado} - Pedido actual: ${delivery.pedidoActualId || 'Ninguno'}`);
 
     // Buscar pedidos asignados a este delivery (incluye pendientes de entrega y en camino)
     // 1) Si el delivery tiene pedidoActualId, priorizarlo aunque no exista relación en el pedido
@@ -283,6 +396,7 @@ export class DeliveryService {
     const estadosVisibles = In([EstadoPedido.PENDIENTE_ENTREGA, EstadoPedido.EN_CAMINO]);
 
     if (delivery.pedidoActualId) {
+      console.log(`🔍 [DeliveryService] Buscando pedido directo por pedidoActualId: ${delivery.pedidoActualId}`);
       const pedidoDirecto = await this.pedidoRepository.findOne({
         where: {
           id: delivery.pedidoActualId,
@@ -298,12 +412,16 @@ export class DeliveryService {
         ]
       });
       if (pedidoDirecto) {
+        console.log(`✅ [DeliveryService] Pedido directo encontrado: ${pedidoDirecto.id} - Estado: ${pedidoDirecto.estado}`);
         pedidos = [pedidoDirecto];
+      } else {
+        console.log(`❌ [DeliveryService] Pedido directo no encontrado o no cumple criterios: ${delivery.pedidoActualId}`);
       }
     }
 
     // 2) Respaldo: buscar por relación delivery si no se encontró por pedidoActualId
     if (pedidos.length === 0) {
+      console.log(`🔍 [DeliveryService] Buscando pedidos por relación delivery ID: ${delivery.id}`);
       pedidos = await this.pedidoRepository.find({
         where: {
           delivery: { id: delivery.id },
@@ -318,7 +436,11 @@ export class DeliveryService {
           'factura'
         ]
       });
+      console.log(`📋 [DeliveryService] Pedidos encontrados por relación: ${pedidos.length}`);
+      pedidos.forEach(p => console.log(`   - Pedido ${p.id}: Estado ${p.estado}`));
     }
+
+    console.log(`📊 [DeliveryService] Total pedidos encontrados: ${pedidos.length}`);
 
     return pedidos.map(pedido => ({
       id: pedido.id,
@@ -362,6 +484,40 @@ export class DeliveryService {
         total: pedido.factura.totalVenta,
         fechaFacturacion: pedido.factura.fechaFacturacion
       } : null
+    }));
+  }
+
+  async getDebugInfo(): Promise<any[]> {
+    console.log(`🔍 [DeliveryService] Obteniendo información de debugging de todos los deliveries`);
+
+    const deliveries = await this.deliveryRepository.find({
+      relations: ['usuario'],
+      where: { deletedAt: IsNull() },
+      order: { createdAt: 'DESC' }
+    });
+
+    console.log(`📊 [DeliveryService] Encontrados ${deliveries.length} deliveries para debugging`);
+
+    return deliveries.map(delivery => ({
+      id: delivery.id,
+      nombre: delivery.nombre,
+      apellido: delivery.apellido,
+      email: delivery.email,
+      telefono: delivery.telefono,
+      dni: delivery.dni,
+      estado: delivery.estado,
+      vehiculo: delivery.vehiculo,
+      patente: delivery.patente,
+      fechaInicio: delivery.fechaInicio,
+      pedidoActualId: delivery.pedidoActualId,
+      createdAt: delivery.createdAt,
+      updatedAt: delivery.updatedAt,
+      usuario: {
+        id: delivery.usuario?.id,
+        username: delivery.usuario?.username,
+        auth0Id: delivery.usuario?.auth0Id,
+        role: delivery.usuario?.role
+      }
     }));
   }
 
