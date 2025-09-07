@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { 
-  faShoppingCart, 
-  faPlus, 
-  faMinus, 
-  faTrash, 
+  faShoppingCart,
+  faPlus,
+  faMinus,
+  faTrash,
+  faBroom,
   faCheck,
   faExclamationTriangle,
   faSpinner
@@ -88,10 +89,11 @@ export const CarritoUnificadoView: React.FC<CarritoUnificadoViewProps> = ({ clas
         </h2>
         <button
           onClick={limpiarCarrito}
-          className="text-red-500 hover:text-red-700 transition-colors"
+          className="text-red-500 hover:text-red-700 transition-colors flex items-center gap-2"
           title="Limpiar carrito"
         >
-          <FontAwesomeIcon icon={faTrash} />
+          <FontAwesomeIcon icon={faBroom} />
+          <span className="sr-only">Limpiar carrito</span>
         </button>
       </div>
 

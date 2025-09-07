@@ -88,11 +88,11 @@ function App() {
             {/* Indicador de estado de autenticación (solo cuando está activo) */}
             {isDevModeActive && <AuthStatus />}
 
-            {/* Toggle flotante para modo desarrollador */}
-            <DevModeToggleFab />
+            {/* Toggle flotante para modo desarrollador (oculto) */}
+            {false && <DevModeToggleFab />}
 
-            {/* Pista para activar dev mode */}
-            <DevModeHint />
+            {/* Pista para activar dev mode (oculto) */}
+            {false && <DevModeHint /> }
           </div>
         </CartProvider>
 

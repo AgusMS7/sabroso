@@ -1,21 +1,18 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   getOne,
-  save,
   saveThrottled,
-  update,
   updateThrottled,
 } from '../../../API/Requests/BaseRequests';
 import { UnidadDeMedida } from '../../../Interfaces/ABM/UnidadDeMedida';
 import { base_unidad } from '../../../Interfaces/ABM/InterfaceDelivery';
-import { HardDeleteButton } from '../../Botones/HardDeleteButton';
-import { Button } from '../../Botones/Button';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
-import { ClipLoader, MoonLoader } from 'react-spinners';
+import { MoonLoader } from 'react-spinners';
 import { AxiosError } from 'axios';
-import { handleChange, handleCheckboxChange } from '../../../Utils/FormUtils';
+import { handleChange } from '../../../Utils/FormUtils';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 
 export const UnidadDeMedidaAddOrUpdate = () => {
   const { id } = useParams();
@@ -23,10 +20,7 @@ export const UnidadDeMedidaAddOrUpdate = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingPage, setIsLoadingPage] = useState(false);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    // No es necesario loguear aquí, se puede remover si no es para debug específico
-  }, [id]);
+  const formRef = useRef<HTMLFormElement>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -38,7 +32,7 @@ export const UnidadDeMedidaAddOrUpdate = () => {
         abreviatura: unidadDeMedida.abreviatura || '',
         activa: unidadDeMedida.activa === undefined ? true : unidadDeMedida.activa,
       };
-      
+
       if (id) {
         await updateThrottled({
           endpoint: 'unidades-medida',
@@ -51,17 +45,17 @@ export const UnidadDeMedidaAddOrUpdate = () => {
           object: dataToSend,
         });
       }
-      
-      notify("Operación completada con éxito", "success");
+
+      notify('Operación completada con éxito', 'success');
       setTimeout(() => {
         navigate('/employee/ABM/UnidadDeMedida');
       }, DELAYED_REDIRECT_COMMON_TIME);
     } catch (err) {
       const error = err as AxiosError;
       if (error.response?.data) {
-        notify(`Error: ${JSON.stringify(error.response.data)}`, "error");
+        notify(`Error: ${JSON.stringify(error.response.data)}`, 'error');
       } else {
-        notify(`Error: ${error.message}`, "error");
+        notify(`Error: ${error.message}`, 'error');
       }
     } finally {
       setIsSubmitting(false);
@@ -72,36 +66,28 @@ export const UnidadDeMedidaAddOrUpdate = () => {
     if (!id) return;
     setIsLoadingPage(true);
     try {
-      const response = await getOne({
-        id: id,
-        endpoint: 'unidades-medida',
-      });
-      
+      const response = await getOne({ id: id, endpoint: 'unidades-medida' });
       if (!response || typeof response !== 'object') {
-        throw new Error("La respuesta del servidor no contiene datos válidos");
+        throw new Error('La respuesta del servidor no contiene datos válidos');
       }
-      
       const unidadData: UnidadDeMedida = {
         ...base_unidad,
         ...response,
         id: response.id,
         denominacion: response.denominacion || '',
         abreviatura: response.abreviatura || '',
-        // Asegurar que activa tenga un valor booleano
         activa: response.activa === undefined ? true : response.activa,
       };
-      
-      console.log("Datos procesados para el formulario:", unidadData);
       setUnidadDeMedida(unidadData);
-      notify("Datos cargados correctamente", "success");
+      notify('Datos cargados correctamente', 'success');
     } catch (err) {
       const error = err as AxiosError;
       if (error.response?.status === 404) {
-        notify("La unidad de medida solicitada no existe", "error");
+        notify('La unidad de medida solicitada no existe', 'error');
       } else if (error.response?.status === 500) {
-        notify("Error en el servidor. Intente nuevamente más tarde", "error");
+        notify('Error en el servidor. Intente nuevamente más tarde', 'error');
       } else {
-        notify(`Error al cargar datos: ${error.message}`, "error");
+        notify(`Error al cargar datos: ${error.message}`, 'error');
       }
       setUnidadDeMedida(base_unidad);
     } finally {
@@ -110,12 +96,9 @@ export const UnidadDeMedidaAddOrUpdate = () => {
   };
 
   useEffect(() => {
-    if (id) {
-      getRegisterData();
-    } else {
-      setUnidadDeMedida(base_unidad);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (id) getRegisterData();
+    else setUnidadDeMedida(base_unidad);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   if (isLoadingPage) {
@@ -130,72 +113,48 @@ export const UnidadDeMedidaAddOrUpdate = () => {
   return (
     <div className="bg-dark-primary py-8 sm:py-12 lg:py-16 min-h-screen font-body">
       <div className="mx-auto max-w-screen-md px-4 md:px-8">
-        <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
-          <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col ">
-              <h2 className=" text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100  lg:text-4xl">
-                {id === undefined ? (
-                  <>
-                    <span className="block">Carga de registro </span>
-                  </>
-                ) : (
-                  <>
-                    <span>Edición de registro </span>
-                  </>
-                )}
-              </h2>{' '}
-              <h3 className="mb-4 text-start  text-xl font-bold text-amber-400 md:mb-6 ">
-                Unidad de Medida
-              </h3>
-            </div>
-          </div>
+        <ABMFormHeader
+          title={id === undefined ? 'Nueva Unidad de Medida' : `Editar Unidad de Medida`}
+          backPath="/employee/ABM/UnidadDeMedida"
+          onSave={() => formRef.current?.requestSubmit()}
+          saving={isSubmitting}
+          confirmOnBack
+        />
 
-          <form
-            className={`mx-auto grid max-w-2xl  gap-4 text-end dark:text-neutral-100  sm:grid-cols-3 lg:gap-10`}
-            onSubmit={(e) => handleSubmit(e)}
-          >
-            <label htmlFor="denominacion" className="lg:text-2xl">
-              Denominacion
-            </label>
-            <input
-              name={'denominacion'}
-              id={'denominacion'}
-              className="col-span-2 w-full rounded border bg-neutral-50 px-3 py-2 text-neutral-800 outline-none
-            ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-              onChange={(e) => handleChange(e, unidadDeMedida, setUnidadDeMedida)}
-              value={unidadDeMedida.denominacion || ''}
-              placeholder="Denominación..."
-              required
-            />
-            <label htmlFor="abreviatura" className="lg:text-2xl">
-              Abreviatura
-            </label>
-            <input
-              name={'abreviatura'}
-              id={'abreviatura'}
-              className="col-span-2 w-full rounded border bg-neutral-50 px-3 py-2 text-neutral-800 outline-none
-            ring-amber-400 transition duration-100 focus:ring dark:border-neutral-400 dark:bg-neutral-700 dark:text-neutral-100"
-              onChange={(e) => handleChange(e, unidadDeMedida, setUnidadDeMedida)}
-              value={unidadDeMedida.abreviatura || ''}
-              placeholder="Abreviatura..."
-              required
-            />
-            
-            
-            <div className="sm:col-span-3 flex justify-end mt-6 pt-6 border-t border-border-dark-subtle">
-              <Button 
-                type="submit" 
-                content={isSubmitting ? 
-                  <span className="flex items-center gap-2">
-                    <ClipLoader size={20} color="#10141D" />
-                    <span>Guardando...</span>
-                  </span> : 
-                  (id ? "Actualizar Unidad" : "Crear Unidad")
-                }
-                disabled={isSubmitting}
-                className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface font-semibold px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center"
+        <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
+          <form ref={formRef} className="grid grid-cols-1 md:grid-cols-2 gap-6" onSubmit={handleSubmit}>
+            <div className="space-y-2">
+              <label htmlFor="denominacion" className="text-sm font-medium text-text-dark-primary">
+                Denominación
+              </label>
+              <input
+                id="denominacion"
+                name="denominacion"
+                className="w-full px-4 py-2.5 rounded-lg bg-dark-primary border border-border-dark-subtle text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                onChange={(e) => handleChange(e, unidadDeMedida, setUnidadDeMedida)}
+                value={unidadDeMedida.denominacion || ''}
+                placeholder="Ej: Kilogramo"
+                required
               />
+              <p className="text-xs text-text-dark-secondary">Ejemplo: Kilogramo, Litro, Unidad</p>
             </div>
+
+            <div className="space-y-2">
+              <label htmlFor="abreviatura" className="text-sm font-medium text-text-dark-primary">
+                Abreviatura
+              </label>
+              <input
+                id="abreviatura"
+                name="abreviatura"
+                className="w-full px-4 py-2.5 rounded-lg bg-dark-primary border border-border-dark-subtle text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                onChange={(e) => handleChange(e, unidadDeMedida, setUnidadDeMedida)}
+                value={unidadDeMedida.abreviatura || ''}
+                placeholder="Ej: kg"
+                required
+              />
+              <p className="text-xs text-text-dark-secondary">Ejemplo: kg, l, un</p>
+            </div>
+
           </form>
         </div>
       </div>

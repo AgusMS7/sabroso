@@ -1,22 +1,22 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faPenToSquare,
-  faPlus,
   faRulerCombined,
   faTrashCan,
-  faSearch,
-  faGlobe,
+  faSortUp,
+  faSortDown,
 } from '@fortawesome/free-solid-svg-icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
 import { UnidadDeMedida } from '../../../Interfaces/ABM/UnidadDeMedida';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { useAuth0 } from '@auth0/auth0-react';
-// import { apiService } from '../../../API/Services/ApiService';
 import { PaginationControls } from '../../Pagination/PaginationControls';
 import { unidadMedidaService, PaginatedUnidadMedida } from '../../../API/Services/UnidadMedidaService';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
+import { ConfirmationModal } from '../../Modal/ConfirmationModal';
 
 export const ABMUnidadDeMedida = () => {
   const [unidadesMedida, setUnidadesMedida] = useState<UnidadDeMedida[]>([]);
@@ -27,15 +27,16 @@ export const ABMUnidadDeMedida = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
+  const [sortField, setSortField] = useState<'id' | 'denominacion' | 'abreviatura'>('denominacion');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [openConfirmId, setOpenConfirmId] = useState<string | number | null>(null);
   const ITEMS_PER_PAGE = 10;
-  const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
 
   const getUnidadesDeMedida = useCallback(async () => {
     const loadingSetter = currentPage === 1 ? setIsLoading : setIsLoadingOverlay;
     loadingSetter(true);
     try {
-      console.log('🔍 ABMUnidadDeMedida: Cargando unidades de medida paginadas');
       const token = await getAccessTokenSilently();
       const result: PaginatedUnidadMedida = await unidadMedidaService.getPaginated(
         currentPage,
@@ -43,13 +44,11 @@ export const ABMUnidadDeMedida = () => {
         searchTerm,
         token
       );
-      console.log('✅ ABMUnidadDeMedida: Datos paginados:', result);
       setUnidadesMedida(result.data);
-      setFilteredUnidades(result.data); // Filtros en backend (search)
       setTotalPages(result.totalPages);
       setTotalItems(result.total);
     } catch (err: any) {
-      console.error('❌ ABMUnidadDeMedida: Error al cargar unidades:', err);
+      console.error('ABMUnidadDeMedida: Error al cargar unidades:', err);
       notify(err.message || 'Error al cargar unidades de medida', 'error');
       setUnidadesMedida([]);
       setFilteredUnidades([]);
@@ -67,80 +66,36 @@ export const ABMUnidadDeMedida = () => {
       await unidadMedidaService.delete(String(id), token);
       getUnidadesDeMedida();
     } catch (err: any) {
-      console.error('❌ ABMUnidadDeMedida: Error al eliminar unidad:', err);
+      console.error('ABMUnidadDeMedida: Error al eliminar unidad:', err);
       notify(err.message || 'Error al eliminar unidad de medida', 'error');
     }
-  };
-
-  const handleSearch = (term: string) => {
-    setSearchTerm(term);
-    setCurrentPage(1);
   };
 
   useEffect(() => {
     getUnidadesDeMedida();
   }, [getUnidadesDeMedida]);
 
+  useEffect(() => {
+    setFilteredUnidades(unidadesMedida);
+  }, [unidadesMedida]);
+
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-screen-xl mx-auto">
-        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
-          <Button
-            content="Volver al Dashboard"
-            type="button"
-            callback={() => navigate('/employee')}
-            className="mb-4 sm:mb-0 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          />
-          <Link to={`/employee/ABM/UnidadDeMedida/newRegister`}>
-            <Button
-              content={<FontAwesomeIcon icon={faPlus} />}
-              type="button"
-              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center gap-2 text-sm"
-              title="Añadir Nueva Unidad de Medida"
-            />
-          </Link>
-        </div>
-
-        {/* Título */}
-        <div className="flex flex-col gap-3 mb-6 md:mb-8">
-          <div className="flex items-center gap-3">
-            <FontAwesomeIcon icon={faRulerCombined} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-              Gestión de Unidades de Medida CyberChic
-            </h1>
-          </div>
-
-          {/* Indicador de datos maestros globales */}
-          <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-yellow-500/30">
-            <FontAwesomeIcon icon={faGlobe} className="text-yellow-500" />
-            <span className="text-sm text-text-dark-secondary">Datos maestros globales:</span>
-            <span className="text-sm font-semibold text-yellow-500">Compartidos entre todas las sucursales</span>
-            <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
-              {unidadesMedida.length} unidad{unidadesMedida.length !== 1 ? 'es' : ''}
-            </span>
-          </div>
-        </div>
-
-        {/* Search Bar */}
-        <div className="mb-6">
-          <div className="relative max-w-md">
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
-            </div>
-            <input
-              type="text"
-              placeholder="Buscar por denominación o abreviatura..."
-              value={searchTerm}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
-            />
-          </div>
-          {searchTerm && (
-            <p className="mt-2 text-sm text-text-dark-secondary">
-              Mostrando {filteredUnidades.length} de {unidadesMedida.length} unidades de medida
-            </p>
-          )}
-        </div>
+        <ABMPageHeader
+          title="Gestión de Unidades de Medida"
+          subtitle="Datos maestros globales: compartidos entre todas las sucursales"
+          addLink="/employee/ABM/UnidadDeMedida/newRegister"
+          addTitle="Nueva Unidad"
+          totalLabel={`Mostrando ${filteredUnidades.length} de ${totalItems}`}
+          icon={faRulerCombined}
+          backPath="/employee"
+          searchValue={searchTerm}
+          onSearchChange={(v) => {
+            setSearchTerm(v);
+            setCurrentPage(1);
+          }}
+        />
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
@@ -161,14 +116,48 @@ export const ABMUnidadDeMedida = () => {
                     <table className="min-w-full text-sm text-left text-text-dark-secondary">
                       <thead className="bg-dark-primary/50 uppercase font-semibold">
                         <tr className="border-b border-border-dark-subtle">
-                          <th className="px-5 py-3">ID</th>
-                          <th className="px-5 py-3">Denominación</th>
-                          <th className="px-5 py-3">Abreviatura</th>
+                          <th className="px-5 py-3">
+                            <button onClick={() => { setSortDir(prev => (sortField==='id' ? (prev==='asc'?'desc':'asc') : 'asc')); setSortField('id'); }} className="flex items-center gap-2">
+                              <span className={`${sortField === 'id' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>ID</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'id' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'id' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
+                          <th className="px-5 py-3">
+                            <button onClick={() => { setSortDir(prev => (sortField==='denominacion' ? (prev==='asc'?'desc':'asc') : 'asc')); setSortField('denominacion'); }} className="flex items-center gap-2">
+                              <span className={`${sortField === 'denominacion' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Denominación</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'denominacion' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'denominacion' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
+                          <th className="px-5 py-3">
+                            <button onClick={() => { setSortDir(prev => (sortField==='abreviatura' ? (prev==='asc'?'desc':'asc') : 'asc')); setSortField('abreviatura'); }} className="flex items-center gap-2">
+                              <span className={`${sortField === 'abreviatura' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Abreviatura</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'abreviatura' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'abreviatura' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
                           <th className="px-5 py-3 text-center">Acciones</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-dark-subtle">
-                        {filteredUnidades.map((unidad) => (
+                        {filteredUnidades.slice().sort((a,b) => {
+                          const dir = sortDir === 'asc' ? 1 : -1;
+                          if (sortField === 'id') {
+                            const ai = parseInt(String(a.id||0),10);
+                            const bi = parseInt(String(b.id||0),10);
+                            return (ai - bi) * dir;
+                          }
+                          const av = String((a as any)[sortField] || '').toLowerCase();
+                          const bv = String((b as any)[sortField] || '').toLowerCase();
+                          return av.localeCompare(bv, 'es', { sensitivity: 'base' }) * dir;
+                        }).map((unidad) => (
                           <tr
                             key={unidad.id != null ? unidad.id : `unidad-${Math.random()}`}
                             className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
@@ -190,11 +179,20 @@ export const ABMUnidadDeMedida = () => {
                                 </Link>
                                 <Button
                                   type="button"
-                                  callback={() => handleDeleteRegister(unidad.id)}
+                                  callback={() => setOpenConfirmId(unidad.id as any)}
                                   content={<FontAwesomeIcon icon={faTrashCan} />}
                                   className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${unidad.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
                                   disabled={!!unidad.deletedAt}
                                   title={unidad.deletedAt ? 'Unidad ya eliminada' : 'Eliminar Unidad de Medida'}
+                                />
+                                <ConfirmationModal
+                                  open={openConfirmId === unidad.id}
+                                  onClose={() => setOpenConfirmId(null)}
+                                  callback={() => { setOpenConfirmId(null); handleDeleteRegister(unidad.id); }}
+                                  contentText={`¿Eliminar la unidad de medida "${unidad.denominacion}"?`}
+                                  confirmationText="Eliminar"
+                                  aditionalInfo={"Si eliminas la unidad de medida se eliminarán los insumos asociados."}
+                                  variant="warning"
                                 />
                               </div>
                             </td>
@@ -227,13 +225,16 @@ export const ABMUnidadDeMedida = () => {
                     <Button
                       content="Limpiar búsqueda"
                       type="button"
-                      callback={() => handleSearch('')}
+                      callback={() => {
+                        setSearchTerm('');
+                        setCurrentPage(1);
+                      }}
                       className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 font-semibold"
                     />
                   </>
                 ) : (
                   <>
-                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Unidades de Medida CyberChic</h3>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Unidades de Medida</h3>
                     <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
                       Define cómo se miden tus insumos y productos. ¡Añade tu primera unidad!
                     </p>
@@ -251,7 +252,7 @@ export const ABMUnidadDeMedida = () => {
           </>
         )}
       </div>
-  <ToastAlert />
+      <ToastAlert />
     </div>
   );
 };

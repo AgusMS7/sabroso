@@ -321,8 +321,9 @@ class CategoriaService {
    */
   async tieneArticulos(id: string, token?: string): Promise<boolean> {
     try {
-      // Por ahora retornamos false, en el futuro se podría implementar
-      return false;
+      const categoria = await this.getCategoriaById(id, token);
+      const count = (categoria as any)?.cantidadArticulosManufacturados || 0;
+      return count > 0;
     } catch (error) {
       return false;
     }

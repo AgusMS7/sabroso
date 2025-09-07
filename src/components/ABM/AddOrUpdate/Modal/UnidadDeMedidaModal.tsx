@@ -12,9 +12,12 @@ import { useAuth0 } from '@auth0/auth0-react';
 export interface UnidadDeMedidaModalProps {
   setUnidadDeMedida: React.Dispatch<React.SetStateAction<UnidadDeMedida>>;
   id?: string | number;
+  triggerContent?: React.ReactNode;
+  triggerClassName?: string;
+  iconOnly?: boolean;
 }
 
-export const UnidadDeMedidaModal = ({ setUnidadDeMedida: unidadMedidaSet }: UnidadDeMedidaModalProps) => {
+export const UnidadDeMedidaModal = ({ setUnidadDeMedida: unidadMedidaSet, triggerContent, triggerClassName, iconOnly }: UnidadDeMedidaModalProps) => {
   const [unidadesDeMedida, setUnidadesDeMedida] = useState<UnidadDeMedida[]>([]);
   const [visible, toggleVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -67,13 +70,22 @@ export const UnidadDeMedidaModal = ({ setUnidadDeMedida: unidadMedidaSet }: Unid
 
   return (
     <div className="w-full">
-      <Button
-        callback={() => toggleVisible(true)}
-        content="Ver Unidades de Medida"
-        type="button"
-        fullsize
-        className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md"
-      />
+      {(triggerContent) ? (
+        <Button
+          callback={() => toggleVisible(true)}
+          content={triggerContent}
+          type="button"
+          className={triggerClassName || (iconOnly ? 'p-2 w-10 h-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80' : 'bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md')}
+        />
+      ) : (
+        <Button
+          callback={() => toggleVisible(true)}
+          content="Ver Unidades de Medida"
+          type="button"
+          fullsize
+          className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md"
+        />
+      )}
       <ToastAlert />
       <div
         className={`${visible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'} fixed inset-0 z-50 overflow-y-auto bg-black/80 transition-opacity duration-300`}

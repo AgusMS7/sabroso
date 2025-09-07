@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTags, faSave, faArrowLeft, faImage } from '@fortawesome/free-solid-svg-icons';
+import { faTags, faSave, faImage } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../Botones/Button';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { CategoriaDto, CreateCategoriaDto, UpdateCategoriaDto } from '../../../API/Types/categoria.types';
 import { categoriaService } from '../../../API/Services/CategoriaService';
@@ -143,7 +144,7 @@ export const CategoriaAddOrUpdate = () => {
 
   if (isLoadingData) {
     return (
-      <div className="bg-dark-primary min-h-screen flex items-center justify-center">
+      <div className="bg-dark-primary py-16 flex items-center justify-center">
         <div className="text-center">
           <MoonLoader size={50} color="#00E0FF" />
           <p className="mt-4 text-text-dark-secondary">Cargando categoría...</p>
@@ -153,34 +154,21 @@ export const CategoriaAddOrUpdate = () => {
   }
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6 md:mb-8">
-          <Button
-            content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver a Categorías</>}
-            type="button"
-            callback={() => navigate('/employee/ABM/Categorias')}
-            className="bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          />
-        </div>
-
-        {/* Título */}
-        <div className="flex items-center gap-3 mb-6 md:mb-8">
-          <FontAwesomeIcon icon={faTags} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-          <div>
-            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-              {isEditing ? 'Editar Categoría' : 'Nueva Categoría'}
-            </h1>
-            <p className="text-text-dark-secondary">
-              {isEditing ? 'Modifica los datos de la categoría' : 'Crea una nueva categoría para organizar tus productos'}
-            </p>
-          </div>
-        </div>
+        <ABMFormHeader
+          title={isEditing ? 'Editar Categoría' : 'Nueva Categoría'}
+          backPath={'/employee/ABM/Categorias'}
+          icon={faTags}
+          onSave={() => document.getElementById('categoria-form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))}
+          saving={isLoading}
+          confirmOnBack={true}
+          confirmOnSave={true}
+        />
 
         {/* Formulario */}
         <div className="bg-dark-surface rounded-xl shadow-card-dark p-6 md:p-8">
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form id="categoria-form" onSubmit={handleSubmit} className="space-y-6">
             {/* Denominación */}
             <div>
               <label className="block text-sm font-medium text-text-dark-primary mb-2">
@@ -303,37 +291,7 @@ export const CategoriaAddOrUpdate = () => {
               </div>
             )}
 
-            {/* Botones */}
-            <div className="flex flex-col sm:flex-row gap-4 pt-6">
-              <Button
-                type="submit"
-                disabled={isLoading}
-                content={
-                  isLoading ? (
-                    <>
-                      <MoonLoader size={16} color="#ffffff" className="mr-2" />
-                      {isEditing ? 'Actualizando...' : 'Creando...'}
-                    </>
-                  ) : (
-                    <>
-                      <FontAwesomeIcon icon={faSave} className="mr-2" />
-                      {isEditing ? 'Actualizar Categoría' : 'Crear Categoría'}
-                    </>
-                  )
-                }
-                className={`flex-1 px-6 py-3 rounded-lg font-semibold transition-all duration-150 ${
-                  isLoading
-                    ? 'bg-gray-600 cursor-not-allowed'
-                    : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover shadow-md hover:shadow-lg'
-                }`}
-              />
-              <Button
-                type="button"
-                callback={() => navigate('/employee/ABM/Categorias')}
-                content="Cancelar"
-                className="flex-1 sm:flex-none px-6 py-3 bg-dark-primary border border-border-dark-subtle text-text-dark-secondary hover:bg-dark-surface hover:text-accent-cyan rounded-lg transition-colors"
-              />
-            </div>
+
           </form>
         </div>
       </div>

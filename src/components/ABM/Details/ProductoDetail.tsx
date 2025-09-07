@@ -10,6 +10,7 @@ import { articuloManufacturadoService } from '../../../API/Services/ArticuloManu
 import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faBurger, faListAlt, faClock } from '@fortawesome/free-solid-svg-icons';
@@ -163,24 +164,11 @@ export const ProductoDetail = () => {
   ];
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
-      <div className="max-w-4xl mx-auto bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
-        <div className="flex flex-col sm:flex-row items-start justify-between mb-6 pb-6 border-b border-border-dark-subtle">
-          <div>
-            <h3 className="text-sm font-semibold tracking-wider text-accent-cyan uppercase mb-1">Detalle de Producto</h3>
-            <h1 className="text-3xl lg:text-4xl font-display font-bold text-text-dark-primary break-words">
-              {producto.denominacion}
-            </h1>
-          </div>
-          <Link to={`/employee/ABM/Productos`} className="mt-4 sm:mt-0 self-start sm:self-center">
-            <Button 
-              content={<span><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver</span>} 
-              type="button" 
-              className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm whitespace-nowrap"
-            />
-          </Link>
-        </div>
+    <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
+      <div className="max-w-4xl mx-auto">
+        <ABMFormHeader title="Detalle de Producto" backPath="/employee/ABM/Productos" hideRight />
 
+        <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6 mb-8">
           <div>
             <img
@@ -206,7 +194,7 @@ export const ProductoDetail = () => {
         <div className="border-t border-border-dark-subtle pt-8">
           <h2 className="text-xl font-display font-semibold text-text-dark-primary mb-4 flex items-center">
             <FontAwesomeIcon icon={faListAlt} className="mr-3 text-accent-magenta" />
-            Ingredientes CyberChic
+            Ingredientes
           </h2>
           {detalles && detalles.length > 0 ? (
             <ul className="space-y-3">
@@ -222,6 +210,7 @@ export const ProductoDetail = () => {
           ) : (
             <p className="text-center text-text-dark-secondary py-4">No hay ingredientes registrados para este producto.</p>
           )}
+        </div>
         </div>
       </div>
       <ToastAlert />

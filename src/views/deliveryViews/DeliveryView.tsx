@@ -25,6 +25,8 @@ import { useAuth0 } from '@auth0/auth0-react';
 import { useUser } from '../../context/UserProvider';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
 import { useDevelopmentContext } from '../../components/Auth0/Auth0ProviderWithNavigate';
+import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
+import { Button } from '../../components/Botones/Button';
 
 const DeliveryView: React.FC = () => {
   const navigate = useNavigate();
@@ -269,48 +271,44 @@ const DeliveryView: React.FC = () => {
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-8 bg-dark-primary min-h-screen">
-      {/* Botón de volver al dashboard removido para una experiencia enfocada del delivery */}
-      {/* Header */}
-      <div className="text-center mb-8">
-        <div className="flex items-center justify-center space-x-3 mb-4">
-          <FontAwesomeIcon icon={faMotorcycle} className="h-8 w-8 text-accent-cyan" />
-          <h1 className="text-4xl font-display font-bold text-text-dark-primary">Panel de Delivery</h1>
-        </div>
-        <p className="text-lg text-text-dark-secondary max-w-2xl mx-auto">
-          Gestiona tus entregas y completa pedidos asignados
-        </p>
-        <div className="mt-4">
-          <EbButton
-            onClick={cargarDatos}
-            btnType="ghost"
+    <div className="container mx-auto min-h-screen space-y-8 bg-dark-primary p-6">
+      <ABMPageHeader
+        title="Panel de Delivery"
+        icon={faMotorcycle}
+        backPath="/employee"
+        rightContent={
+          <Button
+            type="button"
+            callback={cargarDatos}
+            content={<FontAwesomeIcon icon={faSync} className={loading ? 'animate-spin' : ''} />}
+            className="h-full w-12 sm:w-12 md:w-14 rounded-r-2xl bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover border-l border-border-dark-subtle flex items-center justify-center"
+            title="Actualizar"
             disabled={loading}
-          >
-            <FontAwesomeIcon icon={faSync} className={`mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Actualizar
-          </EbButton>
+          />
+        }
+        noBorder
+        noTopDivider
+      />
+
+      {/* Mensaje informativo para administradores */}
+      {isAdmin && (
+        <div className="mt-4 rounded-lg bg-blue-500/20 p-3 text-center">
+          <p className="text-sm text-blue-300">
+            Estás viendo el panel de delivery como <strong>Administrador</strong>.
+            Para ver pedidos específicos de delivery, usa el selector de usuario para cambiar a un usuario delivery.
+          </p>
         </div>
+      )}
 
-        {/* Mensaje informativo para administradores */}
-        {isAdmin && (
-          <div className="mt-4 rounded-lg bg-blue-500/20 p-3 text-center">
-            <p className="text-sm text-blue-300">
-              Estás viendo el panel de delivery como <strong>Administrador</strong>.
-              Para ver pedidos específicos de delivery, usa el selector de usuario para cambiar a un usuario delivery.
-            </p>
-          </div>
-        )}
-
-        {/* Mensaje sobre modo desarrollo */}
-        {devContext?.isDevelopmentMode && (
-          <div className="mt-4 rounded-lg bg-yellow-500/20 p-3 text-center">
-            <p className="text-sm text-yellow-300">
-              <strong>Modo Desarrollo:</strong> Usando datos públicos mientras se configura la autenticación.
-              Los pedidos específicos de delivery no están disponibles temporalmente.
-            </p>
-          </div>
-        )}
-      </div>
+      {/* Mensaje sobre modo desarrollo */}
+      {devContext?.isDevelopmentMode && (
+        <div className="mt-4 rounded-lg bg-yellow-500/20 p-3 text-center">
+          <p className="text-sm text-yellow-300">
+            <strong>Modo Desarrollo:</strong> Usando datos públicos mientras se configura la autenticación.
+            Los pedidos espec��ficos de delivery no están disponibles temporalmente.
+          </p>
+        </div>
+      )}
 
       {/* Información del delivery - Solo mostrar si es delivery real o admin con datos */}
       {perfilDelivery && !isAdmin && (

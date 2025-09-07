@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { facturaService } from '../../../services/FacturaService';
-import { FacturaDto, EstadoFactura } from '../../../services/FacturaService';
+import facturaService, { FacturaDto, EstadoFactura } from '../../../Services/FacturaService';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
@@ -9,7 +9,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowLeft,
   faFilePdf,
-  faPrint,
   faCalendarAlt,
   faUserTie,
   faBuilding,
@@ -214,72 +213,57 @@ export const FacturaDetail = () => {
   const pedido = factura.pedido;
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 font-body text-text-dark-primary">
+    <div className="p-4 md:p-8 lg:p-12 font-body text-text-dark-primary">
       <div className="max-w-7xl mx-auto">
         
-        {/* Encabezado */}
-        <div className="bg-dark-surface rounded-lg border border-border-dark-subtle p-6 mb-6">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-            <div className="flex-1">
-              <Button
-                type="button"
-                callback={() => navigate('/employee/ABM/Facturas')}
-                content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" /> Volver a Lista</>}
-                className="mb-4 bg-dark-hover text-text-dark-secondary hover:bg-dark-hover-strong px-4 py-2 rounded-lg text-sm shadow"
-              />
-              <h1 className="text-3xl font-bold font-display text-accent-cyan flex items-center">
-                <FontAwesomeIcon icon={faFileInvoice} className="mr-3" />
-                Factura {factura.nroFactura || `#${factura.id.substring(0,8).toUpperCase()}`}
-              </h1>
-              <p className="text-text-dark-secondary mt-2">
-                Creada el {formatDateTime(factura.createdAt)}
-              </p>
-            </div>
-            
-            <div className="flex gap-3">
-              {/* Estado de la Factura */}
-              <div className={`px-4 py-2 rounded-lg border-l-4 text-sm font-medium ${getEstadoFacturaClassDetail(factura.estado)}`}>
-                <FontAwesomeIcon icon={getEstadoFacturaIconDetail(factura.estado)} className="mr-2"/>
-                {factura.estado.replace('_', ' ')}
-              </div>
-              
-              <Button 
-                type="button"
-                content={<><FontAwesomeIcon icon={faPrint} className="mr-2" /> Descargar PDF</>}
-                callback={handleDownloadPdf} 
-                className="bg-accent-blue text-dark-primary hover:bg-accent-blue-hover px-4 py-2 rounded-lg text-sm shadow"
-              />
-            </div>
-          </div>
-        </div>
+        <ABMFormHeader
+          title={`Factura ${factura.nroFactura || `#${factura.id.substring(0,8).toUpperCase()}`}`}
+          backPath={'/employee/ABM/Facturas'}
+          icon={faFileInvoice}
+          onSave={() => {}}
+          rightContent={
+            <Button
+              type="button"
+              content={<FontAwesomeIcon icon={faFilePdf} />}
+              callback={handleDownloadPdf}
+              className="h-full w-12 sm:w-12 md:w-14 rounded-r-2xl bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover border-l border-border-dark-subtle flex items-center justify-center"
+              title="Descargar PDF"
+            />
+          }
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
           
           {/* Información de la Factura */}
           <SectionCard title="Información de la Factura" icon={faReceipt}>
             <div className="space-y-1">
-              <InfoItem 
-                icon={faHashtag} 
-                label="Número de Factura" 
-                value={factura.nroFactura || 'Generado automáticamente'} 
+              <InfoItem
+                icon={faHashtag}
+                label="Número de Factura"
+                value={factura.nroFactura || 'Generado automáticamente'}
               />
-              <InfoItem 
-                icon={faCalendarAlt} 
-                label="Fecha de Emisión" 
-                value={formatearSoloFecha(factura.fechaFacturacion)} 
+              <InfoItem
+                icon={faCalendarAlt}
+                label="Fecha de Emisión"
+                value={formatearSoloFecha(factura.fechaFacturacion)}
               />
-              <InfoItem 
-                icon={faCreditCard} 
-                label="Forma de Pago" 
-                value={factura.formaPago.replace('_', ' ')} 
+              <InfoItem
+                icon={faCreditCard}
+                label="Forma de Pago"
+                value={factura.formaPago.replace('_', ' ')}
               />
-              <InfoItem 
-                icon={faMoneyBillWave} 
-                label="Total Facturado" 
+              <InfoItem
+                icon={faMoneyBillWave}
+                label="Total Facturado"
                 value={formatCurrency(factura.totalVenta)}
                 valueClass="text-xl text-accent-cyan"
               />
-              
+              <InfoItem
+                icon={getEstadoFacturaIconDetail(factura.estado)}
+                label="Estado"
+                value={factura.estado.replace('_', ' ')}
+              />
+
               {/* Información de MercadoPago si existe */}
               {factura.mpPaymentId && (
                 <>

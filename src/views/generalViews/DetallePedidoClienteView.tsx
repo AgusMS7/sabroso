@@ -10,6 +10,7 @@ import { backend_url } from '../../Utils/ConstUtils';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
 import { PedidoCompletoDto } from '../../Interfaces/ClientSide/PedidoCompletoDto';
 import { notify } from '../../components/Toast/ToastAlert';
+import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
 
 // Interfaces para los artículos del pedido obtenidos del endpoint de detalles
 interface ArticuloDto {
@@ -197,11 +198,13 @@ export const DetallePedidoClienteView = () => {
   return (
     <div className="min-h-screen bg-dark-primary py-10 px-4 md:px-6 lg:px-8 text-text-dark-primary font-body">
       <div className="container mx-auto max-w-4xl">
-        <Button
-            type="button"
-            callback={() => navigate('/TuPedido')}
-            content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" /> Volver a Mis Pedidos</>}
-            className="mb-8 bg-dark-surface hover:bg-dark-hover text-accent-cyan font-semibold py-2 px-4 rounded-lg shadow-card-dark hover:shadow-lg transition-all text-sm border border-border-dark-subtle"
+        <ABMPageHeader
+          title={pedido ? `Pedido #${pedido.id.substring(0,8)}` : 'Detalle de Pedido'}
+          subtitle={pedido ? `Realizado el: ${formatearFecha(pedido.fechaPedido)}` : undefined}
+          icon={faReceipt}
+          backPath="/TuPedido"
+          noBorder
+          noTopDivider
         />
 
         <div className="bg-dark-surface rounded-xl shadow-card-dark p-6 md:p-8">

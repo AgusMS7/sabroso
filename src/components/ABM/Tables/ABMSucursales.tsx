@@ -19,11 +19,15 @@ import {
   faMapMarkerAlt,
   faTrash,
   faEye,
+  faSortUp,
+  faSortDown,
   faSync,
   faArrowLeft,
 } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import { ConfirmationModal } from '../../Modal/ConfirmationModal';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
 
 const ITEMS_PER_PAGE_SUCURSALES = 10;
 
@@ -51,6 +55,8 @@ const ABMSucursales = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
+  const [sortField, setSortField] = useState<'nombre' | 'empresa' | 'estado'>('nombre');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const fetchSucursales = useCallback(
     async (currentAppliedFilters: GetSucursalesQueryDto, page: number) => {
@@ -144,6 +150,16 @@ const ABMSucursales = () => {
   const handlePageChange = (newPage: number) => {
     setCurrentPage(newPage);
   };
+
+  const toggleSort = (field: 'nombre' | 'empresa' | 'estado') => {
+    if (sortField === field) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+  };
+
+  const compareStrings = (a?: string, b?: string) => (a || '').localeCompare(b || '', 'es', { sensitivity: 'base' });
 
   const handleToggleActiva = async (sucursal: SucursalDto) => {
     try {
@@ -320,52 +336,69 @@ const ABMSucursales = () => {
   }
 
   return (
-    <div className="font-body min-h-screen bg-dark-primary p-4 md:p-8 lg:p-12">
+    <div className="p-4 md:p-8 lg:p-12 font-body">
       <ToastAlert />
       <div className="mx-auto max-w-screen-xl">
-        <div className="mb-6 flex items-center justify-between md:mb-8">
-          <h1 className="flex items-center font-display text-2xl font-bold text-text-dark-primary lg:text-3xl">
-            <FontAwesomeIcon icon={faBuilding} className="mr-3 text-accent-cyan" /> Gestión de
-            Sucursales
-          </h1>
-          <div className="flex gap-3">
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
-                  Volver al Dashboard
-                </>
-              }
-              callback={() => navigate('/employee')}
-              className="bg-dark-hover hover:bg-dark-hover-strong rounded-lg px-4 py-2 text-text-dark-secondary"
-            />
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faSync} className="mr-2" />
-                  Actualizar
-                </>
-              }
-              callback={handleRefresh}
-              className="rounded-lg bg-accent-cyan px-4 py-2 text-dark-primary shadow-sm hover:bg-accent-cyan-hover"
-            />
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faPlus} className="mr-2" />
-                  Nueva Sucursal
-                </>
-              }
-              callback={handleAddSucursal}
-              className="bg-accent-green hover:bg-accent-green-hover rounded-lg px-4 py-2 text-dark-primary shadow-sm"
-            />
-          </div>
-        </div>
-
-        {renderFilters()}
+        <ABMPageHeader
+          title="Gestión de Sucursales"
+          subtitle="Administra las sucursales de la empresa"
+          icon={faBuilding}
+          backPath="/employee"
+          addLink="/employee/ABM/Sucursales/newRegister"
+          addTitle="Nueva Sucursal"
+          totalLabel={`Mostrando ${sucursales.length} de ${totalItems}`}
+          searchValue={filters.nombre || ''}
+          onSearchChange={(v) => {
+            setFilters((prev) => ({ ...prev, nombre: v || undefined }));
+            setActiveFilters((prev) => ({ ...prev, nombre: v || undefined }));
+            setCurrentPage(1);
+          }}
+          filtersContent={(
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
+              <div className="sm:col-span-1">
+                <label className="block text-xs mb-1 text-text-dark-secondary">ID</label>
+                <input
+                  type="text"
+                  value={filters.id || ''}
+                  onChange={(e) => setFilters((p) => ({ ...p, id: e.target.value || undefined }))}
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                  placeholder="Buscar por ID"
+                />
+              </div>
+              <div className="sm:col-span-1">
+                <label className="block text-xs mb-1 text-text-dark-secondary">Estado</label>
+                <select
+                  value={filters.activa || ''}
+                  onChange={(e) => setFilters((p) => ({ ...p, activa: e.target.value || undefined }))}
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                >
+                  <option value="">Todas</option>
+                  <option value="true">Activa</option>
+                  <option value="false">Inactiva</option>
+                </select>
+              </div>
+              <div className="flex items-end gap-2">
+                <Button
+                  type="button"
+                  content={
+                    <>
+                      <FontAwesomeIcon icon={faFilter} className="mr-2" />
+                      Aplicar
+                    </>
+                  }
+                  callback={handleApplyFilters}
+                  className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover"
+                />
+                <Button
+                  type="button"
+                  content={<FontAwesomeIcon icon={faRedo} />}
+                  callback={handleClearFilters}
+                  className="bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary"
+                />
+              </div>
+            </div>
+          )}
+        />
 
         {isLoading && (
           <div className="my-4 flex justify-center">
@@ -405,18 +438,49 @@ const ABMSucursales = () => {
           <div className="overflow-hidden rounded-xl bg-dark-surface shadow-card-dark">
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm text-text-dark-secondary">
-                <thead className="bg-dark-primary/50 font-semibold uppercase">
+                <thead className="bg-dark-primary/50 uppercase font-semibold">
                   <tr className="border-b border-border-dark-subtle">
-                    <th className="px-4 py-3">Nombre</th>
+                    <th className="px-4 py-3">
+                      <button onClick={() => toggleSort('nombre')} className="flex items-center gap-2">
+                        <span className={`${sortField === 'nombre' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Nombre</span>
+                        <span className="inline-flex flex-col items-center leading-none -my-1">
+                          <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'nombre' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                          <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'nombre' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                        </span>
+                      </button>
+                    </th>
                     <th className="px-4 py-3 text-center">Horarios</th>
                     <th className="px-4 py-3">Dirección</th>
-                    <th className="px-4 py-3">Empresa</th>
-                    <th className="px-4 py-3 text-center">Estado</th>
+                    <th className="px-4 py-3">
+                      <button onClick={() => toggleSort('empresa')} className="flex items-center gap-2">
+                        <span className={`${sortField === 'empresa' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Empresa</span>
+                        <span className="inline-flex flex-col items-center leading-none -my-1">
+                          <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'empresa' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                          <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'empresa' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                        </span>
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 text-center">
+                      <button onClick={() => toggleSort('estado')} className="flex items-center gap-2 justify-center">
+                        <span className={`${sortField === 'estado' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Estado</span>
+                        <span className="inline-flex flex-col items-center leading-none -my-1">
+                          <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'estado' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                          <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'estado' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                        </span>
+                      </button>
+                    </th>
                     <th className="px-4 py-3 text-center">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-dark-subtle">
-                  {sucursales.map((sucursal) => (
+                  {sucursales.slice().sort((a,b) => {
+                    const dir = sortDir === 'asc' ? 1 : -1;
+                    if (sortField === 'nombre') return compareStrings(a.nombre, b.nombre) * dir;
+                    if (sortField === 'empresa') return compareStrings(a.empresa?.nombre, b.empresa?.nombre) * dir;
+                    const ae = a.activa ? 'activa' : 'inactiva';
+                    const be = b.activa ? 'activa' : 'inactiva';
+                    return compareStrings(ae, be) * dir;
+                  }).map((sucursal) => (
                     <tr
                       key={sucursal.id}
                       className={`transition-colors hover:bg-dark-primary/30 ${
@@ -514,13 +578,28 @@ const ABMSucursales = () => {
                             } rounded-md p-1.5 transition-colors hover:bg-dark-primary/50`}
                             title={sucursal.activa ? 'Desactivar' : 'Activar'}
                           />
-                          <Button
-                            type="button"
-                            callback={() => handleDeleteSucursal(sucursal)}
-                            content={<FontAwesomeIcon icon={faTrash} />}
-                            className="rounded-md p-1.5 text-red-400 transition-colors hover:bg-dark-primary/50 hover:text-red-300"
-                            title="Eliminar"
-                          />
+                          {(totalItems <= 1 || sucursales.length <= 1) ? (
+                            <ConfirmationModal
+                              triggerButtonContent={<FontAwesomeIcon icon={faTrash} />}
+                              triggerButtonClassName="rounded-md p-1.5 text-red-400 transition-colors hover:bg-dark-primary/50 hover:text-red-300"
+                              variant="warning"
+                              contentText="No puedes eliminar la última sucursal"
+                              aditionalInfo="Debe existir al menos una sucursal en el sistema."
+                              confirmationText="Entendido"
+                              hideCancel
+                              callback={() => {}}
+                            />
+                          ) : (
+                            <ConfirmationModal
+                              triggerButtonContent={<FontAwesomeIcon icon={faTrash} />}
+                              triggerButtonClassName="rounded-md p-1.5 text-red-400 transition-colors hover:bg-dark-primary/50 hover:text-red-300"
+                              variant="warning"
+                              contentText={`Eliminar sucursal "${sucursal.nombre}"`}
+                              aditionalInfo={<span>Esta acción es irreversible y se eliminará toda la información referida a esta sucursal.</span>}
+                              confirmationText="Eliminar definitivamente"
+                              callback={() => handleDeleteSucursal(sucursal)}
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>

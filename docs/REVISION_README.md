@@ -111,3 +111,42 @@ const port = process.env.PORT || 3001;  // ← Backend posible en 3001
 - `sabroso-front/src/components/ABM/AddOrUpdate/SucursalAddOrUpdate.tsx`
 - `sabroso-front/src/components/ABM/Tables/ABMSucursales.tsx`
 - `sabroso-front/docs/REVISION_README.md` (este archivo)
+
+---
+
+## Proceso de actualización de diseño (Guía rápida)
+Este documento registra los pasos seguidos y recomendaciones para replicar la nueva línea de diseño en otras vistas ABM.
+
+1. Objetivo
+- Unificar la experiencia de creación/edición (Add/Update) en todos los ABM: header con ABMFormHeader, formularios en 2 columnas responsive, confirmaciones en Volver/Guardar, selectores con modal y botones ícono, y manejo de imágenes con botones iconográficos.
+
+2. Cambios implementados (resumen técnico)
+- ABMFormHeader: ahora soporta confirmOnBack y confirmOnSave para mostrar ConfirmationModal cuando corresponda.
+- Formularios: se migró el layout a grid 2 columnas (clase: md:grid-cols-2) y helper texts unificados como <p className="text-xs ..."> bajo cada campo.
+- Selectores (Categoría / Unidad de Medida): los modales aceptan triggerContent/triggerClassName/iconOnly para mostrar un botón ícono al lado del campo.
+- Imagenes: input file oculto + botón seleccionar (faImage) y botón eliminar (faTrash); preview fijo (w-36 h-36) para consistencia.
+- Botones: Button.tsx centraliza la presentación; ahora detecta content icon-only y aplica tamaño por defecto más grande (p-3 w-12 h-12).
+- ABMIngredientes: la columna "Tipo" tiene min-width para evitar wrap de "Para Elaborar".
+
+3. Checklist para aplicar la línea de diseño a una nueva vista ABM
+- Reemplazar header de la vista por <ABMFormHeader ... /> y pasar confirmOnBack/confirmOnSave si corresponde.
+- Estructurar el formulario con <form className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">.
+- Para campos largos (denominación, descripción) usar md:col-span-2 para ocupar las dos columnas.
+- Usar modales CategoryModal / UnidadDeMedidaModal con props triggerContent/iconOnly para botones ícono.
+- Reemplazar upload de imagen por el patrón: hidden file input + botón seleccionar (faImage) + botón eliminar (faTrash) + preview fijo.
+- Usar ToastAlert para mostrar feedback y notify() para errores/confirmaciones.
+
+4. Cómo propagar los confirm modals a otros ABM
+- En cada AddOrUpdate, pasar confirmOnBack y confirmOnSave a ABMFormHeader. Para evitar mostrar confirm cuando no hay cambios, implementar el mismo snapshot/dirty-check que en IngredienteAddOrUpdate.
+
+5. Notas y consideraciones
+- Si una vista es sólo de detalle (read-only), no pasar confirmOnBack/confirmOnSave al header.
+- Ajustar los tamaños (w-36 / p-3) según la densidad requerida; la configuración actual prioriza accesibilidad y facilidad de interacción en pantallas táctiles.
+
+6. Próximos pasos recomendados
+- Aplicar confirmOnBack/confirmOnSave en Rubro y Categoría (ya hecho) y luego propagar a Producto, Promoción, Empresa, Sucursal, etc.
+- Añadir tests visuales o storybook para los componentes: ABMFormHeader, Button (icon-only), ImageUpload pattern.
+
+---
+
+Fecha actualización:

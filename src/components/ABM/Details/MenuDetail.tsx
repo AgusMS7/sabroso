@@ -94,7 +94,7 @@ export const MenuDetail = () => {
   };
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 font-body text-text-dark-primary">
+    <div className="bg-dark-primary p-4 md:p-8 font-body text-text-dark-primary">
       <div className="max-w-4xl mx-auto bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pb-4 border-b border-border-dark-subtle">
           <div>
@@ -246,4 +246,4 @@ export const MenuDetail = () => {
       <ToastAlert />
     </div>
   );
-}; 
+};

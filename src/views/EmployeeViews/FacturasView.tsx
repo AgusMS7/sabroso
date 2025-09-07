@@ -126,7 +126,7 @@ export const FacturasView = () => {
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-500/20 text-green-400">
-                            <FontAwesomeIcon icon={faCheckCircle} className="mr-1.5" /> Activa
+                            <FontAwesomeIcon icon={faCheckCircle} title="Vigente" />
                           </span>
                         )}
                       </td>

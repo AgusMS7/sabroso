@@ -218,7 +218,7 @@ export const PedidoDetail = () => {
     return faBoxOpen;
   };
 
-  // Función para obtener el color del badge según el tipo
+  // Función para obtener el color del badge seg��n el tipo
   const getItemBadgeColor = (detalle: any): string => {
     if (detalle.articuloManufacturado) return 'bg-blue-500/20 text-blue-400';
     if (detalle.articuloInsumo) return 'bg-orange-500/20 text-orange-400';
@@ -227,7 +227,7 @@ export const PedidoDetail = () => {
   };
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 font-body text-text-dark-primary">
+    <div className="bg-dark-primary p-4 md:p-8 font-body text-text-dark-primary">
       <div className="max-w-3xl mx-auto bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
         {/* Encabezado y Botón Volver */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pb-4 border-b border-border-dark-subtle">
@@ -243,7 +243,7 @@ export const PedidoDetail = () => {
             </h1>
           </div>
           {/* TODO: Botón Editar Pedido o Imprimir Factura si aplica */}
-          {/* <Link to={`/employee/ABM/Pedidos/edit/${pedido.id}"> ... </Link> */}
+          {/* <Link to={`/employee/ABM/Pedidos/edit/${pedido.id}`}> ... </Link> */}
         </div>
 
         {/* Detalles Principales del Pedido */}

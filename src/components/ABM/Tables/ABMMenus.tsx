@@ -82,7 +82,7 @@ export const ABMMenus = () => {
   }
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-screen-xl mx-auto">
         <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
           <Button
@@ -214,4 +214,4 @@ export const ABMMenus = () => {
       <ToastAlert />
     </div>
   );
-}; 
+};

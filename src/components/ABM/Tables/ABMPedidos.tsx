@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { PedidoService } from '../../../API/Services/PedidoService';
 import {
   PedidoDto,
@@ -21,7 +21,6 @@ import {
   faHourglassHalf,
   faBan,
   faReceipt, // Para pedidos
-  faPlus,
   faFilter,
   faRedo,
   faCalendarDay,
@@ -29,8 +28,9 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { formatearSoloFecha, formatearHora } from '../../../Utils/DateUtils';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
-import { debounce } from 'lodash';
+
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
 import { useUser } from '../../../context/UserProvider';
 import { employeeRoles } from '../../../Utils/Constants/UserRoles';
 
@@ -51,7 +51,6 @@ const initialFilters: FiltersState = {
 };
 
 export const ABMPedidos = () => {
-  const navigate = useNavigate();
   const { userRole } = useUser();
   const [pedidos, setPedidos] = useState<PedidoDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -202,171 +201,7 @@ export const ABMPedidos = () => {
     }
   };
 
-  const renderFilters = () => {
-    return (
-      <div className="mb-6 rounded-lg bg-dark-surface p-4 shadow-card-dark">
-        <h3 className="mb-4 flex items-center text-lg font-semibold text-text-dark-primary">
-          <FontAwesomeIcon icon={faFilter} className="mr-2 text-accent-cyan" /> Filtros de Búsqueda
-        </h3>
-        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          <div>
-            <label
-              htmlFor="estado"
-              className="mb-1 block text-sm font-medium text-text-dark-secondary"
-            >
-              Estado
-            </label>
-            <select
-              name="estado"
-              id="estado"
-              value={filters.estado || ''}
-              onChange={handleFilterChange}
-              className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-            >
-              <option value="">Todos</option>
-              {Object.values(EstadoPedido).map((estado) => (
-                <option key={estado} value={estado}>
-                  {estado.replace('_', ' ')}
-                </option>
-              ))}
-            </select>
-          </div>
-          {/* Solo mostrar filtro de tipo de envío si no es delivery (ya está filtrado automáticamente) */}
-          {userRole !== employeeRoles.DELIVERY && (
-            <div>
-              <label
-                htmlFor="tipoEnvio"
-                className="mb-1 block text-sm font-medium text-text-dark-secondary"
-              >
-                Tipo Env��o
-              </label>
-              <select
-                name="tipoEnvio"
-                id="tipoEnvio"
-                value={filters.tipoEnvio || ''}
-                onChange={handleFilterChange}
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-              >
-                <option value="">Todos</option>
-                {Object.values(TipoEnvio).map((tipo) => (
-                  <option key={tipo} value={tipo}>
-                    {tipo.replace('_', ' ')}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
 
-          {/* Mostrar indicador para usuarios delivery de que solo ven pedidos delivery */}
-          {userRole === employeeRoles.DELIVERY && (
-            <div>
-              <label className="mb-1 block text-sm font-medium text-text-dark-secondary">
-                Tipo Envío
-              </label>
-              <div className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary/50 px-3 py-2 text-sm text-accent-cyan">
-                🚚 Solo pedidos DELIVERY
-              </div>
-            </div>
-          )}
-          <div>
-            <label
-              htmlFor="formaPago"
-              className="mb-1 block text-sm font-medium text-text-dark-secondary"
-            >
-              Forma Pago
-            </label>
-            <select
-              name="formaPago"
-              id="formaPago"
-              value={filters.formaPago || ''}
-              onChange={handleFilterChange}
-              className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-            >
-              <option value="">Todas</option>
-              {Object.values(FormaPago).map((forma) => (
-                <option key={forma} value={forma}>
-                  {forma.replace('_', ' ')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label
-              htmlFor="fechaDesde"
-              className="mb-1 block text-sm font-medium text-text-dark-secondary"
-            >
-              <FontAwesomeIcon icon={faCalendarDay} className="mr-1" /> Desde
-            </label>
-            <input
-              type="date"
-              name="fechaDesde"
-              id="fechaDesde"
-              value={filters.fechaDesde || ''}
-              onChange={handleFilterChange}
-              className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="fechaHasta"
-              className="mb-1 block text-sm font-medium text-text-dark-secondary"
-            >
-              <FontAwesomeIcon icon={faCalendarDay} className="mr-1" /> Hasta
-            </label>
-            <input
-              type="date"
-              name="fechaHasta"
-              id="fechaHasta"
-              value={filters.fechaHasta || ''}
-              onChange={handleFilterChange}
-              className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="clienteId"
-              className="mb-1 block text-sm font-medium text-text-dark-secondary"
-            >
-              <FontAwesomeIcon icon={faSearch} className="mr-1" /> ID Cliente
-            </label>
-            <input
-              type="text"
-              name="clienteId"
-              id="clienteId"
-              placeholder="ID cliente..."
-              value={filters.clienteId || ''}
-              onChange={handleFilterChange}
-              className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/70 focus:ring-2 focus:ring-accent-cyan"
-            />
-          </div>
-          <div className="flex flex-col gap-3 sm:col-span-full sm:flex-row md:col-span-1 lg:col-span-2 ">
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faFilter} className="mr-2" />
-                  Aplicar
-                </>
-              }
-              callback={handleApplyFilters}
-              className="w-full justify-center bg-accent-cyan px-4 py-2 text-dark-primary hover:bg-accent-cyan-hover sm:w-auto"
-            />
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faRedo} className="mr-2" />
-                  Limpiar
-                </>
-              }
-              callback={handleClearFilters}
-              className="bg-dark-hover hover:bg-dark-hover-strong w-full justify-center px-4 py-2 text-text-dark-secondary sm:w-auto"
-            />
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   if (isLoading && pedidos.length === 0) {
     return (
@@ -404,17 +239,130 @@ export const ABMPedidos = () => {
     <div className="font-body min-h-screen bg-dark-primary p-4 md:p-8 lg:p-12">
       <ToastAlert />
       <div className="mx-auto max-w-screen-2xl">
-        <div className="mb-6 flex items-center justify-between md:mb-8">
-          <h1 className="flex items-center font-display text-2xl font-bold text-text-dark-primary lg:text-3xl">
-            <FontAwesomeIcon
-              icon={userRole === employeeRoles.DELIVERY ? faTruck : faReceipt}
-              className="mr-3 text-accent-cyan"
-            />
-            {userRole === employeeRoles.DELIVERY ? 'Mis Pedidos de Delivery' : 'Gestión de Pedidos'}
-          </h1>
-        </div>
+        <ABMPageHeader
+          title={userRole === employeeRoles.DELIVERY ? 'Mis Pedidos de Delivery' : 'Gestión de Pedidos'}
+          icon={userRole === employeeRoles.DELIVERY ? faTruck : faReceipt}
+          backPath="/employee"
+          totalLabel={`Mostrando ${pedidos.length} de ${totalItems}`}
+          filtersContent={(
+            <div className="space-y-3 w-full">
+              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                <div>
+                  <label htmlFor="estado" className="mb-1 block text-xs text-text-dark-secondary">Estado</label>
+                  <select
+                    name="estado"
+                    id="estado"
+                    value={filters.estado || ''}
+                    onChange={handleFilterChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                  >
+                    <option value="">Todos</option>
+                    {Object.values(EstadoPedido).map((estado) => (
+                      <option key={estado} value={estado}>{estado.replace('_', ' ')}</option>
+                    ))}
+                  </select>
+                </div>
 
-        {renderFilters()}
+                {userRole !== employeeRoles.DELIVERY && (
+                  <div>
+                    <label htmlFor="tipoEnvio" className="mb-1 block text-xs text-text-dark-secondary">Tipo Envío</label>
+                    <select
+                      name="tipoEnvio"
+                      id="tipoEnvio"
+                      value={filters.tipoEnvio || ''}
+                      onChange={handleFilterChange}
+                      className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                    >
+                      <option value="">Todos</option>
+                      {Object.values(TipoEnvio).map((tipo) => (
+                        <option key={tipo} value={tipo}>{tipo.replace('_', ' ')}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {userRole === employeeRoles.DELIVERY && (
+                  <div>
+                    <label className="mb-1 block text-xs text-text-dark-secondary">Tipo Envío</label>
+                    <div className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary/50 px-3 py-2 text-sm text-accent-cyan">🚚 Solo pedidos DELIVERY</div>
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="formaPago" className="mb-1 block text-xs text-text-dark-secondary">Forma Pago</label>
+                  <select
+                    name="formaPago"
+                    id="formaPago"
+                    value={filters.formaPago || ''}
+                    onChange={handleFilterChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                  >
+                    <option value="">Todas</option>
+                    {Object.values(FormaPago).map((forma) => (
+                      <option key={forma} value={forma}>{forma.replace('_', ' ')}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="fechaDesde" className="mb-1 block text-xs text-text-dark-secondary">Desde</label>
+                  <input
+                    type="date"
+                    name="fechaDesde"
+                    id="fechaDesde"
+                    value={filters.fechaDesde || ''}
+                    onChange={handleFilterChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="fechaHasta" className="mb-1 block text-xs text-text-dark-secondary">Hasta</label>
+                  <input
+                    type="date"
+                    name="fechaHasta"
+                    id="fechaHasta"
+                    value={filters.fechaHasta || ''}
+                    onChange={handleFilterChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="clienteId" className="mb-1 block text-xs text-text-dark-secondary">ID Cliente</label>
+                  <input
+                    type="text"
+                    name="clienteId"
+                    id="clienteId"
+                    placeholder="ID cliente..."
+                    value={filters.clienteId || ''}
+                    onChange={handleFilterChange}
+                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/70 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  content={<FontAwesomeIcon icon={faFilter} />}
+                  callback={handleApplyFilters}
+                  className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover p-2 rounded-full"
+                  title="Aplicar filtros"
+                />
+                <Button
+                  type="button"
+                  content={<FontAwesomeIcon icon={faRedo} />}
+                  callback={handleClearFilters}
+                  className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80 p-2 rounded-full"
+                  title="Limpiar filtros"
+                />
+              </div>
+            </div>
+          )}
+        />
+
+
 
         {isLoading && (
           <div className="my-4 flex justify-center">

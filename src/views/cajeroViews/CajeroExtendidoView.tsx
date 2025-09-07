@@ -29,6 +29,8 @@ import {
   faArrowLeft,
 } from '@fortawesome/free-solid-svg-icons';
 import { useNavigate } from 'react-router-dom';
+import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
+import { Button } from '../../components/Botones/Button';
 
 const CajeroExtendidoView: React.FC = () => {
   const navigate = useNavigate();
@@ -406,80 +408,55 @@ const CajeroExtendidoView: React.FC = () => {
 
   return (
     <div className="container mx-auto min-h-screen space-y-8 bg-dark-primary p-6">
-      {/* Botón de volver al dashboard removido para enfocarse en la administración de caja */}
-      {/* Header */}
-      <div className="mb-8 text-center">
-        <div className="mb-4 flex items-center justify-center space-x-3">
-          <FontAwesomeIcon icon={faStore} className="h-8 w-8 text-accent-cyan" />
-          <h1 className="font-display text-4xl font-bold text-text-dark-primary">
-            Vista Cajero Extendida
-          </h1>
-        </div>
-        <p className="mx-auto max-w-2xl text-lg text-text-dark-secondary">
-          Gestiona pedidos pendientes de pago y entrega con sistema de delivery
-        </p>
-        <div className="mt-4">
-          <EbButton onClick={cargarDatos} btnType="ghost" disabled={loading}>
-            <FontAwesomeIcon icon={faSync} className={`mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Actualizar Lista
-          </EbButton>
-        </div>
-      </div>
-      {/* Navegación de secciones */}
-      <div className="mb-8 flex justify-center">
-        <div className="inline-flex rounded-lg bg-dark-surface p-1">
-          <button
-            onClick={() => setSeccionActiva('pendientes')}
-            className={`rounded-md px-6 py-3 text-sm font-medium transition-all ${
-              seccionActiva === 'pendientes'
-                ? 'bg-accent-cyan text-dark-primary shadow-lg'
-                : 'text-text-dark-primary hover:text-accent-cyan'
-            }`}
-          >
-            <FontAwesomeIcon icon={faShoppingCart} className="mr-2" />
-            Pendientes de Pago
-          </button>
-          <button
-            onClick={() => setSeccionActiva('entrega')}
-            className={`rounded-md px-6 py-3 text-sm font-medium transition-all ${
-              seccionActiva === 'entrega'
-                ? 'bg-accent-cyan text-dark-primary shadow-lg'
-                : 'text-text-dark-primary hover:text-accent-cyan'
-            }`}
-          >
-            <FontAwesomeIcon icon={faBoxOpen} className="mr-2" />
-            Pendientes de Entrega
-          </button>
-        </div>
-      </div>
-      {/* Stats Cards */}
+      <ABMPageHeader
+        title="Vista cajero"
+        icon={faStore}
+        backPath="/employee"
+        rightContent={
+          <Button
+            type="button"
+            callback={cargarDatos}
+            content={<FontAwesomeIcon icon={faSync} className={loading ? 'animate-spin' : ''} />}
+            className="h-full w-12 sm:w-12 md:w-14 rounded-r-2xl bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover border-l border-border-dark-subtle flex items-center justify-center"
+            title="Actualizar"
+            disabled={loading}
+          />
+        }
+        noBorder
+        noTopDivider
+      />
+      {/* Stats Cards (reemplazan tabs) */}
       <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-        <EbCard
-          titulo="Pendientes de Pago"
-          descripcion="Esperando confirmación"
-          precio={pedidosPendientes.length.toString()}
-          className="text-center"
-          accion={
-            <div className="w-full text-center">
-              <FontAwesomeIcon
-                icon={faShoppingCart}
-                className="mx-auto h-12 w-12 text-accent-cyan"
-              />
-            </div>
-          }
-        />
+        <div onClick={() => setSeccionActiva('pendientes')} className="cursor-pointer">
+          <EbCard
+            titulo="Pendientes de Pago"
+            descripcion="Esperando confirmación"
+            precio={pedidosPendientes.length.toString()}
+            className="text-center"
+            accion={
+              <div className="w-full text-center">
+                <FontAwesomeIcon
+                  icon={faShoppingCart}
+                  className="mx-auto h-12 w-12 text-accent-cyan"
+                />
+              </div>
+            }
+          />
+        </div>
 
-        <EbCard
-          titulo="Pendientes de Entrega"
-          descripcion="Listos para entregar"
-          precio={pedidosPendienteEntrega.length.toString()}
-          className="text-center"
-          accion={
-            <div className="w-full text-center">
-              <FontAwesomeIcon icon={faBoxOpen} className="mx-auto h-12 w-12 text-accent-magenta" />
-            </div>
-          }
-        />
+        <div onClick={() => setSeccionActiva('entrega')} className="cursor-pointer">
+          <EbCard
+            titulo="Pendientes de Entrega"
+            descripcion="Listos para entregar"
+            precio={pedidosPendienteEntrega.length.toString()}
+            className="text-center"
+            accion={
+              <div className="w-full text-center">
+                <FontAwesomeIcon icon={faBoxOpen} className="mx-auto h-12 w-12 text-accent-magenta" />
+              </div>
+            }
+          />
+        </div>
 
         <EbCard
           titulo="Deliveries Disponibles"

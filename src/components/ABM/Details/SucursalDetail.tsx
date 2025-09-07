@@ -14,6 +14,7 @@ import {
 import { SucursalDto } from '../../../Interfaces/ABM/Sucursal';
 import SucursalService from '../../../API/Requests/SucursalRequests/SucursalService';
 import { Button } from '../../Botones/Button';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 
@@ -54,7 +55,7 @@ const SucursalDetail = () => {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-dark-primary">
+      <div className="flex h-96 items-center justify-center rounded-xl bg-dark-surface p-8 shadow-card-dark">
         <MoonLoader color="#00d4ff" size={60} />
       </div>
     );
@@ -62,7 +63,7 @@ const SucursalDetail = () => {
 
   if (!sucursal) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-dark-primary text-text-dark-primary">
+      <div className="flex h-96 flex-col items-center justify-center rounded-xl bg-dark-surface p-8 text-text-dark-primary shadow-card-dark">
         <h2 className="mb-4 text-2xl font-bold">Sucursal no encontrada</h2>
         <Button
           type="button"
@@ -80,51 +81,24 @@ const SucursalDetail = () => {
   }
 
   return (
-    <div className="min-h-screen bg-dark-primary p-6">
+    <div className="p-4 md:p-8 lg:p-12 font-body">
       <div className="mx-auto max-w-4xl">
-        {/* Header */}
-        <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <Button
-              type="button"
-              content={<FontAwesomeIcon icon={faArrowLeft} />}
-              callback={handleGoBack}
-              className="hover:bg-dark-hover bg-dark-surface p-3 text-text-dark-secondary"
-            />
-            <div>
-              <h1 className="flex items-center text-3xl font-bold text-text-dark-primary">
-                <FontAwesomeIcon icon={faBuilding} className="mr-3 text-accent-cyan" />
-                {sucursal.nombre}
-              </h1>
-              <div className="mt-2 flex items-center space-x-4">
-                <span
-                  className={`rounded-full px-3 py-1 text-sm font-medium ${
-                    sucursal.activa
-                      ? 'bg-green-500/20 text-green-400'
-                      : 'bg-red-500/20 text-red-400'
-                  }`}
-                >
-                  <FontAwesomeIcon
-                    icon={sucursal.activa ? faToggleOn : faToggleOff}
-                    className="mr-1"
-                  />
-                  {sucursal.activa ? 'Activa' : 'Inactiva'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faEdit} className="mr-2" />
-                Editar
-              </>
-            }
-            callback={handleEdit}
-            className="bg-blue-600 text-white hover:bg-blue-700"
-          />
+        <ABMFormHeader
+          title={sucursal.nombre}
+          backPath={'/employee/ABM/Sucursales'}
+          onSave={() => {}}
+          hideRight
+          icon={faBuilding}
+        />
+        <div className="mb-4">
+          <span
+            className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${
+              sucursal.activa ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+            }`}
+          >
+            <FontAwesomeIcon icon={sucursal.activa ? faToggleOn : faToggleOff} className="mr-1" />
+            {sucursal.activa ? 'Activa' : 'Inactiva'}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

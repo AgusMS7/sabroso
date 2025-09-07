@@ -29,6 +29,7 @@ import { Pie, PolarArea, Line } from 'react-chartjs-2';
 import { useNavigate } from 'react-router-dom';
 import { RankingTable } from '../../components/Ranking/RankingTable';
 import { DateRangeSelector } from '../../components/Ranking/DateRangeSelector';
+import { ABMFormHeader } from '../../components/ABM/Common/ABMFormHeader';
 import productionRankingService, { ProductionRankingResponse } from '../../API/Services/ProductionRankingService';
 import { useSucursal } from '../../context/SucursalProvider';
 import { exportRankingTabToExcel } from '../../Utils/ExportRankingUtils';
@@ -291,23 +292,14 @@ export const RankingView = () => {
   return (
     <div className="bg-dark-primary min-h-screen py-8 px-4 md:px-6 lg:px-8 font-body text-text-dark-primary">
       <div className="max-w-7xl mx-auto">
-        <div className="mb-6 flex justify-start">
-          <Button 
-            type="button"
-            callback={() => navigate('/employee')} 
-            content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" /> Volver al Dashboard</>}
-            className="bg-dark-surface hover:bg-dark-hover text-text-dark-secondary font-medium py-2 px-4 rounded-lg shadow-sm hover:shadow-card-dark transition-all"
-          />
-        </div>
-
-        <header className="mb-8 p-6 bg-dark-surface shadow-card-dark rounded-xl">
-          <div className="flex flex-col sm:flex-row justify-between items-center mb-6">
-            <h1 className="text-3xl md:text-4xl font-display text-accent-cyan flex items-center">
-              <FontAwesomeIcon icon={faTrophy} className="mr-3" />
-              Ranking de Productos - El Buen Sabroso
-            </h1>
-          </div>
-          
+        <ABMFormHeader
+          title="Ranking de productos"
+          backPath={'/employee'}
+          onSave={() => {}}
+          icon={faTrophy}
+          hideRight
+        />
+        <div className="mb-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <div className="md:col-span-2">
               <DateRangeSelector
@@ -318,23 +310,23 @@ export const RankingView = () => {
               />
             </div>
             <div className="flex flex-col sm:flex-row md:flex-col gap-3 pt-2 md:pt-0 items-stretch md:items-end h-full">
-                <Button 
-                    type="button"
-                    content={<><FontAwesomeIcon icon={faSearch} className="mr-2" /> Consultar</>}
-          callback={fetchConsolidatedRanking}
-                    className="w-full sm:w-auto md:w-full bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
-                    disabled={loading}
-                />
-                <Button 
-                  type="button"
-                  content={<><FontAwesomeIcon icon={faDownload} className="mr-2" /> Exportar {activeTab}</>}
-                  callback={getExcel}
-                  className="w-full sm:w-auto md:w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
-                  disabled={loading || !consolidatedRaw}
-                />
+              <Button
+                type="button"
+                content={<><FontAwesomeIcon icon={faSearch} className="mr-2" /> Consultar</>}
+                callback={fetchConsolidatedRanking}
+                className="w-full sm:w-auto md:w-full bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
+                disabled={loading}
+              />
+              <Button
+                type="button"
+                content={<><FontAwesomeIcon icon={faDownload} className="mr-2" /> Exportar {activeTab}</>}
+                callback={getExcel}
+                className="w-full sm:w-auto md:w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-5 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out"
+                disabled={loading || !consolidatedRaw}
+              />
             </div>
           </div>
-        </header>
+        </div>
 
         {loading && <Loader texto="Analizando datos de ventas... Esto puede tardar unos momentos."/>}
 

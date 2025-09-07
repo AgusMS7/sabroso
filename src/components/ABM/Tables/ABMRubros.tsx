@@ -1,14 +1,15 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faTags,
   faEye,
   faPenToSquare,
-  faPlus,
   faTrashCan,
   faSearch,
-  faBuilding,
+  faTags,
+  faSort,
+  faSortUp,
+  faSortDown,
 } from '@fortawesome/free-solid-svg-icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
@@ -17,6 +18,8 @@ import { useAuth0 } from '@auth0/auth0-react';
 import { useSucursal } from '../../../context/SucursalProvider';
 import { RubroArticuloService, PaginatedRubroArticuloResponse } from '../../../API/Services/RubroArticuloService';
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import RubroDeleteConfirm from '../Common/RubroDeleteConfirm';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
 
 export const ABMRubroArticulos = () => {
   const { sucursalActiva } = useSucursal();
@@ -26,7 +29,10 @@ export const ABMRubroArticulos = () => {
   const [isChangingPage, setIsChangingPage] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
-  const navigate = useNavigate();
+  const [parentFilter, setParentFilter] = useState<'all' | 'root' | 'children'>('all');
+  const [sortField, setSortField] = useState<'id' | 'denominacion' | 'padre' | 'articulos'>('denominacion');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
   const { getAccessTokenSilently } = useAuth0();
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -102,6 +108,17 @@ export const ABMRubroArticulos = () => {
     }, 300); // 300ms de debounce
   };
 
+  const toggleSort = (field: 'id' | 'denominacion' | 'padre' | 'articulos') => {
+    if (sortField === field) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+  };
+
+  const compareStrings = (a?: string, b?: string) => (a || '').localeCompare(b || '', 'es', { sensitivity: 'base' });
+
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
     getRubros(page, searchTerm, true); // Es cambio de página
@@ -121,72 +138,39 @@ export const ABMRubroArticulos = () => {
   }, []);
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-screen-xl mx-auto">
-        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
-          <Button
-            content="Volver al Dashboard"
-            type="button"
-            callback={() => navigate('/employee')}
-            className="mb-4 sm:mb-0 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          />
-          <Link to={`/employee/ABM/RubroArticulos/newRegister`}>
-            <Button
-              content={<FontAwesomeIcon icon={faPlus} />}
-              type="button"
-              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center gap-2 text-sm"
-              title="Añadir Nuevo Rubro"
-            />
-          </Link>
-        </div>
 
-        {/* Título */}
-        <div className="flex flex-col gap-3 mb-6 md:mb-8">
-          <div className="flex items-center gap-3">
-            <FontAwesomeIcon icon={faTags} className="text-3xl lg:text-4xl text-accent-cyan" />
-            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-              Gestión de Rubros CyberChic
-            </h1>
-          </div>
 
-          {/* Indicador de sucursal activa */}
-          {sucursalActiva ? (
-            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
-              <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
-              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
-              <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
-                {paginatedData?.total || 0} rubro{(paginatedData?.total || 0) !== 1 ? 's' : ''}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-magenta/30">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-magenta" />
-              <span className="text-sm text-accent-magenta">No hay sucursal activa - Selecciona una sucursal</span>
+        <ABMPageHeader
+          title="Gestión de Rubros"
+          subtitle="Categorías de artículos"
+          addLink={`/employee/ABM/RubroArticulos/newRegister`}
+          addTitle="Nuevo Rubro"
+          totalLabel={`Mostrando ${(paginatedData?.data ? (paginatedData.data.filter(r => parentFilter === 'all' ? true : parentFilter === 'root' ? !r.rubroPadre : !!r.rubroPadre).length) : 0)} de ${paginatedData?.total || 0}`}
+          icon={faTags}
+          backPath="/employee"
+          searchValue={searchTerm}
+          onSearchChange={handleSearch}
+          filtersContent={(
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-1">
+                <label className="block text-xs mb-1 text-text-dark-secondary">Tipo</label>
+                <select
+                  value={parentFilter}
+                  onChange={(e) => setParentFilter(e.target.value as 'all' | 'root' | 'children')}
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                >
+                  <option value="all">Todos</option>
+                  <option value="root">Solo raíz</option>
+                  <option value="children">Con padre</option>
+                </select>
+              </div>
             </div>
           )}
-        </div>
+        />
 
-        {/* Search Bar */}
-        <div className={`mb-6 transition-opacity duration-200 ${isChangingPage ? 'opacity-75' : 'opacity-100'}`}>
-          <div className="relative max-w-md">
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
-            </div>
-            <input
-              type="text"
-              placeholder="Buscar por denominación..."
-              value={searchTerm}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
-            />
-          </div>
-          {searchTerm && paginatedData && (
-            <p className="mt-2 text-sm text-text-dark-secondary">
-              Mostrando {paginatedData.data.length} de {paginatedData.total} rubros
-            </p>
-          )}
-        </div>
+
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
@@ -212,14 +196,58 @@ export const ABMRubroArticulos = () => {
                       <table className={`min-w-full text-sm text-left text-text-dark-secondary transition-opacity duration-200 ${isChangingPage ? 'opacity-50' : 'opacity-100'}`}>
                         <thead className="bg-dark-primary/50 uppercase font-semibold">
                           <tr className="border-b border-border-dark-subtle">
-                            <th className="px-5 py-3">ID</th>
-                            <th className="px-5 py-3">Denominación</th>
-                            <th className="px-5 py-3">Denominación Padre</th>
+                            <th className="px-5 py-3">
+                              <button onClick={() => toggleSort('id')} className="flex items-center gap-2">
+                                <span className={`${sortField === 'id' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>ID</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                  <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'id' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                  <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'id' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                </span>
+                              </button>
+                            </th>
+                            <th className="px-5 py-3">
+                              <button onClick={() => toggleSort('denominacion')} className="flex items-center gap-2">
+                                <span className={`${sortField === 'denominacion' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Denominación</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                  <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'denominacion' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                  <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'denominacion' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                </span>
+                              </button>
+                            </th>
+                            <th className="px-5 py-3">
+                              <button onClick={() => toggleSort('padre')} className="flex items-center gap-2">
+                                <span className={`${sortField === 'padre' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Padre</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                  <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'padre' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                  <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'padre' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                </span>
+                              </button>
+                            </th>
+                            <th className="px-5 py-3 text-right">
+                              <button onClick={() => toggleSort('articulos')} className="flex items-center gap-2 ml-auto">
+                                <span className={`${sortField === 'articulos' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Artículos</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                  <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'articulos' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                  <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'articulos' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                </span>
+                              </button>
+                            </th>
                             <th className="px-5 py-3 text-center">Acciones</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border-dark-subtle">
-                          {paginatedData.data.map((rubro, index) => (
+                          {(paginatedData?.data || [])
+                            .filter((r) => parentFilter === 'all' ? true : parentFilter === 'root' ? !r.rubroPadre : !!r.rubroPadre)
+                            .slice()
+                            .sort((a, b) => {
+                              let cmp = 0;
+                              if (sortField === 'id') cmp = compareStrings(a.id, b.id);
+                              else if (sortField === 'denominacion') cmp = compareStrings(a.denominacion, b.denominacion);
+                              else if (sortField === 'padre') cmp = compareStrings(a.rubroPadre?.denominacion, b.rubroPadre?.denominacion);
+                              else if (sortField === 'articulos') cmp = (a.cantidadArticulos ?? 0) - (b.cantidadArticulos ?? 0);
+                              return sortDir === 'asc' ? cmp : -cmp;
+                            })
+                            .map((rubro, index) => (
                             <tr
                               key={rubro.id || `rubro-${index}`}
                               className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
@@ -231,6 +259,7 @@ export const ABMRubroArticulos = () => {
                               <td className="px-5 py-3 whitespace-nowrap">
                                 {rubro.rubroPadre?.denominacion ? rubro.rubroPadre.denominacion : <span>No posee categoria padre</span>}
                               </td>
+                              <td className="px-5 py-3 text-right whitespace-nowrap">{rubro.cantidadArticulos ?? 0}</td>
                               <td className="px-5 py-3">
                                 <div className="flex items-center justify-center gap-2">
                                   <Link to={`/employee/ABM/RubroArticulos/edit/${rubro.id}`} key={`edit-${rubro.id || index}`}>
@@ -251,14 +280,14 @@ export const ABMRubroArticulos = () => {
                                       disabled={isChangingPage}
                                     />
                                   </Link>
-                                  <Button
-                                    type="button"
-                                    callback={() => handleDeleteRegister(rubro.id)}
-                                    content={<FontAwesomeIcon icon={faTrashCan} />}
-                                    className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${rubro.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                  <RubroDeleteConfirm
+                                    rubroId={rubro.id}
+                                    rubroNombre={rubro.denominacion}
+                                    cantidadArticulos={rubro.cantidadArticulos ?? 0}
+                                    onConfirm={() => handleDeleteRegister(rubro.id)}
+                                    triggerContent={<FontAwesomeIcon icon={faTrashCan} />}
+                                    triggerClassName={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${rubro.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
                                     disabled={!!rubro.deletedAt || isChangingPage}
-                                    title={rubro.deletedAt ? "Rubro ya eliminado" : "Eliminar"}
-                                    key={`delete-${rubro.id || index}`}
                                   />
                                 </div>
                               </td>

@@ -22,6 +22,7 @@ import {
   faRedo
 } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../Botones/Button';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { MoonLoader } from 'react-spinners';
 import { notify } from '../../Toast/ToastAlert';
 import UsuarioManagementService from '../../../API/Services/UsuarioManagementService';
@@ -116,7 +117,7 @@ export const UsuarioManagementDetail = () => {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-dark-primary">
+      <div className="flex h-96 items-center justify-center rounded-xl bg-dark-surface p-8 shadow-card-dark">
         <MoonLoader color="#00d4ff" size={60} />
       </div>
     );
@@ -124,7 +125,7 @@ export const UsuarioManagementDetail = () => {
 
   if (!usuario) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-dark-primary text-text-dark-primary">
+      <div className="flex h-96 flex-col items-center justify-center rounded-xl bg-dark-surface p-8 text-text-dark-primary shadow-card-dark">
         <h2 className="mb-4 text-2xl font-bold">Usuario no encontrado</h2>
         <Button
           type="button"
@@ -145,75 +146,26 @@ export const UsuarioManagementDetail = () => {
   const isActive = !usuario.deletedAt;
 
   return (
-    <div className="min-h-screen bg-dark-primary p-6">
+    <div className="p-4 md:p-8 lg:p-12 font-body">
       <div className="mx-auto max-w-6xl">
-        {/* Header */}
-        <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <Button
-              type="button"
-              content={<FontAwesomeIcon icon={faArrowLeft} />}
-              callback={handleGoBack}
-              className="hover:bg-dark-hover bg-dark-surface p-3 text-text-dark-secondary"
-            />
-            <div>
-              <h1 className="flex items-center text-3xl font-bold text-text-dark-primary">
-                <FontAwesomeIcon icon={faUser} className="mr-3 text-accent-cyan" />
-                {usuario.username}
-              </h1>
-              <div className="mt-2 flex items-center space-x-4">
-                <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${roleInfo.bg} ${roleInfo.color}`}>
-                  <FontAwesomeIcon icon={roleInfo.icon} className="mr-2" />
-                  {roleDisplayNames[usuario.role]}
-                </span>
-                <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${
-                  isActive 
-                    ? 'bg-green-500/20 text-green-400' 
-                    : 'bg-red-500/20 text-red-400'
-                }`}>
-                  <FontAwesomeIcon
-                    icon={isActive ? faUserCheck : faUserSlash}
-                    className="mr-1"
-                  />
-                  {isActive ? 'Activo' : 'Inactivo'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex gap-3">
-            <Button
-              type="button"
-              content={
-                isToggling ? (
-                  <MoonLoader size={16} color="white" className="mr-2" />
-                ) : (
-                  <>
-                    <FontAwesomeIcon icon={isActive ? faToggleOff : faToggleOn} className="mr-2" />
-                    {isActive ? 'Desactivar' : 'Activar'}
-                  </>
-                )
-              }
-              callback={handleToggleStatus}
-              disabled={isToggling}
-              className={`${isActive 
-                ? 'bg-red-600 hover:bg-red-700' 
-                : 'bg-green-600 hover:bg-green-700'
-              } text-white disabled:opacity-50`}
-            />
-            
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faEdit} className="mr-2" />
-                  Editar
-                </>
-              }
-              callback={handleEdit}
-              className="bg-blue-600 text-white hover:bg-blue-700"
-            />
-          </div>
+        <ABMFormHeader
+          title={usuario.username}
+          backPath={'/employee/ABM/Usuarios'}
+          onSave={() => {}}
+          hideRight
+          icon={faUser}
+        />
+        <div className="mb-4 flex items-center gap-3">
+          <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${roleInfo.bg} ${roleInfo.color}`}>
+            <FontAwesomeIcon icon={roleInfo.icon} className="mr-2" />
+            {roleDisplayNames[usuario.role]}
+          </span>
+          <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${
+            isActive ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+          }`}>
+            <FontAwesomeIcon icon={isActive ? faUserCheck : faUserSlash} className="mr-1" />
+            {isActive ? 'Activo' : 'Inactivo'}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

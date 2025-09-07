@@ -34,6 +34,8 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../Toast/ToastAlert';
 import { PaginationControls } from '../Pagination/PaginationControls';
+import { ABMPageHeader } from '../ABM/Common/ABMPageHeader';
+import { ConfirmationModal } from '../Modal/ConfirmationModal';
 import { formatearSoloFecha, formatDateToInputTypeDate } from '../../Utils/DateUtils';
 import { formatearPrecio } from '../../Utils/CalculosUtils';
 import { PromocionDetailImproved } from './PromocionDetailImproved';
@@ -68,7 +70,7 @@ export const PromocionManagementImproved = () => {
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
-  const [showFilters, setShowFilters] = useState(false);
+
   const [selectedPromocion, setSelectedPromocion] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
@@ -198,11 +200,6 @@ export const PromocionManagementImproved = () => {
   };
 
   const handleDelete = async (promocion: PromocionDto) => {
-    const confirmed = window.confirm(
-      `¿Estás seguro de que deseas eliminar la promoción "${promocion.denominacion}"?`
-    );
-    if (!confirmed) return;
-
     try {
       await PromocionService.deletePromocion(promocion.id);
       notify(`Promoción "${promocion.denominacion}" eliminada exitosamente`, 'success');
@@ -286,175 +283,62 @@ export const PromocionManagementImproved = () => {
   }
 
   return (
-    <div className="min-h-screen bg-dark-primary p-6">
+    <div className="p-4 md:p-8 lg:p-12 font-body">
       <div className="mx-auto max-w-7xl">
-        {/* Header */}
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="flex items-center text-3xl font-bold text-text-dark-primary">
-              <FontAwesomeIcon icon={faTags} className="mr-3 text-accent-cyan" />
-              Gestión de Promociones
-            </h1>
-            <p className="mt-2 text-text-dark-secondary">
-              Gestiona las promociones y ofertas especiales
-            </p>
-          </div>
-          <Button
-            content={
-              <>
-                <FontAwesomeIcon icon={faPlus} className="mr-2" />
-                Nueva Promoción
-              </>
-            }
-            callback={handleCreateNew}
-            className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover"
-          />
-        </div>
-
-        {/* Filtros */}
-        <div className="mb-6 rounded-xl bg-dark-surface p-6 shadow-card-dark">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-text-dark-primary">
-              <FontAwesomeIcon icon={faFilter} className="mr-2 text-accent-cyan" />
-              Filtros
-            </h3>
-            <Button
-              content={showFilters ? 'Ocultar' : 'Mostrar'}
-              callback={() => setShowFilters(!showFilters)}
-              className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80"
-            />
-          </div>
-
-          {showFilters && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-                {/* Búsqueda por nombre */}
+        <ABMPageHeader
+          title="Gestión de Promociones"
+          subtitle="Gestiona las promociones y ofertas especiales"
+          icon={faTags}
+          backPath="/employee"
+          addLink="/employee/ABM/Promociones/AddOrUpdate"
+          addTitle="Nueva Promoción"
+          totalLabel={`Mostrando ${promociones.length} de ${totalItems}`}
+          searchValue={filters.denominacion || ''}
+          onSearchChange={(v) => handleFilterChange('denominacion', v)}
+          filtersContent={(
+            <div className="space-y-3 w-full">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-text-dark-secondary">
-                    Nombre
-                  </label>
-                  <div className="relative">
-                    <FontAwesomeIcon
-                      icon={faSearch}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-text-dark-secondary"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Buscar promoción..."
-                      value={filters.denominacion || ''}
-                      onChange={(e) => handleFilterChange('denominacion', e.target.value)}
-                      className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary py-2 pl-10 pr-4 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                    />
-                  </div>
-                </div>
-
-                {/* Filtro por sucursal */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-text-dark-secondary">
-                    Sucursal
-                  </label>
-                  <select
-                    value={filters.sucursalId || ''}
-                    onChange={(e) => handleFilterChange('sucursalId', e.target.value)}
-                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                  >
+                  <label className="mb-1 block text-xs text-text-dark-secondary">Sucursal</label>
+                  <select value={filters.sucursalId || ''} onChange={(e)=>handleFilterChange('sucursalId', e.target.value)} className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan">
                     <option value="">Todas las sucursales</option>
-                    {sucursales.map((sucursal) => (
-                      <option key={sucursal.id} value={sucursal.id}>
-                        {sucursal.nombre}
-                      </option>
-                    ))}
+                    {sucursales.map(s=> <option key={s.id} value={s.id}>{s.nombre}</option>)}
                   </select>
                 </div>
-
-                {/* Filtro por estado */}
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-text-dark-secondary">
-                    Estado
-                  </label>
-                  <select
-                    value={filters.activa || ''}
-                    onChange={(e) => handleFilterChange('activa', e.target.value)}
-                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                  >
-                    <option value="">Todos los estados</option>
+                  <label className="mb-1 block text-xs text-text-dark-secondary">Estado</label>
+                  <select value={filters.activa || ''} onChange={(e)=>handleFilterChange('activa', e.target.value)} className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan">
+                    <option value="">Todas</option>
                     <option value="true">Activas</option>
                     <option value="false">Inactivas</option>
                   </select>
                 </div>
-
-                {/* Filtro por tipo */}
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-text-dark-secondary">
-                    Tipo
-                  </label>
-                  <select
-                    value={filters.tipoPromocion || ''}
-                    onChange={(e) => handleFilterChange('tipoPromocion', e.target.value)}
-                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                  >
-                    <option value="">Todos los tipos</option>
-                    <option value="PRECIO_FIJO">Precio Fijo</option>
-                    <option value="DESCUENTO">Descuento Porcentual</option>
+                  <label className="mb-1 block text-xs text-text-dark-secondary">Tipo</label>
+                  <select value={filters.tipoPromocion || ''} onChange={(e)=>handleFilterChange('tipoPromocion', e.target.value)} className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan">
+                    <option value="">Todos</option>
+                    <option value="PRECIO_FIJO">Precio fijo</option>
+                    <option value="DESCUENTO">Descuento</option>
                   </select>
                 </div>
-              </div>
-
-              {/* Segunda fila de filtros - Fechas */}
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {/* Filtro fecha desde */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-text-dark-secondary">
-                    Fecha desde
-                  </label>
-                  <input
-                    type="date"
-                    value={filters.fechaDesde || ''}
-                    onChange={(e) => handleFilterChange('fechaDesde', e.target.value)}
-                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                  />
-                </div>
-
-                {/* Filtro fecha hasta */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-text-dark-secondary">
-                    Fecha hasta
-                  </label>
-                  <input
-                    type="date"
-                    value={filters.fechaHasta || ''}
-                    onChange={(e) => handleFilterChange('fechaHasta', e.target.value)}
-                    min={filters.fechaDesde || undefined}
-                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs text-text-dark-secondary">Desde</label>
+                    <input type="date" value={filters.fechaDesde || ''} onChange={(e)=>handleFilterChange('fechaDesde', e.target.value)} className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-text-dark-secondary">Hasta</label>
+                    <input type="date" value={filters.fechaHasta || ''} onChange={(e)=>handleFilterChange('fechaHasta', e.target.value)} className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan" />
+                  </div>
                 </div>
               </div>
-
-              <div className="flex gap-4">
-                <Button
-                  content={
-                    <>
-                      <FontAwesomeIcon icon={faSearch} className="mr-2" />
-                      Aplicar Filtros
-                    </>
-                  }
-                  callback={handleFilterSubmit}
-                  className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover"
-                />
-                <Button
-                  content={
-                    <>
-                      <FontAwesomeIcon icon={faRedo} className="mr-2" />
-                      Limpiar
-                    </>
-                  }
-                  callback={handleClearFilters}
-                  className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80"
-                />
+              <div className="flex items-center gap-2">
+                <Button content={<FontAwesomeIcon icon={faFilter} />} callback={handleFilterSubmit} className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover p-2 rounded-full" title="Aplicar filtros" />
+                <Button content={<FontAwesomeIcon icon={faRedo} />} callback={handleClearFilters} className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80 p-2 rounded-full" title="Limpiar filtros" />
               </div>
             </div>
           )}
-        </div>
+        />
 
         {/* Estadísticas rápidas */}
         <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-4">
@@ -673,11 +557,14 @@ export const PromocionManagementImproved = () => {
                         }`}
                         title={promocion.activa ? 'Desactivar' : 'Activar'}
                       />
-                      <Button
-                        content={<FontAwesomeIcon icon={faTrash} />}
+                      <ConfirmationModal
+                        triggerButtonContent={<FontAwesomeIcon icon={faTrash} />}
+                        triggerButtonClassName="flex-1 bg-red-500 text-white hover:bg-red-600 rounded-md py-2"
+                        variant="warning"
+                        contentText={`Eliminar promoción "${promocion.denominacion}"`}
+                        aditionalInfo={<span>Esta acción es irreversible y se eliminará toda la información referida a esta promoción.</span>}
+                        confirmationText="Eliminar definitivamente"
                         callback={() => handleDelete(promocion)}
-                        className="flex-1 bg-red-500 text-white hover:bg-red-600"
-                        title="Eliminar"
                       />
                     </div>
                   </div>

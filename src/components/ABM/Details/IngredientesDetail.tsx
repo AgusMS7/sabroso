@@ -10,6 +10,7 @@ import { insumoService } from '../../../API/Services/InsumoService';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faBoxOpen, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 
 export const IngredientesDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -103,23 +104,9 @@ export const IngredientesDetail = () => {
                           : insumo.precioCompra;
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-3xl mx-auto bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
-        <div className="flex flex-col sm:flex-row items-start justify-between mb-6 pb-6 border-b border-border-dark-subtle">
-          <div>
-            <h3 className="text-sm font-semibold tracking-wider text-accent-cyan uppercase mb-1">Detalle de Insumo</h3>
-            <h1 className="text-3xl lg:text-4xl font-display font-bold text-text-dark-primary">
-              {insumo.denominacion}
-            </h1>
-          </div>
-          <Link to={`/employee/ABM/Ingredientes`} className="mt-4 sm:mt-0">
-            <Button 
-              content={<span><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver</span>} 
-              type="button" 
-              className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-            />
-          </Link>
-        </div>
+        <ABMFormHeader title="Detalle de Insumo" backPath="/employee/ABM/Ingredientes" onSave={() => {}} hideRight />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
           <div className="md:col-span-2">

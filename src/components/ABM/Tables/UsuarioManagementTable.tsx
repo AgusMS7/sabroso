@@ -19,11 +19,12 @@ import {
   faCrown,
   faTruck,
   faUser
-} from '@fortawesome/free-solid-svg-icons';
+, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { notify } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
 import UsuarioManagementService from '../../../API/Services/UsuarioManagementService';
 import {
   UsuarioCompletoDto,
@@ -66,10 +67,13 @@ export const UsuarioManagementTable = () => {
   // Estados de filtros
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRole, setSelectedRole] = useState<string>('');
-  const [showFilters, setShowFilters] = useState(false);
 
   // Estados de carga individual
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({});
+
+  // Ordenamiento
+  const [sortField, setSortField] = useState<'usuario' | 'rol' | 'estado'>('usuario');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const fetchUsuarios = useCallback(async (page: number) => {
     setIsLoading(true);
@@ -114,16 +118,15 @@ export const UsuarioManagementTable = () => {
     fetchUsuarios(1);
   }, [fetchUsuarios]);
 
-  const handleSearch = () => {
-    setCurrentPage(1);
-    fetchUsuarios(1);
+  const toggleSort = (field: 'usuario' | 'rol' | 'estado') => {
+    if (sortField === field) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else { setSortField(field); setSortDir('asc'); }
   };
+  const compareStrings = (a?: string, b?: string) => (a || '').localeCompare(b || '', 'es', { sensitivity: 'base' });
 
-  const handleClearFilters = () => {
-    setSearchTerm('');
-    setSelectedRole('');
-    setCurrentPage(1);
-  };
+
+
+
 
   const handleToggleStatus = async (usuario: UsuarioCompletoDto) => {
     const isActive = !usuario.deletedAt;
@@ -190,120 +193,36 @@ export const UsuarioManagementTable = () => {
   }
 
   return (
-    <div className="font-body min-h-screen bg-dark-primary py-8">
-      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="mb-2 flex items-center text-3xl font-bold text-text-dark-primary">
-              <FontAwesomeIcon icon={faUsers} className="mr-3 text-accent-cyan" />
-              Gestión de Usuarios
-            </h1>
-            <p className="text-text-dark-secondary">
-              Administra usuarios del sistema y sus roles
-            </p>
-          </div>
-          
-          <div className="flex gap-3">
-            <Button
-              type="button"
-              content={
-                <>
-                  {/* Icono de casa reutilizando faUsers si no hay uno específico cargado */}
-                  <FontAwesomeIcon icon={faUsers} className="mr-2" />
-                  Volver al Dashboard
-                </>
-              }
-              callback={() => navigate('/employee')}
-              className="bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary"
-            />
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faFilter} className="mr-2" />
-                  {showFilters ? 'Ocultar' : 'Filtros'}
-                </>
-              }
-              callback={() => setShowFilters(!showFilters)}
-              className="bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary"
-            />
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faPlus} className="mr-2" />
-                  Nuevo Usuario
-                </>
-              }
-              callback={() => navigate('/employee/ABM/Usuarios/newRegister')}
-              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover"
-            />
-          </div>
-        </div>
-
-        {/* Filtros */}
-        {showFilters && (
-          <div className="mb-6 rounded-xl bg-dark-surface p-6 shadow-card-dark">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div>
-                <label className="mb-2 block text-sm font-medium text-text-dark-secondary">
-                  Buscar por username
-                </label>
-                <div className="relative">
-                  <FontAwesomeIcon 
-                    icon={faSearch} 
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-text-dark-secondary" 
-                  />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Escribir username..."
-                    className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary py-2 pl-10 pr-4 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                    onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-medium text-text-dark-secondary">
-                  Filtrar por rol
-                </label>
+    <div className="p-4 md:p-8 lg:p-12 font-body">
+      <div className="max-w-screen-xl mx-auto">
+        <ABMPageHeader
+          title="Gestión de Usuarios"
+          subtitle="Administra usuarios del sistema y sus roles"
+          icon={faUsers}
+          backPath="/employee"
+          addLink="/employee/ABM/Usuarios/newRegister"
+          addTitle="Nuevo Usuario"
+          totalLabel={`Mostrando ${usuarios.length} de ${totalItems}`}
+          searchValue={searchTerm}
+          onSearchChange={(v) => setSearchTerm(v)}
+          filtersContent={(
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
+              <div className="sm:col-span-1">
+                <label className="block text-xs mb-1 text-text-dark-secondary">Rol</label>
                 <select
                   value={selectedRole}
                   onChange={(e) => setSelectedRole(e.target.value)}
-                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary py-2 px-4 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
                 >
-                  <option value="">Todos los roles</option>
+                  <option value="">Todos</option>
                   {Object.entries(roleDisplayNames).map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
                 </select>
               </div>
-
-              <div className="flex items-end gap-2">
-                <Button
-                  type="button"
-                  content={
-                    <>
-                      <FontAwesomeIcon icon={faSearch} className="mr-2" />
-                      Buscar
-                    </>
-                  }
-                  callback={handleSearch}
-                  className="flex-1 bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover"
-                />
-                <Button
-                  type="button"
-                  content={<FontAwesomeIcon icon={faRedo} />}
-                  callback={handleClearFilters}
-                  className="bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary"
-                />
-              </div>
             </div>
-          </div>
-        )}
+          )}
+        />
 
         {/* Tabla */}
         <div className="rounded-xl bg-dark-surface shadow-card-dark overflow-hidden">
@@ -332,19 +251,37 @@ export const UsuarioManagementTable = () => {
             <>
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead className="bg-dark-hover">
+                  <thead className="bg-dark-hover uppercase font-semibold">
                     <tr>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-text-dark-primary">
-                        Usuario
+                      <th className="px-6 py-4 text-left text-sm text-text-dark-primary">
+                        <button onClick={() => toggleSort('usuario')} className="flex items-center gap-2">
+                          <span className={`${sortField === 'usuario' ? 'text-accent-cyan' : ''}`}>Usuario</span>
+                          <span className="inline-flex flex-col items-center leading-none -my-1">
+                            <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'usuario' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                            <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'usuario' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                          </span>
+                        </button>
                       </th>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-text-dark-primary">
-                        Rol
+                      <th className="px-6 py-4 text-left text-sm text-text-dark-primary">
+                        <button onClick={() => toggleSort('rol')} className="flex items-center gap-2">
+                          <span className={`${sortField === 'rol' ? 'text-accent-cyan' : ''}`}>Rol</span>
+                          <span className="inline-flex flex-col items-center leading-none -my-1">
+                            <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'rol' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                            <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'rol' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                          </span>
+                        </button>
                       </th>
                       <th className="px-6 py-4 text-left text-sm font-semibold text-text-dark-primary">
                         Auth0 ID
                       </th>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-text-dark-primary">
-                        Estado
+                      <th className="px-6 py-4 text-left text-sm text-text-dark-primary">
+                        <button onClick={() => toggleSort('estado')} className="flex items-center gap-2">
+                          <span className={`${sortField === 'estado' ? 'text-accent-cyan' : ''}`}>Estado</span>
+                          <span className="inline-flex flex-col items-center leading-none -my-1">
+                            <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'estado' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                            <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'estado' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                          </span>
+                        </button>
                       </th>
                       <th className="px-6 py-4 text-left text-sm font-semibold text-text-dark-primary">
                         Información Adicional
@@ -355,7 +292,18 @@ export const UsuarioManagementTable = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-dark-subtle">
-                    {usuarios.map((usuario) => {
+                    {usuarios.slice().sort((a,b) => {
+                      const dir = sortDir === 'asc' ? 1 : -1;
+                      if (sortField === 'rol') return compareStrings(a.role, b.role) * dir;
+                      if (sortField === 'estado') return compareStrings(a.deletedAt ? 'inactivo' : 'activo', b.deletedAt ? 'inactivo' : 'activo') * dir;
+                      const aNombre = (a.clienteInfo?.nombre && a.role === SystemRole.CLIENTE)
+                        ? `${a.clienteInfo.nombre} ${a.clienteInfo.apellido || ''}`.trim()
+                        : a.username;
+                      const bNombre = (b.clienteInfo?.nombre && b.role === SystemRole.CLIENTE)
+                        ? `${b.clienteInfo.nombre} ${b.clienteInfo.apellido || ''}`.trim()
+                        : b.username;
+                      return compareStrings(aNombre, bNombre) * dir;
+                    }).map((usuario) => {
                       const displayInfo = getUsuarioDisplayInfo(usuario);
                       const roleInfo = roleIcons[usuario.role];
                       const isActive = !usuario.deletedAt;

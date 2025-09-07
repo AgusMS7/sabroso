@@ -4,18 +4,20 @@ import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faArrowLeft, 
-  faBurger, 
-  faListAlt, 
-  faClock, 
+import {
+  faArrowLeft,
+  faBurger,
+  faListAlt,
+  faClock,
   faDollarSign,
   faBuilding,
   faPenToSquare,
   faImage,
-  faTag
+  faTag,
+  faBoxesStacked,
 } from '@fortawesome/free-solid-svg-icons';
 import { useSucursal } from '../../../context/SucursalProvider';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
 import { ArticuloManufacturadoDto } from '../../../API/Types/articulo.types';
 import { apiService } from '../../../API/Services/ApiService';
@@ -81,7 +83,7 @@ export const ProductoDetailMigrado = () => {
 
   if (isLoading) {
     return (
-      <div className="bg-dark-primary min-h-screen flex items-center justify-center px-4">
+      <div className="flex items-center justify-center px-4 py-8">
         <div className="text-center">
           <MoonLoader size={60} color="#00E0FF" />
           <p className="text-text-dark-primary text-lg mt-4">Cargando datos del producto...</p>
@@ -92,7 +94,7 @@ export const ProductoDetailMigrado = () => {
 
   if (!producto) {
     return (
-      <div className="bg-dark-primary min-h-screen flex items-center justify-center px-4">
+      <div className="flex items-center justify-center px-4 py-8">
         <div className="text-center">
           <FontAwesomeIcon icon={faBurger} className="text-accent-red text-5xl mb-4" />
           <h2 className="text-2xl font-display text-text-dark-primary mb-2">Producto no encontrado</h2>
@@ -109,36 +111,15 @@ export const ProductoDetailMigrado = () => {
   }
 
   return (
-    <div className="bg-dark-primary py-8 min-h-screen px-4">
+    <div className="py-8 px-4">
       <div className="max-w-4xl mx-auto">
-        {/* Navegación */}
-        <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <Button
-            type="button"
-            content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver a Productos</>}
-            callback={() => navigate('/employee/ABM/Productos')}
-            className="bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          />
-          
-          <Link to={`/employee/ABM/Productos/edit/${producto.id}`}>
-            <Button
-              type="button"
-              content={<><FontAwesomeIcon icon={faPenToSquare} className="mr-2" />Editar Producto</>}
-              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all text-sm"
-            />
-          </Link>
-        </div>
-
-        {/* Información de la sucursal */}
-        {sucursalActiva && (
-          <div className="mb-6 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
-            <div className="flex items-center gap-2">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
-              <span className="text-sm text-text-dark-secondary">Sucursal:</span>
-              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
-            </div>
-          </div>
-        )}
+        <ABMFormHeader
+          title={producto.denominacion || 'Detalle de Producto'}
+          backPath={'/employee/ABM/Productos'}
+          onSave={() => {}}
+          hideRight
+          icon={faBoxesStacked}
+        />
 
         {/* Contenido principal */}
         <div className="bg-dark-surface rounded-xl shadow-card-dark overflow-hidden">

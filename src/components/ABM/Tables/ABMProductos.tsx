@@ -7,9 +7,12 @@ import {
   faTrashCan,
   faSearch,
   faBuilding,
+  faSort,
+  faSortUp,
+  faSortDown,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
@@ -21,6 +24,7 @@ import { articuloManufacturadoService } from '../../../API/Services/ArticuloManu
 import { ArticuloManufacturadoDto } from '../../../API/Types/articulo.types';
 import { apiService } from '../../../API/Services/ApiService';
 import { promotionCheckService } from '../../../API/Services/PromotionCheckService';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -34,7 +38,11 @@ export const ABMProductos = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
+  const [filterCategoria, setFilterCategoria] = useState<string>('');
   const [productsInPromotions, setProductsInPromotions] = useState<Map<string, boolean>>(new Map());
+  const [sortField, setSortField] = useState<'denominacion' | 'precio' | 'tiempo' | 'categoria'>('denominacion');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
 
@@ -76,7 +84,8 @@ export const ABMProductos = () => {
 
       const response = await articuloManufacturadoService.getArticulos({
         page: page,
-        limit: ITEMS_PER_PAGE
+        limit: ITEMS_PER_PAGE,
+        nombre: (searchTerm || '').trim() || undefined,
       });
 
       const { data, total, page: currentPageFromAPI } = response;
@@ -132,14 +141,13 @@ export const ABMProductos = () => {
 
   const handleSearch = (term: string) => {
     setSearchTerm(term);
-    if (term.trim() === '') {
-      setFilteredProductos(productos);
-    } else {
-      const filtered = productos.filter(producto =>
-        producto.denominacion?.toLowerCase().includes(term.toLowerCase())
-      );
-      setFilteredProductos(filtered);
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
     }
+    searchTimeoutRef.current = setTimeout(() => {
+      setCurrentPage(1);
+      getProductos(1);
+    }, 300);
   };
 
   useEffect(() => {
@@ -147,9 +155,15 @@ export const ABMProductos = () => {
   }, [getProductos, currentPage]);
 
   useEffect(() => {
-    // Aplicar filtro cuando cambien los productos
-    handleSearch(searchTerm);
-  }, [productos, searchTerm]);
+    const term = (searchTerm || '').trim().toLowerCase();
+    const filtered = productos.filter(producto => {
+      const matchesSearch = !term || (producto.denominacion || '').toLowerCase().includes(term);
+      const categoriaId = producto.categoriaId || producto.categoria?.id || '';
+      const matchesCategoria = !filterCategoria || String(categoriaId) === String(filterCategoria);
+      return matchesSearch && matchesCategoria;
+    });
+    setFilteredProductos(filtered);
+  }, [productos, searchTerm, filterCategoria]);
 
   useEffect(() => {
     const loadCategorias = async () => {
@@ -170,72 +184,34 @@ export const ABMProductos = () => {
     loadCategorias();
   }, [sucursalActiva]);
 
+  const filtersContent = (
+    <select
+      value={filterCategoria}
+      onChange={(e) => setFilterCategoria(e.target.value)}
+      className="bg-dark-primary border border-border-dark-subtle text-text-dark-primary rounded-md px-3 py-2 text-sm"
+    >
+      <option value="">Todas las categorías</option>
+      {categorias.map(c => (
+        <option key={c.id} value={c.id}>{c.denominacion}</option>
+      ))}
+    </select>
+  );
+
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-screen-xl mx-auto">
-        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
-           <Button
-            content="Volver al Dashboard"
-            type="button"
-            callback={() => navigate('/employee')}
-            className="mb-4 sm:mb-0 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
+        <div className="mb-6 md:mb-8">
+          <ABMPageHeader
+            title="Gestión de Productos"
+            icon={faBoxesStacked}
+            addLink={`/employee/ABM/Productos/newRegister`}
+            addTitle="Añadir Nuevo Producto"
+            totalLabel={`Mostrando ${filteredProductos.length} de ${totalItems || 0}`}
+            searchValue={searchTerm}
+            onSearchChange={handleSearch}
+            backPath={'/employee'}
+            filtersContent={filtersContent}
           />
-          <Link to={`/employee/ABM/Productos/newRegister`}>
-            <Button
-              content={<FontAwesomeIcon icon={faPlus} />}
-              type="button"
-              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center gap-2 text-sm"
-              title="Añadir Nuevo Producto"
-            />
-          </Link>
-        </div>
-
-        {/* Título */}
-        <div className="flex flex-col gap-3 mb-6 md:mb-8">
-          <div className="flex items-center gap-3">
-            <FontAwesomeIcon icon={faBoxesStacked} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-              Gestión de Productos CyberChic
-            </h1>
-          </div>
-
-          {/* Indicador de sucursal activa */}
-          {sucursalActiva ? (
-            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
-              <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
-              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
-              <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
-                {productos.length} producto{productos.length !== 1 ? 's' : ''}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-magenta/30">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-magenta" />
-              <span className="text-sm text-accent-magenta">No hay sucursal activa - Selecciona una sucursal</span>
-            </div>
-          )}
-        </div>
-
-        {/* Search Bar */}
-        <div className="mb-6">
-          <div className="relative max-w-md">
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
-            </div>
-            <input
-              type="text"
-              placeholder="Buscar por denominación..."
-              value={searchTerm}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
-            />
-          </div>
-          {searchTerm && (
-            <p className="mt-2 text-sm text-text-dark-secondary">
-              Mostrando {filteredProductos.length} de {productos.length} productos en esta página
-            </p>
-          )}
         </div>
 
         {isLoading ? (
@@ -252,17 +228,72 @@ export const ABMProductos = () => {
                     <table className="min-w-full text-sm text-left text-text-dark-secondary">
                       <thead className="bg-dark-primary/50 uppercase font-semibold">
                         <tr className="border-b border-border-dark-subtle">
-                          <th className="px-5 py-3">Denominación</th>
+                          <th className="px-5 py-3">
+                            <button onClick={() => { setSortDir(prev => (sortField==='denominacion' ? (prev==='asc'?'desc':'asc') : 'asc')); setSortField('denominacion'); }} className="flex items-center gap-2">
+                              <span className={`${sortField === 'denominacion' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Denominación</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'denominacion' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'denominacion' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
                           <th className="px-5 py-3">Imagen</th>
                           <th className="px-5 py-3">Descripción</th>
-                          <th className="px-5 py-3 text-right">Precio</th>
-                          <th className="px-5 py-3 text-center">Tiempo Estimado</th>
-                          <th className="px-5 py-3">Categoría</th>
+                          <th className="px-5 py-3 text-right">
+                            <button onClick={() => { setSortDir(prev => (sortField==='precio' ? (prev==='asc'?'desc':'asc') : 'asc')); setSortField('precio'); }} className="flex items-center gap-2 ml-auto">
+                              <span className={`${sortField === 'precio' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Precio</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'precio' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'precio' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
+                          <th className="px-5 py-3 text-center">
+                            <button onClick={() => { setSortDir(prev => (sortField==='tiempo' ? (prev==='asc'?'desc':'asc') : 'asc')); setSortField('tiempo'); }} className="flex items-center gap-2 mx-auto">
+                              <span className={`${sortField === 'tiempo' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Tiempo Estimado</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'tiempo' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'tiempo' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
+                          <th className="px-5 py-3">
+                            <button onClick={() => { setSortDir(prev => (sortField==='categoria' ? (prev==='asc'?'desc':'asc') : 'asc')); setSortField('categoria'); }} className="flex items-center gap-2">
+                              <span className={`${sortField === 'categoria' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Categoría</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'categoria' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'categoria' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
                           <th className="px-5 py-3 text-center">Acciones</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-dark-subtle">
-                        {filteredProductos.map((producto) => {
+                        {filteredProductos.slice().sort((a, b) => {
+                          let cmp = 0;
+                          if (sortField === 'denominacion') {
+                            const aName = (a.denominacion || '').toString();
+                            const bName = (b.denominacion || '').toString();
+                            cmp = aName.localeCompare(bName, 'es', { sensitivity: 'base' });
+                          } else if (sortField === 'precio') {
+                            const aPrecio = parseFloat(String(a.precioVenta || 0));
+                            const bPrecio = parseFloat(String(b.precioVenta || 0));
+                            cmp = aPrecio - bPrecio;
+                          } else if (sortField === 'tiempo') {
+                            const aTiempo = Number(a.tiempoEstimadoCocina || 0);
+                            const bTiempo = Number(b.tiempoEstimadoCocina || 0);
+                            cmp = aTiempo - bTiempo;
+                          } else if (sortField === 'categoria') {
+                            const getCatName = (p: any) => {
+                              const catId = p.categoriaId || p.categoria?.id || '';
+                              const cat = categorias.find(cc => cc.id === catId);
+                              return (cat?.denominacion || '').toString();
+                            };
+                            cmp = getCatName(a).localeCompare(getCatName(b), 'es', { sensitivity: 'base' });
+                          }
+                          return sortDir === 'asc' ? cmp : -cmp;
+                        }).map((producto) => {
                           const categoriaId = producto.categoriaId || producto.categoria?.id;
                           const categoriaNombre = categorias.find(cat => cat.id === categoriaId)?.denominacion || 'N/A';
                           return (
@@ -373,7 +404,7 @@ export const ABMProductos = () => {
                   </>
                 ) : (
                   <>
-                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Productos CyberChic</h3>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Productos</h3>
                     <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
                       La cocina futurista espera tus creaciones. ¡Añade tu primer producto!
                     </p>

@@ -8,6 +8,8 @@ import { PedidoCard } from '../../components/Dashboard/PedidoCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faUtensils, faSync, faFireAlt, faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 import { useNavigate } from 'react-router-dom';
+import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
+import { Button } from '../../components/Botones/Button';
 
 const CocineroView: React.FC = () => {
   const navigate = useNavigate();
@@ -62,23 +64,23 @@ const CocineroView: React.FC = () => {
 
   return (
     <div className="container mx-auto min-h-screen space-y-8 bg-dark-primary p-6">
-      {/* Botón de volver al dashboard removido para vista de cocinero */}
-      {/* Header */}
-      <div className="mb-8 text-center">
-        <div className="mb-4 flex items-center justify-center space-x-3">
-          <FontAwesomeIcon icon={faUtensils} className="h-8 w-8 text-accent-cyan" />
-          <h1 className="font-display text-4xl font-bold text-text-dark-primary">Vista Cocina</h1>
-        </div>
-        <p className="mx-auto max-w-2xl text-lg text-text-dark-secondary">
-          Pedidos en preparación listos para completar
-        </p>
-        <div className="mt-4">
-          <EbButton onClick={cargarPedidosCocina} btnType="ghost" disabled={loading}>
-            <FontAwesomeIcon icon={faSync} className={`mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Actualizar Lista
-          </EbButton>
-        </div>
-      </div>
+      <ABMPageHeader
+        title="Vista Cocina"
+        icon={faUtensils}
+        backPath="/employee"
+        rightContent={
+          <Button
+            type="button"
+            callback={cargarPedidosCocina}
+            content={<FontAwesomeIcon icon={faSync} className={loading ? 'animate-spin' : ''} />}
+            className="h-full w-12 sm:w-12 md:w-14 rounded-r-2xl bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover border-l border-border-dark-subtle flex items-center justify-center"
+            title="Actualizar"
+            disabled={loading}
+          />
+        }
+        noBorder
+        noTopDivider
+      />
 
       {/* Contador de pedidos en preparación */}
       <div className="mb-8">

@@ -35,7 +35,7 @@ const badge = (estado: string) => {
   }
 };
 
-export const ValidacionCarritoModal: React.FC<ValidacionCarritoModalProps> = ({ validacion, triggerClassName }) => {
+export const ValidacionCarritoModal: React.FC<ValidacionCarritoModalProps> = ({ validacion, triggerClassName = 'hidden' }) => {
   const [open, setOpen] = useState(false);
   if (!validacion) return null;
   const items = validacion.itemsDetalle || [];
@@ -46,7 +46,7 @@ export const ValidacionCarritoModal: React.FC<ValidacionCarritoModalProps> = ({ 
         type="button"
         content={<span className="flex items-center gap-2"><FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs" /> Detalle Stock</span>}
         callback={() => setOpen(true)}
-        className={triggerClassName || 'w-full rounded-lg bg-dark-input hover:bg-dark-hover text-text-dark-secondary text-xs font-medium py-2 transition-colors'}
+        className={`${triggerClassName} w-full rounded-lg bg-dark-input hover:bg-dark-hover text-text-dark-secondary text-xs font-medium py-2 transition-colors`}
         title="Ver detalle completo de la validación de stock"
       />
       {open && (

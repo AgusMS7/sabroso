@@ -3,9 +3,6 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faTags,
-  faArrowLeft,
-  faPenToSquare,
-  faTrashCan,
   faCalendar,
   faUsers,
   faBoxes,
@@ -13,6 +10,7 @@ import {
   faImage
 } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../Botones/Button';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { CategoriaDto } from '../../../API/Types/categoria.types';
 import { categoriaService } from '../../../API/Services/CategoriaService';
@@ -101,7 +99,7 @@ export const CategoriaDetail = () => {
 
   if (isLoading) {
     return (
-      <div className="bg-dark-primary min-h-screen flex items-center justify-center">
+      <div className="bg-dark-primary py-16 flex items-center justify-center">
         <div className="text-center">
           <MoonLoader size={50} color="#00E0FF" />
           <p className="mt-4 text-text-dark-secondary">Cargando categoría...</p>
@@ -112,7 +110,7 @@ export const CategoriaDetail = () => {
 
   if (!categoria) {
     return (
-      <div className="bg-dark-primary min-h-screen flex items-center justify-center">
+      <div className="bg-dark-primary py-16 flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-xl text-text-dark-primary mb-4">Categoría no encontrada</h2>
           <Button
@@ -126,36 +124,15 @@ export const CategoriaDetail = () => {
   }
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 md:mb-8 gap-4">
-          <Button
-            content={<><FontAwesomeIcon icon={faArrowLeft} className="mr-2" />Volver a Categorías</>}
-            type="button"
-            callback={() => navigate('/employee/ABM/Categorias')}
-            className="bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          />
-          
-          <div className="flex gap-2">
-            <Link to={`/employee/ABM/Categorias/edit/${categoria.id}`}>
-              <Button
-                content={<><FontAwesomeIcon icon={faPenToSquare} className="mr-2" />Editar</>}
-                className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md transition-all text-sm"
-              />
-            </Link>
-            <Button
-              content={<><FontAwesomeIcon icon={faTrashCan} className="mr-2" />Eliminar</>}
-              callback={handleDelete}
-              className={`px-4 py-2 rounded-lg shadow-md transition-all text-sm ${
-                subcategorias.length > 0 || conteoArticulos > 0
-                  ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
-                  : 'bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover'
-              }`}
-              disabled={subcategorias.length > 0 || conteoArticulos > 0}
-            />
-          </div>
-        </div>
+        <ABMFormHeader
+          title={categoria.denominacion}
+          backPath={'/employee/ABM/Categorias'}
+          icon={faTags}
+          onSave={() => {}}
+          hideRight
+        />
 
         {/* Título y estado */}
         <div className="flex items-start gap-6 mb-8">

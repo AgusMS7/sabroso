@@ -8,9 +8,12 @@ import {
   faTriangleExclamation,
   faSearch,
   faBuilding,
+  faSort,
+  faSortUp,
+  faSortDown,
 } from '@fortawesome/free-solid-svg-icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth0 } from '@auth0/auth0-react';
 import { InsumoDto } from '../../../Interfaces/ABM/Insumo';
 import { Button } from '../../Botones/Button';
@@ -21,6 +24,7 @@ import { insumoService } from '../../../API/Services/InsumoService';
 import { PaginationControls } from '../../Pagination/PaginationControls';
 import { AxiosError } from 'axios';
 import { promotionCheckService } from '../../../API/Services/PromotionCheckService';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
 
 export const ABMIngredientes = () => {
   const { sucursalActiva } = useSucursal();
@@ -36,6 +40,33 @@ export const ABMIngredientes = () => {
   const [insumosInPromotions, setInsumosInPromotions] = useState<Map<string, boolean>>(new Map());
   const navigate = useNavigate();
   const porcentajeStockMinimo = 1.2;
+
+  // Sorting for table headers
+  const [sortField, setSortField] = useState<'denominacion' | 'unidad' | 'tipo' | 'precioCompra' | 'precioVenta' | 'stock'>('denominacion');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  const toggleSort = (field: typeof sortField) => {
+    if (sortField === field) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+  };
+
+  const insumosSorted = useMemo(() => {
+    const arr = (insumos || []).slice();
+    arr.sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'denominacion') cmp = (a.denominacion || '').localeCompare(b.denominacion || '', 'es', { sensitivity: 'base' });
+      else if (sortField === 'unidad') cmp = (a.unidadMedida?.denominacion || '').localeCompare(b.unidadMedida?.denominacion || '', 'es', { sensitivity: 'base' });
+      else if (sortField === 'tipo') cmp = Number(a.esParaElaborar ? 0 : 1) - Number(b.esParaElaborar ? 0 : 1);
+      else if (sortField === 'precioCompra') cmp = (Number(a.precioCompra) || 0) - (Number(b.precioCompra) || 0);
+      else if (sortField === 'precioVenta') cmp = (Number(a.precioVenta) || 0) - (Number(b.precioVenta) || 0);
+      else if (sortField === 'stock') cmp = (Number(a.stockActual) || 0) - (Number(b.stockActual) || 0);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+    return arr;
+  }, [insumos, sortField, sortDir]);
 
   const checkPromotionsForInsumos = useCallback(async (insumos: InsumoDto[]) => {
     try {
@@ -159,103 +190,37 @@ export const ABMIngredientes = () => {
   }, [getInsumos]);
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-screen-xl mx-auto">
-        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
-          <Button
-            content="Volver al Dashboard"
-            type="button"
-            callback={() => navigate('/employee')}
-            className="mb-4 sm:mb-0 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          />
-          <Link to={`/employee/ABM/Ingredientes/newRegister`}>
-            <Button
-              content={<FontAwesomeIcon icon={faPlus} />}
-              type="button"
-              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center gap-2 text-sm"
-              title="Añadir Nuevo Insumo"
-            />
-          </Link>
-        </div>
-
-        {/* Título */}
-        <div className="flex flex-col gap-3 mb-6 md:mb-8">
-          <div className="flex items-center gap-3">
-            <FontAwesomeIcon icon={faCubesStacked} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-              Gestión de Insumos CyberChic
-            </h1>
-          </div>
-
-          {/* Indicador de sucursal activa */}
-          {sucursalActiva ? (
-            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
-              <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
-              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
-              <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
-                {totalItems} insumo{totalItems !== 1 ? 's' : ''} total{totalPages > 1 ? ` | Página ${currentPage} de ${totalPages}` : ''}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-magenta/30">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-magenta" />
-              <span className="text-sm text-accent-magenta">No hay sucursal activa - Selecciona una sucursal</span>
+        <ABMPageHeader
+          title="Gestión de Insumos"
+          subtitle="Artículos insumo y materias primas"
+          addLink={`/employee/ABM/Ingredientes/newRegister`}
+          addTitle="Nuevo Insumo"
+          icon={faCubesStacked}
+          backPath="/employee"
+          totalLabel={`Mostrando ${insumos.length} de ${totalItems}`}
+          searchValue={searchTerm}
+          onSearchChange={(v) => handleSearch(v)}
+          filtersContent={(
+            <div className="grid grid-cols-1 sm:grid-cols-1 gap-3 w-full">
+              <div className="flex items-center gap-2">
+                <label className="text-sm text-text-dark-secondary mr-2">Filtro:</label>
+                <select
+                  value={filterParaElaborar}
+                  onChange={(e) => handleFilterChange(e.target.value as any)}
+                  className="px-3 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent"
+                >
+                  <option value="all">Todos los insumos</option>
+                  <option value="para-elaborar">Solo para elaborar</option>
+                  <option value="no-para-elaborar">Solo productos terminados</option>
+                </select>
+              </div>
             </div>
           )}
-        </div>
+        />
 
-        {/* Search Bar y Filtros */}
-        <div className="mb-6">
-          <div className="flex flex-col sm:flex-row gap-4 items-start">
-            {/* Campo de búsqueda */}
-            <div className="relative flex-1 max-w-md">
-              <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                <FontAwesomeIcon icon={faSearch} className="text-text-dark-secondary" />
-              </div>
-              <input
-                type="text"
-                placeholder="Buscar por denominación..."
-                value={searchTerm}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors"
-              />
-            </div>
 
-            {/* Filtro por tipo de producto */}
-            <div className="flex flex-col gap-2">
-              <label className="text-sm text-text-dark-secondary font-medium">
-                Filtrar por tipo:
-              </label>
-              <select
-                value={filterParaElaborar}
-                onChange={(e) => handleFilterChange(e.target.value as 'all' | 'para-elaborar' | 'no-para-elaborar')}
-                className="px-3 py-2 bg-dark-surface border border-border-dark-subtle rounded-lg text-text-dark-primary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors min-w-[200px]"
-              >
-                <option value="all">Todos los insumos</option>
-                <option value="para-elaborar">Solo para elaborar</option>
-                <option value="no-para-elaborar">Solo productos terminados</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Información de resultados */}
-          <div className="mt-3 flex flex-wrap gap-2 text-sm text-text-dark-secondary">
-            {searchTerm && (
-              <span>
-                Buscando "{searchTerm}"
-              </span>
-            )}
-            {filterParaElaborar !== 'all' && (
-              <span className="bg-accent-cyan/20 text-accent-cyan px-2 py-1 rounded">
-                {filterParaElaborar === 'para-elaborar' ? 'Solo para elaborar' : 'Solo productos terminados'}
-              </span>
-            )}
-            <span>
-              {totalItems} resultado{totalItems !== 1 ? 's' : ''} encontrado{totalItems !== 1 ? 's' : ''}
-            </span>
-          </div>
-        </div>
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
@@ -271,19 +236,69 @@ export const ABMIngredientes = () => {
                     <table className="min-w-full text-sm text-left text-text-dark-secondary">
                       <thead className="bg-dark-primary/50 uppercase font-semibold">
                         <tr className="border-b border-border-dark-subtle">
-                          <th className="px-5 py-3">Denominación</th>
+                          <th className="px-5 py-3">
+                            <button onClick={() => toggleSort('denominacion')} className="flex items-center gap-2">
+                              <span className={`${sortField === 'denominacion' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Denominación</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'denominacion' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'denominacion' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
                           <th className="px-5 py-3">Imagen</th>
-                          <th className="px-5 py-3">Unidad</th>
-                          <th className="px-5 py-3 text-center">Tipo</th>
-                          <th className="px-5 py-3 text-right">Precio Compra</th>
-                          <th className="px-5 py-3 text-right">Precio Venta</th>
-                          <th className="px-5 py-3 text-center">Stock Actual</th>
+                          <th className="px-5 py-3">
+                            <button onClick={() => toggleSort('unidad')} className="flex items-center gap-2">
+                              <span className={`${sortField === 'unidad' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Unidad</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'unidad' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'unidad' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
+                          <th className="px-5 py-3 text-center min-w-[140px]">
+                            <button onClick={() => toggleSort('tipo')} className="flex items-center gap-2 justify-center">
+                              <span className={`${sortField === 'tipo' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Tipo</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'tipo' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'tipo' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
+                          <th className="px-5 py-3 text-right">
+                            <button onClick={() => toggleSort('precioCompra')} className="flex items-center gap-2 justify-end">
+                              <span className={`${sortField === 'precioCompra' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Precio Compra</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'precioCompra' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'precioCompra' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
+                          {filterParaElaborar !== 'para-elaborar' && (
+                          <th className="px-5 py-3 text-right">
+                            <button onClick={() => toggleSort('precioVenta')} className="flex items-center gap-2 justify-end">
+                              <span className={`${sortField === 'precioVenta' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Precio Venta</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'precioVenta' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'precioVenta' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
+                          )}
+                          <th className="px-5 py-3 text-center">
+                            <button onClick={() => toggleSort('stock')} className="flex items-center gap-2 justify-center">
+                              <span className={`${sortField === 'stock' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Stock Actual</span>
+                              <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'stock' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'stock' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                            </button>
+                          </th>
                           <th className="px-5 py-3">Categoría</th>
                           <th className="px-5 py-3 text-center">Acciones</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-dark-subtle">
-                        {insumos.map((insumo) => {
+                        {insumosSorted.map((insumo) => {
                         const stockActualNum = Number(insumo.stockActual);
                         const stockMinimoNum = Number(insumo.stockMinimo);
                         const isStockLow =
@@ -327,10 +342,10 @@ export const ABMIngredientes = () => {
                               />
                             </td>
                             <td className="px-5 py-3 whitespace-nowrap">{insumo.unidadMedida?.denominacion || 'N/A'}</td>
-                            <td className="px-5 py-3 text-center">
+                            <td className="px-5 py-3 text-center min-w-[140px]">
                               <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                insumo.esParaElaborar 
-                                  ? 'bg-accent-orange/20 text-accent-orange' 
+                                insumo.esParaElaborar
+                                  ? 'bg-accent-orange/20 text-accent-orange'
                                   : 'bg-accent-cyan/20 text-accent-cyan'
                               }`}>
                                 {insumo.esParaElaborar ? 'Para Elaborar' : 'Producto Final'}
@@ -341,13 +356,15 @@ export const ABMIngredientes = () => {
                                 ? `$${precioCompraNum.toFixed(2)}`
                                 : 'N/A'}
                             </td>
+                            {filterParaElaborar !== 'para-elaborar' && (
                             <td className="px-5 py-3 text-right whitespace-nowrap">
                               {typeof precioVentaNum === 'number' && !isNaN(precioVentaNum)
                                 ? `$${precioVentaNum.toFixed(2)}`
-                                : insumo.esParaElaborar 
+                                : insumo.esParaElaborar
                                   ? <span className="text-text-dark-secondary text-xs">Para elaborar</span>
                                   : <span className="text-accent-magenta text-xs">Sin precio</span>}
                             </td>
+                            )}
                             <td className={`px-5 py-3 text-center whitespace-nowrap font-medium ${isStockLow ? 'text-accent-magenta' : 'text-text-dark-primary'}`}>
                               {insumo.stockActual}
                               {isStockLow && (

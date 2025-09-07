@@ -53,7 +53,7 @@ const TablaIngredientes = ({
   }, [detalles]);
 
   return (
-    <div className="mt-8 bg-dark-primary rounded-lg shadow-lg p-1">
+    <div className="mt-8 bg-dark-surface rounded-xl shadow-card-dark p-4">
       <div className="border-b border-border-dark-subtle px-4 py-3">
         <h2 className="text-xl font-display font-semibold text-text-dark-primary">Ingredientes del Producto</h2>
       </div>
@@ -99,7 +99,7 @@ const TablaIngredientes = ({
                       callback={() => eliminarDetalle(detalle)}
                       type="button"
                       content={<FontAwesomeIcon icon={faTrashCan} />}
-                      className="text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-surface/50 transition-colors"
+                      className="text-accent-magenta hover:text-accent-magenta-hover p-3 w-12 h-12 rounded-md hover:bg-dark-surface/50 transition-colors"
                       title="Quitar Ingrediente"
                     />
                   </td>

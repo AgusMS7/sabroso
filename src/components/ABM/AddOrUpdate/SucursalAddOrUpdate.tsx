@@ -18,6 +18,7 @@ import {
   UpdateSucursalDto,
 } from '../../../Interfaces/ABM/Sucursal';
 import { Button } from '../../Botones/Button';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 
@@ -324,35 +325,19 @@ const SucursalAddOrUpdate = () => {
   }
 
   return (
-    <div className="font-body min-h-screen bg-dark-primary py-8 sm:py-12 lg:py-16">
-      <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="mb-2 flex items-center text-3xl font-bold text-text-dark-primary">
-              <FontAwesomeIcon icon={faBuilding} className="mr-3 text-accent-cyan" />
-              {id ? 'Editar Sucursal' : 'Nueva Sucursal'}
-            </h1>
-            <p className="text-text-dark-secondary">
-              Complete los datos para {id ? 'actualizar la' : 'crear una nueva'} sucursal.
-            </p>
-          </div>
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
-                Volver
-              </>
-            }
-            callback={handleGoBack}
-            className="bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary"
-          />
-        </div>
+    <div className="p-4 md:p-8 lg:p-12 font-body">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <ABMFormHeader
+          title={id ? 'Editar Sucursal' : 'Nueva Sucursal'}
+          backPath={'/employee/ABM/Sucursales'}
+          onSave={() => (document.getElementById('sucursal-form') as HTMLFormElement | null)?.requestSubmit()}
+          saving={isLoading}
+          icon={faBuilding}
+        />
 
         {/* Formulario */}
         <div className="rounded-xl bg-dark-surface p-6 shadow-card-dark">
-          <form onSubmit={handleSubmit} className="space-y-8">
+          <form id="sucursal-form" onSubmit={handleSubmit} className="space-y-8">
             {/* Información de la sucursal */}
             <div>
               <h2 className="mb-4 flex items-center text-xl font-semibold text-text-dark-primary">
@@ -609,39 +594,7 @@ const SucursalAddOrUpdate = () => {
               </div>
             </div>
 
-            {/* Botones */}
-            <div className="flex flex-col gap-4 border-t border-border-dark-subtle pt-6 sm:flex-row">
-              <Button
-                type="submit"
-                content={
-                  isLoading ? (
-                    <>
-                      <MoonLoader size={16} color="#000" className="mr-2" />
-                      {id ? 'Actualizando...' : 'Creando...'}
-                    </>
-                  ) : (
-                    <>
-                      <FontAwesomeIcon icon={faSave} className="mr-2" />
-                      {id ? 'Actualizar Sucursal' : 'Crear Sucursal'}
-                    </>
-                  )
-                }
-                disabled={isLoading}
-                className="flex-1 bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-              />
-              <Button
-                type="button"
-                content={
-                  <>
-                    <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
-                    Cancelar
-                  </>
-                }
-                callback={handleGoBack}
-                disabled={isLoading}
-                className="bg-dark-hover hover:bg-dark-hover-strong flex-1 text-text-dark-secondary disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-              />
-            </div>
+
           </form>
         </div>
       </div>

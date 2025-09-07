@@ -1,3 +1,4 @@
+import React from 'react';
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
@@ -39,6 +40,13 @@ export const Button = ({
   title,
 }: Props) => {
   const getContent = () => {
+    // If content is a valid React element, return it directly to avoid unwanted wrappers
+    // This keeps icon-only buttons properly centered.
+    // @ts-ignore
+    if (content && typeof content !== 'string' && React.isValidElement(content)) {
+      return content as JSX.Element;
+    }
+
     switch (content) {
       case 'add':
         return (
@@ -68,6 +76,12 @@ export const Button = ({
         return negro;
     }
   };
+
+  // Detect if content is a React element (icon-only) to apply larger default sizing
+  // @ts-ignore
+  const isElementContent = content && typeof content !== 'string' && React.isValidElement(content);
+  const defaultIconSizeClass = isElementContent ? 'p-3 w-12 h-12 text-lg' : '';
+
   return (
     <button
       onClick={async () => {
@@ -87,7 +101,7 @@ export const Button = ({
           fullsize === (false || undefined) ? '  ' : ' w-full '
         }${
           fullheight === (false || undefined) ? '  ' : ' h-full '
-        } ${className || ''}`
+        } flex items-center justify-center ${defaultIconSizeClass} ${className || ''}`
       }
       disabled={disabled}
       title={title}

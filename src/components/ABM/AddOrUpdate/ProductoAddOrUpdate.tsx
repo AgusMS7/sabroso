@@ -15,13 +15,16 @@ import { Button } from '../../Botones/Button';
 import { ClipLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import axios, { AxiosError } from 'axios';
-import { HardDeleteButton } from '../../Botones/HardDeleteButton';
+
 import { getOne, getAll } from '../../../API/Requests/BaseRequests';
 import { Loader } from '../../Loader/Loader';
 import { calcularCostoEstimado } from '../../../Utils/CalculosUtils';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useSucursal } from '../../../context/SucursalProvider';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faImage, faTrash, faTags } from '@fortawesome/free-solid-svg-icons';
 
 export const ProductoAddOrUpdate = () => {
   const { id } = useParams();
@@ -39,6 +42,12 @@ export const ProductoAddOrUpdate = () => {
   const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
   const { sucursalActiva, getSucursalHeader } = useSucursal();
+
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
+
+  const serializeState = () => JSON.stringify({ producto, detalle, hasImage: !!imagen });
 
   useEffect(() => {
     const loadCategorias = async () => {
@@ -444,6 +453,13 @@ export const ProductoAddOrUpdate = () => {
       setProducto(productoData);
       setDetalle(detalleData);
 
+      // snapshot inicial para dirty-check
+      try {
+        setInitialSnapshot(JSON.stringify({ producto: productoData, detalle: detalleData, hasImage: !!productoData.urlImagen }));
+      } catch (e) {
+        setInitialSnapshot(null);
+      }
+
       console.log('Producto y detalles cargados exitosamente');
     } catch (err) {
       console.error('Error al cargar el producto:', err);
@@ -560,16 +576,21 @@ export const ProductoAddOrUpdate = () => {
   }, [id]);
 
   return (
-    <div className="font-body min-h-screen bg-dark-primary py-8 sm:py-12 lg:py-16">
-      {/* Botón de volver */}
+    <div className="font-body py-8 sm:py-12 lg:py-16">
       <div className="mx-auto mb-6 max-w-screen-xl px-4 md:px-8 lg:px-20">
-        <button
-          type="button"
-          className="hover:bg-dark-hover flex items-center gap-2 rounded-lg border border-border-dark-subtle bg-dark-surface px-4 py-2 text-accent-cyan shadow-card-dark transition-all hover:text-accent-cyan-hover"
-          onClick={() => navigate('/employee/ABM/Productos')}
-        >
-          <span className="text-lg">←</span> Volver
-        </button>
+        {(() => {
+          const currentSnapshot = serializeState();
+          var isDirty = initialSnapshot ? currentSnapshot !== initialSnapshot : false;
+          return null;
+        })()}
+        <ABMFormHeader
+          title={id === undefined ? 'Nuevo Producto' : `Editar Producto - ${producto.denominacion || ''}`}
+          backPath={'/employee/ABM/Productos'}
+          onSave={() => formRef.current?.requestSubmit()}
+          saving={loading}
+          confirmOnBack={initialSnapshot ? (serializeState() !== initialSnapshot) : false}
+          confirmOnSave={true}
+        />
       </div>
 
       {/* Mostrar advertencia si no hay categorías */}
@@ -587,137 +608,105 @@ export const ProductoAddOrUpdate = () => {
       ) : (
         <div className="mx-auto max-w-screen-xl px-4 md:px-8 lg:px-20">
           <div className="rounded-xl bg-dark-surface p-6 shadow-card-dark md:p-8">
-            <div className="mb-6 flex w-full items-center justify-between md:mb-8">
-              <div className="flex flex-col">
-                <h2 className="font-display text-2xl font-bold text-text-dark-primary lg:text-3xl">
-                  {id === undefined ? (
-                    <>
-                      <span className="block">Nuevo Producto </span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Editar Producto </span>
-                    </>
-                  )}
-                </h2>
-                <h3 className="text-md font-medium text-accent-cyan">
-                  Artículo Manufacturado CyberChic
-                </h3>
-              </div>
-              {id !== undefined && (
-                <HardDeleteButton id={id} endpoint={'articulos-manufacturados'} />
-              )}
-            </div>
+
 
             <form
+              ref={formRef}
               encType="multipart/form-data"
-              className="grid grid-cols-1 items-center gap-x-6 gap-y-5 text-text-dark-secondary sm:grid-cols-6"
+              className="grid grid-cols-1 gap-x-6 gap-y-5 text-text-dark-secondary md:grid-cols-2"
               onSubmit={(e) => handleSubmit(e)}
             >
-              <label
-                htmlFor="denominacion"
-                className="text-sm font-medium sm:col-span-2 sm:text-right"
-              >
-                Denominación
-              </label>
+              <h2 className="md:col-span-2 text-lg font-display font-semibold text-text-dark-primary mb-3">Información General</h2>
+              <div className="md:col-span-1 flex flex-col gap-2">
+              <label htmlFor="denominacion" className="text-sm font-medium">Denominación</label>
               <input
                 name={'denominacion'}
                 id={'denominacion'}
                 type="text"
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan"
                 onChange={(e) => handleChange(e, producto, setProducto)}
                 placeholder="Denominación del producto..."
                 value={producto.denominacion || ''}
                 required
               />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: Hamburguesa Clásica</p>
+            </div>
 
-              <label
-                htmlFor="descripcion"
-                className="text-sm font-medium sm:col-span-2 sm:text-right"
-              >
-                Descripción
-              </label>
+              <div className="md:col-span-1 flex flex-col gap-2">
+              <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
               <input
                 name={'descripcion'}
                 id={'descripcion'}
                 type="text"
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan"
                 onChange={(e) => handleChange(e, producto, setProducto)}
                 value={producto.descripcion || ''}
                 placeholder="Descripción del producto..."
                 required
               />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: Con queso, tomate y lechuga</p>
+            </div>
 
-              <label
-                htmlFor="tiempoEstimadoCocina"
-                className="text-sm font-medium sm:col-span-2 sm:text-right"
-              >
-                Tiempo estimado (Min)
-              </label>
+              <div className="md:col-span-1 flex flex-col gap-2">
+              <label htmlFor="tiempoEstimadoCocina" className="text-sm font-medium">Tiempo estimado (Min)</label>
               <input
                 name={'tiempoEstimadoCocina'}
                 id={'tiempoEstimadoCocina'}
                 type="number"
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan"
                 onChange={(e) => handleChange(e, producto, setProducto)}
                 placeholder="Tiempo estimado en minutos..."
                 value={producto.tiempoEstimadoCocina || ''}
                 required
               />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: 15</p>
+            </div>
 
-              <label
-                htmlFor="precioVenta"
-                className="text-sm font-medium sm:col-span-2 sm:text-right"
-              >
-                Precio de Venta
-              </label>
+              <div className="md:col-span-1 flex flex-col gap-2">
+              <label htmlFor="precioVenta" className="text-sm font-medium">Precio de Venta</label>
               <input
                 name={'precioVenta'}
                 id={'precioVenta'}
                 type="number"
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan sm:col-span-4"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/60 focus:border-accent-cyan focus:ring-2 focus:ring-accent-cyan"
                 onChange={(e) => handleChange(e, producto, setProducto)}
                 placeholder="Precio de venta..."
                 value={producto.precioVenta || ''}
                 required
               />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: 1500.50</p>
+            </div>
 
-              <label
-                htmlFor="urlImagen"
-                className="self-start pt-2 text-sm font-medium sm:col-span-2 sm:text-right"
-              >
-                Imagen del producto
-              </label>
-              <div className="flex flex-col gap-3 sm:col-span-4">
-                {id && producto.urlImagen && (
-                  <img
-                    src={producto.urlImagen || '/burga.jpg'}
-                    alt={producto.denominacion || 'Imagen del producto'}
-                    className="h-auto w-full max-w-xs rounded-lg border-2 border-border-dark-subtle object-cover shadow-md"
-                    onError={(e) => {
-                      console.error('Error al cargar la imagen');
-                      e.currentTarget.src = '/burga.jpg';
-                    }}
-                  />
-                )}
-                <input
-                  name="imagen"
-                  id="imagen"
-                  type="file"
-                  accept="image/*"
-                  className="w-full cursor-pointer rounded-lg border border-border-dark-subtle bg-dark-primary text-sm text-text-dark-secondary file:mr-4 file:rounded-lg file:border-0 file:bg-accent-cyan file:px-4 file:py-2 file:text-sm file:font-semibold file:text-dark-primary hover:file:bg-accent-cyan-hover focus:border-accent-cyan focus:outline-none focus:ring-2 focus:ring-accent-cyan"
-                  onChange={(e) => handleImageChange(e, imagen, setImagen)}
-                  {...(producto.id === null ? { required: true } : {})}
-                />
-                <small className="text-xs text-text-dark-secondary/80">
-                  {id
-                    ? 'Sube una nueva imagen solo si deseas cambiar la actual.'
-                    : 'Selecciona una imagen para el producto.'}
-                </small>
+              <div className="md:col-span-1 flex flex-col gap-2">
+              <label htmlFor="urlImagen" className="text-sm font-medium">Imagen del producto</label>
+              <div className="flex flex-col gap-3">
+                <div className="flex items-start gap-4">
+                  <div className="flex-shrink-0">
+                    {producto.urlImagen ? (
+                      <img src={producto.urlImagen} alt={producto.denominacion || 'Imagen del producto'} className="w-36 h-36 rounded-lg border-2 border-border-dark-subtle object-cover shadow-md" onError={(e)=>{e.currentTarget.src='/burga.jpg'}} />
+                    ) : (
+                      <div className="w-36 h-36 rounded-lg border-2 border-border-dark-subtle bg-dark-primary flex items-center justify-center">
+                        <FontAwesomeIcon icon={faImage} className="text-3xl text-text-dark-secondary/60" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col items-start gap-2">
+                    <input ref={fileInputRef} id="imagenFile" name="imagenFile" type="file" accept="image/*" className="hidden" onChange={(e)=>{ const f = e.target.files?.[0]; if(f){ setImagen(f); setProducto(prev=>({...prev, urlImagen: ''})); } }} />
+                    <div className="flex items-center gap-2">
+                      <Button callback={()=>fileInputRef.current?.click()} type="button" content={<FontAwesomeIcon icon={faImage} />} className="p-3 w-12 h-12 rounded-md bg-accent-cyan/10 text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary transition-colors" title="Seleccionar imagen" />
+                      {(producto.urlImagen || imagen) && (
+                        <Button callback={()=>{ setImagen(null); setProducto(prev=>({...prev, urlImagen: ''})); }} type="button" content={<FontAwesomeIcon icon={faTrash} />} className="p-3 w-12 h-12 rounded-md bg-accent-magenta/10 text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary transition-colors" title="Eliminar imagen" />
+                      )}
+                    </div>
+                    <p className="text-xs text-text-dark-secondary">{id ? 'Sube una nueva imagen solo si deseas cambiar la actual.' : 'Selecciona una imagen para el producto.'}</p>
+                  </div>
+                </div>
               </div>
+            </div>
 
-              <label htmlFor="categoriaId" className="text-sm font-medium sm:col-span-2 sm:text-right">Categoría</label>
-              <div className="relative sm:col-span-4">
+              <div className="md:col-span-1 flex flex-col gap-2">
+              <label htmlFor="categoriaId" className="text-sm font-medium">Categoría</label>
+              <div className="relative">
                 <input
                   ref={categoriaInputRef}
                   id="categoriaId"
@@ -728,7 +717,6 @@ export const ProductoAddOrUpdate = () => {
                   onChange={(e) => {
                     setCategoriaSearch(e.target.value);
                     setShowCategoriaList(true);
-                    // Limpiar selección previa mientras escribe
                     if (producto.categoriaId) setProducto({ ...producto, categoriaId: '' });
                   }}
                   onFocus={() => setShowCategoriaList(true)}
@@ -767,14 +755,17 @@ export const ProductoAddOrUpdate = () => {
                   </div>
                 )}
               </div>
+              <p className="text-xs text-text-dark-secondary/70 italic mt-1">Busca por nombre y selecciona una categoría</p>
+            </div>
 
+              <h2 className="md:col-span-2 text-lg font-display font-semibold text-text-dark-primary mb-3">Ingredientes</h2>
               <label
                 htmlFor="idRubroArticulo"
-                className="text-sm font-medium sm:col-span-2 sm:text-right"
+                className="text-sm font-medium"
               >
                 Agregar Ingrediente
               </label>
-              <div className="flex items-center gap-3 sm:col-span-4">
+              <div className="flex items-center gap-3 md:col-span-2">
                 {(!ingrediente.id || ingrediente.id === null) && (
                   <IngredienteModal setInsumo={setIngrediente} />
                 )}
@@ -836,23 +827,7 @@ export const ProductoAddOrUpdate = () => {
                 )}
               </div>
 
-              <div className="mb-8 mt-6 flex justify-end border-t border-border-dark-subtle pt-6 sm:col-span-6">
-                <Button
-                  type="submit"
-                  content={
-                    loading ? (
-                      <span className="flex items-center gap-2">
-                        <ClipLoader size={20} color="#10141D" />
-                        <span>Guardando...</span>
-                      </span>
-                    ) : (
-                      'Confirmar y agregar registro'
-                    )
-                  }
-                  disabled={categorias.length === 0 || loading}
-                  className="flex items-center justify-center rounded-lg bg-accent-cyan px-6 py-2.5 font-semibold text-dark-primary shadow-md transition-all duration-150 hover:bg-accent-cyan-hover hover:shadow-lg focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface"
-                />
-              </div>
+
             </form>
 
             {/* Separación clara entre el formulario y la tabla de ingredientes */}

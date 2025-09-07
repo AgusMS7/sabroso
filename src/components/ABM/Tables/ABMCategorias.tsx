@@ -3,14 +3,13 @@ import {
   faTags,
   faEye,
   faPenToSquare,
-  faPlus,
   faTrashCan,
-  faSearch,
-  faFilter,
   faImage,
-  faBuilding
+  faSort,
+  faSortUp,
+  faSortDown
 } from '@fortawesome/free-solid-svg-icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { CategoriaDto } from '../../../API/Types/categoria.types';
 import { categoriaService } from '../../../API/Services/CategoriaService';
@@ -19,6 +18,9 @@ import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { useSucursal } from '../../../context/SucursalProvider';
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
+import { ConfirmationModal } from '../../Modal/ConfirmationModal';
+
 
 interface PaginatedData {
   data: CategoriaDto[];
@@ -45,7 +47,6 @@ export const ABMCategorias = () => {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [soloCategoriasRaiz, setSoloCategoriasRaiz] = useState(false);
   const [mostrarEliminadas, setMostrarEliminadas] = useState(false);
-  const navigate = useNavigate();
 
   // Debounce para la búsqueda
   useEffect(() => {
@@ -131,9 +132,27 @@ export const ABMCategorias = () => {
   const handleDeleteRegister = async (id: string) => {
     try {
       await categoriaService.deleteCategoria(id);
-      getCategorias(); // Recargar la lista
+      getCategorias();
     } catch (err: any) {
-      notify('Error al eliminar categoría: ' + (err.message || 'Error desconocido'), 'error');
+      const backendMsg: string = err?.response?.data?.message || err?.message || '';
+      if (backendMsg && /no se puede eliminar|productos asociados/i.test(backendMsg)) {
+        setOpenBlockedId(id);
+        return;
+      }
+      notify('Error al eliminar categoría: ' + (backendMsg || 'Error desconocido'), 'error');
+    }
+  };
+
+  const [openConfirmId, setOpenConfirmId] = useState<string | null>(null);
+  const [openBlockedId, setOpenBlockedId] = useState<string | null>(null);
+
+  const onTryDelete = async (categoria: CategoriaDto) => {
+    try {
+      const tiene = await categoriaService.tieneArticulos(categoria.id);
+      if (tiene) setOpenBlockedId(categoria.id);
+      else setOpenConfirmId(categoria.id);
+    } catch {
+      setOpenConfirmId(categoria.id);
     }
   };
 
@@ -172,135 +191,99 @@ export const ABMCategorias = () => {
   }, [paginatedData.data, soloCategoriasRaiz]);
 
   const categoriasConPadre = useMemo(() => {
-    return categoriasFiltradas.map(categoria => {
-      // Como categoriaId no existe en el DTO, no podemos encontrar padre
-      return {
-        ...categoria,
-        categoriaPadreNombre: null
-      };
-    });
+    return categoriasFiltradas.map(categoria => ({
+      ...categoria,
+      categoriaPadreNombre: null
+    }));
   }, [categoriasFiltradas]);
 
+  const [sortField, setSortField] = useState<'id' | 'denominacion' | 'padre' | 'fecha' | 'estado'>('denominacion');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  const toggleSort = (field: 'id' | 'denominacion' | 'padre' | 'fecha' | 'estado') => {
+    if (sortField === field) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+  };
+
+  const categoriasOrdenadas = useMemo(() => {
+    const arr = categoriasConPadre.slice();
+    arr.sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'id') cmp = (a.id || '').localeCompare(b.id || '', 'es', { sensitivity: 'base' });
+      else if (sortField === 'denominacion') cmp = (a.denominacion || '').localeCompare(b.denominacion || '', 'es', { sensitivity: 'base' });
+      else if (sortField === 'padre') cmp = (a.categoriaPadreNombre || '').localeCompare(b.categoriaPadreNombre || '', 'es', { sensitivity: 'base' });
+      else if (sortField === 'fecha') cmp = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+      else if (sortField === 'estado') cmp = Number(!!a.eliminado) - Number(!!b.eliminado);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+    return arr;
+  }, [categoriasConPadre, sortField, sortDir]);
+
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12 font-body">
+    <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-screen-xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 md:mb-8">
-          <Button
-            content="Volver al Dashboard"
-            type="button"
-            callback={() => navigate('/employee')}
-            className="mb-4 sm:mb-0 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          />
-          <Link to={`/employee/ABM/Categorias/newRegister`}>
-            <Button
-              content={<FontAwesomeIcon icon={faPlus} />}
-              type="button"
-              className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-150 flex items-center gap-2 text-sm"
-              title="Añadir Nueva Categoría"
-            />
-          </Link>
-        </div>
-
-        {/* Título */}
-        <div className="flex flex-col gap-3 mb-6 md:mb-8">
-          <div className="flex items-center gap-3">
-            <FontAwesomeIcon icon={faTags} className="text-4xl lg:text-5xl text-accent-cyan drop-shadow-lg" />
-            <h1 className="text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-              Gestión de Categorías CyberChic
-            </h1>
-          </div>
-
-          {/* Indicador de sucursal activa */}
-          {sucursalActiva ? (
-            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-cyan/30">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-cyan" />
-              <span className="text-sm text-text-dark-secondary">Sucursal activa:</span>
-              <span className="text-sm font-semibold text-accent-cyan">{sucursalActiva.nombre}</span>
-              <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded">
-                {paginatedData.total} categoría{paginatedData.total !== 1 ? 's' : ''}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 bg-dark-surface px-4 py-2 rounded-lg border border-accent-magenta/30">
-              <FontAwesomeIcon icon={faBuilding} className="text-accent-magenta" />
-              <span className="text-sm text-accent-magenta">No hay sucursal activa - Selecciona una sucursal</span>
+        <ABMPageHeader
+          title="Gestión de Categorías"
+          subtitle="Colecciones de productos"
+          addLink={`/employee/ABM/Categorias/newRegister`}
+          addTitle="Nueva Categoría"
+          totalLabel={`Mostrando ${categoriasFiltradas.length} de ${paginatedData.total}`}
+          icon={faTags}
+          backPath="/employee"
+          searchValue={searchTerm}
+          onSearchChange={(v) => setSearchTerm(v)}
+          filtersContent={(
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="soloRaiz"
+                  checked={soloCategoriasRaiz}
+                  onChange={(e) => setSoloCategoriasRaiz(e.target.checked)}
+                  className="w-4 h-4 text-accent-cyan bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-cyan focus:ring-2"
+                />
+                <label htmlFor="soloRaiz" className="text-sm text-text-dark-secondary">
+                  Solo categorías principales
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="eliminadas"
+                  checked={mostrarEliminadas}
+                  onChange={(e) => setMostrarEliminadas(e.target.checked)}
+                  className="w-4 h-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
+                />
+                <label htmlFor="eliminadas" className="text-sm text-text-dark-secondary">
+                  Mostrar eliminadas
+                </label>
+              </div>
+              <div className="flex sm:justify-end">
+                <Button
+                  content="Limpiar Filtros"
+                  type="button"
+                  callback={limpiarFiltros}
+                  className="bg-dark-primary border border-border-dark-subtle text-text-dark-secondary hover:bg-dark-surface hover:text-accent-cyan px-4 py-2 rounded-lg transition-colors text-sm"
+                />
+              </div>
             </div>
           )}
-        </div>
-
-        {/* Filtros */}
-        <div className="bg-dark-surface rounded-xl p-6 mb-6 shadow-card-dark">
-          <div className="flex items-center gap-2 mb-4">
-            <FontAwesomeIcon icon={faFilter} className="text-accent-cyan" />
-            <h3 className="text-lg font-semibold text-text-dark-primary">Filtros</h3>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Filtro por nombre */}
-            <div className="relative">
-              <FontAwesomeIcon 
-                icon={faSearch} 
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-dark-secondary" 
-              />
-              <input
-                type="text"
-                placeholder="Buscar por nombre..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:border-accent-cyan transition-colors"
-              />
-            </div>
-
-            {/* Filtro categorías raíz */}
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="soloRaiz"
-                checked={soloCategoriasRaiz}
-                onChange={(e) => setSoloCategoriasRaiz(e.target.checked)}
-                className="w-4 h-4 text-accent-cyan bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-cyan focus:ring-2"
-              />
-              <label htmlFor="soloRaiz" className="text-sm text-text-dark-secondary">
-                Solo categorías principales
-              </label>
-            </div>
-
-            {/* Mostrar eliminadas */}
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="eliminadas"
-                checked={mostrarEliminadas}
-                onChange={(e) => setMostrarEliminadas(e.target.checked)}
-                className="w-4 h-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
-              />
-              <label htmlFor="eliminadas" className="text-sm text-text-dark-secondary">
-                Mostrar eliminadas
-              </label>
-            </div>
-
-            {/* Botón limpiar filtros */}
-            <Button
-              content="Limpiar Filtros"
-              type="button"
-              callback={limpiarFiltros}
-              className="bg-dark-primary border border-border-dark-subtle text-text-dark-secondary hover:bg-dark-surface hover:text-accent-cyan px-4 py-2 rounded-lg transition-colors text-sm"
-            />
-          </div>
-
-          {/* Resultados */}
-          <div className="mt-4 text-sm text-text-dark-secondary">
-            Mostrando {categoriasFiltradas.length} de {paginatedData.total} categorías
-            {debouncedSearch && ` • Filtrado por: "${debouncedSearch}"`}
-            {soloCategoriasRaiz && ` • Solo principales`}
-            {mostrarEliminadas && ` • Solo eliminadas`}
-          </div>
-        </div>
+        />
 
         {/* Tabla */}
         <div className="relative">
-          {isLoading ? (
+          {/* Resumen filtros */}
+        <div className="mt-2 mb-4 text-sm text-text-dark-secondary">
+          Mostrando {categoriasFiltradas.length} de {paginatedData.total} categorías
+          {debouncedSearch && ` • Filtrado por: "${debouncedSearch}"`}
+          {soloCategoriasRaiz && ` • Solo principales`}
+          {mostrarEliminadas && ` • Solo eliminadas`}
+        </div>
+
+        {isLoading ? (
             <div className="flex flex-col items-center justify-center h-96 bg-dark-surface rounded-xl shadow-card-dark p-8">
               <MoonLoader size={50} color="#00E0FF" />
               <p className="mt-4 text-text-dark-secondary">Cargando categorías...</p>
@@ -323,17 +306,57 @@ export const ABMCategorias = () => {
                       <table className="min-w-full text-sm text-left text-text-dark-secondary">
                         <thead className="bg-dark-primary/50 uppercase font-semibold">
                           <tr className="border-b border-border-dark-subtle">
-                            <th className="px-5 py-3">ID</th>
+                            <th className="px-5 py-3">
+                              <button onClick={() => toggleSort('id')} className="flex items-center gap-2">
+                                <span className={`${sortField === 'id' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>ID</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'id' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'id' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                              </button>
+                            </th>
                             <th className="px-5 py-3">Imagen</th>
-                            <th className="px-5 py-3">Denominación</th>
-                            <th className="px-5 py-3">Categoría Padre</th>
-                            <th className="px-5 py-3">Fecha Alta</th>
-                            <th className="px-5 py-3">Estado</th>
+                            <th className="px-5 py-3">
+                              <button onClick={() => toggleSort('denominacion')} className="flex items-center gap-2">
+                                <span className={`${sortField === 'denominacion' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Denominación</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'denominacion' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'denominacion' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                              </button>
+                            </th>
+                            <th className="px-5 py-3">
+                              <button onClick={() => toggleSort('padre')} className="flex items-center gap-2">
+                                <span className={`${sortField === 'padre' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Categoría Padre</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'padre' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'padre' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                              </button>
+                            </th>
+                            <th className="px-5 py-3">
+                              <button onClick={() => toggleSort('fecha')} className="flex items-center gap-2">
+                                <span className={`${sortField === 'fecha' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Fecha Alta</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'fecha' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'fecha' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                              </button>
+                            </th>
+                            <th className="px-5 py-3">
+                              <button onClick={() => toggleSort('estado')} className="flex items-center gap-2">
+                                <span className={`${sortField === 'estado' ? 'text-accent-cyan' : 'text-text-dark-primary'}`}>Estado</span>
+                                <span className="inline-flex flex-col items-center leading-none -my-1">
+                                <FontAwesomeIcon icon={faSortUp} className={`text-[11px] ${sortField === 'estado' ? (sortDir === 'asc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                                <FontAwesomeIcon icon={faSortDown} className={`-mt-1 text-[11px] ${sortField === 'estado' ? (sortDir === 'desc' ? 'text-accent-cyan' : 'text-text-dark-secondary') : 'text-text-dark-secondary'}`} />
+                              </span>
+                              </button>
+                            </th>
                             <th className="px-5 py-3 text-center">Acciones</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border-dark-subtle">
-                          {categoriasConPadre.map((categoria) => (
+                          {categoriasOrdenadas.map((categoria) => (
                             <tr
                               key={categoria.id}
                               className={`hover:bg-dark-primary/30 transition-colors duration-150 ${
@@ -419,10 +442,28 @@ export const ABMCategorias = () => {
                                       </Link>
                                       <Button
                                         type="button"
-                                        callback={() => handleDeleteRegister(categoria.id)}
+                                        callback={() => onTryDelete(categoria)}
                                         content={<FontAwesomeIcon icon={faTrashCan} />}
                                         className="text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors"
                                         title="Eliminar Categoría"
+                                      />
+                                      <ConfirmationModal
+                                        open={openConfirmId === categoria.id}
+                                        onClose={() => setOpenConfirmId(null)}
+                                        callback={() => { setOpenConfirmId(null); handleDeleteRegister(categoria.id); }}
+                                        contentText={`¿Eliminar la categoría "${categoria.denominacion}"?`}
+                                        confirmationText="Eliminar"
+                                        aditionalInfo={`Esta acción eliminará la categoría y no se puede deshacer.`}
+                  />
+                                      <ConfirmationModal
+                                        open={openBlockedId === categoria.id}
+                                        onClose={() => setOpenBlockedId(null)}
+                                        callback={() => setOpenBlockedId(null)}
+                                        contentText={`No se puede eliminar "${categoria.denominacion}"`}
+                                        confirmationText="Entendido"
+                                        aditionalInfo={`Esta categoría tiene productos asociados. Primero elimina o reasigna los productos a otra categoría.`}
+                                        hideCancel
+                                        variant="warning"
                                       />
                                     </>
                                   )}

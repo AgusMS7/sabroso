@@ -633,7 +633,7 @@ export const ProductsView = () => {
           <div className="mb-6 flex flex-col justify-between gap-4 border-b border-border-dark-subtle pb-4 sm:flex-row sm:items-center">
             <div>
               <h2 className="font-display text-3xl font-bold text-text-dark-primary lg:text-4xl">
-                Nuestra Selección CyberChic
+                Nuestra Selección
               </h2>
               <p className="mt-1 text-text-dark-secondary">
                 {totalItems} productos disponibles (
@@ -714,7 +714,7 @@ export const ProductsView = () => {
                     className="mx-auto mb-6 h-40 w-40 opacity-70"
                   />
                   <h3 className="mb-2 font-display text-2xl text-text-dark-primary">
-                    Sin Delicias CyberChic por Aquí
+                    Sin Delicias por Aquí
                   </h3>
                   <p className="mx-auto max-w-md text-text-dark-secondary">
                     Parece que tu búsqueda no encontró resultados, o no hay productos que coincidan con

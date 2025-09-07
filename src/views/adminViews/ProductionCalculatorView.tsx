@@ -16,6 +16,8 @@ import {
   faArrowLeft
 } from '@fortawesome/free-solid-svg-icons';
 import { useNavigate } from 'react-router-dom';
+import { ABMFormHeader } from '../../components/ABM/Common/ABMFormHeader';
+import { Button } from '../../components/Botones/Button';
 import { productionCalculatorService } from '../../API/Services/ProductionCalculatorService';
 import { productionSummaryService, ProductionSummaryResponse } from '../../API/Services/ProductionSummaryService';
 import { useSucursal } from '../../context/SucursalProvider';
@@ -487,20 +489,16 @@ export const ProductionCalculatorView: React.FC = () => {
   }
 
   return (
-    <div className="bg-dark-primary min-h-screen py-8 px-4 md:px-6 lg:px-8 font-body text-text-dark-primary">
+    <div className="p-4 md:p-8 lg:p-12 font-body text-text-dark-primary">
       <div className="container mx-auto max-w-7xl">
         <ToastAlert />
-        
-        {/* Header */}
-        <header className="mb-10 text-center">
-          <h1 className="text-4xl md:text-5xl font-display text-accent-cyan mb-3 flex items-center justify-center">
-            <FontAwesomeIcon icon={faIndustry} className="mr-4" />
-            Calculadora de Producción
-          </h1>
-          <p className="text-lg text-text-dark-secondary">
-            Analiza la capacidad de fabricación basada en el stock de insumos disponibles
-          </p>
-        </header>
+        <ABMFormHeader
+          title="Calculadora de producción"
+          backPath={'/employee'}
+          onSave={() => {}}
+          icon={faCalculator}
+          hideRight
+        />
 
         {/* Resumen Global */}
   {summaryApi && (
@@ -606,45 +604,34 @@ export const ProductionCalculatorView: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-3">
-              <button
-                onClick={runSimulation}
+              <Button
+                type="button"
+                callback={runSimulation}
+                content={<FontAwesomeIcon icon={faCog} className={isLoading ? 'animate-spin' : ''} />}
+                className="bg-accent-magenta hover:bg-accent-magenta-hover text-white p-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                 disabled={selectedProducts.size === 0 || isLoading}
-                className="bg-accent-magenta hover:bg-accent-magenta-hover text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-              >
-                <FontAwesomeIcon icon={faCog} />
-                Simular ({selectedProducts.size})
-              </button>
-
-              <button
-                onClick={exportData}
-                className="bg-accent-cyan hover:bg-accent-cyan-hover text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2"
-              >
-                <FontAwesomeIcon icon={faDownload} />
-                Exportar Excel
-              </button>
-
-              <button
-                onClick={loadSummary}
+                title={`Simular (${selectedProducts.size})`}
+              />
+              <Button
+                type="button"
+                callback={exportData}
+                content={<FontAwesomeIcon icon={faDownload} />}
+                className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary p-2 rounded-lg transition-colors flex items-center justify-center"
+                title="Exportar"
+              />
+              <Button
+                type="button"
+                callback={loadSummary}
+                content={<FontAwesomeIcon icon={faRefresh} className={isLoading ? 'animate-spin' : ''} />}
+                className="bg-accent-yellow hover:bg-accent-yellow-hover text-dark-primary p-2 rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center"
                 disabled={isLoading}
-                className="bg-accent-yellow hover:bg-accent-yellow-hover text-dark-primary px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50 flex items-center gap-2"
-              >
-                <FontAwesomeIcon icon={faRefresh} className={isLoading ? 'animate-spin' : ''} />
-                Actualizar
-              </button>
+                title="Actualizar"
+              />
             </div>
           </div>
         </div>
 
-        {/* Botón Volver al Dashboard */}
-        <div className="mb-6">
-          <button
-            onClick={() => navigate('/employee')}
-            className="flex items-center gap-2 bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-          >
-            <FontAwesomeIcon icon={faArrowLeft} />
-            Volver al Dashboard
-          </button>
-        </div>
+
 
         {/* Tabs */}
         <div className="mb-6 flex gap-4">

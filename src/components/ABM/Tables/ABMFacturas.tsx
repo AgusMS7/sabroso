@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -16,8 +16,7 @@ import {
   faRedo,
   faExclamationCircle,
   faCheckCircle,
-  faRefresh,
-  faArrowLeft
+  faRefresh
 } from '@fortawesome/free-solid-svg-icons';
 
 // Importar el nuevo servicio
@@ -33,6 +32,7 @@ import facturaService, {
 import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
+import { ABMPageHeader } from '../Common/ABMPageHeader';
 import { useUser } from '../../../context/UserProvider';
 import { employeeRoles } from '../../../Utils/Constants/UserRoles';
 
@@ -67,7 +67,7 @@ const initialFilters: FacturaFilters = {
 // ================================
 
 export const ABMFacturas: React.FC = () => {
-  const navigate = useNavigate();
+
   const { userRole } = useUser();
 
   // Estados principales
@@ -349,199 +349,140 @@ export const ABMFacturas: React.FC = () => {
   // ================================
 
   return (
-    <div className="bg-dark-primary min-h-screen p-4 md:p-8 lg:p-12">
+    <div className="p-4 md:p-8 lg:p-12 font-body">
       <div className="max-w-screen-xl mx-auto">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6 md:mb-8">
-          <div className="flex items-center gap-4">
-            <Button
-              type="button"
-              callback={() => navigate('/employee')}
-              content={
-                <>
-                  <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
-                  Volver al Dashboard
-                </>
-              }
-              className="bg-dark-surface text-text-dark-secondary hover:bg-dark-surface/70 hover:text-accent-cyan px-4 py-2 rounded-lg shadow-sm transition-colors text-sm"
-            />
-            <h1 className="text-2xl lg:text-3xl font-bold text-text-dark-primary flex items-center">
-              <FontAwesomeIcon icon={faReceipt} className="mr-3 text-accent-cyan" />
-              {userRole === employeeRoles.DELIVERY ? 'Facturas de Delivery' : 'Gestión de Facturas'}
-            </h1>
-          </div>
-          <div className="flex gap-3">
-            <Button
-              type="button"
-              callback={handleRefresh}
-              content={
-                <>
-                  <FontAwesomeIcon icon={faRefresh} className="mr-2" />
-                  Actualizar
-                </>
-              }
-              className="bg-dark-hover text-text-dark-secondary hover:bg-dark-hover-strong"
-            />
-          </div>
-        </div>
-
-        {/* Filtros */}
-        <div className="mb-6 p-4 bg-dark-surface rounded-lg shadow-card-dark">
-          <h3 className="text-lg font-semibold text-text-dark-primary mb-4 flex items-center">
-            <FontAwesomeIcon icon={faFilter} className="mr-2 text-accent-cyan" />
-            Filtros de Búsqueda
-          </h3>
-          
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 items-end">
-            
-            {/* Número de Factura */}
-            <div>
-              <label htmlFor="nroFactura" className="block text-sm font-medium text-text-dark-secondary mb-1">
-                N° Factura
-              </label>
-              <input
-                type="text"
-                name="nroFactura"
-                id="nroFactura"
-                value={filters.nroFactura || ''}
-                onChange={handleFilterChange}
-                placeholder="Ej: 0001-00001234"
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70"
-              />
+        <ABMPageHeader
+          title="Gestión de Facturas"
+          icon={faReceipt}
+          backPath="/employee"
+          totalLabel={`Mostrando ${facturas.length} de ${totalItems}`}
+          filtersContent={(
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 items-end">
+              <div>
+                <label htmlFor="nroFactura" className="block text-sm font-medium text-text-dark-secondary mb-1">
+                  N° Factura
+                </label>
+                <input
+                  type="text"
+                  name="nroFactura"
+                  id="nroFactura"
+                  value={filters.nroFactura || ''}
+                  onChange={handleFilterChange}
+                  placeholder="Ej: 0001-00001234"
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70"
+                />
+              </div>
+              <div>
+                <label htmlFor="estado" className="block text-sm font-medium text-text-dark-secondary mb-1">
+                  Estado
+                </label>
+                <select
+                  name="estado"
+                  id="estado"
+                  value={filters.estado || ''}
+                  onChange={handleFilterChange}
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
+                >
+                  <option value="">Todos los estados</option>
+                  {Object.values(EstadoFactura).map(estado => (
+                    <option key={estado} value={estado}>
+                      {estado.replace('_', ' ')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="formaPago" className="block text-sm font-medium text-text-dark-secondary mb-1">
+                  Forma de Pago
+                </label>
+                <select
+                  name="formaPago"
+                  id="formaPago"
+                  value={filters.formaPago || ''}
+                  onChange={handleFilterChange}
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
+                >
+                  <option value="">Todas las formas</option>
+                  {Object.values(FormaPago).map(forma => (
+                    <option key={forma} value={forma}>
+                      {forma}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="fechaDesde" className="block text-sm font-medium text-text-dark-secondary mb-1">
+                  Fecha Desde
+                </label>
+                <input
+                  type="date"
+                  name="fechaDesde"
+                  id="fechaDesde"
+                  value={filters.fechaDesde || ''}
+                  onChange={handleFilterChange}
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
+                />
+              </div>
+              <div>
+                <label htmlFor="fechaHasta" className="block text-sm font-medium text-text-dark-secondary mb-1">
+                  Fecha Hasta
+                </label>
+                <input
+                  type="date"
+                  name="fechaHasta"
+                  id="fechaHasta"
+                  value={filters.fechaHasta || ''}
+                  onChange={handleFilterChange}
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
+                />
+              </div>
+              <div>
+                <label htmlFor="clienteId" className="block text-sm font-medium text-text-dark-secondary mb-1">
+                  ID Cliente
+                </label>
+                <input
+                  type="text"
+                  name="clienteId"
+                  id="clienteId"
+                  value={filters.clienteId || ''}
+                  onChange={handleFilterChange}
+                  placeholder="ID del cliente..."
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70"
+                />
+              </div>
+              <div>
+                <label htmlFor="pedidoId" className="block text-sm font-medium text-text-dark-secondary mb-1">
+                  ID Pedido
+                </label>
+                <input
+                  type="text"
+                  name="pedidoId"
+                  id="pedidoId"
+                  value={filters.pedidoId || ''}
+                  onChange={handleFilterChange}
+                  placeholder="ID del pedido..."
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70"
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 lg:col-start-4">
+                <Button
+                  type="button"
+                  content={<FontAwesomeIcon icon={faFilter} />}
+                  callback={handleApplyFilters}
+                  className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover p-2 rounded-full"
+                  title="Aplicar filtros"
+                />
+                <Button
+                  type="button"
+                  content={<FontAwesomeIcon icon={faRedo} />}
+                  callback={handleClearFilters}
+                  className="bg-dark-hover text-text-dark-secondary hover:bg-dark-hover-strong p-2 rounded-full"
+                  title="Limpiar filtros"
+                />
+              </div>
             </div>
-
-            {/* Estado */}
-            <div>
-              <label htmlFor="estado" className="block text-sm font-medium text-text-dark-secondary mb-1">
-                Estado
-              </label>
-              <select
-                name="estado"
-                id="estado"
-                value={filters.estado || ''}
-                onChange={handleFilterChange}
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
-              >
-                <option value="">Todos los estados</option>
-                {Object.values(EstadoFactura).map(estado => (
-                  <option key={estado} value={estado}>
-                    {estado.replace('_', ' ')}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Forma de Pago */}
-            <div>
-              <label htmlFor="formaPago" className="block text-sm font-medium text-text-dark-secondary mb-1">
-                Forma de Pago
-              </label>
-              <select
-                name="formaPago"
-                id="formaPago"
-                value={filters.formaPago || ''}
-                onChange={handleFilterChange}
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
-              >
-                <option value="">Todas las formas</option>
-                {Object.values(FormaPago).map(forma => (
-                  <option key={forma} value={forma}>
-                    {forma}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Fecha Desde */}
-            <div>
-              <label htmlFor="fechaDesde" className="block text-sm font-medium text-text-dark-secondary mb-1">
-                Fecha Desde
-              </label>
-              <input
-                type="date"
-                name="fechaDesde"
-                id="fechaDesde"
-                value={filters.fechaDesde || ''}
-                onChange={handleFilterChange}
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
-              />
-            </div>
-
-            {/* Fecha Hasta */}
-            <div>
-              <label htmlFor="fechaHasta" className="block text-sm font-medium text-text-dark-secondary mb-1">
-                Fecha Hasta
-              </label>
-              <input
-                type="date"
-                name="fechaHasta"
-                id="fechaHasta"
-                value={filters.fechaHasta || ''}
-                onChange={handleFilterChange}
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all"
-              />
-            </div>
-
-            {/* ID Cliente */}
-            <div>
-              <label htmlFor="clienteId" className="block text-sm font-medium text-text-dark-secondary mb-1">
-                ID Cliente
-              </label>
-              <input
-                type="text"
-                name="clienteId"
-                id="clienteId"
-                value={filters.clienteId || ''}
-                onChange={handleFilterChange}
-                placeholder="ID del cliente..."
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70"
-              />
-            </div>
-
-            {/* ID Pedido */}
-            <div>
-              <label htmlFor="pedidoId" className="block text-sm font-medium text-text-dark-secondary mb-1">
-                ID Pedido
-              </label>
-              <input
-                type="text"
-                name="pedidoId"
-                id="pedidoId"
-                value={filters.pedidoId || ''}
-                onChange={handleFilterChange}
-                placeholder="ID del pedido..."
-                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan transition-all placeholder:text-text-dark-secondary/70"
-              />
-            </div>
-
-            {/* Botones de Filtros */}
-            <div className="flex flex-col sm:flex-row gap-3 lg:col-start-4">
-              <Button
-                type="button"
-                content={
-                  <>
-                    <FontAwesomeIcon icon={faFilter} className="mr-2" />
-                    Aplicar
-                  </>
-                }
-                callback={handleApplyFilters}
-                className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 text-sm font-medium"
-              />
-              <Button
-                type="button"
-                content={
-                  <>
-                    <FontAwesomeIcon icon={faRedo} className="mr-2" />
-                    Limpiar
-                  </>
-                }
-                callback={handleClearFilters}
-                className="bg-dark-hover text-text-dark-secondary hover:bg-dark-hover-strong px-4 py-2 text-sm font-medium"
-              />
-            </div>
-          </div>
-        </div>
+          )}
+        />
 
         {/* Indicador de carga */}
         {loading && (

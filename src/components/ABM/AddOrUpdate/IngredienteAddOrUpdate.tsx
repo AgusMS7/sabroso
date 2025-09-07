@@ -23,7 +23,10 @@ import { Button } from '../../Botones/Button';
 import { ClipLoader, MoonLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { AxiosError } from 'axios';
-import { HardDeleteButton } from '../../Botones/HardDeleteButton';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
+import { useRef } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faImage, faTrash, faTags, faRuler } from '@fortawesome/free-solid-svg-icons';
 // import { getOne } from '../../../API/Requests/BaseRequests'; // Eliminado
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 
@@ -72,6 +75,31 @@ export const IngredienteAddOrUpdate = () => {
   const [imagen, setImagen] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingPage, setIsLoadingPage] = useState(false);
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const removeImage = () => {
+    setImagen(null);
+    setFormData(prev => ({ ...prev, urlImagen: '' }));
+  };
+
+  // Serializa el estado relevante del form para detectar cambios
+  const serializeFormState = (data: IngredienteFormData, cat: RubroArticulo | null, unidad: UnidadDeMedida | null, img: File | null) => {
+    return JSON.stringify({
+      denominacion: data.denominacion || '',
+      precioCompra: data.precioCompra || '',
+      stockActual: data.stockActual || '',
+      stockMinimo: data.stockMinimo || '',
+      stockMaximo: data.stockMaximo || '',
+      esParaElaborar: !!data.esParaElaborar,
+      precioVenta: data.precioVenta || '',
+      urlImagen: data.urlImagen || '',
+      rubroArticuloId: cat?.id || data.rubroArticuloId || '',
+      unidadMedidaId: unidad?.id || data.unidadMedidaId || '',
+      hasSelectedImageFile: !!img,
+    });
+  };
 
   // Verificar que hay sucursal activa
   useEffect(() => {
@@ -202,29 +230,28 @@ export const IngredienteAddOrUpdate = () => {
       const token = await getAccessTokenSilently();
       const insumoData = await insumoService.getInsumoById(id, token);
 
-      setFormData({
+      const loadedForm: IngredienteFormData = {
         denominacion: insumoData.denominacion || '',
-        // Los precios y stocks vienen como number o string, el input los manejará como string
-        precioCompra: insumoData.precioCompra || '', 
+        precioCompra: insumoData.precioCompra || '',
         stockActual: insumoData.stockActual || '',
         stockMinimo: insumoData.stockMinimo || '',
         stockMaximo: insumoData.stockMaximo || '',
         esParaElaborar: insumoData.esParaElaborar || false,
-        precioVenta: insumoData.precioVenta || '', // Cargar el precio de venta
+        precioVenta: insumoData.precioVenta || '',
         urlImagen: insumoData.urlImagen || '',
         rubroArticuloId: insumoData.rubroArticuloId || '',
         unidadMedidaId: insumoData.unidadMedidaId || '',
-        // Los IDs se asignan al payload final, aquí guardamos los objetos completos
         rubroArticulo: insumoData.rubroArticulo || null,
         unidadMedida: insumoData.unidadMedida || null,
-      });
-      // También actualizamos los estados de categoría y unidadDeMedida si vienen en el insumo
-      if (insumoData.rubroArticulo) {
-        setCategoria(insumoData.rubroArticulo);
-      }
-      if (insumoData.unidadMedida) {
-        setUnidadDeMedida(insumoData.unidadMedida);
-      }
+      };
+
+      setFormData(loadedForm);
+
+      if (insumoData.rubroArticulo) setCategoria(insumoData.rubroArticulo);
+      if (insumoData.unidadMedida) setUnidadDeMedida(insumoData.unidadMedida);
+
+      // Guardar snapshot inicial para detectar cambios
+      setInitialSnapshot(serializeFormState(loadedForm, insumoData.rubroArticulo || null, insumoData.unidadMedida || null, null));
 
     } catch (err) {
       console.error('Error al cargar datos del ingrediente:', err);
@@ -243,6 +270,8 @@ export const IngredienteAddOrUpdate = () => {
       setCategoria(null);
       setUnidadDeMedida(null);
       setImagen(null);
+      // snapshot inicial para creación
+      setInitialSnapshot(serializeFormState(initialIngredienteFormData, null, null, null));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]); // Depender solo de 'id' para recargar o resetear
@@ -272,8 +301,8 @@ export const IngredienteAddOrUpdate = () => {
     const file = event.target.files?.[0];
     if (file) {
       setImagen(file);
-      // Opcional: mostrar preview si tienes un estado para ello
-      // setFormData(prev => ({ ...prev, urlImagen: '' })); // Limpiar URL si se selecciona archivo
+      // Limpiar urlImagen si se selecciona un archivo
+      setFormData(prev => ({ ...prev, urlImagen: '' }));
     }
   };
 
@@ -289,202 +318,183 @@ export const IngredienteAddOrUpdate = () => {
 
   return (
     <div className="bg-dark-primary py-8 sm:py-12 lg:py-16 min-h-screen font-body">
-      <div className="mx-auto max-w-screen-lg px-4 md:px-8">
-      <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
-      <Button
-            type="button"
-            content="Volver a Ingredientes"
-            callback={() => navigate('/employee/ABM/Ingredientes')}
-            className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2 rounded-lg"
-          />
-          </div>
-        <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
-          
-         
-          <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
-          
-            <div className="mb-4 sm:mb-0">
-              <h2 className="text-center sm:text-left text-2xl lg:text-3xl font-display font-bold text-text-dark-primary">
-                {id === undefined ? 'Nuevo Insumo' : 'Editar Insumo'} 
-              </h2>
-              <p className="text-center sm:text-left text-md text-accent-cyan font-medium">
-                Gestión de Artículos Insumo
-              </p>
-            </div>
-            {id !== undefined && 
-              <HardDeleteButton 
-                id={id} 
-                endpoint={'articulos-insumo'} // Endpoint para hard delete si es diferente
-                onDeleteSuccess={() => navigate('/employee/ABM/Ingredientes')} // Navegar tras borrado
-              />}
-          </div>
+      <div className="mx-auto max-w-screen-md px-4 md:px-8">
+  {/* Determinar si hay cambios respecto al snapshot inicial */}
+  {(() => {
+    // current snapshot
+    const currentSnapshot = serializeFormState(formData, categoria, unidadDeMedida, imagen);
+    var isDirtyForm = initialSnapshot ? currentSnapshot !== initialSnapshot : false;
+    return null;
+  })()}
+  <ABMFormHeader
+    title={id === undefined ? 'Nuevo Insumo' : 'Editar Insumo'}
+    backPath={'/employee/ABM/Ingredientes'}
+    onSave={() => formRef.current?.requestSubmit()}
+    saving={isSubmitting}
+    confirmOnBack={/* prompt only when form is dirty */ initialSnapshot ? (serializeFormState(formData, categoria, unidadDeMedida, imagen) !== initialSnapshot) : false}
+    confirmOnSave={!!id}
+  />
+  <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
 
           <form
+            ref={formRef}
+            id="ingrediente-form"
             encType="multipart/form-data"
-            className={`grid grid-cols-1 sm:grid-cols-6 gap-x-6 gap-y-5 items-center text-text-dark-secondary`}
-            onSubmit={handleSubmit} // Usar el handleSubmit refactorizado
+            className={`grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 text-text-dark-secondary`}
+            onSubmit={handleSubmit}
           >
-            <label htmlFor="denominacion" className="sm:col-span-2 sm:text-right text-sm font-medium">Denominación</label>
-            <input
-              name={'denominacion'}
-              id={'denominacion'}
-              type="text"
-              placeholder="Ej: Harina 000"
-              className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={handleFormInputChange} // Usar el nuevo handler
-              value={formData.denominacion}
-              required
-            />
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <label htmlFor="denominacion" className="text-sm font-medium">Denominación</label>
+              <input
+                name={'denominacion'}
+                id={'denominacion'}
+                type="text"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={handleFormInputChange}
+                value={formData.denominacion}
+                required
+              />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: Harina 000</p>
+            </div>
 
-            <label htmlFor="precioCompra" className="sm:col-span-2 sm:text-right text-sm font-medium">Precio de Compra</label>
-            <input
-              name={'precioCompra'}
-              id={'precioCompra'}
-              type="number"
-              placeholder="Ej: 150.50"
-              className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={handleFormInputChange}
-              value={formData.precioCompra || ''}
-              required
-              step="0.01"
-            />
+            <div className="flex flex-col gap-2">
+              <label htmlFor="precioCompra" className="text-sm font-medium">Precio de Compra</label>
+              <input
+                name={'precioCompra'}
+                id={'precioCompra'}
+                type="number"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={handleFormInputChange}
+                value={formData.precioCompra || ''}
+                required
+                step="0.01"
+              />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: 150.50</p>
+            </div>
 
-            <label htmlFor="stockActual" className="sm:col-span-2 sm:text-right text-sm font-medium">Stock Actual</label>
-            <input
-              name={'stockActual'}
-              id={'stockActual'}
-              type="number"
-              className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={handleFormInputChange}
-              placeholder="Ej: 100"
-              value={formData.stockActual || ''}
-              required
-              step="1"
-            />
-            
-            <label htmlFor="stockMinimo" className="sm:col-span-2 sm:text-right text-sm font-medium">Stock Mínimo</label>
-            <input
-              name={'stockMinimo'}
-              id={'stockMinimo'}
-              type="number"
-              className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={handleFormInputChange}
-              placeholder="Ej: 10"
-              value={formData.stockMinimo || ''}
-              required
-              step="1"
-            />
-            
-            <label htmlFor="stockMaximo" className="sm:col-span-2 sm:text-right text-sm font-medium">Stock Máximo</label>
-            <input
-              name={'stockMaximo'}
-              id={'stockMaximo'}
-              type="number"
-              className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
-              onChange={handleFormInputChange}
-              placeholder="Ej: 200"
-              value={formData.stockMaximo || ''} // Asumiendo que stockMaximo puede ser opcional o requerido
-              step="1"
-            />
-            
-            <div className="sm:col-span-6 flex items-center">
-              <input 
-                type="checkbox" 
-                name="esParaElaborar" 
+            <div className="flex flex-col gap-2">
+              <label htmlFor="stockActual" className="text-sm font-medium">Stock Actual</label>
+              <input
+                name={'stockActual'}
+                id={'stockActual'}
+                type="number"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={handleFormInputChange}
+                value={formData.stockActual || ''}
+                required
+                step="1"
+              />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: 100</p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label htmlFor="stockMinimo" className="text-sm font-medium">Stock Mínimo</label>
+              <input
+                name={'stockMinimo'}
+                id={'stockMinimo'}
+                type="number"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={handleFormInputChange}
+                value={formData.stockMinimo || ''}
+                required
+                step="1"
+              />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: 10</p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label htmlFor="stockMaximo" className="text-sm font-medium">Stock Máximo</label>
+              <input
+                name={'stockMaximo'}
+                id={'stockMaximo'}
+                type="number"
+                className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                onChange={handleFormInputChange}
+                value={formData.stockMaximo || ''}
+                step="1"
+              />
+              <p className="text-xs text-text-dark-secondary/70 italic">Ej: 200</p>
+            </div>
+
+            <div className="flex items-center gap-3 md:col-span-2">
+              <input
+                type="checkbox"
+                name="esParaElaborar"
                 id="esParaElaborar"
-                className="h-4 w-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan mr-2"
+                className="h-4 w-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan"
                 checked={formData.esParaElaborar}
                 onChange={handleFormInputChange}
               />
-              <label htmlFor="esParaElaborar" className="text-sm font-medium" >¿Es para elaborar?</label>
+              <label htmlFor="esParaElaborar" className="text-sm font-medium">¿Es para elaborar?</label>
             </div>
 
-            {/* Campo Precio de Venta - Solo visible cuando NO es para elaborar */}
             {!formData.esParaElaborar && (
-              <>
-                <label htmlFor="precioVenta" className="sm:col-span-2 sm:text-right text-sm font-medium">
-                  Precio de Venta <span className="text-red-500">*</span>
-                </label>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="precioVenta" className="text-sm font-medium">Precio de Venta <span className="text-red-500">*</span></label>
                 <input
                   name={'precioVenta'}
                   id={'precioVenta'}
                   type="number"
-                  className="sm:col-span-4 w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
+                  className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
                   onChange={handleFormInputChange}
-                  placeholder="Ej: 25.50"
                   value={formData.precioVenta || ''}
                   step="0.01"
                   min="0"
                 />
-              </>
+                <p className="text-xs text-text-dark-secondary/70 italic">Ej: 25.50</p>
+              </div>
             )}
 
-            {/* Selector de Categoría (Rubro) */}
-            <label htmlFor="idRubroArticulo" className="sm:col-span-2 sm:text-right text-sm font-medium">Categoría (Rubro)</label>
-            <div className="sm:col-span-4 flex items-center gap-3">
-              <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center">
-                {categoria ? categoria.denominacion : 'No seleccionada'}
-              </span>
-              <CategoryModal setRubroArticulo={setCategoria} id={id} />
-            </div>
-
-            {/* Selector de Unidad de Medida */}
-            <label htmlFor="idUnidadMedida" className="sm:col-span-2 sm:text-right text-sm font-medium">Unidad de Medida</label>
-            <div className="sm:col-span-4 flex items-center gap-3">
-              <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center">
-                {unidadDeMedida ? `${unidadDeMedida.denominacion} (${unidadDeMedida.abreviatura})` : 'No seleccionada'}
-              </span>
-              <UnidadDeMedidaModal setUnidadDeMedida={setUnidadDeMedida} id={id} />
-            </div>
-            
-            {/* Carga de Imagen */}
-            <label htmlFor="imagenFile" className="sm:col-span-2 sm:text-right text-sm font-medium">Imagen del Insumo</label>
-            <div className="sm:col-span-4 flex flex-col gap-3">
-              {(formData.urlImagen && !imagen) && (
-                <img
-                  src={formData.urlImagen}
-                  alt={'Vista previa actual'}
-                  className="w-full max-w-xs h-auto rounded-lg border-2 border-border-dark-subtle object-cover shadow-md self-start"
-                />
-              )}
-              {imagen && (
-                <div className="self-start">
-                  <p className="mb-1 text-xs text-text-dark-secondary">Nueva imagen seleccionada:</p>
-                  <img
-                    src={URL.createObjectURL(imagen)}
-                    alt={'Vista previa nueva imagen'}
-                    className="w-full max-w-xs h-auto rounded-lg border-2 border-accent-cyan object-cover shadow-md"
-                  />
+            <div className="flex flex-col gap-2 md:col-span-1">
+              <label htmlFor="idRubroArticulo" className="text-sm font-medium">Categoría (Rubro)</label>
+              <div className="flex items-center gap-3">
+                <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary min-h-[42px] px-4 py-2.5 text-sm text-text-dark-primary flex items-center truncate">{categoria ? categoria.denominacion : 'No seleccionada'}</span>
+                <div className="flex-shrink-0">
+                  <CategoryModal setRubroArticulo={setCategoria} id={id} triggerContent={<FontAwesomeIcon icon={faTags} />} iconOnly={true} triggerClassName="p-2 w-10 h-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80" />
                 </div>
-              )}
-              <input
-                name="imagenFile" // Diferente de urlImagen para no sobreescribir estado del form innecesariamente
-                id="imagenFile"
-                type="file"
-                accept="image/*"
-                className="file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-accent-cyan file:text-dark-primary hover:file:bg-accent-cyan-hover w-full text-sm text-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan rounded-lg border border-border-dark-subtle bg-dark-primary cursor-pointer"
-                onChange={handleImageFileChange} // Usar el handler específico
-                // Quitar required si urlImagen puede ser suficiente
-              />
-              
-           
+              </div>
+              <p className="text-xs text-text-dark-secondary">Selecciona una categoría para el insumo.</p>
             </div>
 
-            {/* Botones de Acción */}
-            <div className="sm:col-span-6 flex flex-col sm:flex-row justify-end items-center gap-3 pt-4 border-t border-border-dark-subtle/50 mt-4">
-              <Button
-                type="button"
-                content="Cancelar"
-                callback={() => navigate('/employee/ABM/Ingredientes')}
-                className="w-full sm:w-auto bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 px-6 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all text-sm font-medium"
-              />
-              <Button
-                type="submit"
-                content={isSubmitting ? <ClipLoader size={20} color="#121212" /> : (id ? 'Actualizar Insumo' : 'Crear Insumo')}
-                disabled={isSubmitting}
-                className="w-full sm:w-auto bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all text-sm font-semibold flex items-center justify-center"
-              />
+            <div className="flex flex-col gap-2 md:col-span-1">
+              <label htmlFor="idUnidadMedida" className="text-sm font-medium">Unidad de Medida</label>
+              <div className="flex items-center gap-3">
+                <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center truncate">{unidadDeMedida ? `${unidadDeMedida.denominacion} (${unidadDeMedida.abreviatura})` : 'No seleccionada'}</span>
+                <div className="flex-shrink-0">
+                  <UnidadDeMedidaModal setUnidadDeMedida={setUnidadDeMedida} id={id} triggerContent={<FontAwesomeIcon icon={faRuler} />} iconOnly={true} triggerClassName="p-2 w-10 h-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80" />
+                </div>
+              </div>
+              <p className="text-xs text-text-dark-secondary">Selecciona la unidad de medida.</p>
             </div>
+
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <label htmlFor="imagenFile" className="text-sm font-medium">Imagen del Insumo</label>
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0">
+                  {(formData.urlImagen && !imagen) ? (
+                    <img src={formData.urlImagen} alt={'Vista previa actual'} className="w-36 h-36 rounded-lg border-2 border-border-dark-subtle object-cover shadow-md" />
+                  ) : imagen ? (
+                    <img src={URL.createObjectURL(imagen)} alt={'Vista previa nueva imagen'} className="w-36 h-36 rounded-lg border-2 border-accent-cyan object-cover shadow-md" />
+                  ) : (
+                    <div className="w-36 h-36 rounded-lg border-2 border-border-dark-subtle bg-dark-primary flex items-center justify-center">
+                      <FontAwesomeIcon icon={faImage} className="text-3xl text-text-dark-secondary/60" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col items-start gap-2">
+                  <input ref={fileInputRef} name="imagenFile" id="imagenFile" type="file" accept="image/*" className="hidden" onChange={handleImageFileChange} />
+                  <div className="flex items-center gap-2">
+                    <Button callback={() => fileInputRef.current?.click()} content={<FontAwesomeIcon icon={faImage} />} type="button" className="p-2 w-10 h-10 rounded-md bg-accent-cyan/10 text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary transition-colors" title="Seleccionar imagen" />
+                    {(formData.urlImagen || imagen) && (
+                      <Button callback={removeImage} content={<FontAwesomeIcon icon={faTrash} />} type="button" className="p-2 w-10 h-10 rounded-md bg-accent-magenta/10 text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary transition-colors" title="Eliminar imagen" />
+                    )}
+                  </div>
+                  <p className="text-xs text-text-dark-secondary">Subí una imagen cuadrada o rectangular (opcional)</p>
+                </div>
+              </div>
+            </div>
+
           </form>
         </div>
       </div>

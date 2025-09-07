@@ -7,6 +7,7 @@ import {
   faPlus,
   faShoppingCart,
   faTrashCan,
+  faBroom,
   faInfoCircle,
   faUserCircle,
   faTag,
@@ -1393,8 +1394,8 @@ export const CarritoView = () => {
                   type="button"
                   content={
                     <>
-                      <FontAwesomeIcon icon={faTrashCan} className="mr-2" />
-                      Limpiar Carrito
+                      <FontAwesomeIcon icon={faBroom} className="mr-0" />
+                      <span className="sr-only">Limpiar Carrito</span>
                     </>
                   }
                   callback={() => {
@@ -1661,7 +1662,7 @@ export const CarritoView = () => {
                 )}
 
                 {/* Debug: Mostrar estado de validación */}
-                {process.env.NODE_ENV === 'development' && (
+                {process.env.NODE_ENV === 'development' && false && (
                   <div className="mb-4 rounded-md border border-blue-500/40 bg-blue-500/10 p-3 text-xs text-blue-300">
                     <p className="mb-1 font-semibold">🔍 Debug - Estado de Validación</p>
                     <div className="space-y-1">

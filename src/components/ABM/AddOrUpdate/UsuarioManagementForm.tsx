@@ -20,6 +20,7 @@ import {
   faUserCheck
 } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../Botones/Button';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { MoonLoader } from 'react-spinners';
 import { notify } from '../../Toast/ToastAlert';
 import UsuarioManagementService from '../../../API/Services/UsuarioManagementService';
@@ -581,37 +582,18 @@ export const UsuarioManagementForm = () => {
   }
 
   return (
-    <div className="font-body min-h-screen bg-dark-primary py-8 sm:py-12 lg:py-16">
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="mb-2 flex items-center text-3xl font-bold text-text-dark-primary">
-              <FontAwesomeIcon icon={faUsers} className="mr-3 text-accent-cyan" />
-              {isEditing ? 'Editar Usuario' : 'Nuevo Usuario'}
-            </h1>
-            <p className="text-text-dark-secondary">
-              {isEditing 
-                ? 'Modifica los datos del usuario y su información adicional'
-                : 'Crea un nuevo usuario en el sistema con sus datos específicos según el rol'
-              }
-            </p>
-          </div>
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
-                Volver
-              </>
-            }
-            callback={() => navigate('/employee/ABM/Usuarios')}
-            className="bg-dark-hover hover:bg-dark-hover-strong text-text-dark-secondary"
-          />
-        </div>
+    <div className="p-4 md:p-8 lg:p-12 font-body">
+      <div className="max-w-screen-xl mx-auto">
+        <ABMFormHeader
+          title={isEditing ? 'Editar Usuario' : 'Nuevo Usuario'}
+          backPath={'/employee/ABM/Usuarios'}
+          onSave={() => (document.getElementById('usuario-mgmt-form') as HTMLFormElement | null)?.requestSubmit()}
+          saving={isLoading}
+          icon={faUsers}
+        />
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className="space-y-8">
+        <form id="usuario-mgmt-form" onSubmit={handleSubmit} className="space-y-8">
           {/* Información básica del usuario */}
           <div className="rounded-xl bg-dark-surface p-6 shadow-card-dark">
             <h2 className="mb-6 flex items-center text-xl font-semibold text-text-dark-primary">
@@ -694,39 +676,7 @@ export const UsuarioManagementForm = () => {
           {/* Información específica por rol */}
           {renderRoleSpecificFields()}
 
-          {/* Botones de acción */}
-          <div className="flex flex-col gap-4 border-t border-border-dark-subtle pt-6 sm:flex-row">
-            <Button
-              type="submit"
-              content={
-                isLoading ? (
-                  <>
-                    <MoonLoader size={16} color="#000" className="mr-2" />
-                    {isEditing ? 'Actualizando...' : 'Creando...'}
-                  </>
-                ) : (
-                  <>
-                    <FontAwesomeIcon icon={faSave} className="mr-2" />
-                    {isEditing ? 'Actualizar Usuario' : 'Crear Usuario'}
-                  </>
-                )
-              }
-              disabled={isLoading}
-              className="flex-1 bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-            />
-            <Button
-              type="button"
-              content={
-                <>
-                  <FontAwesomeIcon icon={faArrowLeft} className="mr-2" />
-                  Cancelar
-                </>
-              }
-              callback={() => navigate('/employee/ABM/Usuarios')}
-              disabled={isLoading}
-              className="bg-dark-hover hover:bg-dark-hover-strong flex-1 text-text-dark-secondary disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-            />
-          </div>
+
         </form>
       </div>
     </div>

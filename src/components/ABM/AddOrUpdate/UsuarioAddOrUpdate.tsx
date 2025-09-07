@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import UsuarioService from '../../../API/Requests/UsuarioRequests/UsuarioService';
 import {
   UsuarioDto,
@@ -8,12 +8,12 @@ import {
   SystemRole,
 } from '../../../Interfaces/ABM/Usuario';
 import { AxiosError } from 'axios';
-import { Button } from '../../Botones/Button';
-import { ClipLoader, MoonLoader } from 'react-spinners';
+import { MoonLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faUser, faUserTag, faKey, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
+import { ABMFormHeader } from '../Common/ABMFormHeader';
 
 interface UsuarioFormData {
   auth0Id: string;
@@ -30,6 +30,7 @@ const initialUsuarioFormData: UsuarioFormData = {
 export const UsuarioAddOrUpdate = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const formRef = useRef<HTMLFormElement>(null);
 
   const [formData, setFormData] = useState<UsuarioFormData>(initialUsuarioFormData);
   const [originalData, setOriginalData] = useState<UsuarioFormData>(initialUsuarioFormData);
@@ -124,21 +125,22 @@ export const UsuarioAddOrUpdate = () => {
   }
 
   return (
-    <div className="bg-dark-primary py-8 sm:py-12 lg:py-16 min-h-screen font-body">
+    <div className="p-4 md:p-8 lg:p-12 font-body">
       <div className="mx-auto max-w-screen-md px-4 md:px-8">
+        <ABMFormHeader
+          title={isEditing ? 'Editar Usuario' : 'Nuevo Usuario'}
+          backPath={'/employee/ABM/Usuarios'}
+          onSave={() => formRef.current?.requestSubmit()}
+          saving={isSubmitting}
+          confirmOnBack
+        />
         <div className="bg-dark-surface shadow-card-dark rounded-xl p-6 md:p-8">
-          <div className="mb-6 md:mb-8">
-            <h2 className="text-center sm:text-left text-2xl lg:text-3xl font-display font-bold text-text-dark-primary flex items-center">
-              <FontAwesomeIcon icon={faUser} className="mr-3 text-accent-cyan" />
-              {isEditing ? 'Editar Usuario' : 'Nuevo Usuario'}
-            </h2>
-            {isEditing && (
-              <p className="text-text-dark-secondary mt-2 flex items-center">
-                <FontAwesomeIcon icon={faInfoCircle} className="mr-2 text-accent-yellow" />
-                Como administrador, solo puedes modificar el rol del usuario
-              </p>
-            )}
-          </div>
+          {isEditing && (
+            <p className="text-text-dark-secondary mb-6 flex items-center">
+              <FontAwesomeIcon icon={faInfoCircle} className="mr-2 text-accent-yellow" />
+              Como administrador, solo puedes modificar el rol del usuario
+            </p>
+          )}
 
           {error && (
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 text-red-300 rounded-lg">
@@ -146,7 +148,7 @@ export const UsuarioAddOrUpdate = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
             {/* Auth0 ID */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
               <label htmlFor="auth0Id" className="text-sm font-medium text-text-dark-secondary flex items-center">
@@ -222,39 +224,6 @@ export const UsuarioAddOrUpdate = () => {
               </div>
             </div>
 
-            {/* Botones de Acción */}
-            <div className="flex flex-col sm:flex-row justify-end items-center gap-3 pt-6 border-t border-border-dark-subtle/50 mt-8">
-              <Button
-                type="button"
-                content="Cancelar"
-                callback={() => navigate('/employee/ABM/Usuarios')}
-                className="w-full sm:w-auto bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/70 px-6 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all text-sm font-medium border border-border-dark-subtle"
-              />
-              <Button
-                type="submit"
-                content={
-                  isSubmitting ? (
-                    <ClipLoader size={20} color="#121212" />
-                  ) : isEditing ? (
-                    'Actualizar Rol'
-                  ) : (
-                    'Crear Usuario'
-                  )
-                }
-                disabled={isSubmitting || isLoadingPage || (isEditing && !hasChanges) || (!isEditing && !canSubmit)}
-                className={`w-full sm:w-auto px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all text-sm font-semibold flex items-center justify-center ${
-                  (isEditing && !hasChanges) || (!isEditing && !canSubmit)
-                    ? 'bg-dark-hover text-text-dark-secondary cursor-not-allowed'
-                    : 'bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover'
-                }`}
-              />
-            </div>
-            
-            {isEditing && !hasChanges && (
-              <div className="text-center">
-                <p className="text-xs text-text-dark-secondary">No hay cambios para guardar</p>
-              </div>
-            )}
           </form>
         </div>
       </div>
@@ -270,4 +239,4 @@ export const UsuarioAddOrUpdate = () => {
       `}</style>
     </div>
   );
-}; 
+};

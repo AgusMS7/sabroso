@@ -15,9 +15,12 @@ export interface CategoryModalProps {
   setRubroArticuloPadre?: React.Dispatch<React.SetStateAction<RubroArticulo>>;
   setRubroArticulo?: React.Dispatch<React.SetStateAction<RubroArticulo>>;
   id?: string | number;
+  triggerContent?: React.ReactNode;
+  triggerClassName?: string;
+  iconOnly?: boolean;
 }
 
-export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: CategoryModalProps) => {
+export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id, triggerContent, triggerClassName, iconOnly }: CategoryModalProps) => {
   const [categorias, setCategorias] = useState<RubroArticulo[]>([]);
   const [visible, toggleVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -163,13 +166,22 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id }: C
   };
   
   const openButton = (
-    <Button
-      callback={() => toggleVisible(true)}
-      content="Ver categorias"
-      type="button"
-      fullsize={true}
-      className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md"
-    />
+    triggerContent ? (
+      <Button
+        callback={() => toggleVisible(true)}
+        content={triggerContent}
+        type="button"
+        className={triggerClassName || (iconOnly ? 'p-2 w-10 h-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80' : 'bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md')}
+      />
+    ) : (
+      <Button
+        callback={() => toggleVisible(true)}
+        content="Ver categorias"
+        type="button"
+        fullsize={true}
+        className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md"
+      />
+    )
   );
   
   const closeButton = (
