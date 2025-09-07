@@ -578,16 +578,7 @@ export class PromocionService extends BaseService<
       );
     }
 
-    // Validar que la fecha desde no sea anterior a hoy (solo la fecha, no la hora)
-    const hoy = new Date();
-    const hoyString = hoy.toISOString().split('T')[0]; // Solo fecha YYYY-MM-DD
-    const fechaDesdeString = dto.fechaDesde;
 
-    if (fechaDesdeString < hoyString) {
-      throw new BadRequestException(
-        'La fecha desde no puede ser anterior a hoy',
-      );
-    }
   }
 
   private validateHoras(dto: {
