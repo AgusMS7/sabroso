@@ -11,6 +11,7 @@ import { Promocion } from 'src/domain/entities/promocion.entity';
 import { PromocionDetalle } from 'src/domain/entities/promocion-detalle.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
+import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 import {
   CreatePromocionDto,
   UpdatePromocionDto,
@@ -38,13 +39,23 @@ export class PromocionService extends BaseService<
     private readonly promocionDetalleRepository: Repository<PromocionDetalle>,
     @Inject(forwardRef(() => SucursalService))
     private readonly sucursalService: SucursalService,
-  @Inject(forwardRef(() => ArticuloManufacturadoService))
-  private readonly articuloManufacturadoService: ArticuloManufacturadoService,
-  @InjectRepository(ArticuloInsumo)
-  private readonly articuloInsumoRepository: Repository<ArticuloInsumo>,
+    @Inject(forwardRef(() => ArticuloManufacturadoService))
+    private readonly articuloManufacturadoService: ArticuloManufacturadoService,
+    @InjectRepository(ArticuloInsumo)
+    private readonly articuloInsumoRepository: Repository<ArticuloInsumo>,
+    @InjectRepository(DetalleArticuloManufacturado)
+    private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
     private readonly imagenService: ImagenService,
   ) {
     super(promocionRepository);
+  }
+
+  // Normaliza valores numéricos provenientes de columnas DECIMAL (string) o number
+  private toNumber(value: unknown): number {
+    if (value === null || value === undefined) return 0;
+    if (typeof value === 'number') return isNaN(value) ? 0 : value;
+    const parsed = parseFloat(String(value));
+    return isNaN(parsed) ? 0 : parsed;
   }
 
   // Ranking de promociones por cantidad vendida en pedidos
@@ -1541,7 +1552,7 @@ export class PromocionService extends BaseService<
   async isArticuloInsumoInActivePromotions(articuloInsumoId: string): Promise<boolean> {
     try {
       const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-      
+
       const count = await this.promocionRepository
         .createQueryBuilder('promocion')
         .innerJoin('promocion.detalles', 'detalle')
@@ -1559,6 +1570,344 @@ export class PromocionService extends BaseService<
       console.error('Error al verificar promociones activas por artículo insumo:', error);
       return false; // En caso de error, permitir eliminación para no bloquear la operación
     }
+  }
+
+  /**
+   * Calcula los costos totales de los insumos utilizados por cada artículo manufacturado en una promoción
+   * @param promocionId ID de la promoción
+   * @returns Costo total y desglose por artículo e insumo
+   */
+  async calcularCostosPromocion(promocionId: string): Promise<{
+    promocionId: string;
+    denominacion: string;
+    costoTotal: number;
+    articulos: Array<{
+      articuloId: string;
+      denominacion: string;
+      cantidadEnPromocion: number;
+      costoTotalArticulo: number;
+      insumos: Array<{
+        insumoId: string;
+        denominacion: string;
+        cantidadRequerida: number;
+        precioUnitario: number;
+        costoTotalInsumo: number;
+      }>;
+    }>;
+  }> {
+    try {
+      console.log(`🔍 [PromocionService] Buscando promoción: ${promocionId}`);
+
+      // Verificar primero si la promoción existe sin relaciones
+      const promocionBasica = await this.promocionRepository.findOne({
+        where: { id: promocionId, deletedAt: IsNull() }
+      });
+
+      if (!promocionBasica) {
+        console.log(`❌ [PromocionService] Promoción no encontrada: ${promocionId}`);
+
+        // Listar todas las promociones para debug
+        const todasLasPromociones = await this.promocionRepository.find({
+          where: { deletedAt: IsNull() },
+          take: 10
+        });
+        console.log(`📋 [PromocionService] Promociones existentes (primeras 10):`);
+        todasLasPromociones.forEach(p => {
+          console.log(`   - ${p.id}: ${p.denominacion}`);
+        });
+
+        throw new NotFoundException(`Promoción con ID ${promocionId} no encontrada`);
+      }
+
+      console.log(`✅ [PromocionService] Promoción encontrada: ${promocionBasica.denominacion}`);
+
+      // Obtener la promoción con sus detalles y relaciones completas
+      console.log(`🔍 [PromocionService] Cargando relaciones completas...`);
+      const promocion = await this.promocionRepository.findOne({
+        where: { id: promocionId, deletedAt: IsNull() },
+        relations: [
+          'detalles',
+          'detalles.articuloManufacturado',
+          'detalles.articuloInsumo'
+        ]
+      });
+
+      if (!promocion) {
+        throw new NotFoundException(`Error al cargar relaciones de la promoción ${promocionId}`);
+      }
+
+      console.log(`✅ [PromocionService] Relaciones cargadas. Detalles encontrados: ${promocion.detalles?.length || 0}`);
+
+      let costoTotal = 0;
+      const articulos: Array<{
+        articuloId: string;
+        denominacion: string;
+        cantidadEnPromocion: number;
+        costoTotalArticulo: number;
+        insumos: Array<{
+          insumoId: string;
+          denominacion: string;
+          cantidadRequerida: number;
+          precioUnitario: number;
+          costoTotalInsumo: number;
+        }>;
+      }> = [];
+
+      // Procesar cada detalle de la promoción
+      console.log(`🔄 [PromocionService] Procesando ${promocion.detalles?.length || 0} detalles de promoción`);
+
+      for (const detalle of promocion.detalles || []) {
+        console.log(`🔄 [PromocionService] Procesando detalle:`);
+        console.log(`   - Tiene articuloManufacturado: ${!!detalle.articuloManufacturado}`);
+        console.log(`   - Tiene articuloInsumo: ${!!detalle.articuloInsumo}`);
+        console.log(`   - Cantidad en promoción: ${detalle.cantidad}`);
+
+        if (detalle.articuloManufacturado) {
+          console.log(`🏭 [PromocionService] Procesando artículo manufacturado: ${detalle.articuloManufacturado.denominacion}`);
+          console.log(`   - ID: ${detalle.articuloManufacturado.id}`);
+
+          // Es un artículo manufacturado - calcular costo de sus insumos
+          const articuloManufacturado = detalle.articuloManufacturado;
+          const cantidadEnPromocion = detalle.cantidad;
+          let costoArticulo = 0;
+
+          const insumos: Array<{
+            insumoId: string;
+            denominacion: string;
+            cantidadRequerida: number;
+            precioUnitario: number;
+            costoTotalInsumo: number;
+          }> = [];
+
+          // Obtener los detalles de insumos del artículo manufacturado
+          const detallesInsumos = await this.detalleArticuloManufacturadoRepository.find({
+            where: { articuloManufacturado: { id: articuloManufacturado.id }, deletedAt: IsNull() },
+            relations: ['articuloInsumo']
+          });
+
+          console.log(`🔍 [PromocionService] Detalles de insumos encontrados para ${articuloManufacturado.denominacion}: ${detallesInsumos.length}`);
+
+          // Verificar si el artículo manufacturado tiene insumos configurados
+          if (detallesInsumos.length === 0) {
+            console.log(`⚠️ [PromocionService] ${articuloManufacturado.denominacion} no tiene insumos configurados en detalle_articulo_manufacturado`);
+            console.log(`   - ID del artículo manufacturado: ${articuloManufacturado.id}`);
+
+            // Agregar una entrada con costo 0 pero indicando que no hay insumos
+            insumos.push({
+              insumoId: 'no-configurado',
+              denominacion: 'Sin insumos configurados',
+              cantidadRequerida: 0,
+              precioUnitario: 0,
+              costoTotalInsumo: 0
+            });
+
+          console.log(`📊 [PromocionService] Agregando entrada especial para artículo sin insumos`);
+          console.log(`   - insumos.length después de agregar: ${insumos.length}`);
+
+          // Asegurar que el costo sea 0 ya que no hay insumos
+          costoArticulo = 0;
+          }
+
+          for (const detalleInsumo of detallesInsumos) {
+            const insumo = detalleInsumo.articuloInsumo;
+            const cantidadRequerida = detalleInsumo.cantidad;
+            const precioUnitario = this.toNumber(
+              (insumo as any).precioVenta ?? (insumo as any).precioCompra ?? 0,
+            );
+
+            console.log(`💰 [PromocionService] Insumo ${insumo.denominacion}:`);
+            console.log(`   - ID: ${insumo.id}`);
+            console.log(`   - precioVenta crudo: ${insumo.precioVenta} (${typeof insumo.precioVenta})`);
+            console.log(`   - precioCompra crudo: ${(insumo as any).precioCompra} (${typeof (insumo as any).precioCompra})`);
+            console.log(`   - precioUnitario procesado: ${precioUnitario} (${typeof precioUnitario})`);
+            console.log(`   - cantidadRequerida: ${cantidadRequerida}`);
+            console.log(`   - cantidadEnPromocion: ${cantidadEnPromocion}`);
+
+            const costoTotalInsumo = precioUnitario * cantidadRequerida * cantidadEnPromocion;
+
+            costoArticulo += costoTotalInsumo;
+
+            insumos.push({
+              insumoId: insumo.id,
+              denominacion: insumo.denominacion,
+              cantidadRequerida: cantidadRequerida * cantidadEnPromocion, // Total requerido para la cantidad en promoción
+              precioUnitario: Number(precioUnitario), // Asegurar que sea number
+              costoTotalInsumo: Number(costoTotalInsumo) // Asegurar que sea number
+            });
+          }
+
+          costoTotal += costoArticulo;
+
+          console.log(`✅ [PromocionService] Artículo manufacturado procesado:`);
+          console.log(`   - Nombre: ${articuloManufacturado.denominacion}`);
+          console.log(`   - Costo total: ${costoArticulo}`);
+          console.log(`   - Número de insumos: ${insumos.length}`);
+          console.log(`   - Costo total acumulado hasta ahora: ${costoTotal}`);
+
+          articulos.push({
+            articuloId: articuloManufacturado.id,
+            denominacion: articuloManufacturado.denominacion,
+            cantidadEnPromocion,
+            costoTotalArticulo: Number(costoArticulo), // Asegurar que sea number
+            insumos
+          });
+
+          console.log(`📝 [PromocionService] Artículo agregado al array final. Total artículos: ${articulos.length}`);
+
+        } else if (detalle.articuloInsumo) {
+          console.log(`🛒 [PromocionService] Procesando insumo directo: ${detalle.articuloInsumo.denominacion}`);
+          console.log(`   - ID: ${detalle.articuloInsumo.id}`);
+
+          // Es un insumo directo - usar su precio directamente
+          const insumo = detalle.articuloInsumo;
+          const cantidadEnPromocion = detalle.cantidad;
+          const precioUnitario = this.toNumber(
+            (insumo as any).precioVenta ?? (insumo as any).precioCompra ?? 0,
+          );
+
+          console.log(`💰 [PromocionService] Insumo directo ${insumo.denominacion}:`);
+          console.log(`   - ID: ${insumo.id}`);
+          console.log(`   - precioVenta crudo: ${insumo.precioVenta} (${typeof insumo.precioVenta})`);
+          console.log(`   - precioUnitario procesado: ${precioUnitario} (${typeof precioUnitario})`);
+          console.log(`   - cantidadEnPromocion: ${cantidadEnPromocion}`);
+
+          const costoTotalInsumo = precioUnitario * cantidadEnPromocion;
+
+          console.log(`✅ [PromocionService] Insumo directo calculado:`);
+          console.log(`   - Costo total insumo: ${costoTotalInsumo}`);
+
+          costoTotal += costoTotalInsumo;
+
+          console.log(`   - Costo total acumulado hasta ahora: ${costoTotal}`);
+
+          articulos.push({
+            articuloId: insumo.id,
+            denominacion: insumo.denominacion,
+            cantidadEnPromocion,
+            costoTotalArticulo: Number(costoTotalInsumo), // Asegurar que sea number
+            insumos: [{
+              insumoId: insumo.id,
+              denominacion: insumo.denominacion,
+              cantidadRequerida: cantidadEnPromocion,
+              precioUnitario: Number(precioUnitario), // Asegurar que sea number
+              costoTotalInsumo: Number(costoTotalInsumo) // Asegurar que sea number
+            }]
+          });
+
+          console.log(`📝 [PromocionService] Insumo directo agregado al array final. Total artículos: ${articulos.length}`);
+        }
+      }
+
+      console.log(`✅ [PromocionService] Cálculo completado:`);
+      console.log(`   - Promoción: ${promocion.denominacion}`);
+      console.log(`   - Costo total: ${costoTotal}`);
+      console.log(`   - Número de artículos: ${articulos.length}`);
+
+      // Resumen detallado de resultados
+      console.log(`📊 [PromocionService] RESUMEN FINAL:`);
+      articulos.forEach((art, index) => {
+        console.log(`   ${index + 1}. ${art.denominacion}:`);
+        console.log(`      - Costo total artículo: ${art.costoTotalArticulo}`);
+        console.log(`      - Insumos: ${art.insumos.length}`);
+        art.insumos.forEach((ins, insIndex) => {
+          console.log(`         ${insIndex + 1}. ${ins.denominacion}: ${ins.cantidadRequerida} x ${ins.precioUnitario} = ${ins.costoTotalInsumo}`);
+        });
+      });
+
+      const resultado = {
+        promocionId,
+        denominacion: promocion.denominacion,
+        costoTotal: Number(costoTotal), // Asegurar que sea number
+        articulos
+      };
+
+      console.log(`🎯 [PromocionService] Resultado final preparado para envío`);
+
+      return resultado;
+
+    } catch (error) {
+      console.error('Error al calcular costos de promoción:', error);
+      throw new BadRequestException(`Error al calcular costos de promoción: ${error.message}`);
+    }
+  }
+
+  /**
+   * Calcula los costos de múltiples promociones
+   * @param promocionIds Array de IDs de promociones
+   * @returns Array con los costos de cada promoción
+   */
+  async calcularCostosPromociones(promocionIds: string[]): Promise<Array<{
+    promocionId: string;
+    denominacion: string;
+    costoTotal: number;
+    articulos: Array<{
+      articuloId: string;
+      denominacion: string;
+      cantidadEnPromocion: number;
+      costoTotalArticulo: number;
+      insumos: Array<{
+        insumoId: string;
+        denominacion: string;
+        cantidadRequerida: number;
+        precioUnitario: number;
+        costoTotalInsumo: number;
+      }>;
+    }>;
+  }>> {
+    const resultados: Array<{
+      promocionId: string;
+      denominacion: string;
+      costoTotal: number;
+      articulos: Array<{
+        articuloId: string;
+        denominacion: string;
+        cantidadEnPromocion: number;
+        costoTotalArticulo: number;
+        insumos: Array<{
+          insumoId: string;
+          denominacion: string;
+          cantidadRequerida: number;
+          precioUnitario: number;
+          costoTotalInsumo: number;
+        }>;
+      }>;
+    }> = [];
+
+    for (const promocionId of promocionIds) {
+      try {
+        const costoPromocion = await this.calcularCostosPromocion(promocionId);
+        resultados.push(costoPromocion);
+      } catch (error) {
+        console.error(`Error al calcular costo de promoción ${promocionId}:`, error);
+        // Continuar con las demás promociones aunque una falle
+        const errorResult: {
+          promocionId: string;
+          denominacion: string;
+          costoTotal: number;
+          articulos: Array<{
+            articuloId: string;
+            denominacion: string;
+            cantidadEnPromocion: number;
+            costoTotalArticulo: number;
+            insumos: Array<{
+              insumoId: string;
+              denominacion: string;
+              cantidadRequerida: number;
+              precioUnitario: number;
+              costoTotalInsumo: number;
+            }>;
+          }>;
+        } = {
+          promocionId,
+          denominacion: 'Error al calcular',
+          costoTotal: 0,
+          articulos: []
+        };
+        resultados.push(errorResult);
+      }
+    }
+
+    return resultados;
   }
 
   /**

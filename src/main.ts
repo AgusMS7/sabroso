@@ -42,7 +42,7 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
 
-    const port = process.env.PORT || 3001;
+  const port = process.env.PORT || 3000; // Ajustado para coincidir con VITE_API_SERVER_URL del front
   await app.listen(port);
 
   logger.log(

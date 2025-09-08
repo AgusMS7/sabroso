@@ -12,6 +12,7 @@ import { ImagenService } from 'src/common/services/imagen.service';
 import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
 import { ArticuloInsumoModule } from '../articulo-insumo/articulo-insumo.module';
 import { SucursalGuard } from 'src/common/guards/sucursal.guard';
+import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 
 @Module({
   imports: [
@@ -20,7 +21,8 @@ import { SucursalGuard } from 'src/common/guards/sucursal.guard';
       PromocionDetalle,
       Sucursal,
       ArticuloManufacturado,
-      ArticuloInsumo
+      ArticuloInsumo,
+      DetalleArticuloManufacturado
     ]),
     forwardRef(() => SucursalModule),
     forwardRef(() => ArticuloManufacturadoModule),
