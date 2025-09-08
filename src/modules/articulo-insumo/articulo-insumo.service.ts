@@ -86,8 +86,11 @@ export class ArticuloInsumoService extends BaseService<
       const rows = await this.articuloInsumoRepository.createQueryBuilder('ai')
         .select('ai.id', 'id')
         .addSelect('ai.denominacion', 'denominacion')
+        .addSelect('ai.precio_compra', 'precioCompra')
         .addSelect('COALESCE(SUM(dp.cantidad),0)', 'cantidadVendida')
         .addSelect('COALESCE(SUM(dp.subtotal),0)', 'ventaTotal')
+        // costoTotal = suma de cantidades * precio_compra (precioCompra es por unidad del insumo vendible)
+        .addSelect('COALESCE(SUM(dp.cantidad) * ai.precio_compra,0)', 'costoTotal')
         .leftJoin('detalle_pedido', 'dp', 'dp.id_articulo_insumo = ai.id')
         .leftJoin('pedido', 'p', 'p.id = dp.id_pedido')
         .where('ai.deleted_at IS NULL')
@@ -95,17 +98,26 @@ export class ArticuloInsumoService extends BaseService<
         // Filtrar por sucursal del pedido, no necesariamente la del insumo (caso de catálogo compartido)
         .andWhere('p.id_sucursal = :sucursalId', { sucursalId })
         .andWhere('p.created_at BETWEEN :desde AND :hasta', { desde: desdeDate, hasta: hastaDate })
-  .groupBy('ai.id, ai.denominacion')
+.groupBy('ai.id, ai.denominacion, ai.precio_compra')
   .orderBy('"cantidadVendida"', 'DESC')
         .getRawMany();
   console.log('[RankingInsumosVendibles] rows crudos:', rows);
 
-      return rows.map(r => ({
-        id: r.id,
-        denominacion: r.denominacion,
-        cantidadVendida: Number(r.cantidadVendida) || 0,
-        ventaTotal: Number(r.ventaTotal) || 0,
-      }));
+      return rows.map(r => {
+        const cantidadVendida = Number(r.cantidadVendida) || 0;
+        const ventaTotal = Number(r.ventaTotal) || 0;
+        const costoTotal = Number(r.costoTotal) || 0;
+        const ganancia = Number((ventaTotal - costoTotal).toFixed(2));
+        return {
+          id: r.id,
+          denominacion: r.denominacion,
+            precioCompra: Number(r.precioCompra) || 0,
+          cantidadVendida,
+          ventaTotal,
+          costoTotal,
+          ganancia,
+        };
+      });
     } catch (error) {
       console.error('Error rankingInsumosVendiblesBySucursal:', error);
       return [];
