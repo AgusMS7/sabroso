@@ -1,5 +1,9 @@
 import { Controller, Post, Body, Param, Get, Query, Patch, Res } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBody, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBody, ApiParam, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/decorator/roles.guard';
+import { Roles } from '../auth/decorator/roles.decorator';
 import { Factura } from 'src/domain/entities/factura.entity';
 import { CreateFacturaDto, UpdateFacturaDto } from 'src/domain/dtos/factura/factura.dto';
 import { FacturaService, AltaPedidoFacturaDto } from './factura.service';
@@ -27,6 +31,9 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   }
 
   @Post('alta-pedido/:pedidoId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Crear factura desde pedido con alta' })
   @ApiParam({ name: 'pedidoId', description: 'ID del pedido' })
   @ApiBody({ type: AltaPedidoFacturaDto })
@@ -62,6 +69,9 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   }
 
   @Post('pago-efectivo/:pedidoId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Crear factura después de pago en efectivo' })
   @ApiParam({ name: 'pedidoId', description: 'ID del pedido' })
   @ApiResponse({ status: 201, description: 'Factura creada exitosamente', type: SerializerFacturaDto })
@@ -84,6 +94,9 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   }
 
   @Post('nota-credito/:pedidoId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Crear nota de crédito para un pedido' })
   @ApiParam({ name: 'pedidoId', description: 'ID del pedido' })
   @ApiResponse({ status: 201, description: 'Nota de crédito creada exitosamente', type: SerializerFacturaDto })
@@ -108,6 +121,9 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   }
 
   @Get('pedido/:pedidoId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener facturas por pedido' })
   @ApiParam({ name: 'pedidoId', description: 'ID del pedido' })
   @ApiResponse({ status: 200, description: 'Lista de facturas del pedido', type: [SerializerFacturaDto] })
@@ -228,6 +244,9 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   // ================== ENDPOINTS CRUD ESTÁNDAR ==================
 
   @Get('list')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener todas las facturas con paginación y filtros' })
   @ApiResponse({ status: 200, description: 'Lista paginada de facturas' })
   async getAllFacturas(
