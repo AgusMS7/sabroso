@@ -13,6 +13,10 @@ import { FormaPago } from 'src/domain/enums/forma-pago.enum';
 import { SucursalGuard } from 'src/common/guards/sucursal.guard';
 import { SucursalId } from 'src/common/decorators/sucursal-id.decorator';
 import { SkipSucursal } from 'src/common/decorators/skip-sucursal.decorator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/decorator/roles.guard';
+import { Roles } from '../auth/decorator/roles.decorator';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { PedidoCompletoDto } from 'src/domain/dtos/pedido/pedido-completo.dto';
 import { 
   QueueStatsDto, 
@@ -234,6 +238,9 @@ export class PedidoController extends BaseController<Pedido, CreatePedidoDto, Up
   }
 
   @Get('cajero/pendientes')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener pedidos pendientes para cajero' })
   @ApiResponse({ status: 200, description: 'Lista de pedidos pendientes con detalles', type: [PedidoCompletoDto] })
   async getPedidosPendientesCajero(
@@ -243,6 +250,9 @@ export class PedidoController extends BaseController<Pedido, CreatePedidoDto, Up
   }
 
   @Post(':id/confirmar')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Confirmar pedido (cambiar a PREPARACIÓN y descontar stock)' })
   @ApiResponse({ status: 200, description: 'Pedido confirmado exitosamente', type: SerializerPedidoDto })
   async confirmarPedido(
@@ -262,6 +272,9 @@ export class PedidoController extends BaseController<Pedido, CreatePedidoDto, Up
   }
 
   @Get(':id/validar-confirmacion')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Validar si un pedido puede ser confirmado (verificar stock)' })
   @ApiResponse({ status: 200, description: 'Validación de confirmación realizada', type: Object })
   async validarConfirmacionPedido(
@@ -272,6 +285,9 @@ export class PedidoController extends BaseController<Pedido, CreatePedidoDto, Up
   }
 
   @Post(':id/entregar-local')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('cajero', 'administrador')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Marcar pedido como entregado en local (TAKE_AWAY)' })
   @ApiResponse({ status: 200, description: 'Pedido marcado como entregado', type: SerializerPedidoDto })
   async entregarPedidoLocal(
