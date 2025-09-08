@@ -4,6 +4,7 @@ import { ProductoDetailMigrado } from '../../components/ABM/Details/ProductoDeta
 import { RankingView } from '../../views/EmployeeViews/RankingView';
 import { ProductionCalculatorView } from '../../views/adminViews/ProductionCalculatorView';
 import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
+import { employeeRoles } from '../../Utils/Constants/UserRoles';
 
 export const ProductoRoutes = [
   {
@@ -40,16 +41,16 @@ export const ProductionRoutes = [
   {
     name: 'Calculadora Producción',
     path: '/employee/Production/Calculator',
-    element: <AuthenticationGuard component={ProductionCalculatorView} />,
+    element: <AuthenticationGuard component={ProductionCalculatorView} roles={[employeeRoles.CAJERO, employeeRoles.ADMINISTRADOR, employeeRoles.COCINERO]} />,
   },
   {
     name: 'Calculadora Producción Admin',
     path: '/admin/Production/Calculator',
-    element: <AuthenticationGuard component={ProductionCalculatorView} />,
+    element: <AuthenticationGuard component={ProductionCalculatorView} roles={[employeeRoles.ADMINISTRADOR, employeeRoles.CAJERO, employeeRoles.COCINERO]} />,
   },
   {
     name: 'ProductionCalculator',
     path: '/ProductionCalculator',
-    element: <AuthenticationGuard component={ProductionCalculatorView} />,
+    element: <AuthenticationGuard component={ProductionCalculatorView} roles={[employeeRoles.CAJERO, employeeRoles.ADMINISTRADOR, employeeRoles.COCINERO]} />,
   },
 ];
