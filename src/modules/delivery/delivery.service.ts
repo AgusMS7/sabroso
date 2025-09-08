@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException }
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, In } from 'typeorm';
 import { Delivery, EstadoDelivery } from '../../domain/entities/delivery.entity';
+import { Role } from '../../domain/enums/role.enum';
 import { User } from '../../domain/entities/user.entity';
 import { Pedido } from '../../domain/entities/pedido.entity';
 import { EstadoPedido } from '../../domain/enums/estado-pedido.enum';
@@ -107,6 +108,11 @@ export class DeliveryService {
 
     console.log(`✅ [DeliveryService] Usuario encontrado: ${usuario.id} - ${usuario.username} - Role: ${usuario.role}`);
 
+    // Validar rol
+  if (usuario.role !== Role.DELIVERY) {
+      throw new BadRequestException('El usuario no posee rol DELIVERY');
+    }
+
     // Buscar si ya existe un delivery para este usuario
     let delivery = await this.deliveryRepository.findOne({
       where: { usuario: { auth0Id }, deletedAt: IsNull() },
@@ -122,12 +128,14 @@ export class DeliveryService {
     console.log(`🔧 [DeliveryService] Creando delivery automáticamente para usuario: ${usuario.username}`);
 
     try {
+      const pseudoDni = `DLV-${usuario.id.substring(0,8)}`;
+      const emailGenerado = `delivery+${usuario.id.substring(0,8)}@sabroso.local`;
       const nuevoDelivery = this.deliveryRepository.create({
-        nombre: 'Delivery', // Nombre genérico
-        apellido: usuario.username || 'Usuario', // Usar username como apellido
-        telefono: '000-000-0000', // Teléfono placeholder
-        dni: '00000000', // DNI placeholder
-        email: `delivery.${usuario.username || 'usuario'}@sabroso.com`, // Email generado
+        nombre: usuario.username || 'Delivery',
+        apellido: 'Auto',
+        telefono: '0000000000',
+        dni: pseudoDni,
+        email: emailGenerado,
         vehiculo: 'Vehículo pendiente',
         patente: 'PENDIENTE',
         fechaInicio: new Date().toISOString().split('T')[0], // Fecha actual
@@ -165,6 +173,10 @@ export class DeliveryService {
     }
 
     console.log(`✅ [DeliveryService] Usuario encontrado: ${usuario.id} - ${usuario.username} - Role: ${usuario.role}`);
+
+  if (usuario.role !== Role.DELIVERY) {
+      throw new BadRequestException('El usuario no posee rol DELIVERY');
+    }
 
     let delivery = await this.deliveryRepository.findOne({
       where: { usuario: { auth0Id }, deletedAt: IsNull() },
