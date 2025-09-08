@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTag, faExclamationCircle, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
+import { faTag, faExclamationCircle } from '@fortawesome/free-solid-svg-icons';
 import { MoonLoader } from 'react-spinners';
 import { PromocionProductoDto } from '../../Interfaces/ABM/Promocion';
 import { ItemCarrito } from '../../Interfaces/ClientSide/CarritoItem';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
 import { TarjetaPromocionCliente } from './TarjetaPromocionCliente';
+import { ProductionCalculatorService } from '../../API/Services/ProductionCalculatorService';
+import { apiService } from '../../API/Services/ApiService';
 import { notify } from '../Toast/ToastAlert';
 import { esPromocionVigente, calcularTiempoRestante } from '../../Utils/PromocionUtils';
 import { useSucursal } from '../../context/SucursalProvider';
@@ -70,8 +72,8 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
           }));
         }
 
-        // Adaptar datos y calcular vigencia real
-        const promocionesAdaptadas = data
+  // Adaptar datos y calcular vigencia real
+  let promocionesAdaptadas = data
           .map((promo: any) => {
             // Si ya viene con estructura PromocionProductoDto, solo verificar vigencia
             if (promo.tipo === 'PROMOCION' && promo.precio !== undefined && promo.precioOriginal !== undefined) {
@@ -190,11 +192,12 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
                 diasRestantes: Math.max(0, tiempoRestante.dias),
               },
               detalles: (promo.detalles || []).map((d: any) => ({
-                articulo: d.articuloManufacturado?.denominacion || 'Producto',
-                articuloId: d.articuloManufacturado?.id || '',
+                articulo: d.articuloManufacturado?.denominacion || d.insumo?.denominacion || 'Producto',
+                articuloId: d.articuloManufacturado?.id || d.articuloManufacturadoId || d.articuloId || '',
+                insumoId: d.insumoId || d.articuloInsumoId || d.insumo?.id,
                 cantidad: d.cantidad,
-                precioUnitario: d.articuloManufacturado?.precioVenta || 0,
-                subtotal: (d.articuloManufacturado?.precioVenta || 0) * d.cantidad,
+                precioUnitario: d.articuloManufacturado?.precioVenta || d.insumo?.precioCompra || 0,
+                subtotal: (d.articuloManufacturado?.precioVenta || d.insumo?.precioCompra || 0) * d.cantidad,
               })),
             };
           })
@@ -207,7 +210,93 @@ export const SeccionPromociones: React.FC<SeccionPromocionesProps> = ({
             return promo.activa; // Solo mostrar promociones activas
           });
 
-        console.log('🎯 Promociones adaptadas finales:', promocionesAdaptadas);
+        // === Validación de stock / capacidad de producción ===
+        try {
+          const prodService = ProductionCalculatorService.getInstance();
+          // Cargar insumos vendibles para evaluar stock directo
+          let insumosVendibles: any[] = [];
+          try {
+            insumosVendibles = await apiService.get<any[]>('/articulos-insumo/vendibles');
+          } catch (e) {
+            console.warn('⚠️ No se pudieron obtener insumos vendibles para evaluar promociones:', e);
+          }
+          const insumoStockMap: Record<string, { stockActual: number }> = {};
+          insumosVendibles.forEach(i => {
+            if (i?.id) insumoStockMap[i.id] = { stockActual: Number(i.stockActual) || 0 };
+          });
+          // Recolectar IDs de articulos manufacturados involucrados
+            const idsSet = new Set<string>();
+            promocionesAdaptadas.forEach((p: any) => {
+              (p.detalles || []).forEach((d: any) => {
+                const manufacturadoId = d.articuloManufacturadoId || d.articuloId || d.articuloManufacturado?.id || d.articulo?.id;
+                const insumoId = d.insumoId || d.articuloInsumoId; // compatibilidad
+                const id = manufacturadoId || insumoId;
+                if (id && typeof id === 'string') idsSet.add(id);
+              });
+            });
+            const ids = Array.from(idsSet);
+            if (ids.length > 0) {
+              let capacidadBatch: any = null;
+              try {
+                capacidadBatch = await prodService.getBatchProductionCapacity(ids);
+              } catch (e) {
+                console.warn('⚠️ No se pudo obtener capacidad de producción batch para promociones:', e);
+              }
+              const capacityMap: Record<string, { maxProduccion: number; puedeSerFabricado: boolean }> = {};
+              if (capacidadBatch && Array.isArray(capacidadBatch.productos)) {
+                capacidadBatch.productos.forEach((c: any) => {
+                  capacityMap[c.articuloManufacturadoId] = { maxProduccion: c.maxProduccion, puedeSerFabricado: c.puedeSerFabricado };
+                });
+              }
+              // Evaluar cada promoción
+              promocionesAdaptadas = promocionesAdaptadas.map((p: any) => {
+                const detalles = p.detalles || [];
+                let maxBundles: number | null = null;
+                const sinStock: string[] = [];
+                detalles.forEach((d: any) => {
+                  const manufacturadoId = d.articuloManufacturadoId || d.articuloId || d.articuloManufacturado?.id || d.articulo?.id;
+                  const insumoId = d.insumoId || d.articuloInsumoId;
+                  const id = manufacturadoId || insumoId;
+                  const qty = Number(d.cantidad) || 1;
+                  if (!id) {
+                    // Ignoramos componentes desconocidos (no los tratamos como limitantes duros)
+                    return;
+                  }
+                  if (manufacturadoId && capacityMap[manufacturadoId]) {
+                    const cap = capacityMap[manufacturadoId];
+                    const producibles = cap.puedeSerFabricado && cap.maxProduccion > 0 ? Math.floor(cap.maxProduccion / qty) : 0;
+                    if (producibles <= 0) sinStock.push(d.articulo || d.articuloManufacturado?.denominacion || manufacturadoId);
+                    maxBundles = maxBundles === null ? producibles : Math.min(maxBundles, producibles);
+                  } else if (insumoId && insumoStockMap[insumoId]) {
+                    const stock = insumoStockMap[insumoId].stockActual;
+                    const producibles = stock > 0 ? Math.floor(stock / qty) : 0;
+                    if (producibles <= 0) sinStock.push(d.articulo || d.insumo?.denominacion || insumoId);
+                    maxBundles = maxBundles === null ? producibles : Math.min(maxBundles, producibles);
+                  } else {
+                    // Si no conocemos capacidad ni stock del id, no forzamos 0; solo lo ignoramos.
+                  }
+                });
+                if (maxBundles === null) maxBundles = 0;
+                const disponible = p.stock?.disponible && maxBundles > 0; // requiere vigente + alguna capacidad conocida
+                return {
+                  ...p,
+                  stock: {
+                    ...(p.stock || {}),
+                    disponible,
+                    cantidad: maxBundles,
+                    articulosSinStock: sinStock
+                  }
+                };
+              });
+            }
+        } catch (evalErr) {
+          console.warn('⚠️ Error evaluando stock de promociones:', evalErr);
+        }
+
+  // Filtrar: ocultar promociones sin stock/capacidad
+  promocionesAdaptadas = promocionesAdaptadas.filter((p: any) => p?.stock?.disponible && (p.stock.cantidad ?? 0) > 0);
+
+  console.log('🎯 Promociones adaptadas finales (con stock evaluado y filtradas):', promocionesAdaptadas);
         console.log('🔍 Primera promoción detallada:', promocionesAdaptadas[0]);
         setPromociones(promocionesAdaptadas);
       } catch (err) {

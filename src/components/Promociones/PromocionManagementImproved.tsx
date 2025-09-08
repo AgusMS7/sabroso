@@ -18,27 +18,25 @@ import {
   faTimesCircle,
   faCheckCircle,
   faCalendarAlt,
-  // faDollarSign, // removido por no uso
-  // faImage,
   faTrash,
   faEye,
   faSearch,
   faStore,
   faGlobe,
   faClock,
-  // faPercent,
-  // faChartLine,
-  // faExclamationTriangle,
   faUtensils,
   faCalculator,
   faChevronDown,
   faChevronUp,
+  faBoxOpen,
 } from '@fortawesome/free-solid-svg-icons';
+import { ProductionCalculatorService } from '../../API/Services/ProductionCalculatorService';
+import { apiService } from '../../API/Services/ApiService';
 import { notify, ToastAlert } from '../Toast/ToastAlert';
 import { PaginationControls } from '../Pagination/PaginationControls';
 import { ABMPageHeader } from '../ABM/Common/ABMPageHeader';
 import { ConfirmationModal } from '../Modal/ConfirmationModal';
-import { formatearSoloFecha, formatDateToInputTypeDate } from '../../Utils/DateUtils';
+import { formatearSoloFecha } from '../../Utils/DateUtils';
 import { formatearPrecio } from '../../Utils/CalculosUtils';
 import { PromocionDetailImproved } from './PromocionDetailImproved';
 
@@ -131,18 +129,80 @@ export const PromocionManagementImproved = () => {
         queryParams.fechaHasta = filters.fechaHasta;
       }
 
-      const response = await PromocionService.getPromociones(queryParams);
+  const response = await PromocionService.getPromociones(queryParams);
 
+      let loaded: any[] = [];
+      let total = 0;
       if (response && Array.isArray(response.data)) {
-        setPromociones(response.data);
-        setTotalItems(response.total || response.data.length);
+        loaded = response.data;
+        total = response.total || response.data.length;
       } else if (Array.isArray(response)) {
-        setPromociones(response);
-        setTotalItems(response.length);
-      } else {
-        setPromociones([]);
-        setTotalItems(0);
+        loaded = response;
+        total = response.length;
       }
+
+      if (loaded.length) {
+        try {
+          const prodService = ProductionCalculatorService.getInstance();
+          const idsSet = new Set<string>();
+          // Recolectar TODOS los posibles identificadores de artículos manufacturados usados en los detalles
+          loaded.forEach(p => (p.detalles || []).forEach((d: any) => {
+            const manufacturadoId = d.articuloManufacturadoId || d.articuloId || d.articuloManufacturado?.id || d.articulo?.id;
+            if (manufacturadoId && typeof manufacturadoId === 'string') idsSet.add(manufacturadoId);
+          }));
+          const ids = Array.from(idsSet);
+          let capacityMap: Record<string, { maxProduccion: number; puedeSerFabricado: boolean }> = {};
+          if (ids.length) {
+            try {
+              const batch = await prodService.getBatchProductionCapacity(ids);
+              if (batch?.productos) {
+                batch.productos.forEach((c: any) => {
+                  capacityMap[c.articuloManufacturadoId] = { maxProduccion: c.maxProduccion, puedeSerFabricado: c.puedeSerFabricado };
+                });
+              }
+            } catch (e) { console.warn('⚠️ No se pudo obtener capacidad batch promociones ABM', e); }
+          }
+          let insumosVendibles: any[] = [];
+          const insumoStock: Record<string, number> = {};
+          try {
+            insumosVendibles = await apiService.get<any[]>('/articulos-insumo/vendibles');
+            insumosVendibles.forEach(i => { if (i?.id) insumoStock[i.id] = Number(i.stockActual) || 0; });
+          } catch (e) { console.warn('⚠️ No se pudieron obtener insumos vendibles ABM', e); }
+
+          loaded = loaded.map(p => {
+            let maxBundles: number | null = null;
+            const faltantes: string[] = [];
+            (p.detalles || []).forEach((d: any) => {
+              // Compatibilidad amplia de campos
+              const manufacturadoId = d.articuloManufacturadoId || d.articuloId || d.articuloManufacturado?.id || d.articulo?.id;
+              const insumoId = d.insumoId || d.articuloInsumoId || d.insumo?.id || d.articuloInsumo?.id;
+              const qty = Number(d.cantidad) || 1;
+
+              // Si no hay ningún identificador válido, ignoramos este detalle (no lo hacemos limitante)
+              if (!manufacturadoId && !insumoId) return;
+
+              if (manufacturadoId && capacityMap[manufacturadoId]) {
+                const cap = capacityMap[manufacturadoId];
+                const producibles = cap.puedeSerFabricado && cap.maxProduccion > 0 ? Math.floor(cap.maxProduccion / qty) : 0;
+                if (producibles <= 0) faltantes.push(d.articuloManufacturado?.denominacion || d.articulo?.denominacion || manufacturadoId);
+                maxBundles = maxBundles === null ? producibles : Math.min(maxBundles, producibles);
+              } else if (insumoId && insumoStock[insumoId] !== undefined) {
+                const producibles = Math.floor(insumoStock[insumoId] / qty);
+                if (producibles <= 0) faltantes.push(d.insumo?.denominacion || d.articuloInsumo?.denominacion || insumoId);
+                maxBundles = maxBundles === null ? producibles : Math.min(maxBundles, producibles);
+              } else {
+                // Si conocemos el id pero no hay datos de capacidad/stock, no forzamos 0: asumimos que no limita hasta tener datos.
+              }
+            });
+            if (maxBundles === null) maxBundles = 0;
+            const disponible = maxBundles > 0;
+            return { ...p, _stockEvaluado: { disponible, cantidad: maxBundles, faltantes } };
+          });
+        } catch (e) { console.warn('⚠️ Error evaluando stock promociones ABM', e); }
+      }
+
+      setPromociones(loaded);
+      setTotalItems(total);
     } catch (error: any) {
       console.error('Error fetching promociones:', error);
       notify(`Error al cargar promociones: ${error.message}`, 'error');
@@ -753,6 +813,7 @@ export const PromocionManagementImproved = () => {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
               {promociones.map((promocion) => {
                 const statusInfo = getStatusInfo(promocion);
+                const stockInfo = (promocion as any)._stockEvaluado as { disponible: boolean; cantidad: number; faltantes: string[] } | undefined;
                 const sucursalInfo = getSucursalInfo(promocion);
 
                 return (
@@ -776,12 +837,21 @@ export const PromocionManagementImproved = () => {
                           </span>
                         </div>
                       </div>
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusInfo.color}`}
-                      >
-                        <FontAwesomeIcon icon={statusInfo.icon} className="mr-1" />
-                        {statusInfo.text}
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusInfo.color}`}>
+                          <FontAwesomeIcon icon={statusInfo.icon} className="mr-1" />
+                          {statusInfo.text}
+                        </span>
+                        {stockInfo && (
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${stockInfo.disponible ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}
+                            title={stockInfo.disponible ? `Capacidad estimada para producir combos: ${stockInfo.cantidad}` : `Faltantes: ${stockInfo.faltantes.slice(0,3).join(', ')}${stockInfo.faltantes.length>3?'…':''}`}
+                          >
+                            <FontAwesomeIcon icon={faBoxOpen} className="mr-1" />
+                            {stockInfo.disponible ? `Con stock (${stockInfo.cantidad})` : 'Sin stock'}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {/* Imagen */}
