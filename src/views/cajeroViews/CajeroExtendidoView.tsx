@@ -37,11 +37,29 @@ const CajeroExtendidoView: React.FC = () => {
   const { isAuthenticated, getAccessTokenSilently } = useAuth0Enhanced();
   // Estados para pedidos pendientes de pago
   const [pedidosPendientes, setPedidosPendientes] = useState<PedidoCompleto[]>([]);
+  const [filtroPendientes, setFiltroPendientes] = useState({
+    query: '',
+    tipoEnvio: 'ALL' as 'ALL' | 'DELIVERY' | 'TAKE_AWAY',
+    formaPago: 'ALL' as 'ALL' | 'EFECTIVO' | 'MERCADO_PAGO',
+    fechaDesde: '' as string,
+    fechaHasta: '' as string,
+  });
+  const [pagePend, setPagePend] = useState(1);
+  const [pageSizePend, setPageSizePend] = useState(5);
   const [confirmandoPedido, setConfirmandoPedido] = useState<string | null>(null);
   const [validandoPedido, setValidandoPedido] = useState<string | null>(null);
 
   // Estados para pedidos pendientes de entrega
   const [pedidosPendienteEntrega, setPedidosPendienteEntrega] = useState<PedidoCompleto[]>([]);
+  const [filtroEntrega, setFiltroEntrega] = useState({
+    query: '',
+    tipoEnvio: 'ALL' as 'ALL' | 'DELIVERY' | 'TAKE_AWAY',
+    formaPago: 'ALL' as 'ALL' | 'EFECTIVO' | 'MERCADO_PAGO',
+    fechaDesde: '' as string,
+    fechaHasta: '' as string,
+  });
+  const [pageEnt, setPageEnt] = useState(1);
+  const [pageSizeEnt, setPageSizeEnt] = useState(5);
   const [deliveriesDisponibles, setDeliveriesDisponibles] = useState<DeliveryDto[]>([]);
   const [entregandoPedido, setEntregandoPedido] = useState<string | null>(null);
   const [asignandoDelivery, setAsignandoDelivery] = useState<string | null>(null);
@@ -73,6 +91,8 @@ const CajeroExtendidoView: React.FC = () => {
         cargarPedidosPendienteEntrega(),
         cargarDeliveriesDisponibles(),
       ]);
+      setPagePend(1);
+      setPageEnt(1);
     } catch (error) {
       console.error('Error al cargar datos:', error);
     } finally {
@@ -290,6 +310,25 @@ const CajeroExtendidoView: React.FC = () => {
     }).format(precio);
   };
 
+  // Helpers de filtros y paginación
+  const aplicaFiltros = (items: PedidoCompleto[], f: typeof filtroPendientes) => {
+    return items.filter(p => {
+      const txt = `${p.cliente?.nombre || ''} ${p.cliente?.apellido || ''} ${p.id}`.toLowerCase();
+      const okTxt = f.query ? txt.includes(f.query.toLowerCase()) : true;
+      const okTipo = f.tipoEnvio === 'ALL' ? true : p.tipoEnvio === f.tipoEnvio;
+      const okPago = f.formaPago === 'ALL' ? true : p.formaPago === f.formaPago;
+      const fecha = new Date(p.fechaPedido).getTime();
+      const okDesde = f.fechaDesde ? fecha >= new Date(f.fechaDesde).getTime() : true;
+      const okHasta = f.fechaHasta ? fecha <= new Date(f.fechaHasta).getTime() + 86399999 : true;
+      return okTxt && okTipo && okPago && okDesde && okHasta;
+    });
+  };
+
+  const pagina = <T,>(items: T[], page: number, size: number) => {
+    const start = (page - 1) * size;
+    return items.slice(start, start + size);
+  };
+
   const renderDetalleProducto = (detalle: any, index: number) => {
     // Detectar el tipo de producto basado en los datos del backend
     const esPromocion = detalle.promocion || detalle.tipoProducto === 'PROMOCION';
@@ -478,7 +517,7 @@ const CajeroExtendidoView: React.FC = () => {
             Pedidos Pendientes de Pago
           </h2>
 
-          {pedidosPendientes.length === 0 ? (
+          {aplicaFiltros(pedidosPendientes, filtroPendientes).length === 0 ? (
             <EbCard
               titulo="No hay pedidos pendientes"
               descripcion="Todos los pedidos han sido procesados o no hay nuevos pedidos."
@@ -493,7 +532,7 @@ const CajeroExtendidoView: React.FC = () => {
               }
             />
           ) : (
-            pedidosPendientes.map((pedido) => (
+            pagina(aplicaFiltros(pedidosPendientes, filtroPendientes), pagePend, pageSizePend).map((pedido) => (
               <div
                 key={pedido.id}
                 className="rounded-xl border-l-4 border-l-accent-magenta bg-dark-surface p-6 shadow-card-dark"
@@ -568,6 +607,55 @@ const CajeroExtendidoView: React.FC = () => {
               </div>
             ))
           )}
+          {/* Paginación pendientes */}
+          {aplicaFiltros(pedidosPendientes, filtroPendientes).length > 0 && (
+            <div className="mt-4 flex items-center justify-between">
+              <div className="text-sm text-text-dark-secondary">
+                Página {pagePend} de {Math.max(1, Math.ceil(aplicaFiltros(pedidosPendientes, filtroPendientes).length / pageSizePend))}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  className="rounded-md bg-dark-surface px-3 py-1 text-sm text-text-dark-primary hover:text-accent-cyan disabled:opacity-50"
+                  onClick={() => setPagePend(Math.max(1, pagePend - 1))}
+                  disabled={pagePend === 1}
+                >
+                  Anterior
+                </button>
+                {/* Números de página */}
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.max(1, Math.ceil(aplicaFiltros(pedidosPendientes, filtroPendientes).length / pageSizePend)) }).map((_, idx) => {
+                    const num = idx + 1;
+                    const isActive = pagePend === num;
+                    return (
+                      <button
+                        key={`pg-pend-${num}`}
+                        onClick={() => setPagePend(num)}
+                        className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                      >
+                        {num}
+                      </button>
+                    );
+                  })}
+                </div>
+                <select
+                  value={pageSizePend}
+                  onChange={(e) => { setPageSizePend(Number(e.target.value)); setPagePend(1); }}
+                  className="bg-dark-input rounded-md border border-border-dark-subtle p-2 text-text-dark-primary"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                </select>
+                <button
+                  className="rounded-md bg-dark-surface px-3 py-1 text-sm text-text-dark-primary hover:text-accent-cyan disabled:opacity-50"
+                  onClick={() => setPagePend(Math.min(Math.ceil(aplicaFiltros(pedidosPendientes, filtroPendientes).length / pageSizePend), pagePend + 1))}
+                  disabled={pagePend >= Math.ceil(aplicaFiltros(pedidosPendientes, filtroPendientes).length / pageSizePend)}
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         // Sección de pedidos pendientes de entrega
@@ -576,7 +664,7 @@ const CajeroExtendidoView: React.FC = () => {
             Pedidos Pendientes de Entrega
           </h2>
 
-          {pedidosPendienteEntrega.length === 0 ? (
+          {aplicaFiltros(pedidosPendienteEntrega, filtroEntrega).length === 0 ? (
             <EbCard
               titulo="No hay pedidos pendientes de entrega"
               descripcion="Todos los pedidos han sido entregados o no hay pedidos listos para entrega."
@@ -591,7 +679,7 @@ const CajeroExtendidoView: React.FC = () => {
               }
             />
           ) : (
-            pedidosPendienteEntrega.map((pedido) => (
+            pagina(aplicaFiltros(pedidosPendienteEntrega, filtroEntrega), pageEnt, pageSizeEnt).map((pedido) => (
               <div
                 key={pedido.id}
                 className="rounded-xl border-l-4 border-l-accent-cyan bg-dark-surface p-6 shadow-card-dark"
@@ -694,6 +782,55 @@ const CajeroExtendidoView: React.FC = () => {
                 </div>
               </div>
             ))
+          )}
+          {/* Paginación entrega */}
+          {aplicaFiltros(pedidosPendienteEntrega, filtroEntrega).length > 0 && (
+            <div className="mt-4 flex items-center justify-between">
+              <div className="text-sm text-text-dark-secondary">
+                Página {pageEnt} de {Math.max(1, Math.ceil(aplicaFiltros(pedidosPendienteEntrega, filtroEntrega).length / pageSizeEnt))}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  className="rounded-md bg-dark-surface px-3 py-1 text-sm text-text-dark-primary hover:text-accent-cyan disabled:opacity-50"
+                  onClick={() => setPageEnt(Math.max(1, pageEnt - 1))}
+                  disabled={pageEnt === 1}
+                >
+                  Anterior
+                </button>
+                {/* Números de página */}
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.max(1, Math.ceil(aplicaFiltros(pedidosPendienteEntrega, filtroEntrega).length / pageSizeEnt)) }).map((_, idx) => {
+                    const num = idx + 1;
+                    const isActive = pageEnt === num;
+                    return (
+                      <button
+                        key={`pg-ent-${num}`}
+                        onClick={() => setPageEnt(num)}
+                        className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                      >
+                        {num}
+                      </button>
+                    );
+                  })}
+                </div>
+                <select
+                  value={pageSizeEnt}
+                  onChange={(e) => { setPageSizeEnt(Number(e.target.value)); setPageEnt(1); }}
+                  className="bg-dark-input rounded-md border border-border-dark-subtle p-2 text-text-dark-primary"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                </select>
+                <button
+                  className="rounded-md bg-dark-surface px-3 py-1 text-sm text-text-dark-primary hover:text-accent-cyan disabled:opacity-50"
+                  onClick={() => setPageEnt(Math.min(Math.ceil(aplicaFiltros(pedidosPendienteEntrega, filtroEntrega).length / pageSizeEnt), pageEnt + 1))}
+                  disabled={pageEnt >= Math.ceil(aplicaFiltros(pedidosPendienteEntrega, filtroEntrega).length / pageSizeEnt)}
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
           )}
         </div>
       )}{' '}

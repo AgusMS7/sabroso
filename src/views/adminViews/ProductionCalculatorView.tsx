@@ -29,8 +29,24 @@ interface ProductionCapacityData {
   nombre: string;
   maxProduccion: number;
   puedeSerFabricado: boolean;
-  insumos: any[];
-  insumosLimitantes: any[];
+  insumos: {
+    articuloInsumoId: string;
+    nombre: string;
+    cantidadRequerida: number;
+    cantidadDisponible: number;
+    unidadMedida: string;
+    maxProduccionPorInsumo: number;
+    esLimitante: boolean;
+  }[];
+  insumosLimitantes: {
+    articuloInsumoId: string;
+    nombre: string;
+    cantidadRequerida: number;
+    cantidadDisponible: number;
+    unidadMedida: string;
+    maxProduccionPorInsumo: number;
+    esLimitante: boolean;
+  }[];
   mensaje?: string;
 }
 
@@ -96,19 +112,41 @@ export const ProductionCalculatorView: React.FC = () => {
       if (!sucursalActiva?.id) return;
       const summary = await productionSummaryService.getSummaryBySucursal(sucursalActiva.id);
       setSummaryApi(summary);
-      const manufacturados = summary.manufacturados.items.map(i => ({
-        articuloManufacturadoId: i.id,
-        nombre: i.denominacion,
-        maxProduccion: i.maxProduccion,
-        puedeSerFabricado: i.puedeSerFabricado,
-        insumos: [],
-        insumosLimitantes: [],
-        mensaje: i.mensaje,
-      }));
+
+      // Obtener detalles completos de insumos para cada manufacturado
+      const manufacturadosPromises = summary.manufacturados.items.map(async (i) => {
+        try {
+          const detalleCompleto = await productionCalculatorService.getProductionCapacity(i.id);
+          return {
+            articuloManufacturadoId: i.id,
+            nombre: i.denominacion,
+            maxProduccion: i.maxProduccion,
+            puedeSerFabricado: i.puedeSerFabricado,
+            insumos: detalleCompleto.insumos,
+            insumosLimitantes: detalleCompleto.insumosLimitantes,
+            mensaje: i.mensaje,
+          };
+        } catch (error) {
+          console.warn(`No se pudieron obtener insumos para ${i.denominacion}:`, error);
+          // Retornar datos básicos si falla la obtención de insumos
+          return {
+            articuloManufacturadoId: i.id,
+            nombre: i.denominacion,
+            maxProduccion: i.maxProduccion,
+            puedeSerFabricado: i.puedeSerFabricado,
+            insumos: [],
+            insumosLimitantes: [],
+            mensaje: i.mensaje,
+          };
+        }
+      });
+
+      const manufacturados = await Promise.all(manufacturadosPromises);
       setProductionData(manufacturados);
-  // Inicializar listas filtradas de promociones e insumos
-  setFilteredPromociones(summary.promociones.items);
-  setFilteredInsumosVendibles(summary.insumosVendibles.items);
+
+      // Inicializar listas filtradas de promociones e insumos
+      setFilteredPromociones(summary.promociones.items);
+      setFilteredInsumosVendibles(summary.insumosVendibles.items);
       setCriticalIngredients([]); // TODO: derivar de backend si se requiere
       notify('Resumen de producción cargado', 'success');
     } catch (e) {
@@ -715,16 +753,23 @@ export const ProductionCalculatorView: React.FC = () => {
                 selectedProducts.has(product.articuloManufacturadoId)
                   ? 'border-accent-cyan shadow-lg shadow-accent-cyan/20'
                   : 'border-gray-700 hover:border-accent-cyan/50'
-              }`}
+              } ${product.insumos.length > 8 ? 'row-span-2' : ''}`}
               onClick={() => toggleProductSelection(product.articuloManufacturadoId)}
             >
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
-                  <h3 className="text-lg font-display text-text-dark-primary mb-2">{product.nombre}</h3>
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-lg font-display text-text-dark-primary">{product.nombre}</h3>
+                    {product.insumos.length > 0 && (
+                      <span className="text-xs text-text-dark-secondary bg-dark-primary px-2 py-1 rounded-full">
+                        {product.insumos.length} insumos
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2">
-                    <FontAwesomeIcon 
-                      icon={getStatusIcon(product)} 
-                      className={`${getStatusColor(product)} text-lg`} 
+                    <FontAwesomeIcon
+                      icon={getStatusIcon(product)}
+                      className={`${getStatusColor(product)} text-lg`}
                     />
                     <span className={`font-medium ${getStatusColor(product)}`}>
                       {product.puedeSerFabricado ? `${product.maxProduccion} unidades` : 'No fabricable'}
@@ -745,22 +790,55 @@ export const ProductionCalculatorView: React.FC = () => {
                 </div>
               )}
 
+              {/* Mostrar todos los insumos */}
+              {product.insumos.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-text-dark-secondary text-sm font-medium border-t border-gray-700 pt-3">
+                    Insumos Requeridos:
+                  </p>
+                  <div className={`space-y-2 ${product.insumos.length > 6 ? 'max-h-64 overflow-y-auto' : 'max-h-48'} ${product.insumos.length > 6 ? 'scroll-smooth' : ''}`}>
+                    {product.insumos.map((insumo, index) => (
+                      <div key={index} className="flex justify-between items-center text-sm p-2 bg-dark-primary/50 rounded-lg hover:bg-dark-primary/70 transition-colors">
+                        <div className="flex flex-col flex-1 min-w-0">
+                          <span className={`font-medium truncate ${insumo.esLimitante ? 'text-red-400' : 'text-text-dark-primary'}`}>
+                            {insumo.nombre}
+                            {insumo.esLimitante && <span className="text-xs ml-1">(limitante)</span>}
+                          </span>
+                        </div>
+                        <div className="text-right ml-2">
+                          <div className="text-accent-cyan font-medium">
+                            {insumo.cantidadRequerida} {insumo.unidadMedida}
+                          </div>
+                          <div className={`text-xs ${insumo.cantidadDisponible >= insumo.cantidadRequerida ? 'text-green-400' : 'text-red-400'}`}>
+                            Disp: {insumo.cantidadDisponible}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {product.insumos.length > 6 && (
+                      <div className="text-center text-xs text-text-dark-secondary py-1">
+                        Desplázate para ver más insumos
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {product.insumosLimitantes.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-text-dark-secondary text-sm font-medium">Insumos Limitantes:</p>
-                  {product.insumosLimitantes.slice(0, 3).map((insumo, index) => (
-                    <div key={index} className="flex justify-between items-center text-sm">
-                      <span className="text-red-400">{insumo.nombre}</span>
-                      <span className="text-text-dark-secondary">
-                        {insumo.cantidadDisponible} {insumo.unidadMedida}
-                      </span>
-                    </div>
-                  ))}
-                  {product.insumosLimitantes.length > 3 && (
-                    <p className="text-text-dark-secondary text-xs">
-                      +{product.insumosLimitantes.length - 3} más...
-                    </p>
-                  )}
+                <div className="mt-3 p-3 bg-red-900/20 border border-red-500/30 rounded-lg">
+                  <p className="text-red-400 text-sm font-medium mb-2">
+                    ⚠️ Insumos Limitantes ({product.insumosLimitantes.length}):
+                  </p>
+                  <div className="space-y-1">
+                    {product.insumosLimitantes.map((insumo, index) => (
+                      <div key={index} className="flex justify-between items-center text-sm">
+                        <span className="text-red-400">{insumo.nombre}</span>
+                        <span className="text-text-dark-secondary">
+                          {insumo.cantidadDisponible}/{insumo.cantidadRequerida} {insumo.unidadMedida}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

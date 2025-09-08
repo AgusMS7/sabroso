@@ -4,7 +4,6 @@ import PromocionService from '../../API/Requests/PromocionRequests/PromocionServ
 import { PromocionDto, GetPromocionesQueryDto } from '../../Interfaces/ABM/Promocion';
 import { SucursalDto } from '../../Interfaces/ABM/Sucursal';
 import SucursalService from '../../API/Requests/SucursalRequests/SucursalService';
-import { AxiosError } from 'axios';
 import { Button } from '../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -19,18 +18,21 @@ import {
   faTimesCircle,
   faCheckCircle,
   faCalendarAlt,
-  faDollarSign,
-  faImage,
+  // faDollarSign, // removido por no uso
+  // faImage,
   faTrash,
   faEye,
   faSearch,
   faStore,
   faGlobe,
   faClock,
-  faPercent,
-  faChartLine,
-  faExclamationTriangle,
+  // faPercent,
+  // faChartLine,
+  // faExclamationTriangle,
   faUtensils,
+  faCalculator,
+  faChevronDown,
+  faChevronUp,
 } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../Toast/ToastAlert';
 import { PaginationControls } from '../Pagination/PaginationControls';
@@ -72,7 +74,12 @@ export const PromocionManagementImproved = () => {
   const [totalItems, setTotalItems] = useState(0);
 
   const [selectedPromocion, setSelectedPromocion] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  // viewMode eliminado por no uso
+
+  // Estados para cálculo de costos
+  const [costosCalculados, setCostosCalculados] = useState<Record<string, any>>({});
+  const [loadingCostos, setLoadingCostos] = useState<Record<string, boolean>>({});
+  const [expandedCostos, setExpandedCostos] = useState<Record<string, boolean>>({});
 
   const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE_PROMOCIONES);
 
@@ -80,7 +87,7 @@ export const PromocionManagementImproved = () => {
   const loadInitialData = useCallback(async () => {
     setIsLoadingData(true);
     try {
-      const [promocionesResponse, sucursalesResponse] = await Promise.all([
+      const [, sucursalesResponse] = await Promise.all([
         fetchPromociones(),
         SucursalService.getSucursales({ limit: 100, activa: true }),
       ]);
@@ -206,6 +213,279 @@ export const PromocionManagementImproved = () => {
       fetchPromociones();
     } catch (error: any) {
       notify(`Error al eliminar promoción: ${error.message}`, 'error');
+    }
+  };
+
+  // Función para probar la conectividad del servidor
+  const handleTestConexion = async () => {
+    try {
+      console.log('🔍 [Frontend] Probando conectividad del servidor...');
+
+      // Probar endpoint de health check
+      const baseUrl = 'http://localhost:3000';
+      const healthUrl = `${baseUrl}/api/promocion/health`;
+
+      console.log('🔗 [Frontend] URL de health check:', healthUrl);
+
+      const response = await fetch(healthUrl, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        const text = await response.text();
+        console.error('❌ [Frontend] Respuesta del servidor:', text.substring(0, 200));
+
+        if (text.includes('<!DOCTYPE html>')) {
+          throw new Error('Servidor no encontrado. Verifica que esté corriendo en http://localhost:3000');
+        } else {
+          throw new Error(`Error HTTP ${response.status}: ${response.statusText}`);
+        }
+      }
+
+      const data = await response.json();
+      console.log('✅ [Frontend] Servidor funcionando:', data);
+
+      const message = `✅ Servidor OK - ${data.module} | ${data.endpoints.length} endpoints disponibles`;
+      notify(message, 'success');
+
+    } catch (error: any) {
+      console.error('❌ [Frontend] Error de conectividad:', error);
+
+      if (error.message.includes('fetch') || error.message.includes('Failed to fetch')) {
+        notify('❌ No se puede conectar al servidor. ¿Está corriendo en http://localhost:3000?', 'error');
+      } else if (error.message.includes('DOCTYPE')) {
+        notify('❌ Servidor no encontrado. Verifica que esté corriendo.', 'error');
+      } else {
+        notify(`❌ Error de conectividad: ${error.message}`, 'error');
+      }
+    }
+  };
+
+  // Función para listar promociones disponibles
+  const handleListarPromociones = async () => {
+    try {
+      console.log('🔍 [Frontend] Listando promociones disponibles...');
+
+      // Usar el servicio PromocionService en lugar de fetch directo
+      const queryParams: GetPromocionesQueryDto = {
+        limit: 20,
+        // Incluir sucursalId si está seleccionado en los filtros
+        ...(filters.sucursalId && filters.sucursalId !== '' && {
+          sucursalId: filters.sucursalId
+        })
+      };
+
+      console.log('🔧 [Frontend] Parámetros de búsqueda:', queryParams);
+
+      const response = await PromocionService.getPromociones(queryParams);
+
+      console.log('✅ [Frontend] Promociones encontradas:', response);
+
+      if (response && response.data && response.data.length > 0) {
+        const promocionesInfo = response.data.map((p: any) =>
+          `${p.id.substring(0, 8)}...: ${p.denominacion}`
+        ).join('\n');
+        notify(`Promociones encontradas:\n${promocionesInfo}`, 'info');
+      } else {
+        notify('No se encontraron promociones', 'warning');
+      }
+    } catch (error: any) {
+      console.error('❌ [Frontend] Error al listar promociones:', error);
+      console.error('❌ [Frontend] Detalles del error:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message
+      });
+      notify(`Error al listar promociones: ${error.message}`, 'error');
+    }
+  };
+
+  // Función de diagnóstico para promociones como productos
+  const handleDiagnosticarPromocionesProductos = async () => {
+    try {
+      console.log('🔍 [Frontend] Diagnosticando promociones como productos...');
+
+      // Verificar estado del localStorage
+      const stored = localStorage.getItem('sucursalActiva');
+      console.log('🔧 [Frontend] localStorage sucursalActiva:', stored);
+
+      let sucursalId = '';
+
+      if (stored) {
+        try {
+          const sucursal = JSON.parse(stored);
+          sucursalId = sucursal?.id || '';
+          console.log('🔧 [Frontend] Sucursal parseada:', sucursal);
+          console.log('🔧 [Frontend] Sucursal activa encontrada:', {
+            id: sucursalId,
+            nombre: sucursal?.nombre,
+            activa: sucursal?.activa
+          });
+        } catch (error) {
+          console.error('❌ [Frontend] Error parseando sucursal de localStorage:', error);
+          notify('Error al parsear la sucursal del localStorage', 'error');
+          return;
+        }
+      } else {
+        console.warn('⚠️ [Frontend] No hay sucursal en localStorage');
+        notify('No hay sucursal activa en localStorage. Por favor selecciona una sucursal.', 'warning');
+        return;
+      }
+
+      if (!sucursalId) {
+        notify('La sucursal no tiene ID válido. Por favor selecciona otra sucursal.', 'warning');
+        return;
+      }
+
+      console.log('🔧 [Frontend] Probando endpoint /productos con sucursalId:', sucursalId);
+
+      // Intentar obtener promociones como productos
+      const promociones = await PromocionService.getPromocionesComoProductos(sucursalId);
+
+      console.log('✅ [Frontend] Promociones como productos obtenidas:', promociones);
+      console.log('✅ [Frontend] Número de promociones:', promociones?.length || 0);
+
+      if (promociones && promociones.length > 0) {
+        const info = promociones.map(p =>
+          `${p.id.substring(0, 8)}...: ${p.denominacion} ($${p.precio})`
+        ).join('\n');
+        notify(`✅ Endpoint /productos funcionando correctamente:\n${info}`, 'success');
+      } else {
+        notify(`⚠️ El endpoint /productos responde correctamente pero no hay promociones para esta sucursal (ID: ${sucursalId})`, 'warning');
+        console.warn('⚠️ [Frontend] No hay promociones para esta sucursal');
+      }
+    } catch (error: any) {
+      console.error('❌ [Frontend] Error en diagnóstico:', error);
+      console.error('❌ [Frontend] Detalles completos del error:', {
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        data: error.response?.data,
+        message: error.message,
+        stack: error.stack,
+        config: error.config
+      });
+
+      if (error.response?.status === 400) {
+        notify(`Error 400: ${error.response.data?.message || 'Header X-Sucursal-Id requerido'}`, 'error');
+      } else if (error.response?.status === 404) {
+        notify(`Error 404: ${error.response.data?.message || 'Endpoint no encontrado'}`, 'error');
+      } else {
+        notify(`Error en diagnóstico: ${error.message}`, 'error');
+      }
+    }
+  };
+
+  // Función para verificar estado del sistema
+  const handleVerificarEstadoSistema = () => {
+    try {
+      console.log('🔍 [Frontend] Verificando estado del sistema...');
+
+      // Verificar localStorage
+      const stored = localStorage.getItem('sucursalActiva');
+      const userStored = localStorage.getItem('user');
+
+      console.log('🔧 [Frontend] Estado del localStorage:', {
+        sucursalActiva: stored ? JSON.parse(stored) : null,
+        user: userStored ? JSON.parse(userStored).email : null
+      });
+
+      // Verificar configuración del API
+      const backendUrl = import.meta.env.VITE_API_SERVER_URL;
+      console.log('🔧 [Frontend] Configuración del backend:', {
+        backendUrl,
+        environment: import.meta.env.MODE
+      });
+
+      // Mostrar información al usuario
+      const info = [
+        `Backend URL: ${backendUrl || 'No configurado'}`,
+        `Sucursal activa: ${stored ? JSON.parse(stored).nombre : 'Ninguna'}`,
+        `Usuario: ${userStored ? JSON.parse(userStored).email : 'No autenticado'}`
+      ].join('\n');
+
+      notify(`Estado del sistema:\n${info}`, 'info');
+    } catch (error) {
+      console.error('❌ [Frontend] Error verificando estado del sistema:', error);
+      notify('Error al verificar estado del sistema', 'error');
+    }
+  };
+
+  // Función para calcular costos de una promoción
+  const handleCalcularCostos = async (promocionId: string) => {
+    if (costosCalculados[promocionId]) {
+      // Si ya están calculados, solo alternar la expansión
+      setExpandedCostos(prev => ({
+        ...prev,
+        [promocionId]: !prev[promocionId]
+      }));
+      return;
+    }
+
+    setLoadingCostos(prev => ({ ...prev, [promocionId]: true }));
+
+    try {
+      console.log(`🔍 [Frontend] Calculando costos para promoción: ${promocionId}`);
+
+      // Usar URL directa para evitar problemas de configuración
+      const baseUrl = 'http://localhost:3000';
+      const costosUrl = `${baseUrl}/api/promocion/${promocionId}/costos`;
+
+      console.log('🔗 [Frontend] URL de costos:', costosUrl);
+
+      const response = await fetch(costosUrl, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        const textResponse = await response.text();
+        console.error('❌ [Frontend] Respuesta del servidor:', textResponse.substring(0, 500));
+
+        if (response.status === 404) {
+          throw new Error('Endpoint no encontrado. Verifica que el servidor esté corriendo.');
+        } else {
+          throw new Error(`Error HTTP ${response.status}: ${response.statusText}`);
+        }
+      }
+
+      const costos = await response.json();
+      console.log(`✅ [Frontend] Costos calculados:`, costos);
+
+      setCostosCalculados(prev => ({
+        ...prev,
+        [promocionId]: costos
+      }));
+
+      setExpandedCostos(prev => ({
+        ...prev,
+        [promocionId]: true
+      }));
+
+      notify('Costos calculados exitosamente', 'success');
+
+    } catch (error: any) {
+      console.error('❌ [Frontend] Error al calcular costos:', error);
+      console.error('❌ [Frontend] Detalles del error:', {
+        message: error.message,
+        stack: error.stack
+      });
+
+      if (error.message.includes('fetch') || error.message.includes('Failed to fetch')) {
+        notify('No se puede conectar al servidor. ¿Está corriendo en http://localhost:3000?', 'error');
+      } else if (error.message.includes('Unexpected token')) {
+        notify('El servidor devolvió una respuesta HTML en lugar de JSON. Verifica el endpoint.', 'error');
+      } else {
+        notify(`Error al calcular costos: ${error.message}`, 'error');
+      }
+    } finally {
+      setLoadingCostos(prev => ({ ...prev, [promocionId]: false }));
     }
   };
 
@@ -404,6 +684,7 @@ export const PromocionManagementImproved = () => {
               No se encontraron promociones con los filtros aplicados.
             </p>
             <Button
+              type="button"
               content={
                 <>
                   <FontAwesomeIcon icon={faPlus} className="mr-2" />
@@ -416,6 +697,58 @@ export const PromocionManagementImproved = () => {
           </div>
         ) : (
           <>
+            {/* Botones de diagnóstico */}
+            <div className="mb-6 flex justify-center gap-4">
+              <Button
+                type="button"
+                content={
+                  <>
+                    <FontAwesomeIcon icon={faGlobe} className="mr-2" />
+                    Probar Servidor
+                  </>
+                }
+                callback={handleTestConexion}
+                className="bg-blue-500 text-white hover:bg-blue-600 px-4 py-2 rounded-lg"
+                title="Probar conexión con el servidor"
+              />
+              <Button
+                type="button"
+                content={
+                  <>
+                    <FontAwesomeIcon icon={faTags} className="mr-2" />
+                    Listar Promociones
+                  </>
+                }
+                callback={handleListarPromociones}
+                className="bg-green-500 text-white hover:bg-green-600 px-4 py-2 rounded-lg"
+                title="Listar promociones disponibles"
+              />
+              <Button
+                type="button"
+                content={
+                  <>
+                    <FontAwesomeIcon icon={faSearch} className="mr-2" />
+                    Diagnosticar Productos
+                  </>
+                }
+                callback={handleDiagnosticarPromocionesProductos}
+                className="bg-blue-500 text-white hover:bg-blue-600 px-4 py-2 rounded-lg"
+                title="Diagnosticar endpoint de promociones como productos"
+              />
+              <Button
+                type="button"
+                content={
+                  <>
+                    <FontAwesomeIcon icon={faStore} className="mr-2" />
+                    Ver Estado Sistema
+                  </>
+                }
+                callback={handleVerificarEstadoSistema}
+                className="bg-purple-500 text-white hover:bg-purple-600 px-4 py-2 rounded-lg"
+                title="Verificar estado del sistema y configuración"
+              />
+            </div>
+
             {/* Grid de promociones */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
               {promociones.map((promocion) => {
@@ -476,8 +809,8 @@ export const PromocionManagementImproved = () => {
                               // Para descuento, calcular precio final basado en artículos
                               const precioOriginal =
                                 promocion.articulos?.reduce(
-                                  (sum, art) =>
-                                    sum + Number(art.precioVenta || 0) * (art.cantidad || 1),
+                                  (sum, art: any) =>
+                                    sum + Number(art.precioVenta || 0) * (art.cantidadEnPromocion || 1),
                                   0
                                 ) || 0;
                               const descuento =
@@ -532,28 +865,35 @@ export const PromocionManagementImproved = () => {
                     )}
 
                     {/* Acciones */}
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
+                        type="button"
                         content={<FontAwesomeIcon icon={faEye} />}
                         callback={() => handleViewDetail(promocion.id)}
-                        className="flex-1 bg-dark-primary text-accent-cyan hover:bg-dark-primary/80"
+                        className="flex-1 min-w-0 bg-dark-primary text-accent-cyan hover:bg-dark-primary/80"
                         title="Ver detalle"
                       />
                       <Button
+                        type="button"
                         content={<FontAwesomeIcon icon={faEdit} />}
                         callback={() => handleEdit(promocion.id)}
-                        className="flex-1 bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover"
+                        className="flex-1 min-w-0 bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover"
                         title="Editar"
                       />
                       <Button
+                        type="button"
                         content={
-                          <FontAwesomeIcon icon={promocion.activa ? faToggleOn : faToggleOff} />
+                          loadingCostos[promocion.id] ? (
+                            <MoonLoader size={14} color="#ffffff" />
+                          ) : (
+                            <FontAwesomeIcon icon={faCalculator} />
+                          )
                         }
-                        callback={() => handleToggleActiva(promocion)}
-                        className={`flex-1 ${
-                          promocion.activa
-                            ? 'bg-yellow-500 text-dark-primary hover:bg-yellow-600'
-                            : 'bg-green-500 text-white hover:bg-green-600'
+                        callback={() => handleCalcularCostos(promocion.id)}
+                        className={`flex-1 min-w-0 ${
+                          costosCalculados[promocion.id]
+                            ? 'bg-purple-500 text-white hover:bg-purple-600'
+                            : 'bg-blue-500 text-white hover:bg-blue-600'
                         }`}
                         title={promocion.activa ? 'Desactivar' : 'Activar'}
                       />
@@ -566,7 +906,97 @@ export const PromocionManagementImproved = () => {
                         confirmationText="Eliminar definitivamente"
                         callback={() => handleDelete(promocion)}
                       />
+                      <div className="flex gap-1 flex-1">
+                        <Button
+                          type="button"
+                          content={
+                            <FontAwesomeIcon icon={promocion.activa ? faToggleOn : faToggleOff} />
+                          }
+                          callback={() => handleToggleActiva(promocion)}
+                          className={`flex-1 min-w-0 ${
+                            promocion.activa
+                              ? 'bg-yellow-500 text-dark-primary hover:bg-yellow-600'
+                              : 'bg-green-500 text-white hover:bg-green-600'
+                          }`}
+                          title={promocion.activa ? 'Desactivar' : 'Activar'}
+                        />
+                        <Button
+                          type="button"
+                          content={<FontAwesomeIcon icon={faTrash} />}
+                          callback={() => handleDelete(promocion)}
+                          className="flex-1 min-w-0 bg-red-500 text-white hover:bg-red-600"
+                          title="Eliminar"
+                        />
+                      </div>
                     </div>
+
+                    {/* Sección de costos calculados */}
+                    {costosCalculados[promocion.id] && (
+                      <div className="mt-4 border-t border-dark-primary/30 pt-4">
+                        <div
+                          className="flex items-center justify-between cursor-pointer mb-2"
+                          onClick={() => setExpandedCostos(prev => ({
+                            ...prev,
+                            [promocion.id]: !prev[promocion.id]
+                          }))}
+                        >
+                          <h4 className="text-sm font-semibold text-accent-cyan flex items-center">
+                            <FontAwesomeIcon icon={faCalculator} className="mr-2" />
+                            Costos Calculados
+                          </h4>
+                          <FontAwesomeIcon
+                            icon={expandedCostos[promocion.id] ? faChevronUp : faChevronDown}
+                            className="text-accent-cyan"
+                          />
+                        </div>
+
+                        {expandedCostos[promocion.id] && (
+                          <div className="bg-dark-primary/20 rounded-lg p-3 space-y-2">
+                            {/* Costo total */}
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-text-dark-secondary">Costo Total:</span>
+                              <span className="font-bold text-green-400">
+                                {formatearPrecio(costosCalculados[promocion.id].costoTotal)}
+                              </span>
+                            </div>
+
+                            {/* Desglose por artículo */}
+                            <div className="space-y-2">
+                              <h5 className="text-xs text-text-dark-secondary font-medium">Desglose por artículo:</h5>
+                              {costosCalculados[promocion.id]?.articulos?.map((articulo: any, index: number) => (
+                                <div key={index} className="bg-dark-primary/30 rounded p-2">
+                                  <div className="flex justify-between items-center text-xs mb-1">
+                                    <span className="text-text-dark-primary font-medium">
+                                      {articulo?.denominacion || 'Artículo sin nombre'} (x{articulo?.cantidadEnPromocion || 0})
+                                    </span>
+                                    <span className="text-green-400 font-semibold">
+                                      {formatearPrecio(articulo?.costoTotalArticulo || 0)}
+                                    </span>
+                                  </div>
+
+                                  {/* Desglose de insumos */}
+                                  {articulo?.insumos && articulo.insumos.length > 0 && (
+                                    <div className="ml-2 space-y-1">
+                                      {articulo.insumos.map((insumo: any, insumoIndex: number) => (
+                                        <div key={insumoIndex} className="flex justify-between items-center text-xs text-text-dark-secondary">
+                                          <span>• {insumo?.denominacion || 'Insumo sin nombre'} (x{insumo?.cantidadRequerida || 0})</span>
+                                          <span>{formatearPrecio(insumo?.costoTotalInsumo || 0)}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* Información adicional */}
+                            <div className="text-xs text-text-dark-secondary mt-2 p-2 bg-dark-primary/10 rounded">
+                              <strong>💡 Información:</strong> Los costos se calculan multiplicando la cantidad requerida de cada insumo por su precio unitario y la cantidad de artículos en la promoción.
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -579,6 +1009,8 @@ export const PromocionManagementImproved = () => {
                   currentPage={currentPage}
                   totalPages={totalPages}
                   onPageChange={setCurrentPage}
+                  itemsPerPage={ITEMS_PER_PAGE_PROMOCIONES}
+                  totalItems={totalItems}
                 />
               </div>
             )}

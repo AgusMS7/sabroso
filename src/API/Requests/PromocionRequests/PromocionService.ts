@@ -617,6 +617,64 @@ export class PromocionService {
       throw error;
     }
   }
+
+  /**
+   * Calcular los costos totales de los insumos utilizados por una promoción
+   * @param promocionId ID de la promoción
+   * @returns Costo total y desglose por artículo e insumo
+   */
+  static async calcularCostos(promocionId: string): Promise<{
+    promocionId: string;
+    denominacion: string;
+    costoTotal: number;
+    articulos: Array<{
+      articuloId: string;
+      denominacion: string;
+      cantidadEnPromocion: number;
+      costoTotalArticulo: number;
+      insumos: Array<{
+        insumoId: string;
+        denominacion: string;
+        cantidadRequerida: number;
+        precioUnitario: number;
+        costoTotalInsumo: number;
+      }>;
+    }>;
+  }> {
+    try {
+      const response = await apiService.get<{
+        promocionId: string;
+        denominacion: string;
+        costoTotal: number;
+        articulos: Array<{
+          articuloId: string;
+          denominacion: string;
+          cantidadEnPromocion: number;
+          costoTotalArticulo: number;
+          insumos: Array<{
+            insumoId: string;
+            denominacion: string;
+            cantidadRequerida: number;
+            precioUnitario: number;
+            costoTotalInsumo: number;
+          }>;
+        }>;
+      }>(`${this.endpoint}/${promocionId}/costos`);
+
+      return response;
+    } catch (error) {
+      const axiosError = error as AxiosError;
+      const errorMsg = this.extractErrorMessage(axiosError, 'Error al calcular costos de promoción');
+      console.error('❌ Error al calcular costos de promoción:', {
+        promocionId,
+        status: axiosError.response?.status,
+        data: axiosError.response?.data,
+        message: axiosError.message,
+      });
+
+      throw new Error(errorMsg);
+    }
+  }
 }
 
 export default PromocionService;

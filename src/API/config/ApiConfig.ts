@@ -6,7 +6,7 @@
 // Configuración base de la API
 export const API_CONFIG = {
   // URL base de la API desde variables de entorno
-  BASE_URL: import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3001/api',
+  BASE_URL: import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000',
 
   // Timeout por defecto para requests
   DEFAULT_TIMEOUT: 30000,

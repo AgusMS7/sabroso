@@ -56,12 +56,17 @@ export const PaginationControls: React.FC<PaginationControlsProps> = ({
   const firstItem = (currentPage - 1) * itemsPerPage + 1;
   const lastItem = Math.min(currentPage * itemsPerPage, totalItems);
 
+  // Validar que los valores sean números válidos
+  const safeFirstItem = isNaN(firstItem) ? 0 : firstItem;
+  const safeLastItem = isNaN(lastItem) ? 0 : lastItem;
+  const safeTotalItems = isNaN(totalItems) ? 0 : totalItems;
+
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between mt-6 pt-4 border-t border-border-dark-subtle text-sm text-text-dark-secondary">
       <div>
-        Mostrando <span className="font-semibold text-text-dark-primary">{firstItem}</span>-
-        <span className="font-semibold text-text-dark-primary">{lastItem}</span> de 
-        <span className="font-semibold text-text-dark-primary"> {totalItems}</span> resultados
+        Mostrando <span className="font-semibold text-text-dark-primary">{safeFirstItem}</span>-
+        <span className="font-semibold text-text-dark-primary">{safeLastItem}</span> de
+        <span className="font-semibold text-text-dark-primary"> {safeTotalItems}</span> resultados
       </div>
       <div className="flex items-center gap-2 mt-3 sm:mt-0">
         {/* Botón Anterior con botón HTML nativo */}
