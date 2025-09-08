@@ -19,6 +19,7 @@ interface UserContextProps {
   verificarClienteAsociado: () => Promise<boolean>;
   registrarUsuario: (datos: RegistroFormData) => Promise<any>;
   limpiarError: () => void;
+  deliveryId?: string | null; // nuevo
 }
 
 const UserContext = createContext<UserContextProps>({
@@ -30,7 +31,8 @@ const UserContext = createContext<UserContextProps>({
   tieneClienteAsociado: false,
   verificarClienteAsociado: async () => false,
   registrarUsuario: async () => ({}),
-  limpiarError: () => {}
+  limpiarError: () => {},
+  deliveryId: null
 });
 
 export const useUser = () => useContext(UserContext);
@@ -49,6 +51,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
   const [userRole, setUserRole] = useState<string>('cliente');
   const [userId, setUserId] = useState<string | null>(null);
   const [clienteId, setClienteId] = useState<string | null>(null);
+  const [deliveryId, setDeliveryId] = useState<string | null>(null); // nuevo estado
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [tieneClienteAsociado, setTieneClienteAsociado] = useState<boolean>(false);
@@ -139,6 +142,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       setClienteId(null);
       setTieneClienteAsociado(false);
       setError(null);
+      setDeliveryId(null); // reset delivery
 
       if (devContext?.isDevelopmentMode && devContext.mockUser) {
         setUserRole(normalizeRole(devContext.mockUser.role));
@@ -267,6 +271,12 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
               }
             }
             
+            // Ya no auto-creamos delivery; sólo limpiamos si no es rol delivery
+            const finalRole = rol ? normalizeRole(rol) : userRole;
+            if (finalRole !== 'delivery') {
+              setDeliveryId(null);
+            }
+            
             let resultado = null;
             let intentos = 0;
             const maxIntentos = 1;
@@ -326,6 +336,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       setError(null);
       tokenRef.current = null;
       processingUserRef.current = false;
+      setDeliveryId(null);
     }
   }, [isAuthenticated, user, user?.sub, getToken, devContext?.mockUser]);
 
@@ -494,7 +505,8 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       tieneClienteAsociado,
       verificarClienteAsociado,
       registrarUsuario,
-      limpiarError
+      limpiarError,
+      deliveryId
     }}>
       {children}
     </UserContext.Provider>
