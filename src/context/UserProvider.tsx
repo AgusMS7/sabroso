@@ -42,9 +42,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
   const devContext = useDevelopmentContext();
   const normalizeRole = (rol: string | null | undefined): string => {
     if (!rol) return 'cliente';
-    const r = rol.toLowerCase();
-    if (r === 'empleado') return 'cajero';
-    return r;
+    return (rol as string).toLowerCase();
   };
   const [userRole, setUserRole] = useState<string>('cliente');
   const [userId, setUserId] = useState<string | null>(null);

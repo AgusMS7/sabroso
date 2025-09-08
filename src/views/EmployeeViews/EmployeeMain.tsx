@@ -27,10 +27,12 @@ export const EmployeeMain = () => {
         navigate('/employee/delivery', { replace: true });
       } else if (userRole === employeeRoles.COCINERO) {
         navigate('/cocinero', { replace: true });
+      } else if (userRole === employeeRoles.CAJERO) {
+        navigate('/cajero', { replace: true });
       } else if (userRole === employeeRoles.ADMINISTRADOR) {
         // Para administrador, permanecer en este dashboard general
       } else {
-        // Para otros empleados (cajero, cocinero, etc.) ir al cajero extendido
+        // Para otros empleados ir al cajero extendido por defecto
         navigate('/employee/cajero-extendido', { replace: true });
       }
     }
