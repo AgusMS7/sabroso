@@ -14,6 +14,7 @@ import {
   LinearScale,
   PointElement,
   LineElement,
+  BarElement,
   Title,
 } from 'chart.js';
 import {
@@ -25,15 +26,16 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faChartBar, faDownload, faFaceSadCry, faSearch, faTrophy } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../components/Botones/Button';
 import { parseDate } from '../../Utils/StringUtils';
-import { Pie, PolarArea, Line } from 'react-chartjs-2';
+import { Pie, PolarArea, Line, Bar } from 'react-chartjs-2';
 import { useNavigate } from 'react-router-dom';
 import { RankingTable } from '../../components/Ranking/RankingTable';
 import { DateRangeSelector } from '../../components/Ranking/DateRangeSelector';
 import productionRankingService, { ProductionRankingResponse } from '../../API/Services/ProductionRankingService';
 import { useSucursal } from '../../context/SucursalProvider';
 import { exportRankingTabToExcel } from '../../Utils/ExportRankingUtils';
+import axios from 'axios';
 
-type RankingTab = 'manufacturados' | 'promociones' | 'insumos';
+type RankingTab = 'manufacturados' | 'promociones' | 'insumos' | 'ganancias';
 
 ChartJS.register(
   ArcElement,
@@ -44,6 +46,7 @@ ChartJS.register(
   LinearScale,
   PointElement,
   LineElement,
+  BarElement,
   Title
 );
 
@@ -51,6 +54,10 @@ export const RankingView = () => {
   const navigate = useNavigate();
   const { sucursalActiva } = useSucursal();
   const [activeTab, setActiveTab] = useState<RankingTab>('manufacturados');
+  const [gananciasDias, setGananciasDias] = useState<any[] | null>(null);
+  const [gananciaChartData, setGananciaChartData] = useState<ChartData<'line'> | null>(null);
+  const [granularidadGanancias, setGranularidadGanancias] = useState<'dia'|'semana'|'mes'|'total'>('dia');
+  const [kpiGanancias, setKpiGanancias] = useState({ ventas: 0, costos:0, ganancia:0, margen:0, periodos:0 });
   const [rankedArticles, setRankedArticles] = useState<RankedManufacturados[] | null>(null); // manufacturados
   const [promociones, setPromociones] = useState<any[] | null>(null);
   const [insumosVendibles, setInsumosVendibles] = useState<any[] | null>(null);
@@ -84,9 +91,11 @@ export const RankingView = () => {
     if (!insumosVendibles || insumosVendibles.length === 0) return null;
     const totalCantidad = insumosVendibles.reduce((acc, i) => acc + (i.cantidadVendida || 0), 0);
     const totalVentas = insumosVendibles.reduce((acc, i) => acc + (i.ventaTotal || 0), 0);
+    const totalCostos = insumosVendibles.reduce((acc, i) => acc + (i.costoTotal || 0), 0);
+    const totalGanancia = totalVentas - totalCostos;
     const top = insumosVendibles[0];
     const promedioVenta = totalVentas / insumosVendibles.length;
-    return { items: insumosVendibles.length, totalCantidad, totalVentas, top, promedioVenta };
+    return { items: insumosVendibles.length, totalCantidad, totalVentas, totalCostos, totalGanancia, top, promedioVenta };
   }, [insumosVendibles]);
 
   const promoStats = useMemo(() => {
@@ -108,7 +117,7 @@ export const RankingView = () => {
 
   // (Legacy ranking removido: ahora todo se obtiene vía fetchConsolidatedRanking)
 
-  const fetchConsolidatedRanking = async () => {
+  const fetchConsolidatedRanking = async (gran?: 'dia'|'semana'|'mes'|'total') => {
     if (!sucursalActiva) {
       notify('Debe seleccionar una sucursal para consultar el ranking', 'warning');
       return;
@@ -133,15 +142,84 @@ export const RankingView = () => {
   setPromoLineChart(null);
   setInsumoPieChart(null);
   setInsumoLineChart(null);
+  setGananciasDias(null);
+  setGananciaChartData(null);
 
     try {
       const fechaDesde = parseDate(startDate);
       const fechaHasta = parseDate(endDate);
-      const data = await productionRankingService.getRankingBySucursal(
+  const data = await productionRankingService.getRankingBySucursal(
         sucursalActiva.id,
         fechaDesde,
         fechaHasta
       );
+      // Fetch ganancias por día (endpoint nuevo)
+      try {
+        const rawBase = (import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '');
+        const baseHasApi = /\/api(\/|$)/.test(rawBase);
+        const gananciasUrl = baseHasApi ? `${rawBase}/produccion/ganancias/${sucursalActiva.id}` : `${rawBase}/api/produccion/ganancias/${sucursalActiva.id}`;
+        const granularidadParam = gran || granularidadGanancias;
+        const respG = await axios.get(gananciasUrl, { params: { desde: fechaDesde, hasta: fechaHasta, granularidad: granularidadParam }});
+        let dias = respG.data?.dias || [];
+        // Formatear etiquetas legibles
+        const fmtDate = (iso: string) => {
+          if(!iso) return iso;
+          const d = new Date(iso);
+          if(isNaN(d.getTime())) return iso; // ya formateado
+          return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+        };
+        dias = dias.map((d:any) => {
+          if (granularidadParam === 'dia') {
+            return { ...d, label: fmtDate(d.fecha) };
+          } else if (granularidadParam === 'semana') {
+            const rango = (d.fecha_inicio && d.fecha_fin) ? `(${fmtDate(d.fecha_inicio)} - ${fmtDate(d.fecha_fin)})` : '';
+            return { ...d, label: `${d.fecha} ${rango}`.trim() };
+          } else { // mes
+            return { ...d, label: d.fecha };
+          }
+        });
+        setGananciasDias(dias);
+        if (dias.length > 0) {
+          const sumVentas = dias.reduce((a:number,d:any)=>a+(d.totalVentas||0),0);
+          const sumCostos = dias.reduce((a:number,d:any)=>a+(d.totalCostos||0),0);
+          const sumGanancia = dias.reduce((a:number,d:any)=>a+(d.totalGanancia||0),0);
+          const periodos = dias.length;
+          const ventasMetric = granularidadParam==='total'? sumVentas : sumVentas/periodos;
+          const costosMetric = granularidadParam==='total'? sumCostos : sumCostos/periodos;
+          const gananciaMetric = granularidadParam==='total'? sumGanancia : sumGanancia/periodos;
+          const margen = sumVentas? (sumGanancia/sumVentas)*100:0;
+          setKpiGanancias({ ventas: ventasMetric, costos: costosMetric, ganancia: gananciaMetric, margen, periodos });
+          const labels = dias.map((d: any) => d.label || d.fecha);
+          setGananciaChartData({
+            labels,
+            datasets: [
+              {
+                label: 'Ventas',
+                data: dias.map((d: any) => d.totalVentas),
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16,185,129,0.25)',
+                tension: 0.25,
+              },
+              {
+                label: 'Costos',
+                data: dias.map((d: any) => d.totalCostos),
+                borderColor: '#64748b',
+                backgroundColor: 'rgba(100,116,139,0.25)',
+                tension: 0.25,
+              },
+              {
+                label: 'Ganancia',
+                data: dias.map((d: any) => d.totalGanancia),
+                borderColor: '#d946ef',
+                backgroundColor: 'rgba(217,70,239,0.25)',
+                tension: 0.25,
+              }
+            ]
+          });
+        }
+  } catch(err) {
+        console.warn('[Ranking] Error obteniendo ganancias diarias', err);
+      }
   console.log('[Ranking] Respuesta consolidada cruda:', data);
       setConsolidatedRaw(data);
       // Map manufacturados
@@ -159,8 +237,48 @@ export const RankingView = () => {
         posicion: idx + 1,
       }));
       setRankedArticles(manufacturadosMapped);
-  const mappedPromos = (data.promociones || []).map((p: any, idx: number) => ({ ...p, posicion: idx + 1 }));
-  const mappedInsumos = (data.insumosVendibles || []).map((i: any, idx: number) => ({ ...i, posicion: idx + 1 }));
+  let mappedPromos = (data.promociones || []).map((p: any, idx: number) => ({
+    ...p,
+    posicion: idx + 1,
+    costoTotal: p.costoTotal ?? p.costo ?? null,
+    ventaTotal: p.ventaTotal ?? 0,
+    utilidadTotal: p.utilidadTotal ?? null,
+  }));
+
+  // Si no viene costo en el ranking, intentamos obtenerlos en batch
+  const necesitaCostos = mappedPromos.some(p => p.costoTotal === null || p.costoTotal === 0);
+  if (necesitaCostos && mappedPromos.length > 0) {
+    try {
+      const ids = mappedPromos.map(p => p.id);
+      const rawBase = (import.meta.env.VITE_API_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '');
+      // Evitar duplicar /api si ya viene en la base
+      const baseHasApi = /\/api(\/|$)/.test(rawBase);
+      const costosUrl = baseHasApi
+        ? `${rawBase}/promocion/calcular-costos`
+        : `${rawBase}/api/promocion/calcular-costos`;
+      const resp = await axios.post(costosUrl, { promocionIds: ids }, { headers: { 'Content-Type': 'application/json' } });
+      const costosMap: Record<string, any> = {};
+      if (Array.isArray(resp.data)) {
+        resp.data.forEach((c: any) => { costosMap[c.promocionId] = c; });
+      }
+      mappedPromos = mappedPromos.map(p => {
+        const c = costosMap[p.id];
+        if (!c) return p;
+        const costoTotal = c.costoTotal ?? 0;
+        const ventaTotal = p.ventaTotal ?? 0;
+        const utilidadTotal = (p.utilidadTotal != null ? p.utilidadTotal : ventaTotal - costoTotal);
+        return { ...p, costoTotal, utilidadTotal };
+      });
+    } catch (err) {
+      console.warn('[Ranking] No se pudieron cargar costos batch de promociones:', err);
+    }
+  }
+  const mappedInsumos = (data.insumosVendibles || []).map((i: any, idx: number) => ({
+    ...i,
+    costoTotal: i.costoTotal ?? (i.cantidadVendida && i.precioCompra ? i.cantidadVendida * i.precioCompra : 0),
+    ganancia: i.ganancia ?? ( (i.ventaTotal ?? 0) - (i.costoTotal ?? (i.cantidadVendida && i.precioCompra ? i.cantidadVendida * i.precioCompra : 0)) ),
+    posicion: idx + 1,
+  }));
   console.log('[Ranking] Promociones mapeadas:', mappedPromos);
   console.log('[Ranking] Insumos vendibles mapeados:', mappedInsumos);
   setPromociones(mappedPromos);
@@ -250,7 +368,7 @@ export const RankingView = () => {
         desde: fechaDesde,
         hasta: fechaHasta,
       });
-    } else if (activeTab === 'promociones') {
+  } else if (activeTab === 'promociones') {
       if (!promociones || promociones.length === 0) return notify('Sin datos de promociones','info');
       exportRankingTabToExcel({
         tab: 'promociones',
@@ -258,11 +376,30 @@ export const RankingView = () => {
           posicion: p.posicion,
           nombre: p.nombre,
           cantidadVendida: p.cantidadVendida,
-          ventaTotal: p.ventaTotal || 0,
+      costoTotal: p.costoTotal || 0,
+      ventaTotal: p.ventaTotal || 0,
+      utilidadTotal: p.utilidadTotal ?? (p.ventaTotal - (p.costoTotal || 0)),
         })),
         sucursalNombre: sucursalActiva?.nombre,
         desde: fechaDesde,
         hasta: fechaHasta,
+      });
+    } else if (activeTab === 'ganancias') {
+      if (!gananciasDias || gananciasDias.length === 0) return notify('Sin datos de ganancias','info');
+      exportRankingTabToExcel({
+        tab: 'ganancias',
+        data: gananciasDias.map(g => ({
+          fecha: g.fecha,
+          periodo: g.periodo,
+          totalVentas: g.totalVentas,
+          totalCostos: g.totalCostos,
+          totalGanancia: g.totalGanancia,
+          margen: g.margen,
+        })) as any,
+        sucursalNombre: sucursalActiva?.nombre,
+        desde: fechaDesde,
+        hasta: fechaHasta,
+        meta: { granularidad: granularidadGanancias }
       });
     } else {
       if (!insumosVendibles || insumosVendibles.length === 0) return notify('Sin datos de insumos vendibles','info');
@@ -272,7 +409,9 @@ export const RankingView = () => {
           posicion: i.posicion,
           denominacion: i.denominacion,
           cantidadVendida: i.cantidadVendida,
+          costoTotal: i.costoTotal || 0,
           ventaTotal: i.ventaTotal || 0,
+          ganancia: i.ganancia ?? ((i.ventaTotal||0) - (i.costoTotal||0)),
         })),
         sucursalNombre: sucursalActiva?.nombre,
         desde: fechaDesde,
@@ -364,6 +503,7 @@ export const RankingView = () => {
                 { key: 'manufacturados', label: 'Manufacturados' },
                 { key: 'promociones', label: 'Promociones' },
                 { key: 'insumos', label: 'Insumos Vendibles' },
+                { key: 'ganancias', label: 'Ganancias' },
               ].map(t => (
                 <button
                   key={t.key}
@@ -378,6 +518,119 @@ export const RankingView = () => {
                 </button>
               ))}
             </div>
+
+            {activeTab === 'ganancias' && gananciasDias && (
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+                <div className="bg-dark-surface rounded-lg p-4 border border-emerald-500/30" title="Promedio de ventas por período (o total histórico)">
+                  <p className="text-xs text-text-dark-secondary">{granularidadGanancias==='total'?'Ventas Históricas':'Ventas Promedio / '+(granularidadGanancias==='dia'?'Día':granularidadGanancias==='semana'?'Semana':'Mes')}</p>
+                  <p className="text-xl font-semibold text-emerald-400">{formatCurrency(kpiGanancias.ventas)}</p>
+                  {granularidadGanancias==='total' && consolidatedRaw?.periodo?.desde && consolidatedRaw?.periodo?.hasta && (
+                    <p className="text-[10px] text-text-dark-secondary mt-1">{new Date(consolidatedRaw.periodo.desde).toLocaleDateString()} - {new Date(consolidatedRaw.periodo.hasta).toLocaleDateString()}</p>
+                  )}
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-purple-500/30" title="Promedio de costos por período (o total histórico)">
+                  <p className="text-xs text-text-dark-secondary">{granularidadGanancias==='total'?'Costos Históricos':'Costos Promedio / '+(granularidadGanancias==='dia'?'Día':granularidadGanancias==='semana'?'Semana':'Mes')}</p>
+                  <p className="text-xl font-semibold text-purple-400">{formatCurrency(kpiGanancias.costos)}</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-fuchsia-500/30" title="Promedio de ganancia por período (o total histórico)">
+                  <p className="text-xs text-text-dark-secondary">{granularidadGanancias==='total'?'Ganancia Histórica':'Ganancia Promedio / '+(granularidadGanancias==='dia'?'Día':granularidadGanancias==='semana'?'Semana':'Mes')}</p>
+                  <p className="text-xl font-semibold text-accent-magenta">{formatCurrency(kpiGanancias.ganancia)}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Margen Global: {kpiGanancias.margen.toFixed(1)}%</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-yellow-500/30">
+                  <p className="text-xs text-text-dark-secondary">Períodos</p>
+                  <p className="text-2xl font-bold text-yellow-400">{kpiGanancias.periodos}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Prom. Ganancia/{granularidadGanancias==='dia'?'Día':granularidadGanancias==='semana'?'Semana':granularidadGanancias==='mes'?'Mes':'Total'}: {formatCurrency(granularidadGanancias==='total'? kpiGanancias.ganancia : (kpiGanancias.periodos? (kpiGanancias.ganancia):0))}</p>
+                </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-cyan-500/30">
+                  <p className="text-xs text-text-dark-secondary">Ganancia Media por Venta</p>
+                  <p className="text-xl font-semibold text-cyan-400">{(() => { const totalVentas = gananciasDias.reduce((a:number,d:any)=>a+(d.totalVentas||0),0)||1; const totalGan = gananciasDias.reduce((a:number,d:any)=>a+(d.totalGanancia||0),0); return formatCurrency(totalGan / totalVentas); })()}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">(Ganancia/Ventas)</p>
+                </div>
+              </div>
+            )}
+            {activeTab === 'ganancias' && (
+              <div className="mt-4 flex flex-wrap gap-2 items-center">
+                <div className="text-xs text-text-dark-secondary mr-2">Granularidad:</div>
+                {[
+                  {g:'dia', label:'Día'},
+                  {g:'semana', label:'Semana'},
+                  {g:'mes', label:'Mes'},
+                  {g:'total', label:'Total'},
+                ].map(opt => (
+                  <button key={opt.g}
+                    onClick={() => { setGranularidadGanancias(opt.g as any); fetchConsolidatedRanking(opt.g as any); }}
+                    className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${granularidadGanancias===opt.g ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-hover text-text-dark-secondary hover:text-text-dark-primary'}`}>{opt.label}</button>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'ganancias' && gananciasDias && (
+              <div className="mt-8 bg-dark-surface shadow-card-dark rounded-xl p-6">
+                <h2 className="text-2xl font-display text-accent-cyan mb-4 flex items-center">
+                  <FontAwesomeIcon icon={faTrophy} className="mr-3"/>
+                  {granularidadGanancias === 'dia' && 'Ganancias por Día'}
+                  {granularidadGanancias === 'semana' && 'Ganancias por Semana'}
+                  {granularidadGanancias === 'mes' && 'Ganancias por Mes'}
+                  {granularidadGanancias === 'total' && 'Ganancias Totales (Histórico)'}
+                </h2>
+                {granularidadGanancias !== 'total' && gananciaChartData && (
+                  <div className="h-96">
+                    <Line data={gananciaChartData} options={{
+                      responsive:true,
+                      maintainAspectRatio:false,
+                      plugins:{
+                        legend:{ position:'top', labels:{ color:'#e0e0e0'} },
+                        tooltip: { callbacks: { title: (items) => {
+                          if(!items.length) return '';
+                          const idx = items[0].dataIndex; const d = gananciasDias?.[idx]; if(!d) return '';
+                          return d.label || d.fecha;
+                        } } }
+                      },
+                      scales:{
+                        y:{ ticks:{ color:'#e0e0e0'}, grid:{ color:'rgba(128,128,128,0.2)'}},
+                        x:{ ticks:{ color:'#e0e0e0'}, grid:{ color:'rgba(128,128,128,0.2)'}}
+                      }
+                    }} />
+                  </div>
+                )}
+                {granularidadGanancias === 'total' && gananciasDias.length===1 && (
+                  <div className="h-80 flex flex-col lg:flex-row gap-8">
+                    {(() => { const t = gananciasDias[0];
+                      const barData = {
+                        labels:['Ventas','Costos','Ganancia'],
+                        datasets:[{
+                          label:'Monto',
+                          data:[t.totalVentas||0, t.totalCostos||0, t.totalGanancia||0],
+                          backgroundColor:['#10b981','#64748b','#d946ef']
+                        }]
+                      };
+                      return <div className="flex-1"><Bar data={barData} options={{
+                        responsive:true,
+                        plugins:{ legend:{ display:false }},
+                        scales:{
+                          y:{ ticks:{ color:'#e0e0e0'}, grid:{ color:'rgba(128,128,128,0.2)'}},
+                          x:{ ticks:{ color:'#e0e0e0'}, grid:{ color:'rgba(128,128,128,0.2)'}}
+                        }
+                      }} /></div>; })()}
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="bg-dark-hover rounded-md p-4 text-center">
+                        <p className="text-xs text-text-dark-secondary mb-1">Ventas</p>
+                        <p className="text-lg font-semibold text-emerald-400">{gananciasDias[0].totalVentas.toLocaleString('es-AR',{style:'currency',currency:'ARS'})}</p>
+                      </div>
+                      <div className="bg-dark-hover rounded-md p-4 text-center">
+                        <p className="text-xs text-text-dark-secondary mb-1">Costos</p>
+                        <p className="text-lg font-semibold text-purple-400">{gananciasDias[0].totalCostos.toLocaleString('es-AR',{style:'currency',currency:'ARS'})}</p>
+                      </div>
+                      <div className="bg-dark-hover rounded-md p-4 text-center">
+                        <p className="text-xs text-text-dark-secondary mb-1">Ganancia</p>
+                        <p className="text-lg font-semibold text-accent-magenta">{gananciasDias[0].totalGanancia.toLocaleString('es-AR',{style:'currency',currency:'ARS'})}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Estadísticas Manufacturados */}
             {activeTab === 'manufacturados' && manufacturadoStats && (
@@ -446,6 +699,11 @@ export const RankingView = () => {
                   <p className="text-xl font-semibold text-purple-400">{insumoStats.totalCantidad}</p>
                   <p className="text-[10px] text-text-dark-secondary mt-1">Top: {insumoStats.top.cantidadVendida} uds</p>
                 </div>
+                <div className="bg-dark-surface rounded-lg p-4 border border-fuchsia-500/30">
+                  <p className="text-xs text-text-dark-secondary">Ganancia Total</p>
+                  <p className="text-xl font-semibold text-accent-magenta">{formatCurrency(insumoStats.totalGanancia)}</p>
+                  <p className="text-[10px] text-text-dark-secondary mt-1">Margen: {(insumoStats.totalGanancia / (insumoStats.totalVentas || 1) * 100).toFixed(1)}%</p>
+                </div>
                 <div className="bg-dark-surface rounded-lg p-4 border border-yellow-500/30">
                   <p className="text-xs text-text-dark-secondary">Top Insumo</p>
                   <p className="text-sm font-medium text-yellow-400 truncate" title={insumoStats.top.denominacion}>{insumoStats.top.denominacion}</p>
@@ -470,16 +728,20 @@ export const RankingView = () => {
                         <th className="px-6 py-3">Posición</th>
                         <th className="px-6 py-3">Promoción</th>
                         <th className="px-6 py-3 text-center">Cantidad Vendida</th>
+                        <th className="px-6 py-3 text-center">Costos</th>
                         <th className="px-6 py-3 text-center">Total Ventas</th>
+                        <th className="px-6 py-3 text-center">Ganancias</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {promociones.map((p, idx) => (
+            {promociones.map((p, idx) => (
                         <tr key={p.id} className="border-b border-border-dark-text-input hover:bg-dark-hover">
                           <td className="px-6 py-4 font-bold text-accent-cyan">#{idx + 1}</td>
                           <td className="px-6 py-4">{p.nombre}</td>
                           <td className="px-6 py-4 text-center">{p.cantidadVendida}</td>
-                          <td className="px-6 py-4 text-center font-semibold text-emerald-400">${p.ventaTotal?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
+              <td className="px-6 py-4 text-center text-text-dark-secondary">{p.costoTotal?.toLocaleString('es-AR', { minimumFractionDigits: 2 }) || '0,00'}</td>
+              <td className="px-6 py-4 text-center font-semibold text-emerald-400">${p.ventaTotal?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
+              <td className="px-6 py-4 text-center font-semibold text-accent-magenta">${(p.utilidadTotal ?? (p.ventaTotal - (p.costoTotal||0)))?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -498,7 +760,9 @@ export const RankingView = () => {
                         <th className="px-6 py-3">Posición</th>
                         <th className="px-6 py-3">Insumo</th>
                         <th className="px-6 py-3 text-center">Cantidad Vendida</th>
+                        <th className="px-6 py-3 text-center">Gastos</th>
                         <th className="px-6 py-3 text-center">Total Ventas</th>
+                        <th className="px-6 py-3 text-center">Ganancias</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -507,7 +771,9 @@ export const RankingView = () => {
                           <td className="px-6 py-4 font-bold text-accent-cyan">#{idx + 1}</td>
                           <td className="px-6 py-4">{i.denominacion}</td>
                           <td className="px-6 py-4 text-center">{i.cantidadVendida}</td>
+                          <td className="px-6 py-4 text-center text-text-dark-secondary">{(i.costoTotal ?? 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
                           <td className="px-6 py-4 text-center font-semibold text-emerald-400">${i.ventaTotal?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
+                          <td className="px-6 py-4 text-center font-semibold text-accent-magenta">${(i.ganancia ?? ((i.ventaTotal||0) - (i.costoTotal||0))).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
                         </tr>
                       ))}
                     </tbody>

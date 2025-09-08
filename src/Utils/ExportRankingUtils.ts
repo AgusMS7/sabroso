@@ -24,7 +24,7 @@ interface ExportInsumoVendible {
   ventaTotal: number;
 }
 
-type TabKey = 'manufacturados' | 'promociones' | 'insumos';
+type TabKey = 'manufacturados' | 'promociones' | 'insumos' | 'ganancias';
 
 type DataForTab = ExportManufacturado[] | ExportPromocion[] | ExportInsumoVendible[];
 
@@ -34,12 +34,14 @@ interface ExportOptions {
   sucursalNombre?: string;
   desde: string; // yyyy-MM-dd
   hasta: string; // yyyy-MM-dd
+  meta?: Record<string, any>; // datos adicionales (ej: granularidad)
 }
 
 const SHEET_HEADERS: Record<TabKey, string[]> = {
   manufacturados: ['Posición','Denominación','Cantidad Vendida','Precio Unitario ($)','Total Ventas ($)','Costo Total ($)','Utilidad Total ($)'],
   promociones: ['Posición','Nombre','Cantidad Vendida','Total Ventas ($)'],
   insumos: ['Posición','Denominación','Cantidad Vendida','Total Ventas ($)'],
+  ganancias: ['Periodo','Total Ventas ($)','Total Costos ($)','Total Ganancia ($)','Margen (%)'],
 };
 
 export function exportRankingTabToExcel(opts: ExportOptions) {
@@ -48,7 +50,18 @@ export function exportRankingTabToExcel(opts: ExportOptions) {
 
   const wsData: any[][] = [SHEET_HEADERS[tab]];
 
-  if (tab === 'manufacturados') {
+  if (tab === 'ganancias') {
+    // data reinterpretado: array de objetos agregados {fecha/periodo, totalVentas, totalCostos, totalGanancia, margen}
+    (data as any[]).forEach(row => {
+      wsData.push([
+        row.fecha || row.periodo,
+        Number((row.totalVentas||0).toFixed(2)),
+        Number((row.totalCostos||0).toFixed(2)),
+        Number((row.totalGanancia||0).toFixed(2)),
+        Number(((row.margen||0)).toFixed(2)),
+      ]);
+    });
+  } else if (tab === 'manufacturados') {
     (data as ExportManufacturado[]).forEach(row => {
       wsData.push([
         row.posicion,

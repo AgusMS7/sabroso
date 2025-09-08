@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 type Props = {
   callback?: () => void | Promise<void>;
-  type: string;
+  type?: 'button' | 'submit' | 'reset'; // ahora opcional
   content: string | JSX.Element;
   color?: string;
   fullsize?: boolean;
@@ -28,7 +28,7 @@ const negro =
   'rounded bg-black px-6 pb-2 pt-2.5 text-white text-xs font-medium uppercase leading-normal text-white shadow-black transition duration-150 ease-in-out hover:bg-gray-700 hover:shadow-gray-700 focus:bg-gray-800 focus:shadow-gray-800 focus:outline-none focus:ring-0 active:bg-gray-800 active:shadow-gray-800 dark:bg-neutral-100 dark:text-black dark:shadow-white dark:hover:bg-gray-300 dark:hover:shadow-gray-300 dark:focus:bg-gray-100 dark:focus:shadow-gray-100 dark:active:bg-gray-100 dark:active:shadow-gray-100';
 export const Button = ({
   callback,
-  type,
+  type = 'button',
   content,
   color,
   fullsize,
@@ -81,7 +81,7 @@ export const Button = ({
           console.error('[Button] Error en callback:', err);
         }
       }}
-      type={type === 'submit' ? 'submit' : 'button'}
+  type={type}
       className={
         `${getColor()} ${
           fullsize === (false || undefined) ? '  ' : ' w-full '
