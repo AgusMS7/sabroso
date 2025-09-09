@@ -124,13 +124,17 @@ export class ArticuloInsumoController {
   @ApiQuery({ name: 'limit', required: false, description: 'Elementos por página (por defecto: 10)' })
   @ApiQuery({ name: 'search', required: false, description: 'Buscar por denominación' })
   @ApiQuery({ name: 'esParaElaborar', required: false, description: 'Filtrar por tipo: true=para elaborar, false=producto final' })
+  @ApiQuery({ name: 'includeDeleted', required: false, description: 'Incluir eliminados lógicamente (true/false)' })
+  @ApiQuery({ name: 'onlyDeleted', required: false, description: 'Solo eliminados (true/false)' })
   @ApiResponse({ status: 200, description: 'Lista paginada de artículos insumo' })
   async findAllPaginated(
     @Query('page') page = 1,
     @Query('limit') limit = 10,
     @Query('search') search?: string,
     @Query('esParaElaborar') esParaElaborar?: boolean,
-    @SucursalId() sucursalId?: string,
+  @SucursalId() sucursalId?: string,
+  @Query('includeDeleted') includeDeleted?: string,
+  @Query('onlyDeleted') onlyDeleted?: string,
   ): Promise<{
     data: SerializerArticuloInsumoDto[];
     total: number;
@@ -157,7 +161,9 @@ export class ArticuloInsumoController {
     
     console.log('🔍 CONTROLLER - Filtro convertido:', { filterEsParaElaborar });
     
-    return this.service.findAllActivePaginated(pageNum, limitNum, search, sucursalId, filterEsParaElaborar);
+  const includeDeletedBool = includeDeleted === 'true';
+  const onlyDeletedBool = onlyDeleted === 'true';
+  return this.service.findAllActivePaginated(pageNum, limitNum, search, sucursalId, filterEsParaElaborar, includeDeletedBool, onlyDeletedBool);
   }
 
   @Get()
@@ -340,6 +346,31 @@ export class ArticuloInsumoController {
   @ApiResponse({ status: 200, description: 'Artículo insumo eliminado' })
   async remove(@Param('id') id: string): Promise<void> {
     return this.service.softDelete(id);
+  }
+
+  @Get(':id/dependencies')
+  @ApiOperation({ summary: 'Obtener dependencias (manufacturados y promociones) que usan este insumo' })
+  @ApiParam({ name: 'id', description: 'ID del artículo insumo' })
+  @ApiResponse({ status: 200, description: 'Dependencias encontradas' })
+  async getDependencies(@Param('id') id: string) {
+    return this.service.getDependencies(id);
+  }
+
+  @Delete(':id/cascade')
+  @ApiOperation({ summary: 'Eliminar insumo y desactivar dependencias (soft delete + cascade)' })
+  @ApiParam({ name: 'id', description: 'ID del artículo insumo' })
+  @ApiResponse({ status: 200, description: 'Insumo eliminado y dependencias procesadas' })
+  async removeCascade(@Param('id') id: string) {
+    return this.service.softDeleteCascade(id);
+  }
+
+  @Patch(':id/restore')
+  @ApiOperation({ summary: 'Restaurar (reactivar) un artículo insumo eliminado lógicamente' })
+  @ApiParam({ name: 'id', description: 'ID del artículo insumo' })
+  @ApiResponse({ status: 200, description: 'Artículo insumo restaurado', type: SerializerArticuloInsumoDto })
+  async restore(@Param('id') id: string): Promise<SerializerArticuloInsumoDto> {
+    const restored = await this.service.restore(id);
+    return restored as any; // casting rápido al serializer; opcional map si se requiere
   }
 
   @Delete(':id/hard')

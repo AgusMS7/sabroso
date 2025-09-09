@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Put, Delete, UseGuards, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, Patch, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { UnidadMedida } from 'src/domain/entities/unidad-medida.entity';
 import { CreateUnidadMedidaDto, UpdateUnidadMedidaDto } from 'src/domain/dtos/unidad-medida/unidad-medida.dto';
@@ -55,10 +55,18 @@ export class UnidadMedidaController {
     @Query('page') page: string,
     @Query('limit') limit: string,
     @Query('search') search?: string,
+    @Query('includeDeleted') includeDeleted?: string,
+    @Query('onlyDeleted') onlyDeleted?: string,
   ) {
     const pageNum = parseInt(page || '1', 10);
     const limitNum = parseInt(limit || '10', 10);
-    return this.service.findAllPaginated(pageNum, limitNum, search);
+    return this.service.findAllPaginated(
+      pageNum,
+      limitNum,
+      search,
+      includeDeleted === 'true',
+      onlyDeleted === 'true'
+    );
   }
 
   @Get('search')
@@ -73,5 +81,18 @@ export class UnidadMedidaController {
   @ApiResponse({ status: 200, description: 'Unidad de medida encontrada', type: SerializerUnidadMedidaDto })
   async findOne(@Param('id') id: string): Promise<SerializerUnidadMedidaDto> {
     return this.service.findOneById(id);
+  }
+
+  @Patch(':id/restore')
+  @ApiOperation({ summary: 'Restaurar unidad de medida eliminada' })
+  @ApiResponse({ status: 200, description: 'Unidad de medida restaurada', type: SerializerUnidadMedidaDto })
+  async restore(@Param('id') id: string) {
+    return this.service.restoreUnidadMedida(id);
+  }
+
+  @Get(':id/dependencies')
+  @ApiOperation({ summary: 'Obtener dependencias (insumos y manufacturados) que usan la unidad de medida' })
+  async getDependencies(@Param('id') id: string) {
+    return this.service.getDependencies(id);
   }
 }

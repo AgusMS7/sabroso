@@ -12,6 +12,8 @@ import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturad
 import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 import { DetallePedido } from 'src/domain/entities/detalle-pedido.entity';
 import { ImagenService } from 'src/common/services/imagen.service';
+import { Promocion } from 'src/domain/entities/promocion.entity';
+import { PromocionDetalle } from 'src/domain/entities/promocion-detalle.entity';
 
 @Injectable()
 export class ArticuloInsumoService extends BaseService<
@@ -29,6 +31,10 @@ export class ArticuloInsumoService extends BaseService<
     private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
     @InjectRepository(DetalleArticuloManufacturado)
     private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
+  @InjectRepository(Promocion)
+  private readonly promocionRepository: Repository<Promocion>,
+  @InjectRepository(PromocionDetalle)
+  private readonly promocionDetalleRepository: Repository<PromocionDetalle>,
     
     private readonly rubroArticuloService: RubroArticuloService,
     private readonly unidadMedidaService: UnidadMedidaService,
@@ -559,6 +565,181 @@ export class ArticuloInsumoService extends BaseService<
   }
 
   /**
+   * Obtiene dependencias (manufacturados y promociones) que usan este insumo
+   */
+  async getDependencies(id: string) {
+    try {
+      // Manufacturados a través de sus detalles
+      const detallesManufact = await this.detalleArticuloManufacturadoRepository.find({
+        where: { articuloInsumo: { id } },
+        relations: ['articuloManufacturado']
+      });
+      const manufacturadosMap = new Map<string, ArticuloManufacturado>();
+      detallesManufact.forEach(d => { if (d.articuloManufacturado) manufacturadosMap.set(d.articuloManufacturado.id, d.articuloManufacturado); });
+
+      // Promociones que referencian directamente el insumo
+      const promoDetallesInsumo = await this.promocionDetalleRepository.find({
+        where: { articuloInsumo: { id } },
+        relations: ['promocion']
+      });
+
+      // Promociones que incluyen manufacturados que usan el insumo
+      const manufacturadoIds = Array.from(manufacturadosMap.keys());
+      let promoDetallesManufact: PromocionDetalle[] = [];
+      if (manufacturadoIds.length > 0) {
+        promoDetallesManufact = await this.promocionDetalleRepository.createQueryBuilder('pd')
+          .leftJoinAndSelect('pd.promocion', 'promocion')
+          .where('pd.id_articulo_manufacturado IN (:...ids)', { ids: manufacturadoIds })
+          .getMany();
+      }
+
+      const promocionesMap = new Map<string, Promocion>();
+      [...promoDetallesInsumo, ...promoDetallesManufact].forEach(pd => { if (pd.promocion) promocionesMap.set(pd.promocion.id, pd.promocion); });
+
+      return {
+        manufacturados: Array.from(manufacturadosMap.values()).map(m => ({ id: m.id, denominacion: m.denominacion, deletedAt: (m as any).deletedAt || null })),
+        promociones: Array.from(promocionesMap.values()).map(p => ({ id: p.id, denominacion: p.denominacion, activa: p.activa, deletedAt: (p as any).deletedAt || null }))
+      };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Soft delete de insumo y desactivación de manufacturados y promociones dependientes
+   */
+  async softDeleteCascade(id: string) {
+    return this.articuloInsumoRepository.manager.transaction(async manager => {
+      await this.findOne(id);
+
+      const deps = await this.getDependencies(id);
+
+      // Soft delete insumo
+      await manager.getRepository(ArticuloInsumo).softDelete(id);
+
+      // Soft delete manufacturados dependientes (si no estaban ya eliminados)
+      if (deps.manufacturados.length > 0) {
+        const ids = deps.manufacturados.filter(m => !m.deletedAt).map(m => m.id);
+        if (ids.length) {
+          await manager.getRepository(ArticuloManufacturado).softDelete(ids);
+        }
+      }
+
+      // Soft delete de promociones dependientes (directas o vía manufacturados) para mantener cascada consistente
+      if (deps.promociones.length > 0) {
+        const promoIdsForSoftDelete = deps.promociones.filter(p => !p.deletedAt).map(p => p.id);
+        if (promoIdsForSoftDelete.length) {
+          await manager.getRepository(Promocion).softDelete(promoIdsForSoftDelete);
+        }
+      }
+
+      return { deletedInsumoId: id, ...deps };
+    });
+  }
+
+  /**
+   * Restaura (reactiva) un artículo insumo previamente eliminado lógicamente
+   * @param id ID del artículo insumo
+   */
+  async restore(id: string): Promise<ArticuloInsumo> {
+    try {
+      const existing = await this.articuloInsumoRepository.findOne({ where: { id }, withDeleted: true });
+      if (!existing) throw new NotFoundException('Artículo insumo no encontrado');
+      if (existing.deletedAt) {
+        await this.articuloInsumoRepository.restore(id);
+        const restored = await this.articuloInsumoRepository.findOne({ where: { id } });
+
+        // Restaurar manufacturados dependientes (incluyendo soft-deleted) si TODOS sus insumos están activos
+        const rawManufIds = await this.detalleArticuloManufacturadoRepository.createQueryBuilder('dam')
+          .select('dam.id_articulo_manufacturado', 'id')
+          .where('dam.id_articulo_insumo = :id', { id })
+          .getRawMany();
+        const uniqueManufIds = Array.from(new Set(rawManufIds.map(r => r.id))).filter(Boolean);
+        const restauradosManufact: string[] = [];
+        const pendientesManufact: string[] = [];
+
+        for (const manufId of uniqueManufIds) {
+          const fullManuf: any = await this.articuloManufacturadoRepository.findOne({ where: { id: manufId }, withDeleted: true });
+          if (!fullManuf) continue;
+          if (!(fullManuf as any).deletedAt) continue; // ya activo
+          // Obtener detalles (insumos) del manufacturado
+          const dets = await this.detalleArticuloManufacturadoRepository.find({ where: { articuloManufacturado: { id: manufId } }, relations: ['articuloInsumo'] });
+          let allInsumosActivos = true;
+          for (const det of dets) {
+            if (det.articuloInsumo) {
+              const ins = await this.articuloInsumoRepository.findOne({ where: { id: det.articuloInsumo.id }, withDeleted: true });
+              if (!ins || (ins as any).deletedAt) { allInsumosActivos = false; break; }
+            }
+          }
+          if (allInsumosActivos) {
+            await this.articuloManufacturadoRepository.restore(fullManuf.id);
+            restauradosManufact.push(manufId);
+          } else {
+            pendientesManufact.push(manufId);
+          }
+        }
+
+        // Restaurar promociones dependientes (directas vía insumo o indirectas vía manufacturados restaurados)
+        // 1. Obtener manufacturados restaurados ahora activos
+  const manufacturadosRestaurados = await this.articuloManufacturadoRepository.find({ withDeleted: true });
+  const activosIds = manufacturadosRestaurados.filter(m => !(m as any).deletedAt).map(m => m.id);
+
+        // 2. Promos que referencian este insumo directamente
+        const promosDirectas = await this.promocionDetalleRepository.find({ where: { articuloInsumo: { id } }, relations: ['promocion'] });
+        // 3. Promos que referencian manufacturados activos afectados
+        let promosPorManufact: PromocionDetalle[] = [];
+        if (activosIds.length) {
+          promosPorManufact = await this.promocionDetalleRepository.createQueryBuilder('pd')
+            .leftJoinAndSelect('pd.promocion','promocion')
+            .where('pd.id_articulo_manufacturado IN (:...ids)', { ids: activosIds })
+            .getMany();
+        }
+        const promoSet = new Map<string, Promocion>();
+        [...promosDirectas, ...promosPorManufact].forEach(p => { if (p.promocion) promoSet.set(p.promocion.id, p.promocion); });
+
+  const restauradasPromos: string[] = [];
+  const pendientesPromos: string[] = [];
+  for (const promo of promoSet.values()) {
+          const fullPromo = await this.promocionRepository.findOne({ where: { id: promo.id }, withDeleted: true, relations: ['detalles','detalles.articuloInsumo','detalles.articuloManufacturado'] });
+          if (!fullPromo) continue;
+          if (!(fullPromo as any).deletedAt) continue; // ya activa o inactiva pero no eliminada
+          // Validar dependencias: todos los insumos y manufacturados sin deletedAt
+          let depsActivas = true;
+          for (const d of fullPromo.detalles || []) {
+            if (d.articuloInsumo) {
+              const ins = await this.articuloInsumoRepository.findOne({ where: { id: d.articuloInsumo.id }, withDeleted: true });
+              if (!ins || (ins as any).deletedAt) { depsActivas = false; break; }
+            } else if (d.articuloManufacturado) {
+              const manf = await this.articuloManufacturadoRepository.findOne({ where: { id: d.articuloManufacturado.id }, withDeleted: true });
+              if (!manf || (manf as any).deletedAt) { depsActivas = false; break; }
+            }
+          }
+          if (depsActivas) {
+            await this.promocionRepository.restore(fullPromo.id);
+            // Activar al restaurar (similar a lógica de restorePromocion)
+            if (!fullPromo.activa) {
+              fullPromo.activa = true;
+              await this.promocionRepository.save(fullPromo);
+            }
+            restauradasPromos.push(fullPromo.id);
+          } else {
+            pendientesPromos.push(fullPromo.id);
+          }
+        }
+
+        // (Opcional) Podríamos devolver metadata; por compatibilidad retornamos el insumo restaurado.
+        // Se podría exponer vía logs:
+        console.log('[RestoreInsumoCascade] manufacturados restaurados:', restauradosManufact, 'pendientes:', pendientesManufact);
+        console.log('[RestoreInsumoCascade] promociones restauradas:', restauradasPromos, 'pendientes:', pendientesPromos);
+        return restored!;
+      }
+      return existing; // ya estaba activo
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
    * Elimina permanentemente un artículo insumo y su imagen
    * @param id ID del artículo insumo
    */
@@ -802,6 +983,8 @@ export class ArticuloInsumoService extends BaseService<
     search?: string,
     sucursalId?: string,
     esParaElaborar?: boolean,
+  includeDeleted?: boolean,
+  onlyDeleted?: boolean,
   ): Promise<{
     data: SerializerArticuloInsumoDto[];
     total: number;
@@ -810,17 +993,26 @@ export class ArticuloInsumoService extends BaseService<
     totalPages: number;
   }> {
     try {
-      const where: any = { deletedAt: IsNull() };
+  const where: any = includeDeleted ? {} : { deletedAt: IsNull() };
 
       if (sucursalId) {
         where.idSucursal = sucursalId;
       }
 
+      // Usar withDeleted para poder consultar tanto activos como eliminados si se solicita
       const queryBuilder = this.articuloInsumoRepository.createQueryBuilder('articuloInsumo')
+        .withDeleted()
         .leftJoinAndSelect('articuloInsumo.rubroArticulo', 'rubroArticulo')
         .leftJoinAndSelect('articuloInsumo.unidadMedida', 'unidadMedida')
-        .leftJoinAndSelect('articuloInsumo.sucursal', 'sucursal')
-        .where('articuloInsumo.deletedAt IS NULL');
+        .leftJoinAndSelect('articuloInsumo.sucursal', 'sucursal');
+
+      if (onlyDeleted) {
+        queryBuilder.where('articuloInsumo.deleted_at IS NOT NULL');
+      } else if (!includeDeleted) {
+        queryBuilder.where('articuloInsumo.deleted_at IS NULL');
+      } else {
+        queryBuilder.where('1=1');
+      }
 
       if (sucursalId) {
         queryBuilder.andWhere('articuloInsumo.idSucursal = :sucursalId', { sucursalId });
@@ -867,7 +1059,10 @@ export class ArticuloInsumoService extends BaseService<
       });
 
       // Mapear a DTOs
-      const data = validEntities.map(entity => this.mapEntityToDto(entity));
+      const data = validEntities.map(entity => {
+        const dto = this.mapEntityToDto(entity);
+        return (includeDeleted || onlyDeleted) ? { ...dto, eliminado: !!(entity as any).deletedAt } : dto;
+      });
 
       return {
         data,

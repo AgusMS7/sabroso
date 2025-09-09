@@ -40,4 +40,12 @@ export class SerializerCategoriaDto {
     id: string;
     nombre: string;
   };
+
+  @ApiPropertyOptional({ description: 'Fecha de eliminación lógica (soft delete)' })
+  @Expose()
+  deletedAt?: Date | null;
+
+  @ApiPropertyOptional({ description: 'Indica si la categoría está eliminada lógicamente' })
+  @Expose()
+  eliminado?: boolean;
 }

@@ -314,16 +314,21 @@ export class PromocionController {
     @Query('fechaDesde') fechaDesde?: string,
     @Query('fechaHasta') fechaHasta?: string,
     @Query('activa') activa?: string,
+  @Query('includeDeleted') includeDeleted?: string,
+  @Query('onlyDeleted') onlyDeleted?: string,
   ): Promise<SerializerPromocionDto[]> {
     const filters: any = { sucursalId };
     
     if (denominacion) filters.denominacion = denominacion;
     if (fechaDesde) filters.fechaDesde = fechaDesde;
     if (fechaHasta) filters.fechaHasta = fechaHasta;
-    if (activa === 'true') filters.activa = true;
-    else if (activa === 'false') filters.activa = false;
+  if (activa === 'true') filters.activa = true;
+  else if (activa === 'false') filters.activa = false;
 
-    return this.service.findWithFilters(filters);
+  if (includeDeleted === 'true') filters.includeDeleted = true;
+  if (onlyDeleted === 'true') filters.onlyDeleted = true;
+
+  return this.service.findWithFilters(filters);
   }
 
   @Get(':id')
@@ -429,6 +434,17 @@ export class PromocionController {
     @Param('id') id: string,
   ): Promise<void> {
     return this.service.softDeletePromocion(id);
+  }
+
+  @Put(':id/restore')
+  @UseGuards(SucursalGuard)
+  @ApiOperation({ summary: 'Restaurar promoción eliminada (soft delete)' })
+  @ApiResponse({ status: 200, description: 'Promoción restaurada', type: SerializerPromocionDto })
+  async restore(
+    @SucursalId() sucursalId: string,
+    @Param('id') id: string,
+  ): Promise<SerializerPromocionDto> {
+    return this.service.restorePromocion(id);
   }
 
   @Delete(':id/hard')

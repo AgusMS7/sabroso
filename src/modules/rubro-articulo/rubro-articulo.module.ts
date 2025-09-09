@@ -9,10 +9,12 @@ import { ArticuloManufacturadoModule } from '../articulo-manufacturado/articulo-
 import { ArticuloInsumoModule } from '../articulo-insumo/articulo-insumo.module';
 import { SucursalGuard } from 'src/common/guards/sucursal.guard';
 import { SucursalService } from '../sucursal/sucursal.service';
+import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
+import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([RubroArticulo, Sucursal, DomicilioSucursal]),
+  TypeOrmModule.forFeature([RubroArticulo, Sucursal, DomicilioSucursal, DetalleArticuloManufacturado, ArticuloManufacturado]),
     ArticuloManufacturadoModule,
     forwardRef(() => ArticuloInsumoModule)
   ],

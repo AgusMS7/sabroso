@@ -37,6 +37,8 @@ export class PromocionService extends BaseService<
     private readonly promocionRepository: Repository<Promocion>,
     @InjectRepository(PromocionDetalle)
     private readonly promocionDetalleRepository: Repository<PromocionDetalle>,
+  @InjectRepository(ArticuloManufacturado)
+  private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
     @Inject(forwardRef(() => SucursalService))
     private readonly sucursalService: SucursalService,
     @Inject(forwardRef(() => ArticuloManufacturadoService))
@@ -405,6 +407,51 @@ export class PromocionService extends BaseService<
     promocion.activa = false;
     const updated = await this.promocionRepository.save(promocion);
     return toDto(SerializerPromocionDto, updated);
+  }
+
+  async restorePromocion(id: string): Promise<SerializerPromocionDto> {
+    // Cargar promoción (incluso si está soft-deleted) con sus detalles
+    const promo = await this.promocionRepository.findOne({
+      where: { id },
+      withDeleted: true,
+      relations: ['detalles','detalles.articuloManufacturado','detalles.articuloInsumo','sucursal'],
+    });
+    if (!promo) throw new NotFoundException('Promoción no encontrada');
+
+    // Verificar dependencias: todos los manufacturados e insumos deben NO estar soft-deleted
+    const productosEliminados: string[] = [];
+    for (const det of promo.detalles || []) {
+      if (det.articuloManufacturado) {
+        const m = await this.articuloManufacturadoRepository.findOne({ where: { id: det.articuloManufacturado.id }, withDeleted: true });
+        if (!m || (m as any).deletedAt) {
+          productosEliminados.push(det.articuloManufacturado.denominacion || `Manufacturado ${det.articuloManufacturado.id}`);
+        }
+      } else if ((det as any).articuloInsumo) {
+        const insumoRel = (det as any).articuloInsumo as ArticuloInsumo;
+        const insumo = await this.articuloInsumoRepository.findOne({ where: { id: insumoRel.id }, withDeleted: true });
+        if (!insumo || (insumo as any).deletedAt) {
+          productosEliminados.push(insumoRel.denominacion || `Insumo ${insumoRel.id}`);
+        }
+      }
+    }
+
+    if (productosEliminados.length > 0) {
+      throw new BadRequestException(
+        'No se puede restaurar la promoción. Contiene productos eliminados: ' + productosEliminados.join(', '),
+      );
+    }
+
+    // Si la promoción aún está soft-deleted, restaurar
+    if ((promo as any).deletedAt) {
+      await this.promocionRepository.restore(id);
+    }
+
+    // Activar automáticamente tras restaurar (todas las dependencias están activas)
+    promo.activa = true;
+    const saved = await this.promocionRepository.save(promo);
+    const articulosArray = saved.detalles?.map(d => d.articuloManufacturado || (d as any).articuloInsumo).filter(Boolean) || [];
+    const dtoObj: any = { ...saved, articulos: articulosArray, eliminado: false };
+    return toDto(SerializerPromocionDto, dtoObj);
   }
 
   async createWithDto(
@@ -1400,7 +1447,7 @@ export class PromocionService extends BaseService<
   // Obtener promociones con filtros
   async findWithFilters(filters: any): Promise<SerializerPromocionDto[]> {
     console.log('\n[DEBUG findWithFilters] (REFRESHED) Construyendo query con basePromocionQuery');
-    const qb = this.basePromocionQuery();
+    const qb = this.basePromocionQuery(filters.includeDeleted || filters.onlyDeleted);
 
     if (filters.denominacion) {
       qb.andWhere('promocion.denominacion ILIKE :denominacion', {
@@ -1409,6 +1456,9 @@ export class PromocionService extends BaseService<
     }
     if (filters.activa !== undefined) {
       qb.andWhere('promocion.activa = :activa', { activa: filters.activa });
+    }
+    if (filters.onlyDeleted) {
+      qb.andWhere('promocion.deletedAt IS NOT NULL');
     }
     if (filters.sucursalId) {
       qb.andWhere('promocion.id_sucursal = :sucursalId', {
@@ -1428,7 +1478,8 @@ export class PromocionService extends BaseService<
 
     qb.orderBy('promocion.createdAt', 'DESC');
 
-    const promociones = await qb.getMany();
+  const promociones = await qb.getMany();
+  const includeDeleted = !!(filters.includeDeleted || filters.onlyDeleted);
 
     // Mapear detalles a articulos para retrocompatibilidad
     const promocionesConArticulos = promociones.map((promocion) => {
@@ -1437,10 +1488,12 @@ export class PromocionService extends BaseService<
           ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
           .filter(Boolean) || [];
 
-      return {
+      const obj: any = {
         ...promocion,
         articulos: articulosArray,
       };
+      if (includeDeleted) obj.eliminado = !!(promocion as any).deletedAt;
+      return obj;
     });
 
     return toDtoList(SerializerPromocionDto, promocionesConArticulos);
@@ -1504,15 +1557,20 @@ export class PromocionService extends BaseService<
   }
 
   // Query base seguro para evitar joins corruptos al cargar dos relaciones opcionales al mismo tiempo
-  private basePromocionQuery() {
-    return this.promocionRepository
+  private basePromocionQuery(withDeleted: boolean = false) {
+    const qb = this.promocionRepository
       .createQueryBuilder('promocion')
       .leftJoinAndSelect('promocion.sucursal', 'sucursal')
       .leftJoinAndSelect('promocion.detalles', 'detalles')
       .leftJoinAndSelect('detalles.articuloManufacturado', 'articuloManufacturado')
-      .leftJoinAndSelect('detalles.articuloInsumo', 'articuloInsumo')
-      .where('promocion.deletedAt IS NULL')
-      .andWhere('detalles.deletedAt IS NULL');
+      .leftJoinAndSelect('detalles.articuloInsumo', 'articuloInsumo');
+
+    if (withDeleted) {
+      qb.withDeleted().andWhere('detalles.deletedAt IS NULL');
+    } else {
+      qb.where('promocion.deletedAt IS NULL').andWhere('detalles.deletedAt IS NULL');
+    }
+    return qb;
   }
 
   /**

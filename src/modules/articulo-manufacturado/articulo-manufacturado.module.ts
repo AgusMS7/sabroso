@@ -8,6 +8,8 @@ import { ArticuloInsumo } from "src/domain/entities/articulo-insumo.entity";
 import { RubroArticulo } from "src/domain/entities/rubro-articulo.entity";
 import { DetallePedido } from "src/domain/entities/detalle-pedido.entity";
 import { Pedido } from "src/domain/entities/pedido.entity";
+import { Promocion } from "src/domain/entities/promocion.entity";
+import { PromocionDetalle } from "src/domain/entities/promocion-detalle.entity";
 import { ArticuloInsumoModule } from "../articulo-insumo/articulo-insumo.module";
 import { RubroArticuloModule } from "../rubro-articulo/rubro-articulo.module";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -29,7 +31,9 @@ import { SucursalModule } from "../sucursal/sucursal.module";
             DetallePedido,
             Pedido,
             Categoria,
-            Sucursal
+            Sucursal,
+            Promocion,
+            PromocionDetalle
         ]),
         forwardRef(() => ArticuloInsumoModule),
         forwardRef(() => RubroArticuloModule),

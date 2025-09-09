@@ -11,7 +11,7 @@ import {
 } from 'src/domain/dtos/articulo-manufacturado/articulo-manufacturado.dto';
 import { ArticuloManufacturado } from 'src/domain/entities';
 import { Categoria } from 'src/domain/entities/categoria.entity';
-import { Repository, IsNull, Like } from 'typeorm';
+import { Repository, IsNull, Like, In } from 'typeorm';
 import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { SerializerArticuloManufacturadoDto } from 'src/domain/dtos/articulo-manufacturado/serializer-articulo-manufacturado.dto';
@@ -21,6 +21,8 @@ import { CreateArticuloManufacturadoCompletoDto } from 'src/domain/dtos/articulo
 import { UpdateArticuloManufacturadoCompletoDto } from 'src/domain/dtos/articulo-manufacturado/update-articulo-manufacturado-completo.dto';
 import { DetalleArticuloManufacturadoService } from '../detalle-articulo-manufacturado/detalle-articulo-manufacturado.service';
 import { ArticuloInsumo } from '../../domain/entities/articulo-insumo.entity';
+import { Promocion } from 'src/domain/entities/promocion.entity';
+import { PromocionDetalle } from 'src/domain/entities/promocion-detalle.entity';
 
 // DTO para el ranking
 export class ArticuloManufacturadoRankingDto {
@@ -89,6 +91,12 @@ export class ArticuloManufacturadoService extends BaseService<
 
     @InjectRepository(ArticuloInsumo) // Inyectar ArticuloInsumoRepository
     private readonly articuloInsumoRepository: Repository<ArticuloInsumo>,
+
+  @InjectRepository(Promocion)
+  private readonly promocionRepository: Repository<Promocion>,
+
+  @InjectRepository(PromocionDetalle)
+  private readonly promocionDetalleRepository: Repository<PromocionDetalle>,
 
     private readonly imagenService: ImagenService,
     private readonly detalleArticuloManufacturadoService: DetalleArticuloManufacturadoService,
@@ -659,10 +667,214 @@ export class ArticuloManufacturadoService extends BaseService<
   async softDelete(id: string): Promise<void> {
     try {
       await this.findOne(id);
+
+      // Buscar promociones que incluyan este manufacturado
+      const detalles = await this.promocionDetalleRepository.find({
+        where: { articuloManufacturado: { id } },
+        relations: ['promocion'],
+      });
+      const promoIds = Array.from(
+        new Set(
+          detalles
+            .filter((d) => d.promocion)
+            .map((d) => (d.promocion as any).id),
+        ),
+      );
+
+      // Soft delete del manufacturado
       await this.articuloManufacturadoRepository.softDelete(id);
+
+      if (promoIds.length) {
+        // Soft delete en cascada de promociones que lo referencian
+        await this.promocionRepository.softDelete(promoIds);
+      }
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
+  }
+
+  /**
+   * Restaura un artículo manufacturado previamente eliminado (soft delete)
+   * Nota: NO restaura automáticamente promociones; se puede manejar manualmente.
+   */
+  async restore(id: string): Promise<ArticuloManufacturado> {
+    const entity = await this.articuloManufacturadoRepository.findOne({
+      where: { id },
+      withDeleted: true,
+    });
+    if (!entity) throw new NotFoundException('Artículo manufacturado no encontrado');
+    // Validar insumos antes de restaurar
+    // Obtener detalles con insumos asociados
+    const detalles = await this.detalleArticuloManufacturadoRepository.find({
+      where: { articuloManufacturado: { id } },
+      relations: ['articuloInsumo'],
+      withDeleted: true as any,
+    });
+    const insumosInactivos: string[] = [];
+    for (const det of detalles) {
+      if ((det as any).articuloInsumo) {
+        const insumoRel = (det as any).articuloInsumo as ArticuloInsumo;
+        const insumo = await this.articuloInsumoRepository.findOne({ where: { id: insumoRel.id }, withDeleted: true });
+        if (!insumo || (insumo as any).deletedAt) {
+          insumosInactivos.push(insumoRel.denominacion || `Insumo ${insumoRel.id}`);
+        }
+      }
+    }
+    if (insumosInactivos.length > 0) {
+      throw new BadRequestException(
+        'No se puede restaurar el artículo manufacturado. Contiene insumos eliminados: ' + insumosInactivos.join(', '),
+      );
+    }
+
+    if ((entity as any).deletedAt) {
+      await this.articuloManufacturadoRepository.restore(id);
+    }
+    // Refrescar entidad restaurada
+    const refreshed = await this.articuloManufacturadoRepository.findOne({ where: { id } });
+    if (!refreshed) throw new NotFoundException('Artículo manufacturado no encontrado tras restaurar');
+
+    // Buscar promociones (incluyendo soft-deleted) que dependan de este manufacturado
+    const detallesPromo = await this.promocionDetalleRepository.find({
+      where: { articuloManufacturado: { id } },
+      relations: ['promocion'],
+      withDeleted: true as any, // for safety (TS cast) aunque TypeORM ignora en relaciones
+    });
+
+    const promoIds = Array.from(
+      new Set(
+        detallesPromo
+          .map(d => (d.promocion as any)?.id)
+          .filter(Boolean),
+      ),
+    );
+
+    for (const promoId of promoIds) {
+      try {
+        // Cargar promoción con detalles y ambos tipos de artículos (incluyendo borrados)
+        let promo = await this.promocionRepository.findOne({
+          where: { id: promoId },
+          withDeleted: true,
+          relations: ['detalles','detalles.articuloManufacturado','detalles.articuloInsumo'],
+        });
+        if (!promo) continue;
+
+        // Si la promo estaba soft-deleted por la cascada, restaurarla
+        if ((promo as any).deletedAt) {
+          await this.promocionRepository.restore(promoId);
+          promo = await this.promocionRepository.findOne({
+            where: { id: promoId },
+            withDeleted: true,
+            relations: ['detalles','detalles.articuloManufacturado','detalles.articuloInsumo'],
+          });
+          if (!promo) continue;
+        }
+
+        // Validar dependencias (todas deben estar activas / no soft-deleted)
+        let allDepsActive = true;
+        if (promo.detalles && promo.detalles.length) {
+          for (const det of promo.detalles) {
+            if (det.articuloManufacturado) {
+              const m = await this.articuloManufacturadoRepository.findOne({ where: { id: det.articuloManufacturado.id }, withDeleted: true });
+              if (!m || (m as any).deletedAt) { allDepsActive = false; break; }
+            } else if ((det as any).articuloInsumo) {
+              const insumo = await this.articuloInsumoRepository.findOne({ where: { id: (det as any).articuloInsumo.id }, withDeleted: true });
+              if (!insumo || (insumo as any).deletedAt) { allDepsActive = false; break; }
+            }
+          }
+        }
+
+        // Nueva política solicitada: activar siempre al restaurar
+        // (Se mantiene validación previa por si se quiere usar en el futuro)
+        if (!promo.activa) {
+          (promo as any).activa = true;
+          await this.promocionRepository.save(promo);
+        }
+      } catch (e) {
+        // Loguear pero no impedir la restauración del manufacturado
+        console.warn('[RestoreManufacturado] Error procesando promoción dependiente', promoId, e);
+      }
+    }
+
+    return refreshed;
+  }
+
+  /**
+   * Paginated con flags includeDeleted / onlyDeleted similar a UnidadMedida
+   */
+  async findAllPaginated(
+    page: number = 1,
+    limit: number = 10,
+    search?: string,
+    includeDeleted?: boolean,
+    onlyDeleted?: boolean,
+    sucursalId?: string,
+  ) {
+    const qb = this.articuloManufacturadoRepository.createQueryBuilder('am')
+      .leftJoinAndSelect('am.categoria', 'categoria');
+
+    if (includeDeleted || onlyDeleted) qb.withDeleted();
+    if (onlyDeleted) qb.where('am.deletedAt IS NOT NULL');
+    else if (!includeDeleted) qb.where('am.deletedAt IS NULL');
+
+    if (sucursalId) {
+      qb.andWhere('am.id_sucursal = :sucursalId', { sucursalId });
+    }
+
+    if (search && search.trim() !== '') {
+      qb.andWhere('LOWER(am.denominacion) LIKE LOWER(:s)', { s: `%${search.trim()}%` });
+    }
+
+    qb.orderBy('am.denominacion', 'ASC').skip((page - 1) * limit).take(limit);
+    const [items, total] = await qb.getManyAndCount();
+
+    const data = await Promise.all(
+      items.map(async (item: any) => {
+        // Si está soft deleted, no intentamos validar existencia en servicio de detalles
+        if (item.deletedAt) {
+          return this.mapEntityToDto(item, []);
+        }
+        try {
+          const detalles = await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(item.id);
+          return this.mapEntityToDto(item, detalles);
+        } catch (e) {
+          // En caso de error (raro), devolver sin detalles para no romper listado
+          return this.mapEntityToDto(item, []);
+        }
+      }),
+    );
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit) || 1 };
+  }
+
+  /**
+   * Dependencias: promociones que incluyen este manufacturado.
+   */
+  async getDependencies(id: string) {
+    const articulo = await this.articuloManufacturadoRepository.findOne({ where: { id }, withDeleted: true });
+    if (!articulo) throw new NotFoundException('Artículo manufacturado no encontrado');
+
+    const detalles = await this.promocionDetalleRepository.find({
+      where: { articuloManufacturado: { id } },
+      relations: ['promocion'],
+      withDeleted: true,
+    });
+    const promocionesMap = new Map<string, any>();
+    detalles.forEach((d) => {
+      if (d.promocion) {
+        const p: any = d.promocion;
+        promocionesMap.set(p.id, {
+          id: p.id,
+          denominacion: p.denominacion,
+          activa: p.activa,
+          deletedAt: (p as any).deletedAt || null,
+        });
+      }
+    });
+    const promociones = Array.from(promocionesMap.values());
+    return {
+      articulo: { id: articulo.id, denominacion: articulo.denominacion },
+      counts: { promociones: promociones.length },
+      promociones,
+    };
   }
 
   async ranking(

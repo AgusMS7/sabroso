@@ -66,9 +66,18 @@ export class RubroArticuloController {
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
     @Query('search') search: string = '',
-    @SucursalId() sucursalId: string
+  @SucursalId() sucursalId: string,
+  @Query('includeDeleted') includeDeleted?: string,
+  @Query('onlyDeleted') onlyDeleted?: string,
   ) {
-    return this.service.findAllPaginated(page, limit, search, sucursalId);
+    return this.service.findAllPaginated(
+      Number(page),
+      Number(limit),
+      search,
+      sucursalId,
+      includeDeleted === 'true',
+      onlyDeleted === 'true'
+    );
   }
 
   @Get()
@@ -94,5 +103,27 @@ export class RubroArticuloController {
     @SucursalId() sucursalId: string
   ): Promise<SerializerRubroArticuloDto> {
     return this.service.getOneWithSucursal(id, sucursalId);
+  }
+
+  @Get(':id/dependencies')
+  @ApiOperation({ summary: 'Obtener dependencias (insumos y manufacturados) de un rubro' })
+  @ApiParam({ name: 'id', description: 'ID del rubro' })
+  @ApiResponse({ status: 200, description: 'Dependencias del rubro' })
+  async getDependencies(
+    @Param('id', ParseUUIDPipe) id: string,
+    @SucursalId() sucursalId: string
+  ) {
+    return this.service.getDependencies(id, sucursalId);
+  }
+
+  @Put(':id/restore')
+  @ApiOperation({ summary: 'Restaurar un rubro eliminado lógicamente' })
+  @ApiParam({ name: 'id', description: 'ID del rubro' })
+  @ApiResponse({ status: 200, description: 'Rubro restaurado', type: SerializerRubroArticuloDto })
+  async restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @SucursalId() sucursalId: string
+  ): Promise<SerializerRubroArticuloDto> {
+    return this.service.restoreRubro(id, sucursalId);
   }
 }
