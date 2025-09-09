@@ -135,6 +135,8 @@ export class InsumoService {
     limit?: number;
     search?: string;
     esParaElaborar?: boolean;
+  includeDeleted?: boolean;
+  onlyDeleted?: boolean;
   }, token?: string): Promise<{
     data: InsumoDto[];
     total: number;
@@ -325,6 +327,35 @@ export class InsumoService {
   }
 
   /**
+   * Obtener dependencias de un insumo (manufacturados y promociones)
+   */
+  async getDependencies(id: string, token?: string): Promise<{ manufacturados: any[]; promociones: any[]; }> {
+    try {
+      const resp = await apiService.get<{ manufacturados: any[]; promociones: any[]; }>(`${this.endpoint}/${id}/dependencies`, undefined, { token });
+      return resp;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener dependencias del insumo';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * Soft delete en cascada (incluye desactivar dependencias)
+   */
+  async deleteInsumoCascade(id: string, token?: string): Promise<{ deletedInsumoId: string; manufacturados: any[]; promociones: any[]; }> {
+    try {
+      const resp = await apiService.delete<{ deletedInsumoId: string; manufacturados: any[]; promociones: any[]; }>(`${this.endpoint}/${id}/cascade`, { token });
+      notify('Insumo eliminado y dependencias desactivadas', 'success');
+      return resp;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al eliminar insumo en cascada';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
    * ✅ MIGRADO - Eliminar insumo definitivamente (hard delete)
    */
   async deleteInsumoHard(id: string, token?: string): Promise<void> {
@@ -346,6 +377,22 @@ export class InsumoService {
       });
 
       const message = error.response?.data?.message || 'Error al eliminar permanentemente insumo';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
+   * ✅ NUEVO - Restaurar insumo (undo soft delete)
+   */
+  async restoreInsumo(id: string, token?: string): Promise<InsumoDto> {
+    try {
+      console.log('♻️ Frontend RESTORE INSUMO - ID:', id);
+      const response = await apiService.patch<InsumoDto>(`${this.endpoint}/${id}/restore`, {}, { token });
+      notify('Insumo restaurado', 'success');
+      return response;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al restaurar insumo';
       notify(message, 'error');
       throw error;
     }

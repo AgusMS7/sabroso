@@ -189,6 +189,71 @@ export class ArticuloManufacturadoService {
   }
 
   /**
+   * Listado paginado usando el nuevo endpoint /paginated con soporte soft delete
+   */
+  async getArticulosPaginated(params?: {
+    page?: number; limit?: number; search?: string; includeDeleted?: boolean; onlyDeleted?: boolean; [k: string]: any;
+  }, token?: string): Promise<{ data: ArticuloManufacturadoDto[]; total: number; page: number; limit: number; totalPages: number; }> {
+    try {
+      const query: any = {};
+      if (params?.page) query.page = params.page;
+      if (params?.limit) query.limit = params.limit;
+      if (params?.search) query.search = params.search;
+      if (params?.includeDeleted) query.includeDeleted = params.includeDeleted;
+      if (params?.onlyDeleted) query.onlyDeleted = params.onlyDeleted;
+
+      const response = await apiService.get<{
+        data: ArticuloManufacturadoDto[]; total: number; page: number; limit: number; totalPages: number;
+      }>(`${this.endpoint}/paginated`, query, { token });
+
+      return {
+        data: response.data || [],
+        total: response.total || 0,
+        page: response.page || query.page || 1,
+        limit: response.limit || query.limit || 10,
+        totalPages: (response as any).totalPages || Math.ceil((response.total || 0) / (response.limit || 10)) || 1,
+      };
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al listar artículos';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /** Obtener sólo eliminados */
+  async getArticulosEliminados(params?: { page?: number; limit?: number; search?: string }, token?: string) {
+    return this.getArticulosPaginated({ ...params, onlyDeleted: true }, token);
+  }
+
+  /** Restaurar */
+  async restoreArticulo(id: string, token?: string): Promise<ArticuloManufacturadoDto | void> {
+    try {
+      const response = await apiService.patch<ArticuloManufacturadoDto>(`${this.endpoint}/${id}/restore`, {}, { token });
+      notify('Producto restaurado', 'success');
+      return response;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al restaurar artículo';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /** Dependencias (promociones) */
+  async getDependencies(id: string, token?: string): Promise<{
+    articulo: { id: string; denominacion: string };
+    counts: { promociones: number };
+    promociones: { id: string; denominacion: string; activa: boolean; deletedAt?: string | null }[];
+  }> {
+    try {
+      return await apiService.get(`${this.endpoint}/${id}/dependencies`, undefined, { token });
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Error al obtener dependencias';
+      notify(message, 'error');
+      throw error;
+    }
+  }
+
+  /**
    * Obtener múltiples artículos por sus IDs (para carrito)
    */
   async getArticulosCarrito(

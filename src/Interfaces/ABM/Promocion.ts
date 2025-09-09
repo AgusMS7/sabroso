@@ -107,6 +107,8 @@ export interface GetPromocionesQueryDto {
   tipoPromocion?: TipoPromocion;
   ordenarPor?: 'fechaDesde' | 'fechaHasta' | 'denominacion' | 'createdAt';
   orden?: 'ASC' | 'DESC';
+  includeDeleted?: boolean;
+  onlyDeleted?: boolean;
 }
 
 export interface PaginatedPromocionesResponse {

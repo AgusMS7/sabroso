@@ -3,15 +3,11 @@ import {
   faEye,
   faPenToSquare,
   faBoxesStacked,
-  faPlus,
   faTrashCan,
-  faSearch,
-  faBuilding,
-  faSort,
   faSortUp,
   faSortDown,
 } from '@fortawesome/free-solid-svg-icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
@@ -20,7 +16,8 @@ import { MoonLoader } from 'react-spinners';
 import { PaginationControls } from '../../Pagination/PaginationControls';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useSucursal } from '../../../context/SucursalProvider';
-import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
+import { ArticuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
+import { ProductoDependenciesModal } from '../Modals/ProductoDependenciesModal';
 import { ArticuloManufacturadoDto } from '../../../API/Types/articulo.types';
 import { apiService } from '../../../API/Services/ApiService';
 import { promotionCheckService } from '../../../API/Services/PromotionCheckService';
@@ -43,8 +40,13 @@ export const ABMProductos = () => {
   const [sortField, setSortField] = useState<'denominacion' | 'precio' | 'tiempo' | 'categoria'>('denominacion');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const navigate = useNavigate();
+  // const navigate = useNavigate(); // reservado para futuras redirecciones
   const { getAccessTokenSilently } = useAuth0();
+  const service = ArticuloManufacturadoService.getInstance();
+  const [showDependenciesModal, setShowDependenciesModal] = useState(false);
+  const [dependenciesLoading, setDependenciesLoading] = useState(false);
+  const [currentDependencies, setCurrentDependencies] = useState<{ articulo?: { id: string; denominacion: string }; promociones?: any[] }>({});
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const checkPromotionsForProducts = useCallback(async (products: ArticuloManufacturadoDto[]) => {
     try {
@@ -82,7 +84,7 @@ export const ABMProductos = () => {
     try {
       console.log('🔍 ABMProductos: Cargando productos para sucursal:', sucursalActiva.nombre);
 
-      const response = await articuloManufacturadoService.getArticulos({
+  const response = await service.getArticulos({
         page: page,
         limit: ITEMS_PER_PAGE,
         nombre: (searchTerm || '').trim() || undefined,
@@ -125,13 +127,37 @@ export const ABMProductos = () => {
     }
     try {
       const token = await getAccessTokenSilently();
-      await articuloManufacturadoService.deleteArticulo(String(id), token);
+      await service.deleteArticulo(String(id), token);
       // Recargar la página actual después de eliminar
       await getProductos(currentPage);
     } catch (err: any) {
       console.error('❌ ABMProductos: Error al eliminar producto:', err);
       notify(err.message || 'Error al eliminar producto', 'error');
     }
+  };
+
+  const openDependencies = async (id: string) => {
+    try {
+      setPendingDeleteId(id);
+      setDependenciesLoading(true);
+      setShowDependenciesModal(true);
+      const token = await getAccessTokenSilently();
+      const deps = await service.getDependencies(id, token);
+      setCurrentDependencies({ articulo: deps.articulo, promociones: deps.promociones });
+    } catch (e: any) {
+      notify(e.message || 'Error obteniendo dependencias', 'error');
+      setShowDependenciesModal(false);
+    } finally {
+      setDependenciesLoading(false);
+    }
+  };
+
+  const confirmDeleteWithDependencies = async () => {
+    if (!pendingDeleteId) return;
+    setShowDependenciesModal(false);
+    await handleDeleteRegister(pendingDeleteId);
+    setPendingDeleteId(null);
+    setCurrentDependencies({});
   };
 
   const handlePageChange = (newPage: number) => {
@@ -212,6 +238,9 @@ export const ABMProductos = () => {
             backPath={'/employee'}
             filtersContent={filtersContent}
           />
+          <div className="mt-2 flex justify-end">
+            <Link to="/employee/ABM/Productos/eliminados" className="text-sm text-accent-cyan hover:underline">Ver Productos Eliminados</Link>
+          </div>
         </div>
 
         {isLoading ? (
@@ -352,19 +381,10 @@ export const ABMProductos = () => {
                                   </Link>
                                   <Button
                                     type="button"
-                                    callback={() => handleDeleteRegister(producto.id)}
+                                    callback={() => openDependencies(String(producto.id))}
                                     content={<FontAwesomeIcon icon={faTrashCan} />}
-                                    className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${
-                                      productsInPromotions.get(producto.id) 
-                                        ? 'opacity-50 cursor-not-allowed' 
-                                        : ''
-                                    }`}
-                                    disabled={productsInPromotions.get(producto.id) || false}
-                                    title={
-                                      productsInPromotions.get(producto.id)
-                                        ? "No se puede eliminar: producto en promoción activa"
-                                        : "Eliminar Producto"
-                                    }
+                                    className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors`}
+                                    title={"Eliminar (ver dependencias)"}
                                   />
                                 </div>
                               </td>
@@ -423,6 +443,14 @@ export const ABMProductos = () => {
         )}
       </div>
       <ToastAlert />
+      <ProductoDependenciesModal
+        open={showDependenciesModal}
+        onClose={() => { setShowDependenciesModal(false); setPendingDeleteId(null); }}
+        loading={dependenciesLoading}
+        productoNombre={currentDependencies.articulo?.denominacion}
+        promociones={currentDependencies.promociones as any[]}
+        onConfirmDelete={confirmDeleteWithDependencies}
+      />
     </div>
   );
 };

@@ -3,12 +3,18 @@ import { IngredienteAddOrUpdate } from '../../components/ABM/AddOrUpdate/Ingredi
 import { IngredientesDetail } from '../../components/ABM/Details/IngredientesDetail';
 import { AgregarStockView } from '../../views/EmployeeViews/AgregarStockView';
 import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
+import { ABMIngredientesEliminados } from '../../components/ABM/Tables/ABMIngredientesEliminados';
 
 export const IngredienteABMRoutes = [
   {
     name: 'ABM Ingredientes',
     path: '/employee/ABM/Ingredientes',
     element: <AuthenticationGuard component={ABMIngredientes} />,
+  },
+  {
+    name: 'Insumos Eliminados',
+    path: '/employee/ABM/Ingredientes/eliminados',
+    element: <AuthenticationGuard component={ABMIngredientesEliminados} />,
   },
   {
     name: 'Detalle Ingrediente',

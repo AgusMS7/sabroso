@@ -16,6 +16,7 @@ export interface CategoriaDto {
   createdAt?: Date;
   updatedAt?: Date;
   eliminado?: boolean;
+  deletedAt?: Date | null;
   descripcion?: string;
   urlImagen?: string;
   idSucursal?: string;

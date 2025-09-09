@@ -3,16 +3,12 @@ import {
   faCubesStacked,
   faEye,
   faPenToSquare,
-  faPlus,
   faTrashCan,
   faTriangleExclamation,
-  faSearch,
-  faBuilding,
-  faSort,
   faSortUp,
   faSortDown,
 } from '@fortawesome/free-solid-svg-icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth0 } from '@auth0/auth0-react';
 import { InsumoDto } from '../../../Interfaces/ABM/Insumo';
@@ -22,9 +18,10 @@ import { MoonLoader } from 'react-spinners';
 import { useSucursal } from '../../../context/SucursalProvider';
 import { insumoService } from '../../../API/Services/InsumoService';
 import { PaginationControls } from '../../Pagination/PaginationControls';
-import { AxiosError } from 'axios';
+// import { AxiosError } from 'axios'; // eliminado por no uso
 import { promotionCheckService } from '../../../API/Services/PromotionCheckService';
 import { ABMPageHeader } from '../Common/ABMPageHeader';
+// import React from 'react'; // no necesario en React 17+
 
 export const ABMIngredientes = () => {
   const { sucursalActiva } = useSucursal();
@@ -32,13 +29,16 @@ export const ABMIngredientes = () => {
   const [insumos, setInsumos] = useState<InsumoDto[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterParaElaborar, setFilterParaElaborar] = useState<'all' | 'para-elaborar' | 'no-para-elaborar'>('all');
+  const [mostrarEliminados, setMostrarEliminados] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [itemsPerPage] = useState(10); // Fijo por simplicidad, se puede hacer configurable
   const [insumosInPromotions, setInsumosInPromotions] = useState<Map<string, boolean>>(new Map());
-  const navigate = useNavigate();
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [dependencies, setDependencies] = useState<{ manufacturados: any[]; promociones: any[] } | null>(null);
+  const [loadingDependencies, setLoadingDependencies] = useState(false);
   const porcentajeStockMinimo = 1.2;
 
   // Sorting for table headers
@@ -89,7 +89,7 @@ export const ABMIngredientes = () => {
     }
   }, [getAccessTokenSilently]);
 
-  const getInsumos = useCallback(async (page = 1, search = '', filter = 'all') => {
+  const getInsumos = useCallback(async (page = 1, search = '', filter = 'all', includeDeleted = mostrarEliminados) => {
     // No cargar si no hay sucursal activa
     if (!sucursalActiva) {
       console.log('⏳ ABMIngredientes: No hay sucursal activa, esperando...');
@@ -121,7 +121,8 @@ export const ABMIngredientes = () => {
         params.esParaElaborar = false;
       }
 
-      const response = await insumoService.getInsumosPaginated(params, token);
+  params.includeDeleted = includeDeleted || undefined;
+  const response = await insumoService.getInsumosPaginated(params, token);
 
       console.log('✅ ABMIngredientes: Insumos paginados cargados:', {
         total: response.total,
@@ -156,38 +157,72 @@ export const ABMIngredientes = () => {
       notify('ID de ingrediente no válido para eliminar', 'error');
       return;
     }
+    setConfirmDeleteId(id);
+    setDependencies(null);
+    setLoadingDependencies(true);
     try {
       const token = await getAccessTokenSilently();
-      await insumoService.deleteInsumo(id, token);
-      notify('Ingrediente eliminado (soft delete) correctamente', 'success');
-      // Recargar la página actual después de eliminar
-      getInsumos(currentPage, searchTerm);
+      const deps = await insumoService.getDependencies(id, token);
+      setDependencies(deps);
     } catch (err) {
-      const error = err as AxiosError;
-      notify(error.message || 'Error al eliminar insumo', 'error');
+      notify('No se pudieron cargar dependencias', 'error');
+    } finally {
+      setLoadingDependencies(false);
     }
+  };
+
+  const executeCascadeDelete = async () => {
+    if (!confirmDeleteId) return;
+    try {
+      const token = await getAccessTokenSilently();
+      if (dependencies && (dependencies.manufacturados.length > 0 || dependencies.promociones.length > 0)) {
+        await insumoService.deleteInsumoCascade(confirmDeleteId, token);
+      } else {
+        await insumoService.deleteInsumo(confirmDeleteId, token);
+      }
+      setConfirmDeleteId(null);
+      getInsumos(currentPage, searchTerm, filterParaElaborar, mostrarEliminados);
+    } catch (e: any) {
+      notify(e.message || 'Error al eliminar', 'error');
+    }
+  };
+
+  const cancelDelete = () => {
+    setConfirmDeleteId(null);
+    setDependencies(null);
   };
 
   const handleSearch = (term: string) => {
     setSearchTerm(term);
     setCurrentPage(1); // Resetear a la primera página cuando se busca
-    getInsumos(1, term, filterParaElaborar);
+  getInsumos(1, term, filterParaElaborar, mostrarEliminados);
   };
 
   const handleFilterChange = (filter: 'all' | 'para-elaborar' | 'no-para-elaborar') => {
     setFilterParaElaborar(filter);
     setCurrentPage(1); // Resetear a la primera página cuando se cambia el filtro
-    getInsumos(1, searchTerm, filter);
+  getInsumos(1, searchTerm, filter, mostrarEliminados);
   };
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
-    getInsumos(page, searchTerm, filterParaElaborar);
+  getInsumos(page, searchTerm, filterParaElaborar, mostrarEliminados);
   };
 
   useEffect(() => {
-    getInsumos(1, '', 'all');
-  }, [getInsumos]);
+    getInsumos(1, searchTerm, filterParaElaborar, mostrarEliminados);
+  }, [getInsumos, mostrarEliminados]);
+
+  const handleRestore = async (id?: string) => {
+    if (!id) return;
+    try {
+      const token = await getAccessTokenSilently();
+      await insumoService.restoreInsumo(id, token);
+      getInsumos(currentPage, searchTerm, filterParaElaborar, mostrarEliminados);
+    } catch (e:any) {
+      notify(e.message || 'Error al restaurar insumo', 'error');
+    }
+  };
 
   return (
     <div className="bg-dark-primary p-4 md:p-8 lg:p-12 font-body">
@@ -203,7 +238,7 @@ export const ABMIngredientes = () => {
           searchValue={searchTerm}
           onSearchChange={(v) => handleSearch(v)}
           filtersContent={(
-            <div className="grid grid-cols-1 sm:grid-cols-1 gap-3 w-full">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
               <div className="flex items-center gap-2">
                 <label className="text-sm text-text-dark-secondary mr-2">Filtro:</label>
                 <select
@@ -215,6 +250,22 @@ export const ABMIngredientes = () => {
                   <option value="para-elaborar">Solo para elaborar</option>
                   <option value="no-para-elaborar">Solo productos terminados</option>
                 </select>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-sm text-text-dark-secondary">Apartados:</label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMostrarEliminados(v => !v)}
+                    className={`px-3 py-2 rounded-lg border text-sm transition-colors ${mostrarEliminados ? 'bg-accent-magenta text-dark-primary border-accent-magenta' : 'bg-dark-surface border-border-dark-subtle text-text-dark-primary hover:bg-dark-primary/60'}`}
+                    title={mostrarEliminados ? 'Ocultar eliminados inline' : 'Mostrar eliminados inline'}
+                  >
+                    {mostrarEliminados ? 'Ocultar inline' : 'Inline eliminados'}
+                  </button>
+                  <Link to="/employee/ABM/Ingredientes/eliminados" className="px-3 py-2 rounded-lg border text-sm bg-dark-surface border-border-dark-subtle text-text-dark-primary hover:bg-dark-primary/60 transition-colors">
+                    Ver apartado
+                  </Link>
+                </div>
               </div>
             </div>
           )}
@@ -398,24 +449,32 @@ export const ABMIngredientes = () => {
                                     title="Ver Detalles del Insumo"
                                   />
                                 </Link>
-                                <Button
-                                  type="button"
-                                  callback={() => handleDeleteRegister(insumo.id)}
-                                  content={<FontAwesomeIcon icon={faTrashCan} />}
-                                  className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${
-                                    insumo.deletedAt || (insumo.id ? insumosInPromotions.get(insumo.id) : false)
-                                      ? 'opacity-50 cursor-not-allowed' 
-                                      : ''
-                                  }`}
-                                  disabled={!!insumo.deletedAt || (insumo.id ? insumosInPromotions.get(insumo.id) : false) || false}
-                                  title={
-                                    insumo.deletedAt 
-                                      ? "Ingrediente ya eliminado" 
-                                      : (insumo.id ? insumosInPromotions.get(insumo.id) : false)
-                                      ? "No se puede eliminar: insumo en promoción activa"
-                                      : "Eliminar Insumo"
-                                  }
-                                />
+                                {insumo.deletedAt ? (
+                                  <Button
+                                    type="button"
+                                    callback={() => handleRestore(insumo.id)}
+                                    content={<span className="text-xs font-semibold">Activar</span>}
+                                    className="bg-green-500/20 text-green-400 hover:bg-green-500/40 px-2 py-1 rounded-md transition-colors"
+                                    title="Restaurar insumo"
+                                  />
+                                ) : (
+                                  <Button
+                                    type="button"
+                                    callback={() => handleDeleteRegister(insumo.id)}
+                                    content={<FontAwesomeIcon icon={faTrashCan} />}
+                                    className={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${
+                                      (insumo.id ? insumosInPromotions.get(insumo.id) : false)
+                                        ? 'opacity-50 cursor-not-allowed' 
+                                        : ''
+                                    }`}
+                                    disabled={(insumo.id ? insumosInPromotions.get(insumo.id) : false) || false}
+                                    title={
+                                      (insumo.id ? insumosInPromotions.get(insumo.id) : false)
+                                        ? "No se puede eliminar: insumo en promoción activa"
+                                        : "Eliminar Insumo"
+                                    }
+                                  />
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -473,6 +532,58 @@ export const ABMIngredientes = () => {
         )}
       </div>
       <ToastAlert />
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-dark-surface border border-border-dark-subtle rounded-xl shadow-xl w-full max-w-lg animate-fade-in">
+            <div className="p-5 border-b border-border-dark-subtle">
+              <h3 className="text-lg font-semibold text-text-dark-primary">Confirmar eliminación de insumo</h3>
+              <p className="text-sm text-text-dark-secondary mt-1">Esta acción realizará un borrado lógico. {dependencies && (dependencies.manufacturados.length>0 || dependencies.promociones.length>0) ? 'Se aplicará una cascada.' : ''}</p>
+            </div>
+            <div className="p-5 max-h-[60vh] overflow-y-auto space-y-4">
+              {loadingDependencies && (
+                <p className="text-text-dark-secondary text-sm">Cargando dependencias...</p>
+              )}
+              {!loadingDependencies && dependencies && (
+                <>
+                  {(dependencies.manufacturados.length > 0 || dependencies.promociones.length > 0) ? (
+                    <div className="space-y-3">
+                      {dependencies.manufacturados.length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold text-accent-cyan mb-1">Artículos Manufacturados afectados ({dependencies.manufacturados.length})</h4>
+                          <ul className="text-xs list-disc pl-4 space-y-0.5 text-text-dark-secondary">
+                            {dependencies.manufacturados.map(m => (
+                              <li key={m.id}>{m.denominacion}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {dependencies.promociones.length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold text-accent-magenta mb-1">Promociones desactivadas ({dependencies.promociones.length})</h4>
+                          <ul className="text-xs list-disc pl-4 space-y-0.5 text-text-dark-secondary">
+                            {dependencies.promociones.map(p => (
+                              <li key={p.id}>{p.denominacion}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      <div className="p-3 rounded-md bg-dark-primary/40 border border-border-dark-subtle text-xs text-text-dark-secondary">
+                        Se realizará: <strong className="text-text-dark-primary">Soft delete</strong> del insumo, soft delete de manufacturados listados y <strong className="text-text-dark-primary">desactivación</strong> de promociones.
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-text-dark-secondary">No hay dependencias. Se eliminará solo el insumo.</p>
+                  )}
+                </>
+              )}
+            </div>
+            <div className="p-5 border-t border-border-dark-subtle flex justify-end gap-3">
+              <Button type="button" content="Cancelar" callback={cancelDelete} className="bg-dark-primary/40 hover:bg-dark-primary text-text-dark-secondary hover:text-text-dark-primary px-4 py-2 rounded-md text-sm" />
+              <Button type="button" content={dependencies && (dependencies.manufacturados.length>0 || dependencies.promociones.length>0) ? 'Eliminar en cascada' : 'Eliminar'} callback={executeCascadeDelete} className="bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md text-sm font-semibold" />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

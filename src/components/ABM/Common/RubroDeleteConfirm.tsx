@@ -27,6 +27,8 @@ export const RubroDeleteConfirm = ({
   const [open, setOpen] = useState(false);
   const [loadingInfo, setLoadingInfo] = useState(false);
   const [childrenCount, setChildrenCount] = useState<number>(0);
+  const [manufacturados, setManufacturados] = useState<{id:string; denominacion:string}[]>([]);
+  const [insumos, setInsumos] = useState<{id:string; denominacion:string}[]>([]);
   const { getAccessTokenSilently } = useAuth0();
 
   useEffect(() => {
@@ -35,11 +37,16 @@ export const RubroDeleteConfirm = ({
       try {
         setLoadingInfo(true);
         const token = await getAccessTokenSilently();
-        const detalle = await RubroArticuloService.getRubroArticuloById(rubroId, token);
-        const count = Array.isArray(detalle.subRubros) ? detalle.subRubros.length : 0;
-        setChildrenCount(count);
+  const detalle = await RubroArticuloService.getRubroArticuloById(rubroId, token);
+  const count = Array.isArray(detalle.subRubros) ? detalle.subRubros.length : 0;
+  setChildrenCount(count);
+  const deps = await RubroArticuloService.getRubroDependencies(rubroId, token);
+  setManufacturados(deps.manufacturados || []);
+  setInsumos(deps.insumos || []);
       } catch (e) {
         setChildrenCount(0);
+  setManufacturados([]);
+  setInsumos([]);
       } finally {
         setLoadingInfo(false);
       }
@@ -48,7 +55,8 @@ export const RubroDeleteConfirm = ({
   }, [open, rubroId, getAccessTokenSilently]);
 
   const hasChildren = childrenCount > 0;
-  const hasInsumos = (cantidadArticulos || 0) > 0;
+  const hasInsumos = ((cantidadArticulos || 0) > 0) || insumos.length > 0;
+  const hasManufacturados = manufacturados.length > 0;
 
   const summaryChips = useMemo(() => (
     <div className="flex flex-wrap gap-2 mt-2">
@@ -104,7 +112,7 @@ export const RubroDeleteConfirm = ({
               ) : (
                 <>
                   {summaryChips}
-                  {(hasChildren || hasInsumos) ? (
+                  {(hasChildren || hasInsumos || hasManufacturados) ? (
                     <div className="mt-4 rounded-md border border-accent-magenta/40 bg-dark-primary p-3 text-sm">
                       <p className="text-accent-magenta font-medium flex items-center">
                         <FontAwesomeIcon icon={faTriangleExclamation} className="mr-2" />
@@ -113,7 +121,30 @@ export const RubroDeleteConfirm = ({
                       <ul className="list-disc list-inside text-text-dark-secondary mt-1 space-y-1">
                         {hasChildren && <li>Se eliminarán también los rubros hijos asociados.</li>}
                         {hasInsumos && <li>Se eliminarán también los insumos/artículos asociados.</li>}
+                        {hasManufacturados && <li>Se darán de baja los artículos manufacturados que usan estos insumos.</li>}
                       </ul>
+                      {(insumos.length > 0 || manufacturados.length > 0) && (
+                        <div className="mt-3 grid gap-3 max-h-56 overflow-y-auto pr-2">
+                          {insumos.length > 0 && (
+                            <div>
+                              <p className="text-xs font-semibold text-accent-cyan mb-1">Insumos afectados ({insumos.length}):</p>
+                              <ul className="text-xs space-y-0.5">
+                                {insumos.slice(0,25).map(i => <li key={i.id} className="truncate">• {i.denominacion}</li>)}
+                                {insumos.length > 25 && <li className="italic text-text-dark-secondary">... y {insumos.length - 25} más</li>}
+                              </ul>
+                            </div>
+                          )}
+                          {manufacturados.length > 0 && (
+                            <div>
+                              <p className="text-xs font-semibold text-accent-magenta mb-1">Manufacturados afectados ({manufacturados.length}):</p>
+                              <ul className="text-xs space-y-0.5">
+                                {manufacturados.slice(0,25).map(m => <li key={m.id} className="truncate">• {m.denominacion}</li>)}
+                                {manufacturados.length > 25 && <li className="italic text-text-dark-secondary">... y {manufacturados.length - 25} más</li>}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <p className="mt-3 text-text-dark-secondary">No tiene rubros hijos ni insumos asociados.</p>

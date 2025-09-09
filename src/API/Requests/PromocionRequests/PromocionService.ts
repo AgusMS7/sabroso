@@ -287,7 +287,6 @@ export class PromocionService {
 
         // Special handling for sucursalId
         if (key === 'sucursalId') {
-          // Allow null values for general promotions (all branches)
           if (value === null) {
             console.log('✅ Including sucursalId as null (general promotion)');
             acc[key] = null;
@@ -296,18 +295,14 @@ export class PromocionService {
             typeof value === 'string' &&
             value !== 'null' &&
             value !== '' &&
-            value !== '11111111-1111-1111-1111-111111111111' && // Skip dummy UUID
-            value.length === 36 && // Basic UUID length check
-            value.includes('-') // Basic UUID format check
+            value !== '11111111-1111-1111-1111-111111111111' &&
+            value.length === 36 &&
+            value.includes('-')
           ) {
             console.log('✅ Including sucursalId:', value);
             acc[key] = value;
           } else {
-            console.log('❌ Excluding sucursalId:', {
-              value,
-              type: typeof value,
-              reason: value === '11111111-1111-1111-1111-111111111111' ? 'dummy UUID' : 'invalid format',
-            });
+            console.log('❌ Excluding sucursalId:', { value, type: typeof value });
           }
           return acc;
         }
@@ -462,6 +457,24 @@ export class PromocionService {
       const error = err as AxiosError;
       const errorMsg = this.extractErrorMessage(error, 'Error al desactivar promoción');
       console.error(`❌ Error al desactivar promoción ${id}:`, {
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+      notify(errorMsg, 'error');
+      throw error;
+    }
+  }
+
+  static async restorePromocion(id: string): Promise<PromocionDto> {
+    try {
+      const response = await apiService.put<PromocionDto>(`${this.endpoint}/${id}/restore`, {});
+  notify('Promoción restaurada y activada (todas las dependencias válidas)', 'success');
+      return response;
+    } catch (err) {
+      const error = err as AxiosError;
+      const errorMsg = this.extractErrorMessage(error, 'Error al restaurar promoción');
+      console.error(`❌ Error al restaurar promoción ${id}:`, {
         status: error.response?.status,
         data: error.response?.data,
         message: error.message,
