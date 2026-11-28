@@ -9,6 +9,8 @@ import { UnidadMedida } from "src/domain/entities/unidad-medida.entity";
 import { RubroArticulo } from "src/domain/entities/rubro-articulo.entity";
 import { ArticuloManufacturado } from "src/domain/entities/articulo-manufacturado.entity";
 import { DetalleArticuloManufacturado } from "src/domain/entities/detalle-articulo-manufacturado.entity";
+import { Promocion } from "src/domain/entities/promocion.entity";
+import { PromocionDetalle } from "src/domain/entities/promocion-detalle.entity";
 import { CargaStockInsumo } from "src/domain/entities/carga-stock-insumo.entity";
 import { RubroArticuloModule } from "../rubro-articulo/rubro-articulo.module";
 import { UnidadMedidaModule } from "../unidad-medida/unidad-medida.module";
@@ -25,6 +27,8 @@ import { SucursalService } from "../sucursal/sucursal.service";
             RubroArticulo,
             ArticuloManufacturado,
             DetalleArticuloManufacturado,
+            Promocion,
+            PromocionDetalle,
             CargaStockInsumo,
             Sucursal,
             DomicilioSucursal

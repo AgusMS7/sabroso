@@ -2,6 +2,8 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, In, Not } from 'typeorm';
 import { RubroArticulo } from 'src/domain/entities/rubro-articulo.entity';
+import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
+import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 import { CreateRubroArticuloDto, UpdateRubroArticuloDto } from 'src/domain/dtos/rubro-articulo/rubro-articulo.dto';
 import { SerializerRubroArticuloDto } from 'src/domain/dtos/rubro-articulo/serializer-rubro-articulo.dto';
 import { BaseService } from 'src/common/bases/base.service';
@@ -24,6 +26,10 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   constructor(
     @InjectRepository(RubroArticulo)
     private readonly rubroArticuloRepository: Repository<RubroArticulo>,
+    @InjectRepository(DetalleArticuloManufacturado)
+    private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
+    @InjectRepository(ArticuloManufacturado)
+    private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
   ) {
     super(rubroArticuloRepository);
   }
@@ -119,7 +125,61 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   async deleteRubro(id: string, sucursalId: string): Promise<boolean> {
     const rubro = await this.findOneBySucursal(id, sucursalId);
     await this.rubroArticuloRepository.softDelete(id);
+
+    // Cascada: buscar insumos del rubro -> detalles -> manufacturados a eliminar
+    try {
+      const insumosIds = (rubro.articulosInsumo || []).map(i => i.id);
+      if (insumosIds.length > 0) {
+        const detalles = await this.detalleArticuloManufacturadoRepository.find({
+          where: { articuloInsumo: { id: In(insumosIds) } },
+          relations: ['articuloManufacturado']
+        });
+        const manufactIds = Array.from(new Set(detalles.map(d => d.articuloManufacturado?.id).filter(Boolean)));
+        if (manufactIds.length) {
+          await Promise.all(manufactIds.map(idM => this.articuloManufacturadoRepository.softDelete(idM!)));
+        }
+      }
+    } catch (e) {
+      // Loguear pero no impedir eliminación del rubro
+      console.warn('⚠️ Error cascada eliminación manufacturados por rubro:', (e as Error).message);
+    }
     return true;
+  }
+
+  /**
+   * Obtiene dependencias (insumos y manufacturados) que serían afectados al eliminar el rubro
+   */
+  async getDependencies(id: string, sucursalId: string) {
+    const rubro = await this.rubroArticuloRepository.findOne({
+      where: { id, idSucursal: sucursalId },
+      relations: ['articulosInsumo']
+    });
+    if (!rubro) throw new NotFoundException('Rubro no encontrado');
+
+    const insumos = rubro.articulosInsumo || [];
+    let manufacturados: { id: string; denominacion: string }[] = [];
+    if (insumos.length) {
+      const detalles = await this.detalleArticuloManufacturadoRepository.find({
+        where: { articuloInsumo: { id: In(insumos.map(i => i.id)) } },
+        relations: ['articuloInsumo', 'articuloManufacturado']
+      });
+      const unique = new Map<string, { id: string; denominacion: string }>();
+      detalles.forEach(d => {
+        const am: any = d.articuloManufacturado;
+        if (am?.id) unique.set(am.id, { id: am.id, denominacion: am.denominacion });
+      });
+      manufacturados = Array.from(unique.values());
+    }
+
+    return {
+      rubro: { id: rubro.id, denominacion: rubro.denominacion },
+      counts: {
+        insumos: insumos.length,
+        manufacturados: manufacturados.length,
+      },
+      insumos: insumos.map(i => ({ id: i.id, denominacion: i.denominacion })),
+      manufacturados,
+    };
   }
 
   /**
@@ -276,14 +336,21 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns Datos paginados de rubros
    */
-  async findAllPaginated(page: number = 1, limit: number = 10, search: string = '', sucursalId: string) {
+  async findAllPaginated(page: number = 1, limit: number = 10, search: string = '', sucursalId: string, includeDeleted: boolean = false, onlyDeleted: boolean = false) {
     const query = this.rubroArticuloRepository.createQueryBuilder('rubro')
       .leftJoinAndSelect('rubro.rubroPadre', 'rubroPadre')
       .leftJoinAndSelect('rubro.subRubros', 'subRubros')
       .leftJoinAndSelect('rubro.articulosInsumo', 'articulosInsumo')
+      .withDeleted()
       .where('rubro.idSucursal = :sucursalId', { sucursalId })
-      .andWhere('rubro.deletedAt IS NULL')
+      .andWhere('1=1')
       .orderBy('rubro.denominacion', 'ASC');
+
+    if (onlyDeleted) {
+      query.andWhere('rubro.deletedAt IS NOT NULL');
+    } else if (!includeDeleted) {
+      query.andWhere('rubro.deletedAt IS NULL');
+    }
 
     // Aplicar filtro de búsqueda si se proporciona
     if (search && search.trim()) {
@@ -310,6 +377,13 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
       cantidadArticulos: rubro.articulosInsumo?.length || 0
     })));
 
+    // Marcar flags eliminado/deletedAt en DTOs
+    data.forEach(d => {
+      const original = rubros.find(r => r.id === d.id) as any;
+      (d as any).deletedAt = original?.deletedAt || null;
+      (d as any).eliminado = !!original?.deletedAt;
+    });
+
     return {
       data,
       total,
@@ -319,6 +393,37 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
       hasNextPage: page < Math.ceil(total / limit),
       hasPreviousPage: page > 1
     };
+  }
+
+  /**
+   * Restaura un rubro eliminado lógicamente
+   */
+  async restoreRubro(id: string, sucursalId: string): Promise<SerializerRubroArticuloDto> {
+    const rubro = await this.rubroArticuloRepository.findOne({
+      where: { id, idSucursal: sucursalId },
+      withDeleted: true,
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+    });
+    if (!rubro) throw new NotFoundException(`Rubro con ID ${id} no encontrado`);
+    if (!rubro.deletedAt) {
+      return toDto(SerializerRubroArticuloDto, {
+        ...rubro,
+        cantidadArticulos: rubro.articulosInsumo?.length || 0,
+        deletedAt: null,
+        eliminado: false
+      });
+    }
+    await this.rubroArticuloRepository.restore(id);
+    const restored = await this.rubroArticuloRepository.findOne({
+      where: { id, idSucursal: sucursalId, deletedAt: IsNull() },
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+    });
+    return toDto(SerializerRubroArticuloDto, {
+      ...restored,
+      cantidadArticulos: restored?.articulosInsumo?.length || 0,
+      deletedAt: null,
+      eliminado: false
+    });
   }
 
   /**

@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, Not, In } from 'typeorm';
 import { UnidadMedida } from 'src/domain/entities/unidad-medida.entity';
@@ -8,6 +8,8 @@ import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
+import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
+import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
 @Injectable()
 export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadMedidaDto, UpdateUnidadMedidaDto> {
@@ -17,6 +19,10 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
     
     @InjectRepository(ArticuloInsumo)
     private readonly articuloInsumoRepository: Repository<ArticuloInsumo>,
+  @InjectRepository(DetalleArticuloManufacturado)
+  private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
+  @InjectRepository(ArticuloManufacturado)
+  private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
   ) {
     super(unidadMedidaRepository);
   }
@@ -133,6 +139,33 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
   }
 
   /**
+   * Restaura (revive) una unidad de medida previamente eliminada lógicamente
+   */
+  async restoreUnidadMedida(id: string): Promise<SerializerUnidadMedidaDto> {
+    try {
+      const unidad = await this.unidadMedidaRepository.findOne({ where: { id }, withDeleted: true });
+      if (!unidad) throw new NotFoundException(`No se encontró una unidad de medida con el ID: ${id}`);
+
+      // Si no está eliminada, devolvemos tal cual
+      if (!(unidad as any).deletedAt) {
+        return this.mapToSerializerDto(unidad);
+      }
+
+      await this.unidadMedidaRepository.restore(id);
+
+      // Opcional: asegurar activa=true al restaurar
+      if (unidad.activa === false) {
+        await this.unidadMedidaRepository.update(id, { activa: true });
+      }
+
+      const restored = await this.unidadMedidaRepository.findOne({ where: { id } });
+      return this.mapToSerializerDto(restored!);
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
    * Elimina físicamente una unidad de medida si no tiene artículos insumo asociados
    * @param id ID de la unidad de medida a eliminar
    */
@@ -233,13 +266,21 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
   async findAllPaginated(
     page: number = 1,
     limit: number = 10,
-    search?: string
-  ): Promise<{ data: SerializerUnidadMedidaDto[]; total: number; page: number; limit: number; totalPages: number }>
-  {
+    search?: string,
+    includeDeleted?: boolean,
+    onlyDeleted?: boolean,
+  ): Promise<{ data: SerializerUnidadMedidaDto[]; total: number; page: number; limit: number; totalPages: number }>{
     try {
-      const qb = this.unidadMedidaRepository
-        .createQueryBuilder('unidadMedida')
-        .where('unidadMedida.deletedAt IS NULL');
+      const qb = this.unidadMedidaRepository.createQueryBuilder('unidadMedida');
+
+      // IMPORTANTE: TypeORM añade por defecto deletedAt IS NULL; para incluir/eliminar filtramos correctamente
+      if (includeDeleted || onlyDeleted) {
+        qb.withDeleted(); // quita el filtro automático de soft delete
+      }
+
+      if (onlyDeleted) {
+        qb.where('unidadMedida.deletedAt IS NOT NULL');
+      } // si no es onlyDeleted y no pedimos includeDeleted, el filtro por defecto (sin withDeleted) ya excluye eliminados
 
       if (search && search.trim() !== '') {
         qb.andWhere(
@@ -254,8 +295,12 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
 
       const [items, total] = await qb.getManyAndCount();
 
+      if (onlyDeleted || includeDeleted) {
+        console.log('[UnidadMedidaService.findAllPaginated] flags:', { includeDeleted, onlyDeleted, returned: items.length, total });
+      }
+
       return {
-        data: toDtoList(SerializerUnidadMedidaDto, items.map(u => this.prepareDtoData(u))),
+        data: toDtoList(SerializerUnidadMedidaDto, items.map(u => this.prepareDtoData(u)) ),
         total,
         page,
         limit,
@@ -303,7 +348,9 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
       abreviatura: unidadMedida.abreviatura,
       activa: unidadMedida.activa,
       createdAt: unidadMedida.createdAt,
-      updatedAt: unidadMedida.updatedAt || new Date()
+  updatedAt: unidadMedida.updatedAt || new Date(),
+  deletedAt: (unidadMedida as any).deletedAt || null,
+  eliminado: !!(unidadMedida as any).deletedAt,
     };
   }
 
@@ -333,5 +380,43 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
+  }
+
+  /**
+   * Devuelve dependencias (insumos y manufacturados) que utilizan la unidad de medida
+   */
+  async getDependencies(id: string) {
+    const unidad = await this.unidadMedidaRepository.findOne({ where: { id } });
+    if (!unidad) throw new NotFoundException('Unidad de medida no encontrada');
+
+    // Insumos que usan esta unidad
+    const insumos = await this.articuloInsumoRepository.find({
+      where: { unidadMedida: { id } },
+      relations: ['unidadMedida'],
+    });
+    const insumoIds = insumos.map(i => i.id);
+    let manufacturados: { id: string; denominacion: string }[] = [];
+    if (insumoIds.length) {
+      const detalles = await this.detalleArticuloManufacturadoRepository.find({
+        where: { articuloInsumo: { id: In(insumoIds) } },
+        relations: ['articuloManufacturado', 'articuloInsumo']
+      });
+      const unique = new Map<string, { id: string; denominacion: string }>();
+      detalles.forEach(d => {
+        const am: any = d.articuloManufacturado;
+        if (am?.id) unique.set(am.id, { id: am.id, denominacion: am.denominacion });
+      });
+      manufacturados = Array.from(unique.values());
+    }
+
+    return {
+      unidad: { id: unidad.id, denominacion: unidad.denominacion },
+      counts: {
+        insumos: insumos.length,
+        manufacturados: manufacturados.length,
+      },
+      insumos: insumos.map(i => ({ id: i.id, denominacion: i.denominacion })),
+      manufacturados,
+    };
   }
 }

@@ -11,6 +11,7 @@ import {
   Query,
   BadRequestException,
   UseGuards,
+  Patch,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -49,6 +50,50 @@ import { SucursalId } from 'src/common/decorators/sucursal-id.decorator';
 })
 export class ArticuloManufacturadoController {
   constructor(protected readonly service: ArticuloManufacturadoService) {}
+
+  @Get('paginated')
+  @ApiOperation({ summary: 'Listado paginado de artículos manufacturados (con soporte soft delete)' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'includeDeleted', required: false, type: Boolean })
+  @ApiQuery({ name: 'onlyDeleted', required: false, type: Boolean })
+  async paginated(
+    @SucursalId() sucursalId: string,
+    @Query('page') page = 1,
+    @Query('limit') limit = 10,
+    @Query('search') search?: string,
+    @Query('includeDeleted') includeDeleted?: string,
+    @Query('onlyDeleted') onlyDeleted?: string,
+  ) {
+    return this.service.findAllPaginated(
+      Number(page) || 1,
+      Number(limit) || 10,
+      search,
+      includeDeleted === 'true',
+      onlyDeleted === 'true',
+      sucursalId,
+    );
+  }
+
+  @Get(':id/dependencies')
+  @ApiOperation({ summary: 'Dependencias (promociones) de un artículo manufacturado' })
+  async dependencies(@Param('id') id: string) {
+    return this.service.getDependencies(id);
+  }
+
+  @Put(':id/restore')
+  @ApiOperation({ summary: 'Restaurar artículo manufacturado (soft deleted)' })
+  async restore(@Param('id') id: string) {
+    return this.service.restore(id);
+  }
+
+    // Alias PATCH para compatibilidad con frontend existente
+    @Patch(':id/restore')
+    @ApiOperation({ summary: 'Restaurar artículo manufacturado (soft deleted) [PATCH alias]' })
+    async restorePatch(@Param('id') id: string) {
+      return this.service.restore(id);
+    }
 
   @Get('ranking')
   @ApiOperation({ summary: 'Obtener ranking de productos más vendidos de la sucursal' })

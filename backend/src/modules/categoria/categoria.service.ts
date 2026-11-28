@@ -70,13 +70,23 @@ export class CategoriaService extends BaseService<
     limit: number = 10,
     search?: string,
     sucursalId?: string,
+    includeDeleted: boolean = false,
+    onlyDeleted: boolean = false,
   ) {
     try {
       const queryBuilder = this.categoriaRepository
         .createQueryBuilder('categoria')
         .leftJoinAndSelect('categoria.sucursal', 'sucursal')
         .leftJoinAndSelect('categoria.articulosManufacturados', 'articulosManufacturados')
-        .where('categoria.deletedAt IS NULL');
+  .withDeleted()
+  .where('1=1');
+
+      if (onlyDeleted) {
+        queryBuilder.andWhere('categoria.deletedAt IS NOT NULL');
+      } else if (!includeDeleted) {
+        // default solo activos
+        queryBuilder.andWhere('categoria.deletedAt IS NULL');
+      }
 
       if (search && search.trim() !== '') {
         queryBuilder.andWhere(
@@ -104,6 +114,41 @@ export class CategoriaService extends BaseService<
         limit: Number(limit),
         totalPages: Math.ceil(total / limit),
       };
+    } catch (error) {
+      throw ErrorManager.createSignatureError((error as Error).message);
+    }
+  }
+
+  /**
+   * Restaura una categoría previamente eliminada (soft delete)
+   * @param id ID de la categoría
+   */
+  async restoreCategoria(id: string): Promise<SerializerCategoriaDto> {
+    try {
+      // Recuperar incluso si está soft-deleted
+      const categoria = await this.categoriaRepository.findOne({
+        where: { id },
+        withDeleted: true,
+        relations: ['articulosManufacturados', 'sucursal'],
+      });
+
+      if (!categoria) {
+        throw new BadRequestException(`Categoría con ID ${id} no encontrada`);
+      }
+
+      if (!categoria.deletedAt) {
+        // Ya está activa
+        return this.mapEntityToDto(categoria);
+      }
+
+      await this.categoriaRepository.restore(id);
+
+      const restored = await this.categoriaRepository.findOne({
+        where: { id, deletedAt: IsNull() },
+        relations: ['articulosManufacturados', 'sucursal'],
+      });
+
+      return this.mapEntityToDto(restored!);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -189,6 +234,9 @@ export class CategoriaService extends BaseService<
         nombre: entity.sucursal.nombre,
       };
     }
+
+  dto.deletedAt = (entity as any).deletedAt ?? null;
+  dto.eliminado = !!(entity as any).deletedAt;
 
     return dto;
   }

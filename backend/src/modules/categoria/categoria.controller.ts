@@ -94,9 +94,18 @@ export class CategoriaController {
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
     @Query('search') search?: string,
+    @Query('includeDeleted') includeDeleted?: string,
+    @Query('onlyDeleted') onlyDeleted?: string,
     @SucursalId() sucursalId?: string,
   ) {
-    return this.service.findAllPaginated(page, limit, search, sucursalId);
+    return this.service.findAllPaginated(
+      Number(page),
+      Number(limit),
+      search,
+      sucursalId,
+      includeDeleted === 'true',
+      onlyDeleted === 'true',
+    );
   }
 
   @Get(':id')
@@ -207,6 +216,22 @@ export class CategoriaController {
     @SucursalId() sucursalId?: string,
   ): Promise<void> {
     return this.service.softDelete(id);
+  }
+
+  @Put(':id/restore')
+  @UseGuards(SucursalGuard)
+  @ApiOperation({ summary: 'Restaurar una categoría eliminada' })
+  @ApiHeader({
+    name: 'X-Sucursal-Id',
+    description: 'ID de la sucursal',
+    required: true,
+  })
+  @ApiParam({ name: 'id', description: 'ID de la categoría' })
+  @ApiResponse({ status: 200, description: 'Categoría restaurada', type: SerializerCategoriaDto })
+  async restore(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SerializerCategoriaDto> {
+    return this.service.restoreCategoria(id);
   }
 
   @Get('check-name/:nombre')
