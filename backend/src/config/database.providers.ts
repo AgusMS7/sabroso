@@ -8,7 +8,7 @@ export const AppDataSource = new DataSource({
   host: 'localhost',
   port: 5432,
   username: 'postgres',
-  password: 'lean',
+  password: envConfig.DB_PASSWORD,
   database: 'sabroso_db',
   synchronize: true,
   logging: true,

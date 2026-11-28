@@ -17,9 +17,17 @@ VALUES
   ),
   (
     '550e8400-e29b-41d4-a716-446655440071', 
-    'auth0|empleado001',
-    'empleado1',
-    'empleado',
+    'auth0|cajero001',
+    'cajero1',
+    'cajero',
+    NOW()::VARCHAR,
+    NOW()::VARCHAR
+  ),
+  (
+    '550e8400-e29b-41d4-a716-446655440074',
+    'auth0|cocinero001',
+    'cocinero1',
+    'cocinero',
     NOW()::VARCHAR,
     NOW()::VARCHAR
   ),

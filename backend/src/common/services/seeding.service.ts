@@ -45,7 +45,7 @@ export class SeedingService implements OnModuleInit {
           telefono: '+54 351 123-4567',
           sitioWeb: 'https://sabroso.com',
           descripcion: 'Empresa de prueba UTN',
-          logoUrl: 'https://media.istockphoto.com/id/962353378/es/vector/icono-de-la-línea-de-comida-rápida.jpg?s=612x612&w=0&k=20&c=Cwpt-q18AddBFbP0QXPrECC9VlUYK1CDtnXnr6k7a5A=',
+          logoUrl: '/Logo.png',
         });
 
         await this.empresaRepository.save(defaultEmpresa);
