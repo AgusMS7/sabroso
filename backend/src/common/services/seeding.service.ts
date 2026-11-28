@@ -45,7 +45,7 @@ export class SeedingService implements OnModuleInit {
           telefono: '+54 351 123-4567',
           sitioWeb: 'https://sabroso.com',
           descripcion: 'Empresa de prueba UTN',
-          logoUrl: '/Logo.png',
+          logoUrl: '/logo.png',
         });
 
         await this.empresaRepository.save(defaultEmpresa);

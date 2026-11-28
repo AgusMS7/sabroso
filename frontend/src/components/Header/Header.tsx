@@ -214,7 +214,7 @@ export const Header = () => {
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between px-container-x">
         <RouterNavLink to="/" className="flex items-center space-x-3 group relative z-10">
-          <img src="/Logo.png" alt="Sabroso logo" className="h-24 w-24 object-contain rounded-md" />
+          <img src="/logo.png" alt="Sabroso logo" className="h-24 w-24 object-contain rounded-md" />
           <span className="font-display text-3xl text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300">Sabroso</span>
         </RouterNavLink>
         
