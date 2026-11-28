@@ -2,7 +2,7 @@
 
 ## Propósito
 
-El Buen Sabroso es un sistema de gestión para restaurantes con múltiples sucursales. Esta página describe cómo se organiza la solución, qué responsabilidad tiene cada capa y cómo se conectan las integraciones externas. El modelo de datos se detalla en `docs/data-model.md` y los procesos operativos en `docs/domain-flows.md`.
+Sabroso es un sistema de gestión para restaurantes con múltiples sucursales. Esta página describe cómo se organiza la solución, qué responsabilidad tiene cada capa y cómo se conectan las integraciones externas. El modelo de datos se detalla en `docs/data-model.md` y los procesos operativos en `docs/domain-flows.md`.
 
 ## Vista general
 

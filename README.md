@@ -1,10 +1,10 @@
-# El Buen Sabroso
+# Sabroso
 
 Sistema de gestión integral para restaurantes con múltiples sucursales: pedidos online y en local, cocina, caja, delivery, stock, promociones y facturación en un solo sistema, con roles operativos.
 
 **[Ver la presentación en video](https://www.youtube.com/watch?v=dNgjCC4dHQc)** · **[Ver la galería de capturas](docs/screenshots/README.md)**
 
-![Vista principal de El Buen Sabroso](docs/screenshots/home.png)
+![Vista principal de Sabroso](docs/screenshots/home.png)
 
 > Trabajo final de la Tecnicatura Universitaria en Programación (UTN Facultad Regional Mendoza, 2025). Equipo: Leandro Giménez, Agustín Sandoval y Juliano.
 
@@ -12,7 +12,7 @@ Sistema de gestión integral para restaurantes con múltiples sucursales: pedido
 
 La operación de un restaurante con varias sucursales suele repartirse entre la caja, la cocina, el delivery, una planilla de stock y los canales de pedido. Esa separación genera información duplicada, promociones que no llegan a todas las sucursales y decisiones de producción sin contexto.
 
-El Buen Sabroso reúne esos procesos en un solo sistema. El pedido, el stock, la promoción y la factura comparten el mismo modelo de datos, y cada sucursal opera con su propio catálogo, su stock y sus reglas.
+Sabroso reúne esos procesos en un solo sistema. El pedido, el stock, la promoción y la factura comparten el mismo modelo de datos, y cada sucursal opera con su propio catálogo, su stock y sus reglas.
 
 ## Para quién es
 

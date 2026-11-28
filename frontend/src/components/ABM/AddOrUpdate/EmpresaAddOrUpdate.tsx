@@ -267,7 +267,7 @@ const EmpresaAddOrUpdate = () => {
                     value={formData.nombre}
                     onChange={handleInputChange}
                     className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                    placeholder="Ej: El Buen Sabor"
+                    placeholder="Ej: Sabroso"
                     required
                   />
                 </div>
@@ -288,7 +288,7 @@ const EmpresaAddOrUpdate = () => {
                     value={formData.razonSocial}
                     onChange={handleInputChange}
                     className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-3 text-text-dark-primary outline-none transition-all focus:ring-2 focus:ring-accent-cyan"
-                    placeholder="Ej: El Buen Sabor S.A."
+                    placeholder="Ej: Sabroso S.A."
                     required
                   />
                 </div>

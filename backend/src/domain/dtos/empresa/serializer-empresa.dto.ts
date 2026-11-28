@@ -6,7 +6,7 @@ export class SerializerEmpresaDto {
   @Expose()
   id: string;
 
-  @ApiProperty({ description: 'Nombre de la empresa.', example: 'El Buen Sabroso' })
+  @ApiProperty({ description: 'Nombre de la empresa.', example: 'Sabroso' })
   @Expose()
   nombre: string;
 
@@ -18,7 +18,7 @@ export class SerializerEmpresaDto {
   @Expose()
   cuil: string;
 
-  @ApiPropertyOptional({ description: 'Email de contacto de la empresa.', example: 'info@elbuensabroso.com' })
+  @ApiPropertyOptional({ description: 'Email de contacto de la empresa.', example: 'info@sabroso.com' })
   @Expose()
   email?: string;
 
@@ -26,7 +26,7 @@ export class SerializerEmpresaDto {
   @Expose()
   telefono?: string;
 
-  @ApiPropertyOptional({ description: 'Sitio web de la empresa.', example: 'https://www.elbuensabroso.com' })
+  @ApiPropertyOptional({ description: 'Sitio web de la empresa.', example: 'https://www.sabroso.com' })
   @Expose()
   sitioWeb?: string;
 
@@ -56,7 +56,7 @@ export class EmpresaSimpleDto {
   @Expose()
   id: string;
 
-  @ApiProperty({ description: 'Nombre de la empresa.', example: 'El Buen Sabroso' })
+  @ApiProperty({ description: 'Nombre de la empresa.', example: 'Sabroso' })
   @Expose()
   nombre: string;
 

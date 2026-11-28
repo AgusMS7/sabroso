@@ -533,7 +533,7 @@ export class PedidoService extends BaseService<Pedido, CreatePedidoDto, UpdatePe
       try {
         await this.mailService.sendEmail(
           pedido.cliente.email,
-          'Actualización pedido Buen Sabor',
+          'Actualización pedido Sabroso',
           `Tu pedido ha cambiado de estado: ${estadoAnterior} -> ${estado}`
         );
       } catch (error) {
