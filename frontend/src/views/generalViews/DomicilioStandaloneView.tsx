@@ -104,9 +104,9 @@ const DomicilioStandaloneView: React.FC = () => {
   const [clienteCreado, setClienteCreado] = useState(false);
   const [registroError, setRegistroError] = useState<string | null>(null);
   const [registroInProgress, setRegistroInProgress] = useState(false);
-  const [usuarioId, setUsuarioId] = useState<string | null>(null);
-  const [domicilioId, setDomicilioId] = useState<string | null>(null);
-  const [clienteId, setClienteId] = useState<string | null>(null);
+  const [, setUsuarioId] = useState<string | null>(null);
+  const [, setDomicilioId] = useState<string | null>(null);
+  const [, setClienteId] = useState<string | null>(null);
 
   const crearUsuario = async (userData: any) => {
     try {

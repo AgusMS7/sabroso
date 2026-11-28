@@ -203,7 +203,7 @@ export const PedidosView = () => {
                             </span>
                           )}
                         </td>
-                        <td className="px-5 py-4 whitespace-nowrap text-text-dark-secondary">{formatearFecha(pedido.fechaAlta)}</td>
+                        <td className="px-5 py-4 whitespace-nowrap text-text-dark-secondary">{formatearFecha(pedido.fechaAlta ?? null)}</td>
                         <td className="px-5 py-4 whitespace-nowrap text-text-dark-secondary">{formatearFecha(pedido.fechaModificacion)}</td>
                         <td className="px-5 py-4 whitespace-nowrap">
                           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold 

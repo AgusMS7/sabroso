@@ -3,16 +3,12 @@ import { ArticuloManufacturado } from '../../Interfaces/ABM/ArticuloManufacturad
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { useNavigate, useParams } from 'react-router-dom';
 import { base_product } from '../../Interfaces/ABM/InterfaceDelivery';
-import { Button } from '../../components/Botones/Button';
 import { useCart } from '../../context/CarritoProvider';
-import { delayedRedirect } from '../../Utils/NavigationUtils';
 import { useAuth0 } from '@auth0/auth0-react';
-import { getOne } from '../../API/Requests/BaseRequests';
 import axios, { AxiosError } from 'axios';
 import { Loader } from '../../components/Loader/Loader';
 import { backend_url } from '../../Utils/ConstUtils';
-import { StarIcon, HeartIcon, ShoppingCartIcon, ArrowLeftIcon, ClockIcon } from '@heroicons/react/24/solid';
-import { HeartIcon as HeartOutlineIcon } from '@heroicons/react/24/outline';
+import { StarIcon, ShoppingCartIcon, ArrowLeftIcon, ClockIcon } from '@heroicons/react/24/solid';
 
 export const ProductDetailView = () => {
   const { id } = useParams();
@@ -21,7 +17,7 @@ export const ProductDetailView = () => {
   const { addToCart } = useCart();
   const { user, isAuthenticated } = useAuth0();
   const [loading, isLoading] = useState<boolean>(false);
-  const [isFavorite, setIsFavorite] = useState<boolean>(false);
+  const [, ] = useState<boolean>(false);
   const [cantidad, setCantidad] = useState<number>(1);
   
   const getProducto = async () => {
@@ -64,11 +60,7 @@ export const ProductDetailView = () => {
     notify(`Se ${cantidad > 1 ? 'agregaron ' + cantidad + ' unidades de' : 'agregó'} ${producto.denominacion} al carrito`, 'success');
   };
 
-  const toggleFavorite = () => {
-    setIsFavorite(!isFavorite);
-    notify(isFavorite ? 'Removido de favoritos' : 'Agregado a favoritos', 'info');
-  };
-
+  
   useEffect(() => {
     getProducto();
     return () => {};

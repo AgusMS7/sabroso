@@ -23,8 +23,8 @@ interface UsePromocionesResult {
   
   // Operaciones CRUD
   fetchPromociones: (filters?: GetPromocionesQueryDto) => Promise<void>;
-  fetchPromocionesActivas: (filters?: Omit<GetPromocionesQueryDto, 'activa'>) => Promise<PromocionVigenteDto[]>;
-  fetchPromocionesVigentes: (filters?: Omit<GetPromocionesQueryDto, 'vigentes'>) => Promise<PromocionActivaDto[]>;
+  fetchPromocionesActivas: (filters?: Omit<GetPromocionesQueryDto, 'activa'>) => Promise<PromocionActivaDto[]>;
+  fetchPromocionesVigentes: (filters?: Omit<GetPromocionesQueryDto, 'vigentes'>) => Promise<PromocionVigenteDto[]>;
   createPromocion: (data: CreatePromocionDto, imagen?: File) => Promise<PromocionDto | null>;
   updatePromocion: (id: string, data: UpdatePromocionDto, imagen?: File) => Promise<PromocionDto | null>;
   deletePromocion: (id: string) => Promise<boolean>;
@@ -63,7 +63,7 @@ export const usePromociones = (options: UsePromocionesOptions = {}): UsePromocio
   }, [filters]);
 
   // Fetch promociones activas
-  const fetchPromocionesActivas = useCallback(async (customFilters?: Omit<GetPromocionesQueryDto, 'activa'>): Promise<PromocionVigenteDto[]> => {
+  const fetchPromocionesActivas = useCallback(async (customFilters?: Omit<GetPromocionesQueryDto, 'activa'>): Promise<PromocionActivaDto[]> => {
     try {
       return await PromocionService.getPromocionesActivas(customFilters);
     } catch (err: any) {
@@ -75,7 +75,7 @@ export const usePromociones = (options: UsePromocionesOptions = {}): UsePromocio
   }, []);
 
   // Fetch promociones vigentes
-  const fetchPromocionesVigentes = useCallback(async (customFilters?: Omit<GetPromocionesQueryDto, 'vigentes'>): Promise<PromocionActivaDto[]> => {
+  const fetchPromocionesVigentes = useCallback(async (customFilters?: Omit<GetPromocionesQueryDto, 'vigentes'>): Promise<PromocionVigenteDto[]> => {
     try {
       return await PromocionService.getPromocionesVigentes(customFilters);
     } catch (err: any) {
@@ -149,7 +149,7 @@ export const usePromociones = (options: UsePromocionesOptions = {}): UsePromocio
   // Activar promoción
   const activarPromocion = useCallback(async (id: string): Promise<boolean> => {
     try {
-      const result = await PromocionService.activatePromocion(id);
+      await PromocionService.activatePromocion(id);
       
       // Actualizar lista local
       setPromociones(prev => prev.map(p => p.id === id ? { ...p, activa: true } : p));
@@ -165,7 +165,7 @@ export const usePromociones = (options: UsePromocionesOptions = {}): UsePromocio
   // Desactivar promoción
   const desactivarPromocion = useCallback(async (id: string): Promise<boolean> => {
     try {
-      const result = await PromocionService.deactivatePromocion(id);
+      await PromocionService.deactivatePromocion(id);
       
       // Actualizar lista local
       setPromociones(prev => prev.map(p => p.id === id ? { ...p, activa: false } : p));

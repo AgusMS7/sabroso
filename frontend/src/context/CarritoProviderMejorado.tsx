@@ -1,7 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useAuth0 } from '@auth0/auth0-react';
-import axios from 'axios';
-import { backend_url } from '../Utils/ConstUtils';
 import { ArticuloManufacturado } from '../Interfaces/ABM/ArticuloManufacturado';
 import { ItemCarrito } from '../Interfaces/ClientSide/CarritoItem';
 import { PromocionProductoDto } from '../Interfaces/ABM/Promocion';
@@ -248,9 +246,9 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
       // Asegurarse que los detalles de la promoción estén completos
       const detallesFormateados = promotion.detalles?.map(detalle => ({
-        articuloManufacturadoId: detalle.articuloManufacturadoId || detalle.articuloId || (detalle.articuloManufacturado && detalle.articuloManufacturado.id),
+        articuloManufacturadoId: detalle.articuloId,
         cantidad: detalle.cantidad || 1,
-        articulo: detalle.articuloManufacturado?.denominacion || 'Producto'
+        articulo: detalle.articulo || 'Producto'
       })).filter(d => d.articuloManufacturadoId) || [];
 
       if (detallesFormateados.length === 0) {
@@ -286,15 +284,16 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
         notify('Este insumo no es vendible', 'error');
         return;
       }
-      const precio = insumo.precioVenta ?? insumo.precioCompra;
+      const precio = insumo.precioVenta ?? insumo.precioCompra ?? 0;
+      const insumoId = insumo.id ?? '';
       const item: ItemCarrito = {
-        id: insumo.id,
+        id: insumoId,
         tipo: 'INSUMO',
-        denominacion: insumo.denominacion,
-        precio: precio,
+        denominacion: insumo.denominacion ?? '',
+        precio,
         cantidad,
-        imagen: insumo.urlImagen,
-        idArticuloInsumo: insumo.id,
+        imagen: insumo.urlImagen ?? undefined,
+        idArticuloInsumo: insumoId,
         insumo,
       };
       addToCart(item);

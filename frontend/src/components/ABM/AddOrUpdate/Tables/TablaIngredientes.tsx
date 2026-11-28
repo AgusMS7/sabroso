@@ -2,12 +2,10 @@ import { DetalleProducto } from '../../../../Interfaces/ABM/DetalleProducto';
 import { useEffect, useState } from 'react';
 import { deleteDetalle } from '../../../../API/Requests/ProductoRequests/DetalleProductoRequests';
 import { notify } from '../../../Toast/ToastAlert';
-import { AxiosError } from 'axios';
 import { calcularCostoEstimado } from '../../../../Utils/CalculosUtils';
 import { Button } from '../../../Botones/Button';
-import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTrashCan, faPlusCircle, faListAlt } from '@fortawesome/free-solid-svg-icons';
+import { faTrashCan, faPlusCircle } from '@fortawesome/free-solid-svg-icons';
 
 interface TablaDetallesProps {
   detalles: DetalleProducto[];
@@ -19,7 +17,6 @@ const TablaIngredientes = ({
   setDetalle, 
 }: TablaDetallesProps) => {
   const [costo, setCosto] = useState<number>(0);
-  const navigate = useNavigate();
 
   function eliminarDetalle(elemento: DetalleProducto) {
     const copiaDetalles = detalles.filter(d => d !== elemento);

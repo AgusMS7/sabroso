@@ -8,7 +8,7 @@ import { ConfirmationModal } from '../../Modal/ConfirmationModal';
 interface ABMFormHeaderProps {
   title: string;
   backPath?: string;
-  onSave: () => void;
+  onSave?: () => void;
   saving?: boolean;
   icon?: any;
   hideRight?: boolean;
@@ -40,7 +40,7 @@ export const ABMFormHeader = ({ title, backPath, onSave, saving = false, icon, h
 
   const handleSaveClick = () => {
     if (confirmOnSave) setShowSaveConfirm(true);
-    else onSave();
+    else onSave?.();
   };
 
   return (
@@ -96,7 +96,7 @@ export const ABMFormHeader = ({ title, backPath, onSave, saving = false, icon, h
       <ConfirmationModal
         open={showSaveConfirm}
         onClose={() => setShowSaveConfirm(false)}
-        callback={() => onSave()}
+        callback={() => onSave?.()}
         contentText={'Confirmar actualización'}
         confirmationText={'Actualizar'}
         aditionalInfo={'¿Deseas actualizar este registro con los cambios realizados?'}

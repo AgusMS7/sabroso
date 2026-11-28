@@ -8,7 +8,7 @@ import {
   UserIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
-import { Link, NavLink as RouterNavLink, useLocation } from 'react-router-dom';
+import { NavLink as RouterNavLink, useLocation } from 'react-router-dom';
 import { useUser } from '../../context/UserProvider';
 import { EmployeeStaticRoutes } from '../../routes/EmployeeRoutesConfigs';
 import { ClientStaticRoutes } from '../../routes/ClientRoutesConfigs';
@@ -26,16 +26,22 @@ import { useSucursal } from '../../context/SucursalProvider';
 
 // Componente ThemeToggler interno
 const ThemeToggler = () => {
-  const [scrolled, setScrolled] = useState(false);
-  
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  const { isDarkMode, toggleTheme } = useTheme();
 
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={isDarkMode ? 'Activar modo claro' : 'Activar modo oscuro'}
+      className="p-1.5 rounded-full text-text-dark-secondary hover:text-accent-cyan transition-colors duration-200 focus:outline-none"
+    >
+      {isDarkMode ? (
+        <SunIcon className="h-6 w-6 text-text-dark-secondary" aria-hidden="true" />
+      ) : (
+        <MoonIcon className="h-6 w-6 text-text-dark-secondary" aria-hidden="true" />
+      )}
+    </button>
+  );
 };
 
 // Componente Login interno
@@ -158,9 +164,9 @@ export const Header = () => {
   const { userRole } = useUser();
   const { cart } = useCart();
   const location = useLocation();
-  const { user, logout, isAuthenticated } = useAuth0();
+  const { logout, isAuthenticated } = useAuth0();
   const devContext = useDevelopmentContext();
-  const { isDevModeActive } = useDevMode();
+  useDevMode();
   const { sucursalActiva, isSucursalRequired } = useSucursal();
   const [scrolled, setScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);

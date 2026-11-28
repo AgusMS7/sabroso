@@ -7,18 +7,7 @@ import { notify } from '../../Toast/ToastAlert';
 import EbButton from '../../EbButton/EbButton';
 import EbCard from '../../EbCard/EbCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faSync, 
-  faMotorcycle,
-  faBoxOpen,
-  faUser,
-  faPhone,
-  faMapMarkerAlt,
-  faClock,
-  faDollarSign,
-  faCheckCircle,
-  faUserCheck
-} from '@fortawesome/free-solid-svg-icons';
+import { faSync, faMotorcycle, faBoxOpen, faUser, faPhone, faMapMarkerAlt, faClock, faCheckCircle, faUserCheck, faSearch } from '@fortawesome/free-solid-svg-icons';
 
 
 const ABMAsignacionDeliveries: React.FC = () => {
@@ -201,7 +190,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
           <FontAwesomeIcon icon={faSync} className="mr-2" />
           Actualizar
         </EbButton>
-        <EbButton onClick={() => setShowDiagnostics(true)} btnType="outline">
+        <EbButton onClick={() => setShowDiagnostics(true)} btnType="ghost">
           <FontAwesomeIcon icon={faSearch} className="mr-2" />
           Diagnóstico
         </EbButton>
@@ -259,7 +248,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
               <FontAwesomeIcon icon={faMotorcycle} className="h-16 w-16 text-gray-400 mb-4" />
               <p className="text-text-dark-secondary mb-2">No hay deliveries disponibles</p>
               <p className="text-sm text-text-dark-secondary/70">
-                Los deliveries deben estar en estado "DISPONIBLE" y sin pedido asignado
+                Los deliveries deben estar en estado &quot;DISPONIBLE&quot; y sin pedido asignado
               </p>
             </div>
           ) : (
@@ -308,7 +297,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
               <FontAwesomeIcon icon={faCheckCircle} className="h-16 w-16 text-green-400 mb-4" />
               <p className="text-text-dark-secondary mb-2">No hay pedidos pendientes de entrega</p>
               <p className="text-sm text-text-dark-secondary/70">
-                Los pedidos deben estar en estado "PENDIENTE_ENTREGA" para poder asignarlos
+                Los pedidos deben estar en estado &quot;PENDIENTE_ENTREGA&quot; para poder asignarlos
               </p>
             </div>
           ) : (
@@ -364,7 +353,6 @@ const ABMAsignacionDeliveries: React.FC = () => {
                             key={delivery.id}
                             onClick={() => asignarPedido(delivery.id, pedido.id)}
                             btnType="ghost"
-                            size="sm"
                             disabled={asignando === `${delivery.id}-${pedido.id}`}
                             className="text-xs"
                           >
@@ -433,7 +421,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
                   </li>
                   <li className="flex items-start">
                     <span className="text-red-400 mr-2">•</span>
-                    <span>Los deliveries no están en estado "DISPONIBLE"</span>
+                    <span>Los deliveries no están en estado &quot;DISPONIBLE&quot;</span>
                   </li>
                   <li className="flex items-start">
                     <span className="text-yellow-400 mr-2">•</span>
@@ -441,7 +429,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
                   </li>
                   <li className="flex items-start">
                     <span className="text-red-400 mr-2">•</span>
-                    <span>No hay pedidos en estado "PENDIENTE_ENTREGA"</span>
+                    <span>No hay pedidos en estado &quot;PENDIENTE_ENTREGA&quot;</span>
                   </li>
                   <li className="flex items-start">
                     <span className="text-blue-400 mr-2">•</span>
@@ -454,7 +442,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
                 <h4 className="font-medium text-text-dark-primary mb-3">Solución Sugerida:</h4>
                 <div className="text-sm text-text-dark-secondary space-y-2">
                   <p>1. <strong>Verificar deliveries:</strong> Asegúrate de que existan deliveries registrados y estén disponibles</p>
-                  <p>2. <strong>Verificar pedidos:</strong> Confirma que existan pedidos en estado "PENDIENTE_ENTREGA"</p>
+                  <p>2. <strong>Verificar pedidos:</strong> Confirma que existan pedidos en estado &quot;PENDIENTE_ENTREGA&quot;</p>
                   <p>3. <strong>Actualizar estados:</strong> Los pedidos deben pasar por PREPARACIÓN → PAGADO → PENDIENTE_ENTREGA</p>
                   <p>4. <strong>Revisar permisos:</strong> Asegúrate de tener permisos de administrador</p>
                   <p>5. <strong>Verificar sucursal:</strong> Confirma que estés trabajando en la sucursal correcta</p>
@@ -483,7 +471,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
                     Crear Deliveries
                   </EbButton>
                 )}
-                <EbButton onClick={() => setShowDiagnostics(false)} btnType="outline">
+                <EbButton onClick={() => setShowDiagnostics(false)} btnType="ghost">
                   Cerrar
                 </EbButton>
               </div>

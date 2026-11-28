@@ -30,11 +30,9 @@ import ModalActivacionPromocion from '../../Promociones/ModalActivacionPromocion
 
 const ITEMS_PER_PAGE_PROMOCIONES = 10;
 
-interface PromocionFiltersState
-  extends Omit<
-    GetPromocionesQueryDto,
-    'page' | 'limit' | 'sortBy' | 'order' | 'activa' | 'fechaDesde' | 'fechaHasta'
-  > {
+interface PromocionFiltersState {
+  denominacion?: string;
+  sucursalId?: string;
   activa?: string;
   fechaDesde?: string;
   fechaHasta?: string;

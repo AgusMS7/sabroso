@@ -22,7 +22,7 @@ import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 import { formatDateToInputTypeDate } from '../../../Utils/DateUtils'; // CAMBIO AQUÍ
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPlus, faEdit, faTrash, faTimes } from '@fortawesome/free-solid-svg-icons';
+import { faEdit, faTrash, faTimes } from '@fortawesome/free-solid-svg-icons';
 
 interface MenuFormData extends Omit<CreateMenuDto, 'sucursalId' | 'tipo' | 'estado' | 'diasSemana' | 'fechaInicio' | 'fechaFin'> {
   // Campos que en el form pueden ser diferentes o necesitar procesamiento
@@ -81,7 +81,7 @@ export const MenuAddOrUpdate = () => {
 
   const [menuFormData, setMenuFormData] = useState<MenuFormData>(initialMenuFormData);
   const [menuItems, setMenuItems] = useState<MenuItemDto[]>([]); // Para los items del menú
-  const [sucursales, setSucursales] = useState<SucursalDto[]>([]); // Para el selector de sucursales
+  const [sucursales, ] = useState<SucursalDto[]>([]); // Para el selector de sucursales
   const [articulos, setArticulos] = useState<ArticuloManufacturadoDto[]>([]); // Para el selector de artículos para menu items
   
   const [isLoadingPage, setIsLoadingPage] = useState(false);

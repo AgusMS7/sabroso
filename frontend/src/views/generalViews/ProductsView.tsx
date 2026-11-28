@@ -20,7 +20,6 @@ import {
   InsumoVendibleParaProducto,
 } from '../../API/Services/InsumosVendiblesService';
 import { SeccionPromociones } from '../../components/Promociones/SeccionPromociones';
-import { ItemCarrito } from '../../Interfaces/ClientSide/CarritoItem';
 
 // Interfaces para capacidad de producción (solo para uso interno)
 interface InsumoProduccion {
@@ -93,7 +92,7 @@ export const ProductsView = () => {
 
   // Hooks para carrito y autenticación
   const { addToCart } = useCart();
-  const { isAuthenticated } = useAuth0();
+  useAuth0();
 
   // Filtros dinámicos basados en categorías del backend
   const filtrosGenericos = useMemo(
@@ -443,44 +442,7 @@ export const ProductsView = () => {
   ]);
 
   // Función para agregar item unificado al carrito
-  const handleAgregarItemAlCarrito = (item: ItemCarrito) => {
-    if (!isAuthenticated) {
-      notify('Debes iniciar sesión para agregar productos al carrito', 'warning');
-      return;
-    }
-
-    try {
-      // Convertir ItemCarrito a DetallePedido extendido para compatibilidad
-      if (item.tipo === 'PROMOCION') {
-        // Para promociones
-        const detallePedido = {
-          tipo: 'PROMOCION' as const,
-          idPromocion: item.id,
-          cantidad: item.cantidad,
-          esPromocion: true,
-          promocion: item.promocion,
-          precioUnitario: item.precio,
-          descuentoInfo: item.descuentoInfo,
-        };
-        addToCart(detallePedido as any);
-        notify(`Promoción "${item.denominacion}" agregada al carrito`, 'success');
-      } else {
-        // Para productos normales
-        const detallePedido = {
-          tipo: 'ARTICULO' as const,
-          idArticuloManufacturado: item.idArticuloManufacturado,
-          cantidad: item.cantidad,
-          producto: item.producto,
-        };
-        addToCart(detallePedido as any);
-        notify(`"${item.denominacion}" agregado al carrito`, 'success');
-      }
-    } catch (error) {
-      console.error('Error al agregar item al carrito:', error);
-      notify('Error al agregar el item al carrito', 'error');
-    }
-  };
-
+  
   // Función para agregar promoción al carrito (retrocompatibilidad)
   if (loading) {
     return (

@@ -579,7 +579,6 @@ export class PromocionService {
       return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg = this.extractErrorMessage(error, 'Error al verificar disponibilidad del nombre');
       console.error(`❌ Error al verificar nombre ${nombre}:`, {
         status: error.response?.status,
         data: error.response?.data,
@@ -607,7 +606,6 @@ export class PromocionService {
       return response;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg = this.extractErrorMessage(error, 'Error al validar fechas');
       console.error('❌ Error al validar fechas:', {
         status: error.response?.status,
         data: error.response?.data,

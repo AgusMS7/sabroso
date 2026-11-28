@@ -15,7 +15,7 @@ export class HealthService {
       console.log('✅ Backend funcionando:', response.data);
       return response.data;
     } catch (error) {
-      console.error('❌ Backend no disponible:', error.message);
+      console.error('❌ Backend no disponible:', (error as Error).message);
       throw error;
     }
   }
@@ -31,7 +31,7 @@ export class HealthService {
       console.log('✅ API funcionando:', response.data);
       return response.data;
     } catch (error) {
-      console.error('❌ API no disponible:', error.message);
+      console.error('❌ API no disponible:', (error as Error).message);
       throw error;
     }
   }
@@ -64,7 +64,7 @@ export class HealthService {
         backend: false,
         api: false,
         healthy: false,
-        error: error.message
+        error: (error as Error).message
       };
     }
   }

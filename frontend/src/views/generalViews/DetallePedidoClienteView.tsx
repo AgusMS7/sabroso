@@ -4,7 +4,7 @@ import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
 import { formatearFecha } from '../../Utils/DateUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faClock, faBox, faFlask, faUtensils } from '@fortawesome/free-solid-svg-icons';
+import { faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faClock, faBox, faFlask, faUtensils } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { backend_url } from '../../Utils/ConstUtils';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';

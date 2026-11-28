@@ -2,12 +2,35 @@ import { Link } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowRight, faUtensils, faTruck, faHeart, faStar, faArrowDown, faTag, faGift, faPercent, faBolt, faFire } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faUtensils, faTruck, faHeart, faArrowDown, faGift, faBolt, faFire } from '@fortawesome/free-solid-svg-icons';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
 import { categoriaService } from '../../API/Services/CategoriaService';
 import { CategoriaDto } from '../../API/Types/categoria.types';
 import { useSucursal } from '../../context/SucursalProvider';
 import { notify } from '../../components/Toast/ToastAlert';
+
+interface HeroSlide {
+  id: string | number;
+  image: string;
+  title: string;
+  subtitle: string;
+  isIntro?: boolean;
+  isPromocion?: boolean;
+  isComingSoon?: boolean;
+  isQuality?: boolean;
+  icon?: typeof faFire;
+  tipoPromocion?: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  activa?: boolean;
+  precios?: {
+    porcentajeDescuento: number;
+    precioOriginal: number;
+    precioPromocional: number;
+    ahorro: number;
+  };
+  detalles?: unknown[];
+}
 
 export const ClientMain = () => {
   const { sucursalActiva } = useSucursal();
@@ -195,7 +218,7 @@ export const ClientMain = () => {
   };
 
   // Preparar slides dinámicos con pantalla de introducción + promociones
-  const heroSlides = React.useMemo(() => {
+  const heroSlides = React.useMemo<HeroSlide[]>(() => {
     const introSlide = {
       id: "intro-promociones",
       image: "/burgasMain.jpg",
@@ -278,17 +301,7 @@ export const ClientMain = () => {
   }, [heroSlides.length]);
 
   // Función para obtener el ícono según el tipo de promoción
-  const getPromocionIcon = (tipoPromocion?: string) => {
-    switch (tipoPromocion) {
-      case 'DESCUENTO':
-        return faPercent;
-      case 'PRECIO_FIJO':
-        return faTag;
-      default:
-        return faGift;
-    }
-  };
-
+  
   return (
     <div className="page-container flex w-full flex-col">
       {/* Hero Section con Carrusel Comercial Rediseñado */}

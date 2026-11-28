@@ -17,9 +17,8 @@ import { DevModeHint } from './components/DevModeBanner/DevModeHint';
 import { AuthStatus } from './components/Auth0/AuthStatus';
 import { useDevMode } from './context/DevModeProvider';
 
-import './utils/ClearViteOverlay';
-import './utils/FixUsuarioEndpoints';
-import { FloatingCart } from './components/Header/FloatingCart';
+import './Utils/ClearViteOverlay';
+import './Utils/FixUsuarioEndpoints';
 
 function App() {
   const location = useLocation();

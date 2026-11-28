@@ -1,26 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuth0Enhanced } from '../../Auth0/Auth0ProviderWithNavigate';
-import {
-  faArrowLeft,
-  faEdit,
-  faUser,
-  faIdCard,
-  faUserTag,
-  faToggleOn,
-  faToggleOff,
-  faEnvelope,
-  faPhone,
-  faBirthdayCake,
-  faTruck,
-  faCalendar,
-  faInfoCircle,
-  faCrown,
-  faUserCheck,
-  faUserSlash,
-  faRedo
-} from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faUser, faIdCard, faUserTag, faEnvelope, faPhone, faBirthdayCake, faTruck, faCalendar, faInfoCircle, faCrown, faUserCheck, faUserSlash } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../Botones/Button';
 import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { MoonLoader } from 'react-spinners';
@@ -60,7 +42,7 @@ export const UsuarioManagementDetail = () => {
 
   const [usuario, setUsuario] = useState<UsuarioCompletoDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isToggling, setIsToggling] = useState(false);
+  const [, ] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -83,38 +65,12 @@ export const UsuarioManagementDetail = () => {
     }
   };
 
-  const handleToggleStatus = async () => {
-    if (!usuario) return;
-
-    const isActive = !usuario.deletedAt;
-    const action = isActive ? 'desactivar' : 'activar';
-
-    if (!confirm(`¿Está seguro que desea ${action} a ${usuario.username}?`)) {
-      return;
-    }
-
-    setIsToggling(true);
-    try {
-      const token = await getAccessTokenSilently();
-      await UsuarioManagementService.toggleUsuarioStatus(usuario.id, !isActive, token);
-      notify(`Usuario ${isActive ? 'desactivado' : 'activado'} exitosamente`, 'success');
-      fetchUsuario(usuario.id); // Recargar datos
-    } catch (error) {
-      console.error(`❌ Error al ${action} usuario:`, error);
-      notify(`Error al ${action} el usuario`, 'error');
-    } finally {
-      setIsToggling(false);
-    }
-  };
-
+  
   const handleGoBack = () => {
     navigate('/employee/ABM/Usuarios');
   };
 
-  const handleEdit = () => {
-    navigate(`/employee/ABM/Usuarios/edit/${id}`);
-  };
-
+  
   if (isLoading) {
     return (
       <div className="flex h-96 items-center justify-center rounded-xl bg-dark-surface p-8 shadow-card-dark">

@@ -7,25 +7,12 @@ import {
   GetPedidosQueryDto,
   TipoEnvio,
   FormaPago,
-} from '../../../Interfaces/ABM/Pedido';
+} from '../../../API/Types/pedido.types';
 import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faEye,
-  faTruck,
-  faBoxOpen,
-  faCheckCircle,
-  faTimesCircle,
-  faHourglassHalf,
-  faBan,
-  faReceipt, // Para pedidos
-  faFilter,
-  faRedo,
-  faCalendarDay,
-  faSearch,
-} from '@fortawesome/free-solid-svg-icons';
+import { faEye, faTruck, faBoxOpen, faCheckCircle, faTimesCircle, faHourglassHalf, faBan, faReceipt, faFilter, faRedo } from '@fortawesome/free-solid-svg-icons';
 import { formatearSoloFecha, formatearHora } from '../../../Utils/DateUtils';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 
@@ -36,9 +23,15 @@ import { employeeRoles } from '../../../Utils/Constants/UserRoles';
 
 const ITEMS_PER_PAGE = 10;
 
-interface FiltersState extends Omit<GetPedidosQueryDto, 'page' | 'limit' | 'sortBy' | 'order'> {
-  // Para facilitar el manejo en el estado del componente
-  // Los campos opcionales ya están marcados en GetPedidosQueryDto
+interface FiltersState {
+  estado?: EstadoPedido;
+  tipoEnvio?: 'DELIVERY' | 'TAKE_AWAY';
+  formaPago?: 'EFECTIVO' | 'TARJETA' | 'MERCADO_PAGO';
+  fechaDesde?: string;
+  fechaHasta?: string;
+  clienteId?: string;
+  auth0Id?: string;
+  [key: string]: string | number | boolean | undefined;
 }
 
 const initialFilters: FiltersState = {
@@ -122,22 +115,7 @@ export const ABMPedidos = () => {
     setCurrentPage(newPage);
   };
 
-  const handleUpdateEstado = async (pedidoId: string, nuevoEstado: EstadoPedido) => {
-    try {
-      await PedidoService.getInstance().cambiarEstadoPedido(pedidoId, nuevoEstado);
-      notify('Estado del pedido actualizado', 'success');
-      fetchPedidos(activeFilters, currentPage);
-    } catch (err) {
-      const axiosError = err as AxiosError;
-      notify(
-        (axiosError.response?.data as { message?: string })?.message ||
-          axiosError.message ||
-          'Error al actualizar estado',
-        'error'
-      );
-    }
-  };
-
+  
   const handleCancelarPedido = async (pedidoId: string) => {
     if (!window.confirm('¿Está seguro de que desea cancelar este pedido?')) return;
     try {
@@ -167,11 +145,11 @@ export const ABMPedidos = () => {
         return faTruck;
       case EstadoPedido.EN_CAMINO:
         return faTruck;
-      case EstadoPedido.ENTREGADO:
+      case EstadoPedido.COMPLETADO:
         return faCheckCircle;
       case EstadoPedido.CANCELADO:
         return faBan;
-      case EstadoPedido.RECHAZADO:
+      case EstadoPedido.NOTA_CREDITO:
         return faTimesCircle;
       default:
         return faHourglassHalf;
@@ -190,11 +168,11 @@ export const ABMPedidos = () => {
         return 'bg-purple-500/20 text-purple-400';
       case EstadoPedido.EN_CAMINO:
         return 'bg-teal-500/20 text-teal-400';
-      case EstadoPedido.ENTREGADO:
+      case EstadoPedido.COMPLETADO:
         return 'bg-green-500/20 text-green-400';
       case EstadoPedido.CANCELADO:
         return 'bg-red-500/20 text-red-400';
-      case EstadoPedido.RECHAZADO:
+      case EstadoPedido.NOTA_CREDITO:
         return 'bg-pink-600/20 text-pink-500';
       default:
         return 'bg-gray-500/20 text-gray-400';
@@ -423,9 +401,9 @@ export const ABMPedidos = () => {
                     : pedido.clienteId || 'N/A'}
                       </td>
                       <td className="whitespace-nowrap px-5 py-3">
-                        {formatearSoloFecha(pedido.fechaPedido)}{' '}
+                        {formatearSoloFecha(pedido.fechaPedido?.toString() ?? null)}{' '}
                         {pedido.horaEstimadaFinalizacion
-                          ? `(${formatearHora(pedido.horaEstimadaFinalizacion)})`
+                          ? `(${formatearHora(pedido.horaEstimadaFinalizacion.toString())})`
                           : ''}
                       </td>
                       <td className="whitespace-nowrap px-5 py-3">
@@ -457,9 +435,9 @@ export const ABMPedidos = () => {
                               title="Ver Detalles"
                             />
                           </Link>
-                          {pedido.estado !== EstadoPedido.ENTREGADO &&
+                          {pedido.estado !== EstadoPedido.COMPLETADO &&
                             pedido.estado !== EstadoPedido.CANCELADO &&
-                            pedido.estado !== EstadoPedido.RECHAZADO && (
+                            pedido.estado !== EstadoPedido.NOTA_CREDITO && (
                               <Button
                                 type="button"
                                 callback={() => handleCancelarPedido(pedido.id)}

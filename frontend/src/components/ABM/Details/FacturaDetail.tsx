@@ -36,14 +36,6 @@ import { formatearSoloFecha } from '../../../Utils/DateUtils';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 
 // Funciones auxiliares para estilos
-const getEstadoFacturaClassDetail = (estado: EstadoFactura) => {
-  switch (estado) {
-    case EstadoFactura.PAGADA: return 'bg-green-100 text-green-700 border-green-300';
-    case EstadoFactura.PENDIENTE: return 'bg-yellow-100 text-yellow-700 border-yellow-300';
-    case EstadoFactura.ANULADA: return 'bg-red-100 text-red-700 border-red-300';
-    default: return 'bg-gray-100 text-gray-700 border-gray-300';
-  }
-};
 
 const getEstadoFacturaIconDetail = (estado: EstadoFactura) => {
   switch (estado) {

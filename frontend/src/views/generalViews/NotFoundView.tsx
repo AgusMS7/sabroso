@@ -59,7 +59,7 @@ export const NotFoundView = () => {
             <div className="absolute bottom-6 left-6 right-6">
               <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20">
                 <p className="text-white/90 text-sm font-medium">
-                  "El mejor sabor te está esperando en casa"
+                  &quot;El mejor sabor te está esperando en casa&quot;
                 </p>
                 <p className="text-white/70 text-xs mt-1">
                   - Sabroso

@@ -1,17 +1,6 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faTag,
-  faClock,
-  faCalendarAlt,
-  faDollarSign,
-  faUtensils,
-  faImage,
-  faStar,
-  faShoppingCart,
-  faExclamationTriangle,
-  faPercent,
-} from '@fortawesome/free-solid-svg-icons';
+import { faTag, faClock, faCalendarAlt, faDollarSign, faUtensils, faShoppingCart, faExclamationTriangle, faPercent } from '@fortawesome/free-solid-svg-icons';
 import { PromocionProductoDto } from '../../Interfaces/ABM/Promocion';
 import { formatearSoloFecha, formatearHoraSimple } from '../../Utils/DateUtils';
 import { formatearPrecio } from '../../Utils/CalculosUtils';

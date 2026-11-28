@@ -1,23 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faArrowLeft,
-  faEdit,
-  faBuilding,
-  faEnvelope,
-  faPhone,
-  faGlobe,
-  faIdCard,
-  faAlignLeft,
-  faImage,
-  faStore,
-  faCalendarAlt,
-  faMapMarkerAlt,
-  faClock,
-  faCheckCircle,
-  faTimesCircle,
-} from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faEdit, faBuilding, faEnvelope, faPhone, faGlobe, faIdCard, faAlignLeft, faImage, faStore, faCalendarAlt, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
 import { MoonLoader } from 'react-spinners';
 import EmpresaService from '../../../API/Requests/EmpresaRequests/EmpresaService';
 import { EmpresaDto } from '../../../Interfaces/ABM/Empresa';

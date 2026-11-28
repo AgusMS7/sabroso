@@ -25,12 +25,15 @@ export class CajeroExtendidoService {
       return {};
     };
 
-    const headers = {
-      'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
-      ...getSucursalHeader(), // Incluir header de sucursal
-      ...options.headers,
-    };
+    const headerEntries = options.headers
+      ? Array.from(new Headers(options.headers).entries())
+      : [];
+    const headers: Record<string, string> = Object.fromEntries([
+      ['Content-Type', 'application/json'],
+      ...(token ? [['Authorization', `Bearer ${token}`]] : []),
+      ...Object.entries(getSucursalHeader()), // Incluir header de sucursal
+      ...headerEntries,
+    ]);
 
     try {
       const response = await fetch(url, {

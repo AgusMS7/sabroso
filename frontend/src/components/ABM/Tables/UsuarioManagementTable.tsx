@@ -1,25 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuth0Enhanced } from '../../Auth0/Auth0ProviderWithNavigate';
-import {
-  faUsers,
-  faEye,
-  faEdit,
-  faToggleOn,
-  faToggleOff,
-  faPlus,
-  faFilter,
-  faRedo,
-  faSearch,
-  faUserCheck,
-  faUserSlash,
-  faUserTag,
-  faIdCard,
-  faCrown,
-  faTruck,
-  faUser
-, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
+import { faUsers, faEye, faEdit, faToggleOn, faToggleOff, faUserCheck, faUserSlash, faUserTag, faIdCard, faCrown, faTruck, faUser, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { notify } from '../../Toast/ToastAlert';

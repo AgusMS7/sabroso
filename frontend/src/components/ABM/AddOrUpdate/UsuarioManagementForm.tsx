@@ -2,36 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuth0Enhanced } from '../../Auth0/Auth0ProviderWithNavigate';
-import {
-  faSave,
-  faArrowLeft,
-  faUser,
-  faIdCard,
-  faUserTag,
-  faUsers,
-  faEnvelope,
-  faPhone,
-  faBirthdayCake,
-  faTruck,
-  faCalendar,
-  faInfoCircle,
-  faExclamationTriangle,
-  faCrown,
-  faUserCheck
-} from '@fortawesome/free-solid-svg-icons';
-import { Button } from '../../Botones/Button';
+import { faUser, faIdCard, faUserTag, faUsers, faEnvelope, faPhone, faBirthdayCake, faTruck, faCalendar, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
 import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { MoonLoader } from 'react-spinners';
 import { notify } from '../../Toast/ToastAlert';
 import UsuarioManagementService from '../../../API/Services/UsuarioManagementService';
-import {
-  CreateUsuarioCompletoDto,
-  UpdateUsuarioCompletoDto,
-  UsuarioCompletoDto,
-  SystemRole,
-  ClienteInfo,
-  DeliveryInfo
-} from '../../../Interfaces/ABM/Usuario';
+import { CreateUsuarioCompletoDto, UpdateUsuarioCompletoDto, UsuarioCompletoDto, SystemRole } from '../../../Interfaces/ABM/Usuario';
 
 const roleDisplayNames = {
   [SystemRole.ADMINISTRADOR]: 'Administrador',
@@ -154,10 +130,11 @@ export const UsuarioManagementForm = () => {
   const handleInputChange = (field: string, value: any, section?: string) => {
     setFormData(prev => {
       if (section) {
+        const sectionData = prev[section as keyof FormData];
         return {
           ...prev,
           [section]: {
-            ...prev[section as keyof FormData],
+            ...(typeof sectionData === 'object' && sectionData !== null ? sectionData : {}),
             [field]: value
           }
         };

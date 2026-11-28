@@ -1,4 +1,3 @@
-import React from 'react';
 import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
 import ABMEmpresas from '../../components/ABM/Tables/ABMEmpresas';
 import EmpresaAddOrUpdate from '../../components/ABM/AddOrUpdate/EmpresaAddOrUpdate';

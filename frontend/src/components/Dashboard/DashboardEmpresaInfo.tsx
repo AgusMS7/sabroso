@@ -17,7 +17,6 @@ import { MoonLoader } from 'react-spinners';
 import EmpresaService from '../../API/Requests/EmpresaRequests/EmpresaService';
 import { EmpresaDto } from '../../Interfaces/ABM/Empresa';
 import { Button } from '../Botones/Button';
-import { notify } from '../Toast/ToastAlert';
 
 const DashboardEmpresaInfo: React.FC = () => {
   const navigate = useNavigate();

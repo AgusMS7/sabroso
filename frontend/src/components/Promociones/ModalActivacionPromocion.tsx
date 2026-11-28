@@ -93,11 +93,7 @@ export const ModalActivacionPromocion: React.FC<ModalActivacionPromocionProps> =
     }
   };
 
-  const forzarActivacion = async () => {
-    // Para implementar en el futuro si se permite activación forzada
-    console.log('Activación forzada no implementada');
-  };
-
+  
   const handleClose = () => {
     setVerificacion(null);
     setError(null);

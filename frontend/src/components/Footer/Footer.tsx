@@ -1,10 +1,9 @@
-import { faBurger, faFaceKissBeam, faMapMarkerAlt, faPhone, faEnvelope, faUtensils, faMotorcycle, faShoppingBag, faHeart } from '@fortawesome/free-solid-svg-icons';
+import { faMapMarkerAlt, faPhone, faEnvelope, faUtensils, faMotorcycle, faShoppingBag } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 
 export const Footer = () => {
-  const currentYear = new Date().getFullYear();
   const [isVisible, setIsVisible] = useState(false);
   
   useEffect(() => {

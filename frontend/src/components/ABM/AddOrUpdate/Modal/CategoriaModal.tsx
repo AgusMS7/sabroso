@@ -13,7 +13,7 @@ import { useAuth0 } from '@auth0/auth0-react';
 
 export interface CategoryModalProps {
   setRubroArticuloPadre?: React.Dispatch<React.SetStateAction<RubroArticulo>>;
-  setRubroArticulo?: React.Dispatch<React.SetStateAction<RubroArticulo>>;
+  setRubroArticulo?: React.Dispatch<React.SetStateAction<RubroArticulo | null>>;
   id?: string | number;
   triggerContent?: React.ReactNode;
   triggerClassName?: string;

@@ -19,7 +19,7 @@ export interface ClienteDto {
   apellido: string;
   telefono: string;
   email: string;
-  fechaNacimiento?: Date;
+  fechaNacimiento?: Date | string;
   usuarioId?: string;
   domicilioId?: string;
   nombreCompleto?: string;

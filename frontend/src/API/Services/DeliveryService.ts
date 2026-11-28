@@ -1,4 +1,3 @@
-import { AxiosResponse } from 'axios';
 import { notify } from '../../components/Toast/ToastAlert';
 import {
   DeliveryDto,

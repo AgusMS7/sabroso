@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTags, faSave, faImage } from '@fortawesome/free-solid-svg-icons';
-import { Button } from '../../Botones/Button';
+import { faTags, faImage } from '@fortawesome/free-solid-svg-icons';
 import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
-import { CategoriaDto, CreateCategoriaDto, UpdateCategoriaDto } from '../../../API/Types/categoria.types';
+import { CreateCategoriaDto, UpdateCategoriaDto } from '../../../API/Types/categoria.types';
 import { categoriaService } from '../../../API/Services/CategoriaService';
 import { MoonLoader } from 'react-spinners';
 import { handleImageChange } from '../../../Utils/FormUtils';

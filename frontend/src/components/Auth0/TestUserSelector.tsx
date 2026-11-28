@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getRoleColor, getRoleDisplayName, ROLE_LEVELS } from '../../Utils/Constants/RoleHierarchy';
+import { getRoleColor, getRoleDisplayName } from '../../Utils/Constants/RoleHierarchy';
 
 export interface TestUser {
   sub: string;
@@ -76,8 +76,7 @@ export const TestUserSelector: React.FC<Props> = ({ currentUser, onUserChange, o
 
   const getRoleColorClass = (role: string) => getRoleColor(role);
 
-  const getRoleLevel = (role: string) => ROLE_LEVELS[role as keyof typeof ROLE_LEVELS] || 0;
-
+  
   if (!currentUser) {
     return (
       <div className="fixed top-4 right-4 bg-yellow-100 border-2 border-yellow-400 rounded-lg p-4 shadow-lg z-50 max-w-xs">

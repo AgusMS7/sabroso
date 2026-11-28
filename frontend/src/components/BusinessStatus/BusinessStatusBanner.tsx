@@ -58,10 +58,7 @@ export const BusinessStatusBanner: React.FC<BusinessStatusBannerProps> = ({
     }
   };
 
-  const formatSchedule = (schedule: string[]) => {
-    return schedule.join(' • ');
-  };
-
+  
   return (
     <div className={`rounded-lg border-2 p-4 shadow-md ${getStatusColor()} ${className}`}>
       <div className="flex items-center justify-between">

@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { EstadoPedido } from '../../../Interfaces/ABM/Pedido';
 import { PedidoCompletoDto } from '../../../Interfaces/ClientSide/PedidoCompletoDto';
-import { backend_url } from '../../../Utils/ConstUtils';
 import { apiService } from '../../../API/Services/ApiService';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
@@ -153,7 +151,7 @@ export const PedidoDetail = () => {
     const promocion = detalle.promocion;
 
     // Calcular precio original a partir de los artículos incluidos en la promoción
-    const precioOriginal = promocion.detalles?.reduce((total, detalle) => {
+    const precioOriginal = promocion.detalles?.reduce((total: number, detalle: { articuloManufacturado?: { precioVenta?: number } | null; cantidad: number }) => {
       return total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad;
     }, 0) || 0;
 

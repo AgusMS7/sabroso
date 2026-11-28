@@ -435,7 +435,7 @@ export const ArticulosManufacturadosView: React.FC = () => {
                         </td>
                         <td className="p-4">
                           <span className="text-text-dark-secondary">
-                            {articulo.categoria?.denominacion || articulo.categoriaNombre || 'Sin categoría'}
+                            {articulo.categoria?.denominacion || 'Sin categoría'}
                           </span>
                         </td>
                         <td className="p-4">

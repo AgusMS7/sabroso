@@ -1,5 +1,5 @@
-import { DomicilioDto } from './Domicilio'; // Asumiendo que existe esta interfaz
-import { ClienteDto } from './Cliente'; // Asumiendo que existe esta interfaz
+import { DomicilioDto } from '../../API/Types/domicilio.types'; // Asumiendo que existe esta interfaz
+import { ClienteDto } from '../../API/Types/cliente.types'; // Asumiendo que existe esta interfaz
 import { ArticuloManufacturadoDto } from './ArticuloManufacturado'; // Asumiendo que existe
 import { InsumoDto } from './Insumo'; // Asumiendo que existe
 import { MenuDto } from './Menu'; // Asumiendo que existe

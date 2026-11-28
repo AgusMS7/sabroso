@@ -1,21 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faIndustry, 
-  faWarehouse, 
-  faChartLine, 
-  faExclamationTriangle, 
-  faCheckCircle, 
-  faTimesCircle, 
-  faCog, 
-  faCalculator,
-  faSpinner,
-  faSearch,
-  faDownload,
-  faRefresh,
-  faArrowLeft
-} from '@fortawesome/free-solid-svg-icons';
-import { useNavigate } from 'react-router-dom';
+import { faWarehouse, faChartLine, faExclamationTriangle, faCheckCircle, faTimesCircle, faCog, faCalculator, faSpinner, faSearch, faDownload, faRefresh } from '@fortawesome/free-solid-svg-icons';
 import { ABMFormHeader } from '../../components/ABM/Common/ABMFormHeader';
 import { Button } from '../../components/Botones/Button';
 import { productionCalculatorService } from '../../API/Services/ProductionCalculatorService';
@@ -53,7 +38,6 @@ interface ProductionCapacityData {
 // ProductionSummary reemplazado por ProductionSummaryResponse
 
 export const ProductionCalculatorView: React.FC = () => {
-  const navigate = useNavigate();
   const { sucursalActiva } = useSucursal();
   const [productionData, setProductionData] = useState<ProductionCapacityData[]>([]); // manufacturados para simulación
   const [filteredData, setFilteredData] = useState<ProductionCapacityData[]>([]);

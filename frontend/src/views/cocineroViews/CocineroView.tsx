@@ -1,18 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import EbCard from '../../components/EbCard/EbCard';
-import EbButton from '../../components/EbButton/EbButton';
 import { notify } from '../../components/Toast/ToastAlert';
 import { cocineroService } from '../../Services/cocineroService';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
 import { PedidoCard } from '../../components/Dashboard/PedidoCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faUtensils, faSync, faFireAlt, faArrowLeft } from '@fortawesome/free-solid-svg-icons';
-import { useNavigate } from 'react-router-dom';
+import { faUtensils, faSync, faFireAlt } from '@fortawesome/free-solid-svg-icons';
 import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
 import { Button } from '../../components/Botones/Button';
 
 const CocineroView: React.FC = () => {
-  const navigate = useNavigate();
   const [pedidosCocina, setPedidosCocina] = useState<PedidoCompleto[]>([]);
   const [loading, setLoading] = useState(true);
   const [completandoPedido, setCompletandoPedido] = useState<string | null>(null);

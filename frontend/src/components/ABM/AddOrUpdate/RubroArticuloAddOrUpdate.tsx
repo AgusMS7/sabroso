@@ -10,7 +10,7 @@ import { base_category } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { CategoryModal } from './Modal/CategoriaModal';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
-import { ClipLoader, MoonLoader } from 'react-spinners';
+import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faXmark, faTags } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
@@ -140,7 +140,7 @@ export const RubroArticuloAddOrUpdate = () => {
           title={isNew ? 'Nuevo Rubro' : 'Editar Rubro'}
           icon={faTags}
           backPath={'/employee/ABM/RubroArticulos'}
-          onSave={() => document.getElementById('rubro-form')?.requestSubmit()}
+          onSave={() => (document.getElementById('rubro-form') as HTMLFormElement | null)?.requestSubmit()}
           saving={isSubmitting}
           confirmOnBack={true}
           confirmOnSave={true}

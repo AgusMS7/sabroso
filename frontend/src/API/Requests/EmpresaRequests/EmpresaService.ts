@@ -162,11 +162,7 @@ export class EmpresaService {
         message: error.message,
       });
 
-      const errorMsg =
-        (error.response?.data as { message?: string })?.message ||
-        error.message ||
-        'Error al obtener empresa principal';
-
+      
       // No mostrar notify para que el dashboard maneje el error silenciosamente
       throw error;
     }

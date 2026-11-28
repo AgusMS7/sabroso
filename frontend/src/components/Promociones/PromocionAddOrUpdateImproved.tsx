@@ -8,7 +8,6 @@ import { ArticuloManufacturadoDto } from '../../Interfaces/ABM/ArticuloManufactu
 import { InsumosVendiblesService, InsumoVendibleParaProducto } from '../../API/Services/InsumosVendiblesService';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
 import { articuloManufacturadoService } from '../../API/Services/ArticuloManufacturadoService';
-import { Button } from '../Botones/Button';
 import { notify } from '../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatDateToInputTypeDate, formatDateForBackend } from '../../Utils/DateUtils';
@@ -84,9 +83,6 @@ export const PromocionAddOrUpdateImproved = () => {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [searchArticulos, setSearchArticulos] = useState('');
   const [activeTab, setActiveTab] = useState<'MANUFACTURADOS' | 'INSUMOS'>('MANUFACTURADOS');
-
-  // Get today's date for min attribute
-  const today = new Date().toISOString().split('T')[0];
 
   // Cargar datos iniciales
   useEffect(() => {

@@ -8,12 +8,9 @@ import {
   faSpinner
 } from '@fortawesome/free-solid-svg-icons';
 import { useDevMode } from '../../context/DevModeProvider';
-import { useDevelopmentContext } from '../Auth0/Auth0ProviderWithNavigate';
-import { TEST_USERS } from '../Auth0/TestUserSelector';
 
 export const DevModeToggleFab: React.FC = () => {
   const { isDevModeActive, toggleDevMode, isDevEnvironment } = useDevMode();
-  const devContext = useDevelopmentContext();
   const [isToggling, setIsToggling] = useState(false);
 
   // Solo mostrar en entorno de desarrollo

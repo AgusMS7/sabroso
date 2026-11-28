@@ -1,8 +1,8 @@
 import { Base } from '../../API/BaseAPIInterface';
 import { Pedido } from '../ClientSide/Pedido';
 import { PedidoDto } from './Pedido';
-import { ClienteDto } from './Cliente';
-import { DomicilioDto } from './Domicilio'; // El domicilio del cliente en el momento de la factura
+import { ClienteDto } from '../../API/Types/cliente.types';
+import { DomicilioDto } from '../../API/Types/domicilio.types'; // El domicilio del cliente en el momento de la factura
 
 export interface Factura extends Base {
   fechaFacturacion: string;
@@ -17,6 +17,7 @@ export interface Factura extends Base {
   medioDePago: string | null;
   fechaAlta: string;
   fechaModificacion: string | null;
+  fechaBaja?: string | null;
 }
 
 // Estado de la factura, aunque muchas veces la factura se genera solo si el pago está confirmado.

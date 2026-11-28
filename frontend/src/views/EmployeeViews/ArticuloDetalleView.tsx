@@ -1,20 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faArrowLeft,
-  faEdit,
-  faTrash,
-  faImage,
-  faClock,
-  faTag,
-  faDollarSign,
-  faBoxOpen,
-  faExclamationTriangle,
-  faUpload,
-  faLink,
-  faRestore
-} from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faEdit, faTrash, faImage, faClock, faTag, faDollarSign, faBoxOpen, faExclamationTriangle, faUpload, faLink } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../components/Botones/Button';
 import { Loader } from '../../components/Loader/Loader';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';

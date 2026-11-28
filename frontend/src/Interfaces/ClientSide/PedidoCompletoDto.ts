@@ -52,6 +52,16 @@ export interface SucursalEnCompleto {
   nombre: string;
   horarioApertura: string;
   horarioCierre: string;
+  empresa?: {
+    id?: string;
+    nombre?: string;
+  };
+  domicilio?: {
+    calle?: string;
+    numero?: number;
+    localidad?: string;
+    codigoPostal?: string;
+  };
 }
 
 export interface PedidoCompletoDto {

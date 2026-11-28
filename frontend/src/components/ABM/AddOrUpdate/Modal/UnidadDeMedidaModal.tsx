@@ -10,7 +10,7 @@ import { MoonLoader } from 'react-spinners';
 import { useAuth0 } from '@auth0/auth0-react';
 
 export interface UnidadDeMedidaModalProps {
-  setUnidadDeMedida: React.Dispatch<React.SetStateAction<UnidadDeMedida>>;
+  setUnidadDeMedida: React.Dispatch<React.SetStateAction<UnidadDeMedida | null>>;
   id?: string | number;
   triggerContent?: React.ReactNode;
   triggerClassName?: string;

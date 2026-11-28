@@ -32,7 +32,7 @@ const SeleccionDomicilioView: React.FC = () => {
       setError(null);
       
       try {
-        const accessToken = await getAccessTokenSilently({
+        await getAccessTokenSilently({
           authorizationParams: {
             // audience: import.meta.env.VITE_AUTH0_AUDIENCE, // Comentado temporalmente
           },

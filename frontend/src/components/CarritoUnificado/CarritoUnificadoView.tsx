@@ -24,7 +24,6 @@ export const CarritoUnificadoView: React.FC<CarritoUnificadoViewProps> = ({ clas
     isValidating,
     totalItems,
     estaVacio,
-    totalEstimado,
     removerItem,
     actualizarCantidad,
     limpiarCarrito,

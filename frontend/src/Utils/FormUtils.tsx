@@ -27,12 +27,12 @@ export const handleChange: InputChangeHandler<Base | any> = (e, variable, setVar
     [e.target.name]: e.target.value,
   });
 };
-export const simpleHandleChange: InputChangeHandler<Base | any> = (e, variable, setVariable) => {
+export const simpleHandleChange: InputChangeHandler<Base | any> = (e, _variable, setVariable) => {
   setVariable(e.target.value);
 };
 
 
-export const handleImageChange: InputChangeHandler<File | null> = (e, state, setState) => {
+export const handleImageChange: InputChangeHandler<File | null> = (e, _state, setState) => {
   if (e.target.files && e.target.files.length > 0) {
     const selectedFile = e.target.files[0];
     setState(selectedFile);

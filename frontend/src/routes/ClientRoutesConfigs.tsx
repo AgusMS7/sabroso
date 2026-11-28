@@ -1,8 +1,6 @@
-import { AuthenticationGuard } from '../components/Auth0/AuthenticationGuard';
 import CargaDomicilioView from '../views/generalViews/CargaDomicilioView';
 import { CarritoView } from '../views/generalViews/CarritoView';
 import { ClientMain } from '../views/generalViews/ClientMain';
-import { PreguntasView } from '../views/staticViews/PreguntasView';
 import { ProductDetailView } from '../views/generalViews/ProductDetail';
 import { PromocionDetailView } from '../views/generalViews/PromocionDetail';
 import { ProductsView } from '../views/generalViews/ProductsView';
@@ -14,7 +12,6 @@ import DomicilioStandaloneView from '../views/generalViews/DomicilioStandaloneVi
 import RegistroView from '../views/generalViews/RegistroView';
 import ActualizarPerfilView from '../views/generalViews/ActualizarPerfilView';
 import { DetallePedidoClienteView } from '../views/generalViews/DetallePedidoClienteView';
-import SeleccionDomicilioView from '../views/generalViews/SeleccionDomicilioView';
 
 const ClientDinamicRoutes = [
   { path: 'Productos/:categoria', element: '' },

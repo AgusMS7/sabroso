@@ -2,28 +2,19 @@ import React, { useState, useEffect } from 'react';
 import EbCard from '../../components/EbCard/EbCard';
 import EbButton from '../../components/EbButton/EbButton';
 import { notify } from '../../components/Toast/ToastAlert';
-import { cajeroService } from '../../services/cajeroService';
+import { cajeroService } from '../../Services/cajeroService';
 import { useAuth0Enhanced } from '../../components/Auth0/Auth0ProviderWithNavigate';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
 import { PedidoCard } from '../../components/Dashboard/PedidoCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faShoppingCart,
-  faSync,
-  faExclamationTriangle,
-  faClipboardCheck,
-  faStore,
-  faClock,
-  faDollarSign,
-  faCheckCircle,
-} from '@fortawesome/free-solid-svg-icons';
+import { faShoppingCart, faSync, faStore, faClock, faDollarSign, faCheckCircle } from '@fortawesome/free-solid-svg-icons';
 
 const CajeroView: React.FC = () => {
   const [pedidosPendientes, setPedidosPendientes] = useState<PedidoCompleto[]>([]);
   const { isAuthenticated, getAccessTokenSilently } = useAuth0Enhanced();
   const [loading, setLoading] = useState(true);
   const [confirmandoPedido, setConfirmandoPedido] = useState<string | null>(null);
-  const [validandoPedido, setValidandoPedido] = useState<string | null>(null);
+  const [, ] = useState<string | null>(null);
 
   useEffect(() => {
     cargarPedidosPendientes();
@@ -43,34 +34,7 @@ const CajeroView: React.FC = () => {
     }
   };
 
-  const validarConfirmacion = async (pedidoId: string) => {
-    try {
-      setValidandoPedido(pedidoId);
-      const token = isAuthenticated ? await getAccessTokenSilently() : undefined;
-      const validacion = await cajeroService.validarConfirmacion(pedidoId, token);
-
-      if (!validacion.esValido) {
-        const erroresTexto = validacion.errores.map((error: any) => error.mensaje).join('\n');
-        notify(`No se puede confirmar el pedido:\n${erroresTexto}`, 'error');
-        return false;
-      }
-
-      if (validacion.advertencias && validacion.advertencias.length > 0) {
-        const advertenciasTexto = validacion.advertencias.map((adv: any) => adv.mensaje).join('\n');
-        notify(`Advertencias de stock:\n${advertenciasTexto}`, 'warning');
-      }
-
-      notify('Pedido validado exitosamente. Puede proceder con la confirmación.', 'success');
-      return true;
-    } catch (error) {
-      console.error('Error al validar confirmación:', error);
-      notify('Error al validar el pedido', 'error');
-      return false;
-    } finally {
-      setValidandoPedido(null);
-    }
-  };
-
+  
   const confirmarPedido = async (pedidoId: string) => {
     try {
       setConfirmandoPedido(pedidoId);
@@ -89,16 +53,7 @@ const CajeroView: React.FC = () => {
     }
   };
 
-  const formatearFecha = (fecha: string) => {
-    return new Date(fecha).toLocaleString('es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
+  
   const formatearPrecio = (precio: number) => {
     return new Intl.NumberFormat('es-AR', {
       style: 'currency',

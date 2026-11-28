@@ -46,4 +46,5 @@ export interface GetDomiciliosQueryDto {
   clienteId?: string;
   auth0Id?: string;
   localidad?: string;
+  [key: string]: string | number | boolean | undefined;
 }

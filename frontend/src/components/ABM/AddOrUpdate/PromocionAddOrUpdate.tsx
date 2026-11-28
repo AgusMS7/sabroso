@@ -1,32 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faSave,
-  faArrowLeft,
-  faImage,
-  faTimes,
-  faTag,
-  faCalendarAlt,
-  faClock,
-  faDollarSign,
-  faMapMarkerAlt,
-  faList,
-  faInfoCircle,
-  faToggleOn,
-  faCheck,
-  faSearch,
-  faUtensils,
-  faEye,
-  faPlus,
-  faMinus,
-} from '@fortawesome/free-solid-svg-icons';
+import { faSave, faArrowLeft, faImage, faTimes, faTag, faCalendarAlt, faClock, faDollarSign, faMapMarkerAlt, faInfoCircle, faToggleOn, faSearch, faUtensils, faEye, faPlus, faMinus } from '@fortawesome/free-solid-svg-icons';
 
-import {
-  CreatePromocionDto,
-  UpdatePromocionDto,
-  PromocionDto,
-} from '../../../Interfaces/ABM/Promocion';
+import { CreatePromocionDto } from '../../../Interfaces/ABM/Promocion';
 import { SucursalDto } from '../../../Interfaces/ABM/Sucursal';
 import { ArticuloManufacturadoDto } from '../../../Interfaces/ABM/ArticuloManufacturado';
 import PromocionService from '../../../API/Requests/PromocionRequests/PromocionService';
@@ -36,7 +13,7 @@ import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatDateToInputTypeDate, formatDateForBackend } from '../../../Utils/DateUtils';
-import { SucursalMultiSelector } from '../../Promociones/SucursalMultiSelector';
+import { useSucursal } from '../../../context/SucursalProvider';
 
 
 // Función auxiliar para convertir formato de hora de HH:mm:ss a HH:mm para inputs
@@ -89,6 +66,7 @@ export const PromocionAddOrUpdate = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { sucursalActiva } = useSucursal();
 
   const [formData, setFormData] = useState<FormData>(initialFormData);
 
@@ -156,7 +134,7 @@ export const PromocionAddOrUpdate = () => {
           console.log('🔍 Detalles de promoción:', promocion.detalles);
           console.log('🔍 Artículos de promoción:', promocion.articulos);
           console.log('Sucursal de promoción:', promocion.sucursal);
-          console.log('SucursalId directo:', promocion.sucursalId);
+          console.log('SucursalId directo:', promocion.idSucursal ?? promocion.sucursal?.id);
 
           // Store original data for validation
 
@@ -1141,7 +1119,7 @@ export const PromocionAddOrUpdate = () => {
               {filteredArticulos.length === 0 && searchArticulos && (
                 <div className="py-8 text-center text-text-dark-secondary">
                   <FontAwesomeIcon icon={faSearch} className="mb-2 text-2xl opacity-50" />
-                  <p>No se encontraron productos que coincidan con "{searchArticulos}"</p>
+                  <p>No se encontraron productos que coincidan con &quot;{searchArticulos}&quot;</p>
                 </div>
               )}
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TestUser, TEST_USERS } from '../Auth0/TestUserSelector';
-import { getRoleColor, getRoleDisplayName, ROLE_LEVELS } from '../../Utils/Constants/RoleHierarchy';
+import { getRoleColor, getRoleDisplayName } from '../../Utils/Constants/RoleHierarchy';
 import { useDevelopmentContext } from '../Auth0/Auth0ProviderWithNavigate';
 
 interface Props {
@@ -21,8 +21,7 @@ export const HeaderTestUserSelector: React.FC<Props> = ({ currentUser, onUserCha
   // Usar las funciones del sistema jerárquico
   const getRoleLabel = (role: string) => getRoleDisplayName(role);
   const getRoleColorClass = (role: string) => getRoleColor(role);
-  const getRoleLevel = (role: string) => ROLE_LEVELS[role as keyof typeof ROLE_LEVELS] || 0;
-
+  
   if (!currentUser) {
     return (
       <div className="relative">

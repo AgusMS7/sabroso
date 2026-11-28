@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 type Props = {
   callback?: () => void | Promise<void>;
   type?: 'button' | 'submit' | 'reset'; // ahora opcional
-  content: string | JSX.Element;
+  content: React.ReactNode;
   color?: string;
   fullsize?: boolean;
   fullheight?: boolean;

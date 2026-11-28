@@ -2,26 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { DeliveryDto, CreateDeliveryDto, UpdateDeliveryDto, EstadoDelivery } from '../../../Interfaces/Delivery';
 import { DeliveryService } from '../../../API/Services/DeliveryService';
 import usuarioService from '../../../API/Services/UsuarioService';
-import { Usuario as UserDto } from '../../../Interfaces/ABM/Usuario';
+import { UsuarioDto as UserDto } from '../../../API/Types/usuario.types';
 import { useAuth0 } from '@auth0/auth0-react';
 import { notify } from '../../Toast/ToastAlert';
 import EbButton from '../../EbButton/EbButton';
 import EbCard from '../../EbCard/EbCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faPlus, 
-  faEdit, 
-  faTrash, 
-  faSync, 
-  faMotorcycle,
-  faUser,
-  faPhone,
-  faIdCard,
-  faEnvelope,
-  faCar,
-  faCalendar,
-  faFlag
-} from '@fortawesome/free-solid-svg-icons';
+import { faPlus, faEdit, faTrash, faSync, faMotorcycle, faUser, faPhone, faIdCard, faEnvelope, faCar, faCalendar } from '@fortawesome/free-solid-svg-icons';
 
 const ABMDeliveries: React.FC = () => {
   const { getAccessTokenSilently } = useAuth0();
@@ -54,7 +41,7 @@ const ABMDeliveries: React.FC = () => {
       const token = await getAccessTokenSilently();
       const [deliveriesData, usuariosData] = await Promise.all([
         DeliveryService.getAllDeliveries(token),
-        usuarioService.getAllUsers(token)
+        usuarioService.getUsuarios(undefined, token)
       ]);
       setDeliveries(deliveriesData);
       setUsuarios(usuariosData);

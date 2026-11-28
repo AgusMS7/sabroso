@@ -4,7 +4,6 @@ import CajeroExtendidoView from '../../views/cajeroViews/CajeroExtendidoView';
 import ABMDeliveries from '../../components/ABM/Tables/ABMDeliveries';
 import ABMAsignacionDeliveries from '../../components/ABM/Tables/ABMAsignacionDeliveries';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
-import { PERMISSIONS } from '../../Utils/Constants/RoleHierarchy';
 
 export const DeliveryRoutes = [
   {

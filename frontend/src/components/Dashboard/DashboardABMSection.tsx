@@ -4,26 +4,7 @@ import { ABMRoutes, PlanillaRoutes } from '../../Interfaces/NavigationInterfaces
 import { useUser } from '../../context/UserProvider';
 import { useDevMode } from '../../context/DevModeProvider';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faCogs,
-  faBoxOpen,
-  faBoxesStacked,
-  faTag,
-  faClipboardList,
-  faReceipt,
-  faRankingStar,
-  faUsersCog,
-  faChevronRight,
-  faTags,
-  faIndustry,
-  faCalculator,
-  faCashRegister,
-  faFireAlt,
-  faMotorcycle,
-  faStore,
-  faPercent,
-  faBuilding,
-} from '@fortawesome/free-solid-svg-icons';
+import { faCogs, faBoxOpen, faBoxesStacked, faTag, faClipboardList, faReceipt, faRankingStar, faUsersCog, faChevronRight, faTags, faIndustry, faCalculator, faFireAlt, faMotorcycle, faStore, faPercent, faBuilding } from '@fortawesome/free-solid-svg-icons';
 // Mapeo de nombres de ruta a iconos y rutas específicas
 const routeMap: { [key: string]: { icon: any; path: string } } = {
   'Gestión de Sucursales | Sucursales': {

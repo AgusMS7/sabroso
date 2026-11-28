@@ -1,14 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faEye,
-  faPenToSquare,
-  faTrashCan,
-  faSearch,
-  faTags,
-  faSort,
-  faSortUp,
-  faSortDown,
-} from '@fortawesome/free-solid-svg-icons';
+import { faEye, faPenToSquare, faTrashCan, faTags, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
 import { Link } from 'react-router-dom';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
@@ -347,7 +338,7 @@ export const ABMRubroArticulos = () => {
                   <>
                     <h3 className="text-xl font-display text-text-dark-primary mb-2">No se encontraron rubros</h3>
                     <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
-                      No hay rubros que coincidan con "{searchTerm}". Intenta con otro término de búsqueda.
+                      No hay rubros que coincidan con &quot;{searchTerm}&quot;. Intenta con otro término de búsqueda.
                     </p>
                     <Button
                       content="Limpiar búsqueda"

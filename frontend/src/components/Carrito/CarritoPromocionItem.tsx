@@ -115,14 +115,14 @@ export const CarritoPromocionItem: React.FC<CarritoPromocionItemProps> = ({
               </div>
 
               {/* Productos incluidos en la promoción */}
-              {item.promocion.promocionDetalles && item.promocion.promocionDetalles.length > 0 && (
+              {item.promocion.detalles && item.promocion.detalles.length > 0 && (
                 <div className="mt-2">
                   <div className="mb-1 flex items-center gap-1 text-xs text-gray-700">
                     <FontAwesomeIcon icon={faInfoCircle} />
                     <span className="font-medium">Incluye:</span>
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    {item.promocion.promocionDetalles.slice(0, 3).map((detalle, index) => (
+                    {item.promocion.detalles.slice(0, 3).map((detalle, index) => (
                       <span
                         key={index}
                         className="rounded-md bg-red-100 px-2 py-1 text-xs text-red-700"
@@ -133,9 +133,9 @@ export const CarritoPromocionItem: React.FC<CarritoPromocionItemProps> = ({
                           'Producto'}
                       </span>
                     ))}
-                    {item.promocion.promocionDetalles.length > 3 && (
+                    {item.promocion.detalles.length > 3 && (
                       <span className="text-xs text-gray-500">
-                        +{item.promocion.promocionDetalles.length - 3} más...
+                        +{item.promocion.detalles.length - 3} más...
                       </span>
                     )}
                   </div>

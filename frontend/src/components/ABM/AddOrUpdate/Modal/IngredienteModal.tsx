@@ -243,7 +243,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                               {searchTerm ? (
                                 <>
                                   <p className="text-lg font-medium mb-2">No se encontraron ingredientes</p>
-                                  <p className="text-sm mb-4">No hay ingredientes que coincidan con "{searchTerm}".</p>
+                                  <p className="text-sm mb-4">No hay ingredientes que coincidan con &quot;{searchTerm}&quot;.</p>
                                   <Button type="button" content="Limpiar búsqueda" callback={() => handleSearch('')} className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg text-sm font-medium" />
                                 </>
                               ) : (

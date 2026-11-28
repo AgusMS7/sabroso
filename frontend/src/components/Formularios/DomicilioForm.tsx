@@ -1,7 +1,7 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { throttle } from 'lodash';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faHome, faInfoCircle, faUser, faSpinner, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
+import { faHome, faUser, faSpinner, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 import { Domicilio } from '../../Interfaces/ClientSide/Domicilio';
 import { base_domicilio } from '../../Interfaces/ABM/InterfaceDelivery';
 import { handleChange, handleCheckboxChange } from '../../Utils/FormUtils';

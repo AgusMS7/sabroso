@@ -1,4 +1,3 @@
-import React from 'react';
 import ABMSucursales from '../../components/ABM/Tables/ABMSucursales';
 import SucursalAddOrUpdate from '../../components/ABM/AddOrUpdate/SucursalAddOrUpdate';
 import SucursalDetail from '../../components/ABM/Details/SucursalDetail';

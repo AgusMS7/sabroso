@@ -3,9 +3,9 @@
  * Consolida los procesos de registro de usuario, cliente y domicilio
  */
 
-import { CreateUsuarioDto, UsuarioDto } from './usuario.types';
-import { CreateClienteDto, ClienteDto } from './cliente.types';
-import { CreateDomicilioDto, DomicilioDto } from './domicilio.types';
+import { UsuarioDto } from './usuario.types';
+import { ClienteDto } from './cliente.types';
+import { DomicilioDto } from './domicilio.types';
 
 // Enums para el flujo de registro
 export enum TipoRegistro {

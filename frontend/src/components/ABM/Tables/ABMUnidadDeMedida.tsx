@@ -297,7 +297,7 @@ export const ABMUnidadDeMedida = () => {
                   <>
                     <h3 className="text-xl font-display text-text-dark-primary mb-2">No se encontraron unidades de medida</h3>
                     <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
-                      No hay unidades de medida que coincidan con "{searchTerm}". Intenta con otro término de búsqueda.
+                      No hay unidades de medida que coincidan con &quot;{searchTerm}&quot;. Intenta con otro término de búsqueda.
                     </p>
                     <Button
                       content="Limpiar búsqueda"

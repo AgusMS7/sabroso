@@ -6,29 +6,16 @@ import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faBuilding,
-  faEdit,
-  faPlus,
-  faFilter,
-  faRedo,
-  faTimesCircle,
-  faCheckCircle,
-  faEnvelope,
-  faPhone,
-  faGlobe,
-  faIdCard,
-  faTrash,
-  faEye,
-  faStore,
-} from '@fortawesome/free-solid-svg-icons';
+import { faBuilding, faEdit, faPlus, faFilter, faRedo, faTimesCircle, faEnvelope, faPhone, faGlobe, faIdCard, faTrash, faEye, faStore } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
 
 const ITEMS_PER_PAGE_EMPRESAS = 10;
 
-interface EmpresaFiltersState extends Omit<GetEmpresasQueryDto, 'page' | 'limit'> {
+interface EmpresaFiltersState {
   id?: string;
+  nombre?: string;
+  cuil?: string;
 }
 
 const initialEmpresaFilters: EmpresaFiltersState = {

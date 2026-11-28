@@ -1,15 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faArrowLeft,
-  faEdit,
-  faBuilding,
-  faClock,
-  faMapMarkerAlt,
-  faToggleOn,
-  faToggleOff,
-} from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faBuilding, faClock, faMapMarkerAlt, faToggleOn, faToggleOff } from '@fortawesome/free-solid-svg-icons';
 
 import { SucursalDto } from '../../../Interfaces/ABM/Sucursal';
 import SucursalService from '../../../API/Requests/SucursalRequests/SucursalService';
@@ -49,10 +41,7 @@ const SucursalDetail = () => {
     navigate('/employee/ABM/Sucursales');
   };
 
-  const handleEdit = () => {
-    navigate(`/employee/ABM/Sucursales/edit/${id}`);
-  };
-
+  
   if (isLoading) {
     return (
       <div className="flex h-96 items-center justify-center rounded-xl bg-dark-surface p-8 shadow-card-dark">

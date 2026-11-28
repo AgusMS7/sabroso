@@ -10,7 +10,7 @@ export class CocineroService {
     try {
       // Obtener solo pedidos que están en PREPARACION
       const pedidos = await pedidoService.getPedidosCocinero();
-      return pedidos as PedidoCompleto[];
+      return pedidos as unknown as PedidoCompleto[];
     } catch (error) {
       console.error('❌ Error al obtener pedidos de cocina:', error);
       throw error;

@@ -19,8 +19,6 @@ import {
   faRoute,
   faFlag
 } from '@fortawesome/free-solid-svg-icons';
-import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
-import { useNavigate } from 'react-router-dom';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useUser } from '../../context/UserProvider';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
@@ -29,7 +27,6 @@ import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
 import { Button } from '../../components/Botones/Button';
 
 const DeliveryView: React.FC = () => {
-  const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
   const { userRole } = useUser();
   const devContext = useDevelopmentContext();
@@ -66,31 +63,7 @@ const DeliveryView: React.FC = () => {
     }
   };
 
-  const cargarDatosPublicos = async () => {
-    try {
-
-
-      // Cargar todos los deliveries desde endpoint público
-      const allDeliveries = await DeliveryService.getAllDeliveries();
-
-
-      if (allDeliveries.length > 0) {
-        // Si no es admin, usar el primer delivery como perfil del usuario
-        if (!isAdmin) {
-          setPerfilDelivery(allDeliveries[0]);
-
-        }
-      }
-
-      // Por ahora, lista de pedidos vacía hasta resolver autenticación
-      setPedidosAsignados([]);
-
-    } catch (error) {
-      console.error('Error al cargar datos públicos:', error);
-      notify('Error al cargar datos del panel delivery', 'error');
-    }
-  };
-
+  
   const cargarPerfilDelivery = async () => {
     try {
       let token;

@@ -11,15 +11,15 @@ export const UsuarioManagementRoutes: RouteObject[] = [
   },
   {
     path: '/employee/ABM/Usuarios/newRegister',
-    element: <AuthenticationGuard component={UsuarioManagementForm} requiredRoles={['administrador']} />,
+    element: <AuthenticationGuard component={UsuarioManagementForm} roles={['administrador']} />,
   },
   {
     path: '/employee/ABM/Usuarios/edit/:id',
-    element: <AuthenticationGuard component={UsuarioManagementForm} requiredRoles={['administrador']} />,
+    element: <AuthenticationGuard component={UsuarioManagementForm} roles={['administrador']} />,
   },
   {
     path: '/employee/ABM/Usuarios/detail/:id',
-    element: <AuthenticationGuard component={UsuarioManagementDetail} requiredRoles={['administrador']} />,
+    element: <AuthenticationGuard component={UsuarioManagementDetail} roles={['administrador']} />,
   },
 ];
 

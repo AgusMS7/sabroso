@@ -12,6 +12,16 @@ export interface ProductionIngredientDto {
   esLimitante: boolean;
 }
 
+export interface PurchaseRecommendationDto {
+  articuloInsumoId: string;
+  nombre: string;
+  cantidadActual: number;
+  cantidadNecesaria: number;
+  unidadMedida: string;
+  productosAfectados: string[];
+  prioridad: 'Alta' | 'Media';
+}
+
 export interface ProductionCalculationDto {
   articuloManufacturadoId: string;
   nombre: string;
@@ -217,7 +227,7 @@ export class ProductionCalculatorService {
    */
   async getPurchaseRecommendations(articulosManufacturadosIds: string[], demandaDeseada: { [productId: string]: number }) {
     try {
-      const recommendations = [];
+      const recommendations: PurchaseRecommendationDto[] = [];
       
       for (const productId of articulosManufacturadosIds) {
         const capacity = await this.getProductionCapacity(productId);

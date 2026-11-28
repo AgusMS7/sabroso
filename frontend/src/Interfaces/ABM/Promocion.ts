@@ -1,4 +1,3 @@
-import { SucursalDto } from './Sucursal';
 import { ArticuloManufacturadoDto } from './ArticuloManufacturado';
 import { InsumoDto } from './Insumo';
 
@@ -21,6 +20,8 @@ export interface PromocionDetalleDto {
   insumo?: InsumoDto | null;
   insumoId?: string | null;
   cantidad: number;
+  /** Precio unitario opcional provisto por respuestas legacy/serializadas. */
+  precioUnitario?: number;
   createdAt?: string;
   updatedAt?: string;
   deletedAt?: string | null;
@@ -109,6 +110,7 @@ export interface GetPromocionesQueryDto {
   orden?: 'ASC' | 'DESC';
   includeDeleted?: boolean;
   onlyDeleted?: boolean;
+  [key: string]: string | number | boolean | undefined;
 }
 
 export interface PaginatedPromocionesResponse {

@@ -23,7 +23,7 @@ export const PromocionDetailView = () => {
   const navigate = useNavigate();
   const [promocion, setPromocion] = useState<PromocionDto | null>(null);
   const { addToCart } = useCart();
-  const { user, isAuthenticated } = useAuth0();
+  const { isAuthenticated } = useAuth0();
   const [loading, setLoading] = useState(false);
   const [cantidad, setCantidad] = useState(1);
 
@@ -276,14 +276,14 @@ export const PromocionDetailView = () => {
                   </div>
 
                   {/* Productos incluidos */}
-                  {promocion.promocionDetalles && promocion.promocionDetalles.length > 0 && (
+                  {promocion.detalles && promocion.detalles.length > 0 && (
                     <div className="rounded-xl bg-gray-700 p-4">
                       <div className="mb-2 flex items-center gap-2 text-gray-300">
                         <TagIcon className="h-4 w-4" />
                         <span className="text-sm font-medium">Productos incluidos</span>
                       </div>
                       <div className="space-y-2">
-                        {promocion.promocionDetalles.map((detalle, index) => (
+                        {promocion.detalles.map((detalle, index) => (
                           <div key={index} className="text-sm text-white">
                             {detalle.cantidad}x{' '}
                             {detalle.articuloManufacturado?.denominacion ||

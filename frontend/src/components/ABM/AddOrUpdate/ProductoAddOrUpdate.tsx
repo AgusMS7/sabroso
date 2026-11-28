@@ -10,9 +10,8 @@ import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
 import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
 import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
-import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
+import { handleChange } from '../../../Utils/FormUtils';
 import { Button } from '../../Botones/Button';
-import { ClipLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import axios, { AxiosError } from 'axios';
 
@@ -24,7 +23,7 @@ import { useAuth0 } from '@auth0/auth0-react';
 import { useSucursal } from '../../../context/SucursalProvider';
 import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faImage, faTrash, faTags } from '@fortawesome/free-solid-svg-icons';
+import { faImage, faTrash } from '@fortawesome/free-solid-svg-icons';
 
 export const ProductoAddOrUpdate = () => {
   const { id } = useParams();
@@ -578,11 +577,6 @@ export const ProductoAddOrUpdate = () => {
   return (
     <div className="font-body py-8 sm:py-12 lg:py-16">
       <div className="mx-auto mb-6 max-w-screen-xl px-4 md:px-8 lg:px-20">
-        {(() => {
-          const currentSnapshot = serializeState();
-          var isDirty = initialSnapshot ? currentSnapshot !== initialSnapshot : false;
-          return null;
-        })()}
         <ABMFormHeader
           title={id === undefined ? 'Nuevo Producto' : `Editar Producto - ${producto.denominacion || ''}`}
           backPath={'/employee/ABM/Productos'}

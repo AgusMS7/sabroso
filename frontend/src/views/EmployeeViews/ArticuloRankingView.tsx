@@ -11,7 +11,7 @@ interface DateFilters {
 
 const ArticuloRankingView: React.FC = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth0();
+  const { isAuthenticated } = useAuth0();
 
   // Estados principales
   const [rankingData, setRankingData] = useState<RankingItem[]>([]);
@@ -42,12 +42,12 @@ const ArticuloRankingView: React.FC = () => {
     setLoadingState(prev => ({ ...prev, loading: true, error: null }));
     
     try {
-      const data = await ArticulosManufacturadosService.getRanking({
+      const response = await ArticulosManufacturadosService.ranking({
         desde: filters.desde,
         hasta: filters.hasta
       });
-      
-      setRankingData(data);
+
+      setRankingData(response.data);
       setLoadingState({
         loading: false,
         error: null,

@@ -2,42 +2,22 @@ import React, { useState, useEffect } from 'react';
 import EbCard from '../../components/EbCard/EbCard';
 import EbButton from '../../components/EbButton/EbButton';
 import { notify } from '../../components/Toast/ToastAlert';
-import { cajeroService } from '../../services/cajeroService';
+import { cajeroService } from '../../Services/cajeroService';
 import { useAuth0Enhanced } from '../../components/Auth0/Auth0ProviderWithNavigate';
 import { CajeroExtendidoService } from '../../API/Services/CajeroExtendidoService';
 import { DeliveryService } from '../../API/Services/DeliveryService';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
 import { DeliveryDto } from '../../Interfaces/Delivery';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faShoppingCart,
-  faClock,
-  faUser,
-  faMapMarkerAlt,
-  faCheckCircle,
-  faSync,
-  faExclamationTriangle,
-  faStore,
-  faTruck,
-  faBoxOpen,
-  faMotorcycle,
-  faHandHoldingUsd,
-  faTimes,
-  faUtensils,
-  faTag,
-  faGift,
-  faArrowLeft,
-} from '@fortawesome/free-solid-svg-icons';
-import { useNavigate } from 'react-router-dom';
+import { faShoppingCart, faClock, faUser, faMapMarkerAlt, faCheckCircle, faSync, faExclamationTriangle, faStore, faTruck, faBoxOpen, faMotorcycle, faHandHoldingUsd, faTimes, faUtensils, faTag, faGift } from '@fortawesome/free-solid-svg-icons';
 import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
 import { Button } from '../../components/Botones/Button';
 
 const CajeroExtendidoView: React.FC = () => {
-  const navigate = useNavigate();
   const { isAuthenticated, getAccessTokenSilently } = useAuth0Enhanced();
   // Estados para pedidos pendientes de pago
   const [pedidosPendientes, setPedidosPendientes] = useState<PedidoCompleto[]>([]);
-  const [filtroPendientes, setFiltroPendientes] = useState({
+  const [filtroPendientes, ] = useState({
     query: '',
     tipoEnvio: 'ALL' as 'ALL' | 'DELIVERY' | 'TAKE_AWAY',
     formaPago: 'ALL' as 'ALL' | 'EFECTIVO' | 'MERCADO_PAGO',
@@ -51,7 +31,7 @@ const CajeroExtendidoView: React.FC = () => {
 
   // Estados para pedidos pendientes de entrega
   const [pedidosPendienteEntrega, setPedidosPendienteEntrega] = useState<PedidoCompleto[]>([]);
-  const [filtroEntrega, setFiltroEntrega] = useState({
+  const [filtroEntrega, ] = useState({
     query: '',
     tipoEnvio: 'ALL' as 'ALL' | 'DELIVERY' | 'TAKE_AWAY',
     formaPago: 'ALL' as 'ALL' | 'EFECTIVO' | 'MERCADO_PAGO',

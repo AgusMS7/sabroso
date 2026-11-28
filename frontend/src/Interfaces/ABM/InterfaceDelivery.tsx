@@ -7,35 +7,35 @@ import { ArticuloInsumo } from './ArticuloInsumo';
 import { ArticuloManufacturado } from './ArticuloManufacturado';
 import { UnidadDeMedida } from './UnidadDeMedida';
 
-export const base_category: RubroArticulo = {
+export const base_category = {
   denominacion: null,
   rubroPadre: null,
   idRubroPadre: null,
   subRubros: null,
-};
+} as unknown as RubroArticulo;
 
-export const base_unidad: UnidadDeMedida = {
+export const base_unidad = {
   denominacion: null,
   abreviatura: null,
   activa: true,
-};
+} as unknown as UnidadDeMedida;
 
-export const base_detalle_producto: DetalleProducto = {
+export const base_detalle_producto = {
   cantidad: null,
   idArticuloInsumo: null,
   idArticuloManufacturado: null,
-};
+} as unknown as DetalleProducto;
 
-export const base_product: ArticuloManufacturado = {
+export const base_product = {
   denominacion: null,
   descripcion: null,
   urlImagen: null,
   precioVenta: null,
   tiempoEstimadoCocina: null,
   categoriaId: null,
-};
+} as unknown as ArticuloManufacturado;
 
-export const base_ingredient: ArticuloInsumo = {
+export const base_ingredient = {
   denominacion: null,
   urlImagen: null,
   precioCompra: null,
@@ -45,16 +45,16 @@ export const base_ingredient: ArticuloInsumo = {
   rubroArticulo: null,
   idUnidadMedida: null,
   idRubroArticulo: null,
-};
+} as unknown as ArticuloInsumo;
 
-export const base_domicilio: Domicilio = {
+export const base_domicilio = {
   id: null,
   calle: null,
   numero: null,
   localidad: null,
   codigoPostal: null,
-};
-export const base_pedido: Pedido = {
+} as unknown as Domicilio;
+export const base_pedido = {
   id: null,
   total: 0,
   tipoEnvio: CartConstants.RETIRO_EN_LOCAL,
@@ -64,4 +64,4 @@ export const base_pedido: Pedido = {
   productos: null,
   medioDePago: CartConstants.EFECTIVO,
   validated: false,
-};
+} as unknown as Pedido;

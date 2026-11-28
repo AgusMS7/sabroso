@@ -18,9 +18,8 @@ import { CategoryModal } from './Modal/CategoriaModal';
 // } from '../../../API/Requests/IngredienteRequests/IngredienteRequests'; // Eliminado
 import { insumoService } from '../../../API/Services/InsumoService'; // Importado - servicio migrado
 import { CreateInsumoDto, InsumoDto } from '../../../Interfaces/ABM/Insumo'; // Importado
-import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
 import { Button } from '../../Botones/Button';
-import { ClipLoader, MoonLoader } from 'react-spinners';
+import { MoonLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { AxiosError } from 'axios';
 import { ABMFormHeader } from '../Common/ABMFormHeader';
@@ -319,13 +318,6 @@ export const IngredienteAddOrUpdate = () => {
   return (
     <div className="bg-dark-primary py-8 sm:py-12 lg:py-16 min-h-screen font-body">
       <div className="mx-auto max-w-screen-md px-4 md:px-8">
-  {/* Determinar si hay cambios respecto al snapshot inicial */}
-  {(() => {
-    // current snapshot
-    const currentSnapshot = serializeFormState(formData, categoria, unidadDeMedida, imagen);
-    var isDirtyForm = initialSnapshot ? currentSnapshot !== initialSnapshot : false;
-    return null;
-  })()}
   <ABMFormHeader
     title={id === undefined ? 'Nuevo Insumo' : 'Editar Insumo'}
     backPath={'/employee/ABM/Ingredientes'}

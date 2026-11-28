@@ -1,14 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faTags,
-  faEye,
-  faPenToSquare,
-  faTrashCan,
-  faImage,
-  faSort,
-  faSortUp,
-  faSortDown
-} from '@fortawesome/free-solid-svg-icons';
+import { faTags, faEye, faPenToSquare, faTrashCan, faImage, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
 import { Link } from 'react-router-dom';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { CategoriaDto } from '../../../API/Types/categoria.types';
@@ -39,7 +30,7 @@ export const ABMCategorias = () => {
     limit: 10,
     totalPages: 0,
   });
-  const [categoriasOriginales, setCategoriasOriginales] = useState<CategoriaDto[]>([]);
+  const [, setCategoriasOriginales] = useState<CategoriaDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingOverlay, setIsLoadingOverlay] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);

@@ -39,7 +39,7 @@ class DomicilioService {
    */
   async createDomicilioCliente(
     domicilioData: Omit<CreateDomicilioDto, 'clienteId'>,
-    clienteId: string,
+    _clienteId: string,
     token?: string
   ): Promise<DomicilioDto> {
     try {
@@ -62,7 +62,7 @@ class DomicilioService {
    */
   async createDomicilioAuth(
     domicilioData: Omit<CreateDomicilioDto, 'clienteId'>,
-    auth0Id: string,
+    _auth0Id: string,
     token?: string
   ): Promise<DomicilioDto> {
     try {

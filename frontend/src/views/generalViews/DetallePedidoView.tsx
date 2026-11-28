@@ -7,32 +7,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faArrowLeft, 
-  faSearch, 
-  faFilter, 
-  faDownload, 
-  faSortAlphaDown, 
-  faSortAlphaUp,
-  faChartBar,
-  faCalendar,
-  faTruck,
-  faShoppingBag,
-  faCog,
-  faTag,
-  faBoxes,
-  faImage,
-  faWeight,
-  faPercent,
-  faGift,
-  faSpinner,
-  faExclamationTriangle,
-  faClock,
-  faMapMarkerAlt,
-  faUser,
-  faDollarSign,
-  faListAlt
-} from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faSearch, faDownload, faSortAlphaDown, faSortAlphaUp, faChartBar, faCalendar, faTruck, faShoppingBag, faCog, faTag, faBoxes, faImage, faGift, faSpinner, faExclamationTriangle, faMapMarkerAlt, faUser } from '@fortawesome/free-solid-svg-icons';
 
 import { notify } from '../../components/Toast/ToastAlert';
 import { pedidoService } from '../../API/Services/PedidoService';
@@ -92,6 +67,7 @@ interface DetalleItem {
     precioCompra: number;
     unidadMedida?: string;
     stockActual?: number;
+    urlImagen?: string;
   };
   promocion?: {
     id: string;
@@ -103,7 +79,7 @@ interface DetalleItem {
     descripcion?: string;
     detalles?: Array<{
       cantidad: number;
-      articulo: string;
+      articulo: string | { precioVenta?: number };
     }>;
   };
 }
@@ -132,7 +108,7 @@ export const DetallePedidoView: React.FC = () => {
   const [filterType, setFilterType] = useState<'all' | 'manufacturado' | 'insumo' | 'promocion'>('all');
   const [sortBy, setSortBy] = useState<'name' | 'price' | 'quantity' | 'subtotal'>('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [showFilters, setShowFilters] = useState(false);
+  const [, ] = useState(false);
   const [showStats, setShowStats] = useState(false);
 
   // Cargar datos del pedido
@@ -157,7 +133,8 @@ export const DetallePedidoView: React.FC = () => {
       console.log('✅ Pedido cargado:', pedidoData);
       console.log('✅ Detalles del pedido:', pedidoData.detalles);
 
-      setPedido(pedidoData);
+      // El backend devuelve una estructura equivalente a PedidoDetallado
+      setPedido(pedidoData as unknown as PedidoDetallado);
     } catch (err: any) {
       console.error('❌ Error al cargar pedido:', err);
       setError(err.message || 'Error al cargar el pedido');

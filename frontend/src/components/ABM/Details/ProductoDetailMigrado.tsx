@@ -1,21 +1,10 @@
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faArrowLeft,
-  faBurger,
-  faListAlt,
-  faClock,
-  faDollarSign,
-  faBuilding,
-  faPenToSquare,
-  faImage,
-  faTag,
-  faBoxesStacked,
-} from '@fortawesome/free-solid-svg-icons';
+import { faBurger, faListAlt, faClock, faDollarSign, faTag, faBoxesStacked } from '@fortawesome/free-solid-svg-icons';
 import { useSucursal } from '../../../context/SucursalProvider';
 import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';

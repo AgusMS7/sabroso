@@ -1,19 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faTags,
-  faCalendarAlt,
-  faClock,
-  faMapMarkerAlt,
-  faInfoCircle,
-  faUtensils,
-  faCheckCircle,
-  faTimesCircle,
-  faCog,
-  faShoppingCart,
-  faCalculator,
-} from '@fortawesome/free-solid-svg-icons';
+import { faTags, faCalendarAlt, faMapMarkerAlt, faInfoCircle, faUtensils, faCheckCircle, faTimesCircle, faCog, faShoppingCart, faCalculator } from '@fortawesome/free-solid-svg-icons';
 
 import { PromocionDto } from '../../Interfaces/ABM/Promocion';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
@@ -60,11 +48,7 @@ export const PromocionDetailImproved: React.FC<PromocionDetailImprovedProps> = (
     }
   };
 
-  const handleBack = () => {
-    if (onClose) onClose();
-    else navigate('/employee/ABM/Promociones');
-  };
-
+  
   const calculateTotalOriginal = () => {
     if (!promocion?.detalles) return 0;
     return promocion.detalles.reduce((total, detalle) => {
@@ -282,13 +266,6 @@ export const PromocionDetailImproved: React.FC<PromocionDetailImprovedProps> = (
                 <FontAwesomeIcon icon={sucursalInfo.icon} className={`mr-3 ${sucursalInfo.color}`} />
                 <span className={`${sucursalInfo.color} font-medium`}>{sucursalInfo.text}</span>
               </div>
-
-              {promocion.sucursal && promocion.sucursal.horarioApertura && promocion.sucursal.horarioCierre && (
-                <div className="mt-3 text-sm text-text-dark-secondary">
-                  <p>Horario de sucursal:</p>
-                  <p>{formatearHoraSimple(promocion.sucursal.horarioApertura)} - {formatearHoraSimple(promocion.sucursal.horarioCierre)}</p>
-                </div>
-              )}
             </div>
 
             {/* Estado */}

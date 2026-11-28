@@ -1,21 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faTag,
-  faClock,
-  faCalendarAlt,
-  faDollarSign,
-  faPercent,
-  faUtensils,
-  faMapMarkerAlt,
-  faImage,
-  faSpinner,
-  faExclamationCircle,
-  faInfoCircle,
-  faStar,
-} from '@fortawesome/free-solid-svg-icons';
+import { faTag, faClock, faCalendarAlt, faDollarSign, faPercent, faUtensils, faMapMarkerAlt, faImage, faExclamationCircle, faInfoCircle, faStar } from '@fortawesome/free-solid-svg-icons';
 
-import { PromocionDto, PromocionVigenteDto } from '../../Interfaces/ABM/Promocion';
+import { PromocionDto } from '../../Interfaces/ABM/Promocion';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
 import { MoonLoader } from 'react-spinners';
 import { formatearSoloFecha, formatearHoraSimple } from '../../Utils/DateUtils';

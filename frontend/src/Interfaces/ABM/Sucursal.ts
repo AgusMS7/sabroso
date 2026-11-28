@@ -47,9 +47,9 @@ export interface SucursalDto {
   horarioApertura: string; // Time format HH:mm:ss
   horarioCierre: string; // Time format HH:mm:ss
   activa: boolean;
-  empresa?: EmpresaDto;
+  empresa?: EmpresaDto | null;
   empresaId?: string;
-  domicilio?: DomicilioSucursalDto;
+  domicilio?: DomicilioSucursalDto | null;
   promociones?: any[]; // Array of promotions (can be detailed later)
   createdAt: string;
   updatedAt: string;
@@ -83,6 +83,7 @@ export interface GetSucursalesQueryDto {
   limit?: number;
   sortBy?: 'nombre' | 'horarioApertura' | 'horarioCierre' | 'createdAt';
   order?: 'ASC' | 'DESC';
+  [key: string]: string | number | boolean | undefined;
 }
 
 export interface PaginatedSucursalesResponse {

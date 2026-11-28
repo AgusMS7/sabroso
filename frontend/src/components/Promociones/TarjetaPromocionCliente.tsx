@@ -1,17 +1,6 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faTag,
-  faClock,
-  faUtensils,
-  faShoppingCart,
-  faExclamationTriangle,
-  faPercent,
-  faFire,
-  faGift,
-  faStar,
-  faArrowDown
-} from '@fortawesome/free-solid-svg-icons';
+import { faClock, faUtensils, faShoppingCart, faExclamationTriangle, faPercent, faFire, faGift, faStar, faArrowDown } from '@fortawesome/free-solid-svg-icons';
 import { PromocionProductoDto } from '../../Interfaces/ABM/Promocion';
 import { formatearPrecioSimple } from '../../Utils/CalculosUtils';
 import { 
@@ -65,35 +54,11 @@ export const TarjetaPromocionCliente: React.FC<TarjetaPromocionClienteProps> = (
   let precioOriginalTotal = promocion.precioOriginal;
   let porcentajeDescuento = 0;
 
-  // Si hay información de tipo de promoción en los datos
-  if (promocion.tipoPromocion) {
-    if (promocion.tipoPromocion === 'PRECIO_FIJO') {
-      // Para precio fijo, el precio ya viene calculado correctamente
-      precioFinal = promocion.precio;
-      porcentajeDescuento = precioOriginalTotal > precioFinal
-        ? Math.round(((precioOriginalTotal - precioFinal) / precioOriginalTotal) * 100)
-        : 0;
-    } else if (promocion.tipoPromocion === 'DESCUENTO') {
-      // Para descuento, verificar si necesitamos recalcular
-      // Si precioPromocional existe y es un porcentaje válido (1-100)
-      if (promocion.precioPromocional && promocion.precioPromocional <= 100) {
-        porcentajeDescuento = Math.min(100, Math.max(0, promocion.precioPromocional));
-        const ahorro = precioOriginalTotal * (porcentajeDescuento / 100);
-        precioFinal = Math.max(0, precioOriginalTotal - ahorro);
-      } else {
-        // Usar el precio que ya viene calculado
-        precioFinal = promocion.precio;
-        porcentajeDescuento = precioOriginalTotal > precioFinal
-          ? Math.round(((precioOriginalTotal - precioFinal) / precioOriginalTotal) * 100)
-          : 0;
-      }
-    }
-  } else {
-    // Fallback si no hay tipo de promoción definido
-    porcentajeDescuento = precioOriginalTotal > precioFinal
-      ? Math.round(((precioOriginalTotal - precioFinal) / precioOriginalTotal) * 100)
-      : 0;
-  }
+  // El DTO de producto promoción del backend no incluye tipoPromocion ni
+  // precioPromocional; se usa el precio ya calculado por el backend.
+  porcentajeDescuento = precioOriginalTotal > precioFinal
+    ? Math.round(((precioOriginalTotal - precioFinal) / precioOriginalTotal) * 100)
+    : 0;
 
   return (
     <div
