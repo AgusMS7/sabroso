@@ -6,10 +6,7 @@ import { DomicilioService } from './domicilio.service';
 import { ClienteModule } from '../cliente/cliente.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Domicilio]),
-    ClienteModule
-  ],
+  imports: [TypeOrmModule.forFeature([Domicilio]), ClienteModule],
   controllers: [DomicilioController],
   providers: [DomicilioService],
   exports: [DomicilioService],

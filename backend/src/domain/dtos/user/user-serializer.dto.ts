@@ -7,21 +7,21 @@ export class SerializerUserDto {
   @Expose()
   @ApiProperty({
     description: 'ID del usuario',
-    example: '1234567890'
+    example: '1234567890',
   })
   id: string;
 
   @Expose()
   @ApiProperty({
     description: 'ID de Auth0 del usuario',
-    example: 'auth0|1234567890'
+    example: 'auth0|1234567890',
   })
   auth0Id: string;
 
   @Expose()
   @ApiProperty({
     description: 'Nombre de usuario',
-    example: 'juanperez'
+    example: 'juanperez',
   })
   username: string;
 
@@ -29,7 +29,7 @@ export class SerializerUserDto {
   @ApiProperty({
     description: 'Rol del usuario',
     enum: Role,
-    example: Role.CLIENTE
+    example: Role.CLIENTE,
   })
   role: Role;
 }

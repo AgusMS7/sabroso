@@ -23,11 +23,15 @@ export class ProductionIngredientDto {
   @IsString()
   unidadMedida: string;
 
-  @ApiProperty({ description: 'Máximo de productos que se pueden hacer con este insumo' })
+  @ApiProperty({
+    description: 'Máximo de productos que se pueden hacer con este insumo',
+  })
   @IsNumber()
   maxProduccionPorInsumo: number;
 
-  @ApiProperty({ description: 'Si este insumo es el limitante de la producción' })
+  @ApiProperty({
+    description: 'Si este insumo es el limitante de la producción',
+  })
   esLimitante: boolean;
 }
 
@@ -44,16 +48,24 @@ export class ProductionCalculationDto {
   @IsNumber()
   maxProduccion: number;
 
-  @ApiProperty({ description: 'Si el producto puede ser fabricado (tiene todos los insumos)' })
+  @ApiProperty({
+    description: 'Si el producto puede ser fabricado (tiene todos los insumos)',
+  })
   puedeSerFabricado: boolean;
 
-  @ApiProperty({ description: 'Lista de insumos necesarios con sus restricciones', type: [ProductionIngredientDto] })
+  @ApiProperty({
+    description: 'Lista de insumos necesarios con sus restricciones',
+    type: [ProductionIngredientDto],
+  })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ProductionIngredientDto)
   insumos: ProductionIngredientDto[];
 
-  @ApiProperty({ description: 'Insumos que están limitando la producción', type: [ProductionIngredientDto] })
+  @ApiProperty({
+    description: 'Insumos que están limitando la producción',
+    type: [ProductionIngredientDto],
+  })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ProductionIngredientDto)
@@ -61,7 +73,10 @@ export class ProductionCalculationDto {
 }
 
 export class BatchProductionCalculationDto {
-  @ApiProperty({ description: 'Lista de cálculos de producción por producto', type: [ProductionCalculationDto] })
+  @ApiProperty({
+    description: 'Lista de cálculos de producción por producto',
+    type: [ProductionCalculationDto],
+  })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ProductionCalculationDto)
@@ -77,8 +92,11 @@ export class BatchProductionCalculationDto {
 }
 
 export class ProductionRequestDto {
-  @ApiProperty({ description: 'IDs de los artículos manufacturados a evaluar', type: [String] })
+  @ApiProperty({
+    description: 'IDs de los artículos manufacturados a evaluar',
+    type: [String],
+  })
   @IsArray()
   @IsString({ each: true })
   articulosManufacturadosIds: string[];
-} 
+}

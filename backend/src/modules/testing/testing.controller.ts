@@ -18,7 +18,9 @@ export class TestingController {
   }
 
   @Get('admin-only')
-  @ApiOperation({ summary: 'Endpoint protegido para testing de autenticación admin' })
+  @ApiOperation({
+    summary: 'Endpoint protegido para testing de autenticación admin',
+  })
   @ApiResponse({ status: 200, description: 'Acceso autorizado para admin' })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
@@ -28,7 +30,10 @@ export class TestingController {
 
   @Post('seed-data')
   @ApiOperation({ summary: 'Crear datos de prueba en la base de datos' })
-  @ApiResponse({ status: 200, description: 'Datos de prueba creados exitosamente' })
+  @ApiResponse({
+    status: 200,
+    description: 'Datos de prueba creados exitosamente',
+  })
   async seedData(): Promise<{ message: string }> {
     await this.seedingService.seedDefaultData();
     return { message: 'Test data seeded successfully' };

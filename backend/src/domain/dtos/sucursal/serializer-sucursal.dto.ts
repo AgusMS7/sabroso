@@ -31,7 +31,6 @@ export class SerializerSucursalDto {
 
   @ApiProperty({ description: 'Informaci��n del domicilio de la sucursal.' })
   @Expose()
-
   @Type(() => SerializerDomicilioSucursalDto)
   domicilio: SerializerDomicilioSucursalDto;
 

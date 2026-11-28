@@ -52,15 +52,21 @@ export class SerializerRubroArticuloDto {
   @Expose()
   createdAt: Date;
 
-  @ApiProperty({ description: 'Fecha de la última actualización del registro.' })
+  @ApiProperty({
+    description: 'Fecha de la última actualización del registro.',
+  })
   @Expose()
   updatedAt: Date;
 
-  @ApiPropertyOptional({ description: 'Fecha de eliminación lógica (soft delete)' })
+  @ApiPropertyOptional({
+    description: 'Fecha de eliminación lógica (soft delete)',
+  })
   @Expose()
   deletedAt?: Date | null;
 
-  @ApiPropertyOptional({ description: 'Indica si el rubro está eliminado lógicamente' })
+  @ApiPropertyOptional({
+    description: 'Indica si el rubro está eliminado lógicamente',
+  })
   @Expose()
   eliminado?: boolean;
 }

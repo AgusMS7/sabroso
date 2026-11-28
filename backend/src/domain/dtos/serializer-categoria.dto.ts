@@ -22,11 +22,15 @@ export class SerializerCategoriaDto {
   @Expose()
   createdAt: Date;
 
-  @ApiProperty({ description: 'Fecha de la última actualización de la categoría.' })
+  @ApiProperty({
+    description: 'Fecha de la última actualización de la categoría.',
+  })
   @Expose()
   updatedAt: Date;
 
-  @ApiPropertyOptional({ description: 'Cantidad de artículos manufacturados asociados' })
+  @ApiPropertyOptional({
+    description: 'Cantidad de artículos manufacturados asociados',
+  })
   @Expose()
   cantidadArticulosManufacturados?: number;
-} 
+}

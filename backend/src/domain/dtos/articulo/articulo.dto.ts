@@ -9,4 +9,3 @@ export class CreateArticuloDto {
 }
 
 export class UpdateArticuloDto extends PartialType(CreateArticuloDto) {}
-

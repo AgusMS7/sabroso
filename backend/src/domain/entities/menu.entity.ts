@@ -49,6 +49,6 @@ export class Menu extends Base {
   @JoinColumn({ name: 'sucursal_id' })
   sucursal: Sucursal;
 
-  @OneToMany(() => MenuItem, menuItem => menuItem.menu)
+  @OneToMany(() => MenuItem, (menuItem) => menuItem.menu)
   menuItems: MenuItem[];
 }

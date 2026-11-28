@@ -1,9 +1,17 @@
-import { IsNotEmpty, IsOptional, IsNumber, IsString, Min, IsUUID, IsBoolean } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsNumber,
+  IsString,
+  Min,
+  IsUUID,
+  IsBoolean,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { FullBaseDto } from "src/common/dtos/base-full.dto";
+import { FullBaseDto } from 'src/common/dtos/base-full.dto';
 import { Transform } from 'class-transformer';
 
-export class CreateArticuloInsumoDto extends FullBaseDto{
+export class CreateArticuloInsumoDto extends FullBaseDto {
   @ApiProperty({ description: 'Nombre del insumo', example: 'Harina 000' })
   @IsNotEmpty({ message: 'La denominación es requerida' })
   @IsString({ message: 'La denominación debe ser un texto' })
@@ -16,7 +24,7 @@ export class CreateArticuloInsumoDto extends FullBaseDto{
   @Transform(({ value }) => value?.trim())
   urlImagen?: string;
 
-  @ApiProperty({ description: 'Precio de compra del insumo', example: 250.50 })
+  @ApiProperty({ description: 'Precio de compra del insumo', example: 250.5 })
   @IsNotEmpty({ message: 'El precio de compra es requerido' })
   @IsNumber({}, { message: 'El precio de compra debe ser un número' })
   @Min(0, { message: 'El precio de compra no puede ser negativo' })
@@ -64,7 +72,11 @@ export class CreateArticuloInsumoDto extends FullBaseDto{
   })
   stockMaximo?: number;
 
-  @ApiPropertyOptional({ description: 'Indica si es para elaborar', example: true, default: false })
+  @ApiPropertyOptional({
+    description: 'Indica si es para elaborar',
+    example: true,
+    default: false,
+  })
   @IsOptional()
   @IsBoolean({ message: 'El campo esParaElaborar debe ser un booleano' })
   @Transform(({ value }) => {
@@ -75,7 +87,11 @@ export class CreateArticuloInsumoDto extends FullBaseDto{
   })
   esParaElaborar?: boolean;
 
-  @ApiPropertyOptional({ description: 'Precio de venta para insumos vendibles (cuando esParaElaborar = false)', example: 15.50 })
+  @ApiPropertyOptional({
+    description:
+      'Precio de venta para insumos vendibles (cuando esParaElaborar = false)',
+    example: 15.5,
+  })
   @IsOptional()
   @IsNumber({}, { message: 'El precio de venta debe ser un número' })
   @Min(0, { message: 'El precio de venta no puede ser negativo' })
@@ -87,23 +103,36 @@ export class CreateArticuloInsumoDto extends FullBaseDto{
   })
   precioVenta?: number;
 
-  @ApiProperty({ description: 'ID de la unidad de medida', example: 'uuid-unidad-medida' })
+  @ApiProperty({
+    description: 'ID de la unidad de medida',
+    example: 'uuid-unidad-medida',
+  })
   @IsNotEmpty({ message: 'La unidad de medida es requerida' })
-  @IsUUID('4', { message: 'El ID de la unidad de medida debe ser un UUID válido' })
+  @IsUUID('4', {
+    message: 'El ID de la unidad de medida debe ser un UUID válido',
+  })
   @Transform(({ value }) => value?.trim())
   unidadMedidaId: string;
 
-  @ApiProperty({ description: 'ID del rubro del artículo insumo', example: 'uuid-rubro-articulo' })
+  @ApiProperty({
+    description: 'ID del rubro del artículo insumo',
+    example: 'uuid-rubro-articulo',
+  })
   @IsNotEmpty({ message: 'El rubro es requerido' })
   @IsUUID('4', { message: 'El ID del rubro debe ser un UUID válido' })
   @Transform(({ value }) => value?.trim())
   rubroArticuloId: string;
 
-  @ApiPropertyOptional({ description: 'ID de la sucursal a la que pertenece el insumo', example: 'uuid-sucursal' })
+  @ApiPropertyOptional({
+    description: 'ID de la sucursal a la que pertenece el insumo',
+    example: 'uuid-sucursal',
+  })
   @IsOptional()
   @IsUUID('4', { message: 'El ID de sucursal debe ser un UUID válido' })
   @Transform(({ value }) => value?.trim())
   idSucursal?: string;
 }
 
-export class UpdateArticuloInsumoDto extends PartialType(CreateArticuloInsumoDto) {}
+export class UpdateArticuloInsumoDto extends PartialType(
+  CreateArticuloInsumoDto,
+) {}

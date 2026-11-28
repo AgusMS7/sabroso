@@ -1,11 +1,30 @@
-import { Controller, Post, Body, Param, Get, Query, Patch, Res } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBody, ApiParam, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  Controller,
+  Post,
+  Body,
+  Param,
+  Get,
+  Query,
+  Patch,
+  Res,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBody,
+  ApiParam,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/decorator/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { Factura } from 'src/domain/entities/factura.entity';
-import { CreateFacturaDto, UpdateFacturaDto } from 'src/domain/dtos/factura/factura.dto';
+import {
+  CreateFacturaDto,
+  UpdateFacturaDto,
+} from 'src/domain/dtos/factura/factura.dto';
 import { FacturaService, AltaPedidoFacturaDto } from './factura.service';
 import { BaseController } from 'src/common/bases/base.controller';
 import { SerializerFacturaDto } from 'src/domain/dtos/factura/serializer-factura.dto';
@@ -19,13 +38,17 @@ import { ReliablePdfService } from 'src/common/services/reliable-pdf.service';
 
 @ApiTags('Factura')
 @Controller('factura')
-export class FacturaController extends BaseController<Factura, CreateFacturaDto, UpdateFacturaDto> {
+export class FacturaController extends BaseController<
+  Factura,
+  CreateFacturaDto,
+  UpdateFacturaDto
+> {
   constructor(
     protected readonly facturaService: FacturaService,
     private readonly pedidoService: PedidoService,
     private readonly pdfService: PdfService,
     private readonly simplePdfService: SimplePdfService,
-    private readonly reliablePdfService: ReliablePdfService
+    private readonly reliablePdfService: ReliablePdfService,
   ) {
     super(facturaService);
   }
@@ -37,19 +60,23 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @ApiOperation({ summary: 'Crear factura desde pedido con alta' })
   @ApiParam({ name: 'pedidoId', description: 'ID del pedido' })
   @ApiBody({ type: AltaPedidoFacturaDto })
-  @ApiResponse({ status: 201, description: 'Factura creada exitosamente', type: SerializerFacturaDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Factura creada exitosamente',
+    type: SerializerFacturaDto,
+  })
   async createFacturaFromPedido(
     @Param('pedidoId') pedidoId: string,
-    @Body() facturaAltaDto: AltaPedidoFacturaDto
+    @Body() facturaAltaDto: AltaPedidoFacturaDto,
   ): Promise<SerializerFacturaDto> {
     const pedido = await this.pedidoService.findOne(pedidoId);
     const detallesPedido = await this.pedidoService.getDetallesPedido(pedidoId);
-    
+
     const factura = await this.facturaService.saveFacturaFromPedidoAlta(
       pedido,
-      facturaAltaDto
+      facturaAltaDto,
     );
-    
+
     return toDto(SerializerFacturaDto, {
       id: factura.id,
       fechaFacturacion: new Date(factura.fechaFacturacion),
@@ -61,10 +88,10 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
       totalVenta: factura.totalVenta,
       pedido: {
         id: factura.pedido.id,
-        numero: factura.pedido.id.toString().substring(0, 8)
+        numero: factura.pedido.id.toString().substring(0, 8),
       },
       createdAt: new Date(factura.createdAt),
-      updatedAt: new Date()
+      updatedAt: new Date(),
     });
   }
 
@@ -74,11 +101,18 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Crear factura después de pago en efectivo' })
   @ApiParam({ name: 'pedidoId', description: 'ID del pedido' })
-  @ApiResponse({ status: 201, description: 'Factura creada exitosamente', type: SerializerFacturaDto })
-  async createFacturaEfectivo(@Param('pedidoId') pedidoId: string): Promise<SerializerFacturaDto> {
+  @ApiResponse({
+    status: 201,
+    description: 'Factura creada exitosamente',
+    type: SerializerFacturaDto,
+  })
+  async createFacturaEfectivo(
+    @Param('pedidoId') pedidoId: string,
+  ): Promise<SerializerFacturaDto> {
     const pedido = await this.pedidoService.findOne(pedidoId);
-    const factura = await this.facturaService.saveFacturaAfterPagoEfectivo(pedido);
-    
+    const factura =
+      await this.facturaService.saveFacturaAfterPagoEfectivo(pedido);
+
     return toDto(SerializerFacturaDto, {
       id: factura.id,
       fechaFacturacion: new Date(factura.fechaFacturacion),
@@ -86,10 +120,10 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
       totalVenta: factura.totalVenta,
       pedido: {
         id: factura.pedido.id,
-        numero: factura.pedido.id.toString().substring(0, 8)
+        numero: factura.pedido.id.toString().substring(0, 8),
       },
       createdAt: new Date(factura.createdAt),
-      updatedAt: new Date()
+      updatedAt: new Date(),
     });
   }
 
@@ -99,8 +133,14 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Crear nota de crédito para un pedido' })
   @ApiParam({ name: 'pedidoId', description: 'ID del pedido' })
-  @ApiResponse({ status: 201, description: 'Nota de crédito creada exitosamente', type: SerializerFacturaDto })
-  async createNotaCredito(@Param('pedidoId') pedidoId: string): Promise<SerializerFacturaDto> {
+  @ApiResponse({
+    status: 201,
+    description: 'Nota de crédito creada exitosamente',
+    type: SerializerFacturaDto,
+  })
+  async createNotaCredito(
+    @Param('pedidoId') pedidoId: string,
+  ): Promise<SerializerFacturaDto> {
     const pedido = await this.pedidoService.findOne(pedidoId);
     return this.facturaService.crearNotaCredito(pedido);
   }
@@ -108,16 +148,24 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @Get('estado/:estado')
   @ApiOperation({ summary: 'Obtener facturas por estado' })
   @ApiParam({ name: 'estado', description: 'Estado de las facturas' })
-  @ApiResponse({ status: 200, description: 'Lista de facturas', type: [SerializerFacturaDto] })
-  async getFacturasByEstado(@Param('estado') estado: string): Promise<SerializerFacturaDto[]> {
+  @ApiResponse({
+    status: 200,
+    description: 'Lista de facturas',
+    type: [SerializerFacturaDto],
+  })
+  async getFacturasByEstado(
+    @Param('estado') estado: string,
+  ): Promise<SerializerFacturaDto[]> {
     const facturas = await this.facturaService.findFacturasByEstado(estado);
-    return facturas.map(factura => toDto(SerializerFacturaDto, {
-      ...factura,
-      pedido: {
-        id: factura.pedido.id,
-        numero: factura.pedido.id.toString().substring(0, 8)
-      }
-    }));
+    return facturas.map((factura) =>
+      toDto(SerializerFacturaDto, {
+        ...factura,
+        pedido: {
+          id: factura.pedido.id,
+          numero: factura.pedido.id.toString().substring(0, 8),
+        },
+      }),
+    );
   }
 
   @Get('pedido/:pedidoId')
@@ -126,16 +174,24 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener facturas por pedido' })
   @ApiParam({ name: 'pedidoId', description: 'ID del pedido' })
-  @ApiResponse({ status: 200, description: 'Lista de facturas del pedido', type: [SerializerFacturaDto] })
-  async getFacturasByPedido(@Param('pedidoId') pedidoId: string): Promise<SerializerFacturaDto[]> {
+  @ApiResponse({
+    status: 200,
+    description: 'Lista de facturas del pedido',
+    type: [SerializerFacturaDto],
+  })
+  async getFacturasByPedido(
+    @Param('pedidoId') pedidoId: string,
+  ): Promise<SerializerFacturaDto[]> {
     const facturas = await this.facturaService.findFacturasByPedido(pedidoId);
-    return facturas.map(factura => toDto(SerializerFacturaDto, {
-      ...factura,
-      pedido: {
-        id: factura.pedido.id,
-        numero: factura.pedido.id.toString().substring(0, 8)
-      }
-    }));
+    return facturas.map((factura) =>
+      toDto(SerializerFacturaDto, {
+        ...factura,
+        pedido: {
+          id: factura.pedido.id,
+          numero: factura.pedido.id.toString().substring(0, 8),
+        },
+      }),
+    );
   }
 
   // ================== NUEVOS ENDPOINTS PARA REPORTES Y ESTADÍSTICAS ==================
@@ -145,7 +201,7 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @ApiResponse({ status: 200, description: 'Estadísticas de facturación' })
   async getEstadisticasFacturacion(
     @Query('fechaDesde') fechaDesde?: string,
-    @Query('fechaHasta') fechaHasta?: string
+    @Query('fechaHasta') fechaHasta?: string,
   ): Promise<any> {
     const desde = fechaDesde ? new Date(fechaDesde) : undefined;
     const hasta = fechaHasta ? new Date(fechaHasta) : undefined;
@@ -154,10 +210,13 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
 
   @Get('ranking/productos')
   @ApiOperation({ summary: 'Obtener ranking de productos más facturados' })
-  @ApiResponse({ status: 200, description: 'Ranking de productos por facturación' })
+  @ApiResponse({
+    status: 200,
+    description: 'Ranking de productos por facturación',
+  })
   async getRankingProductosFacturados(
     @Query('fechaDesde') fechaDesde?: string,
-    @Query('fechaHasta') fechaHasta?: string
+    @Query('fechaHasta') fechaHasta?: string,
   ): Promise<any[]> {
     const desde = fechaDesde ? new Date(fechaDesde) : undefined;
     const hasta = fechaHasta ? new Date(fechaHasta) : undefined;
@@ -174,7 +233,7 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
     @Query('estado') estado?: string,
     @Query('clienteId') clienteId?: string,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
   ): Promise<any> {
     const filtros = {
       fechaDesde: fechaDesde ? new Date(fechaDesde) : undefined,
@@ -183,7 +242,7 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
       estado,
       clienteId,
       limit,
-      offset
+      offset,
     };
     return this.facturaService.getReporteFacturacion(filtros);
   }
@@ -195,7 +254,7 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   async getMetricasPorPeriodo(
     @Param('tipo') tipo: 'dia' | 'semana' | 'mes',
     @Query('fechaDesde') fechaDesde?: string,
-    @Query('fechaHasta') fechaHasta?: string
+    @Query('fechaHasta') fechaHasta?: string,
   ): Promise<any[]> {
     const desde = fechaDesde ? new Date(fechaDesde) : undefined;
     const hasta = fechaHasta ? new Date(fechaHasta) : undefined;
@@ -208,36 +267,46 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   async getTopClientesPorFacturacion(
     @Query('limit') limit?: number,
     @Query('fechaDesde') fechaDesde?: string,
-    @Query('fechaHasta') fechaHasta?: string
+    @Query('fechaHasta') fechaHasta?: string,
   ): Promise<any[]> {
     const desde = fechaDesde ? new Date(fechaDesde) : undefined;
     const hasta = fechaHasta ? new Date(fechaHasta) : undefined;
-    return this.facturaService.getTopClientesPorFacturacion(limit || 10, desde, hasta);
+    return this.facturaService.getTopClientesPorFacturacion(
+      limit || 10,
+      desde,
+      hasta,
+    );
   }
 
   @Get('dashboard')
-  @ApiOperation({ summary: 'Obtener datos completos para dashboard de facturación' })
-  @ApiResponse({ status: 200, description: 'Datos del dashboard de facturación' })
+  @ApiOperation({
+    summary: 'Obtener datos completos para dashboard de facturación',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Datos del dashboard de facturación',
+  })
   async getDashboardFacturacion(
     @Query('fechaDesde') fechaDesde?: string,
-    @Query('fechaHasta') fechaHasta?: string
+    @Query('fechaHasta') fechaHasta?: string,
   ): Promise<any> {
     const desde = fechaDesde ? new Date(fechaDesde) : undefined;
     const hasta = fechaHasta ? new Date(fechaHasta) : undefined;
 
-    const [estadisticas, rankingProductos, topClientes, metricasDiarias] = await Promise.all([
-      this.facturaService.getEstadisticasFacturacion(desde, hasta),
-      this.facturaService.getRankingProductosFacturados(desde, hasta),
-      this.facturaService.getTopClientesPorFacturacion(5, desde, hasta),
-      this.facturaService.getMetricasPorPeriodo('dia', desde, hasta)
-    ]);
+    const [estadisticas, rankingProductos, topClientes, metricasDiarias] =
+      await Promise.all([
+        this.facturaService.getEstadisticasFacturacion(desde, hasta),
+        this.facturaService.getRankingProductosFacturados(desde, hasta),
+        this.facturaService.getTopClientesPorFacturacion(5, desde, hasta),
+        this.facturaService.getMetricasPorPeriodo('dia', desde, hasta),
+      ]);
 
     return {
       estadisticas,
       rankingProductos: rankingProductos.slice(0, 10),
       topClientes,
       metricasDiarias,
-      periodo: { desde, hasta }
+      periodo: { desde, hasta },
     };
   }
 
@@ -247,7 +316,9 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('cajero', 'administrador')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Obtener todas las facturas con paginación y filtros' })
+  @ApiOperation({
+    summary: 'Obtener todas las facturas con paginación y filtros',
+  })
   @ApiResponse({ status: 200, description: 'Lista paginada de facturas' })
   async getAllFacturas(
     @Query('page') page: number = 1,
@@ -257,7 +328,7 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
     @Query('fechaHasta') fechaHasta?: string,
     @Query('formaPago') formaPago?: FormaPago,
     @Query('clienteId') clienteId?: string,
-    @Query('nroFactura') nroFactura?: string
+    @Query('nroFactura') nroFactura?: string,
   ): Promise<any> {
     try {
       const facturas = await this.facturaService.findAllWithFilters({
@@ -268,24 +339,26 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
         clienteId,
         nroFactura,
         page: Number(page),
-        limit: Number(limit)
+        limit: Number(limit),
       });
 
       return {
-        data: facturas.data.map(factura => ({
+        data: facturas.data.map((factura) => ({
           ...factura,
-          pedido: factura.pedido ? {
-            id: factura.pedido.id,
-            fechaPedido: factura.pedido.fechaPedido,
-            total: factura.pedido.total,
-            estado: factura.pedido.estado,
-            tipoEnvio: factura.pedido.tipoEnvio,
-            cliente: factura.pedido.cliente,
-            domicilioEntrega: factura.pedido.domicilioEntrega,
-            detallesPedido: factura.pedido.detallesPedido
-          } : null
+          pedido: factura.pedido
+            ? {
+                id: factura.pedido.id,
+                fechaPedido: factura.pedido.fechaPedido,
+                total: factura.pedido.total,
+                estado: factura.pedido.estado,
+                tipoEnvio: factura.pedido.tipoEnvio,
+                cliente: factura.pedido.cliente,
+                domicilioEntrega: factura.pedido.domicilioEntrega,
+                detallesPedido: factura.pedido.detallesPedido,
+              }
+            : null,
         })),
-        meta: facturas.meta
+        meta: facturas.meta,
       };
     } catch (error) {
       throw error;
@@ -295,25 +368,31 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @Get(':id')
   @ApiOperation({ summary: 'Obtener factura por ID' })
   @ApiParam({ name: 'id', description: 'ID de la factura' })
-  @ApiResponse({ status: 200, description: 'Factura encontrada', type: SerializerFacturaDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Factura encontrada',
+    type: SerializerFacturaDto,
+  })
   async findOne(@Param('id') id: string): Promise<any> {
     try {
       const factura = await this.facturaService.findOne(id);
 
       return {
         ...factura,
-        pedido: factura.pedido ? {
-          id: factura.pedido.id,
-          fechaPedido: factura.pedido.fechaPedido,
-          total: factura.pedido.total,
-          estado: factura.pedido.estado,
-          tipoEnvio: factura.pedido.tipoEnvio,
-          horaEstimadaFinalizacion: factura.pedido.horaEstimadaFinalizacion,
-          cliente: factura.pedido.cliente,
-          domicilioEntrega: factura.pedido.domicilioEntrega,
-          detallesPedido: factura.pedido.detallesPedido,
-          sucursal: (factura.pedido as any).sucursal
-        } : null
+        pedido: factura.pedido
+          ? {
+              id: factura.pedido.id,
+              fechaPedido: factura.pedido.fechaPedido,
+              total: factura.pedido.total,
+              estado: factura.pedido.estado,
+              tipoEnvio: factura.pedido.tipoEnvio,
+              horaEstimadaFinalizacion: factura.pedido.horaEstimadaFinalizacion,
+              cliente: factura.pedido.cliente,
+              domicilioEntrega: factura.pedido.domicilioEntrega,
+              detallesPedido: factura.pedido.detallesPedido,
+              sucursal: (factura.pedido as any).sucursal,
+            }
+          : null,
       };
     } catch (error) {
       throw error;
@@ -324,7 +403,10 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
   @ApiOperation({ summary: 'Descargar PDF de factura' })
   @ApiParam({ name: 'id', description: 'ID de la factura' })
   @ApiResponse({ status: 200, description: 'PDF de la factura' })
-  async downloadPdf(@Param('id') id: string, @Res() res: Response): Promise<void> {
+  async downloadPdf(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
     try {
       console.log('📄 Generando PDF para factura:', id);
 
@@ -335,39 +417,42 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
         res.status(404).json({
           message: 'Factura no encontrada',
           error: 'NOT_FOUND',
-          statusCode: 404
+          statusCode: 404,
         });
         return;
       }
 
       // Generar PDF usando ReliablePdfService
-      const pdfBuffer = await this.reliablePdfService.generateFacturaPdf(factura);
+      const pdfBuffer =
+        await this.reliablePdfService.generateFacturaPdf(factura);
 
       // Configurar headers para descarga
       const filename = `factura_${factura.id.substring(0, 8)}.pdf`;
 
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${filename}"`,
+      );
       res.setHeader('Content-Length', pdfBuffer.length);
 
       // Log para debugging
       console.log('📄 Headers configurados:', {
         filename,
         contentType: 'application/pdf',
-        bufferLength: pdfBuffer.length
+        bufferLength: pdfBuffer.length,
       });
 
       // Enviar archivo
       res.send(pdfBuffer);
 
       console.log('✅ Archivo generado exitosamente:', filename);
-
     } catch (error) {
       console.error('❌ Error generando archivo:', error);
       res.status(500).json({
         message: 'Error al generar archivo de factura',
         error: error.message,
-        statusCode: 500
+        statusCode: 500,
       });
     }
   }
@@ -380,15 +465,18 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
       type: 'object',
       properties: {
         motivo: { type: 'string', description: 'Motivo de anulación' },
-        motivoAnulacion: { type: 'string', description: 'Motivo de anulación (alternativo)' }
+        motivoAnulacion: {
+          type: 'string',
+          description: 'Motivo de anulación (alternativo)',
+        },
       },
-      required: ['motivo']
-    }
+      required: ['motivo'],
+    },
   })
   @ApiResponse({ status: 200, description: 'Factura anulada exitosamente' })
   async anularFactura(
     @Param('id') id: string,
-    @Body() datos: { motivo: string; motivoAnulacion?: string }
+    @Body() datos: { motivo: string; motivoAnulacion?: string },
   ): Promise<any> {
     try {
       const factura = await this.facturaService.findOne(id);
@@ -402,11 +490,14 @@ export class FacturaController extends BaseController<Factura, CreateFacturaDto,
       }
 
       // Actualizar estado a anulada
-      const facturaAnulada = await this.facturaService.anularFactura(id, datos.motivo);
+      const facturaAnulada = await this.facturaService.anularFactura(
+        id,
+        datos.motivo,
+      );
 
       return {
         ...facturaAnulada,
-        mensaje: 'Factura anulada exitosamente'
+        mensaje: 'Factura anulada exitosamente',
       };
     } catch (error) {
       throw error;

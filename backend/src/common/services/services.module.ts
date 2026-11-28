@@ -13,7 +13,21 @@ import { DomicilioSucursal } from '../../domain/entities/domicilio-sucursal.enti
 @Global()
 @Module({
   imports: [TypeOrmModule.forFeature([Empresa, Sucursal, DomicilioSucursal])],
-  providers: [LoggerService, ImagenService, SeedingService, PdfService, SimplePdfService, ReliablePdfService],
-  exports: [LoggerService, ImagenService, SeedingService, PdfService, SimplePdfService, ReliablePdfService],
+  providers: [
+    LoggerService,
+    ImagenService,
+    SeedingService,
+    PdfService,
+    SimplePdfService,
+    ReliablePdfService,
+  ],
+  exports: [
+    LoggerService,
+    ImagenService,
+    SeedingService,
+    PdfService,
+    SimplePdfService,
+    ReliablePdfService,
+  ],
 })
 export class ServicesModule {}

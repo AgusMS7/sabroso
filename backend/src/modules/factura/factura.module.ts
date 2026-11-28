@@ -12,17 +12,12 @@ import { PedidoModule } from '../pedido/pedido.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      Factura,
-      DetalleFactura,
-      DetallePedido,
-      Pedido
-    ]),
+    TypeOrmModule.forFeature([Factura, DetalleFactura, DetallePedido, Pedido]),
     forwardRef(() => DetalleFacturaModule),
-    forwardRef(() => PedidoModule)
+    forwardRef(() => PedidoModule),
   ],
   controllers: [FacturaController],
   providers: [FacturaService],
-  exports: [FacturaService]
+  exports: [FacturaService],
 })
 export class FacturaModule {}

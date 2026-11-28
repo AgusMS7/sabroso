@@ -352,7 +352,7 @@ export class MenuService extends BaseService<
       // Build filter conditions with sucursal filter
       const whereConditions: any = {
         deletedAt: IsNull(),
-        sucursalId: sucursalId
+        sucursalId: sucursalId,
       };
 
       if (tipo) {
@@ -380,11 +380,13 @@ export class MenuService extends BaseService<
       let filteredMenus = menus;
       if (diaSemana) {
         filteredMenus = menus.filter((menu) =>
-          menu.diasSemana.includes(diaSemana as DiaSemana),
+          menu.diasSemana.includes(diaSemana),
         );
       }
 
-      const data = filteredMenus.map((menu) => this.convertirASerializerDto(menu));
+      const data = filteredMenus.map((menu) =>
+        this.convertirASerializerDto(menu),
+      );
 
       return {
         data,
@@ -406,7 +408,7 @@ export class MenuService extends BaseService<
         where: {
           id,
           sucursalId,
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
         relations: ['sucursal', 'menuItems', 'menuItems.articuloManufacturado'],
       });
@@ -433,7 +435,7 @@ export class MenuService extends BaseService<
         where: {
           id,
           sucursalId,
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
       });
 
@@ -471,7 +473,7 @@ export class MenuService extends BaseService<
         where: {
           id,
           sucursalId,
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
       });
 
@@ -497,7 +499,7 @@ export class MenuService extends BaseService<
         where: {
           id: createMenuItemDto.menuId,
           sucursalId,
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
       });
 
@@ -544,7 +546,7 @@ export class MenuService extends BaseService<
         where: {
           id: menuId,
           sucursalId,
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
       });
 

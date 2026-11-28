@@ -8,10 +8,7 @@ import { ServicesModule } from 'src/common/services/services.module';
 import { SucursalGuard } from 'src/common/guards/sucursal.guard';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Categoria, Sucursal]),
-    ServicesModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Categoria, Sucursal]), ServicesModule],
   controllers: [CategoriaController],
   providers: [CategoriaService, SucursalGuard],
   exports: [CategoriaService],

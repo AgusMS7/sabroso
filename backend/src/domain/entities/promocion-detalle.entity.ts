@@ -9,7 +9,9 @@ export class PromocionDetalle extends Base {
   @Column({ type: 'int', nullable: false })
   cantidad: number;
 
-  @ManyToOne(() => Promocion, (promocion) => promocion.detalles, { nullable: false })
+  @ManyToOne(() => Promocion, (promocion) => promocion.detalles, {
+    nullable: false,
+  })
   @JoinColumn({ name: 'id_promocion' })
   promocion: Promocion;
 

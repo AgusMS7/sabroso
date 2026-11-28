@@ -1,8 +1,20 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsString, IsInt, IsNotEmpty, IsOptional, MinLength, MaxLength, Min } from 'class-validator';
+import {
+  IsString,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  MinLength,
+  MaxLength,
+  Min,
+} from 'class-validator';
 // Base reutilizable sin clienteId
 class CreateDomicilioBaseDto {
-  @ApiProperty({ description: 'Calle del domicilio.', example: 'Av. Libertador', maxLength: 500 })
+  @ApiProperty({
+    description: 'Calle del domicilio.',
+    example: 'Av. Libertador',
+    maxLength: 500,
+  })
   @IsString()
   @IsNotEmpty()
   @MinLength(2)
@@ -15,7 +27,11 @@ class CreateDomicilioBaseDto {
   @Min(1)
   numero: number;
 
-  @ApiProperty({ description: 'Código postal del domicilio.', example: '1425', maxLength: 4 })
+  @ApiProperty({
+    description: 'Código postal del domicilio.',
+    example: '1425',
+    maxLength: 4,
+  })
   @IsString()
   @IsNotEmpty()
   @MinLength(4)
@@ -28,13 +44,19 @@ class CreateDomicilioBaseDto {
   @MinLength(2)
   localidad: string;
 
-  @ApiPropertyOptional({ description: 'Número de departamento/vivienda (opcional).', example: 42 })
+  @ApiPropertyOptional({
+    description: 'Número de departamento/vivienda (opcional).',
+    example: 42,
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
   numeroDpto?: number;
 
-  @ApiPropertyOptional({ description: 'Piso del departamento/vivienda (opcional).', example: 4 })
+  @ApiPropertyOptional({
+    description: 'Piso del departamento/vivienda (opcional).',
+    example: 4,
+  })
   @IsOptional()
   @IsInt()
   @Min(0)
@@ -46,13 +68,15 @@ export class CreateDomicilioNoClienteIdDto extends CreateDomicilioBaseDto {}
 
 // DTO completo (para endpoints que reciben clienteId en el body)
 export class CreateDomicilioDto extends CreateDomicilioBaseDto {
-  @ApiProperty({ description: 'ID del cliente asociado.', example: 'uuid-cliente' })
+  @ApiProperty({
+    description: 'ID del cliente asociado.',
+    example: 'uuid-cliente',
+  })
   @IsString()
   @IsNotEmpty()
   clienteId: string;
 }
 
-export class CreateDomicilioWithAuth0IdDto extends CreateDomicilioBaseDto {
-}
+export class CreateDomicilioWithAuth0IdDto extends CreateDomicilioBaseDto {}
 
 export class UpdateDomicilioDto extends PartialType(CreateDomicilioDto) {}

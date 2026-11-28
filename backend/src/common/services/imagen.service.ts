@@ -80,11 +80,16 @@ export class ImagenService {
       // Agregar timeout de 5 segundos para la operación de eliminación
       const deletePromise = cloudinary.uploader.destroy(`${folder}/${id}`);
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Timeout eliminando imagen de Cloudinary')), 5000)
+        setTimeout(
+          () => reject(new Error('Timeout eliminando imagen de Cloudinary')),
+          5000,
+        ),
       );
 
       await Promise.race([deletePromise, timeoutPromise]);
-      console.log(`✅ Imagen ${folder}/${id} eliminada correctamente de Cloudinary`);
+      console.log(
+        `✅ Imagen ${folder}/${id} eliminada correctamente de Cloudinary`,
+      );
     } catch (error) {
       this.loggerService.imageError('Error al eliminar imagen', error, {
         id,

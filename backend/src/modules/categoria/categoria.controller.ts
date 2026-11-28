@@ -154,8 +154,14 @@ export class CategoriaController {
     @UploadedFile() imagen?: Express.Multer.File,
     @SucursalId() sucursalId?: string,
   ): Promise<SerializerCategoriaDto> {
-    console.log('🎯 Controller create - DTO recibido:', JSON.stringify(dto, null, 2));
-    console.log('🖼️ Controller create - imagen recibida:', imagen ? 'SÍ' : 'NO');
+    console.log(
+      '🎯 Controller create - DTO recibido:',
+      JSON.stringify(dto, null, 2),
+    );
+    console.log(
+      '🖼️ Controller create - imagen recibida:',
+      imagen ? 'SÍ' : 'NO',
+    );
     console.log('🔗 Controller create - urlImagen:', dto.urlImagen);
     console.log('🏢 Controller create - sucursalId:', sucursalId);
 
@@ -190,8 +196,14 @@ export class CategoriaController {
     @SucursalId() sucursalId?: string,
   ): Promise<SerializerCategoriaDto> {
     console.log('🎯 Controller update - ID:', id);
-    console.log('🎯 Controller update - DTO recibido:', JSON.stringify(dto, null, 2));
-    console.log('🖼️ Controller update - imagen recibida:', imagen ? 'SÍ' : 'NO');
+    console.log(
+      '🎯 Controller update - DTO recibido:',
+      JSON.stringify(dto, null, 2),
+    );
+    console.log(
+      '🖼️ Controller update - imagen recibida:',
+      imagen ? 'SÍ' : 'NO',
+    );
     console.log('🔗 Controller update - urlImagen:', dto.urlImagen);
     console.log('🏢 Controller update - sucursalId:', sucursalId);
     return this.service.updateUnificado(id, dto, imagen, dto.urlImagen);
@@ -227,7 +239,11 @@ export class CategoriaController {
     required: true,
   })
   @ApiParam({ name: 'id', description: 'ID de la categoría' })
-  @ApiResponse({ status: 200, description: 'Categoría restaurada', type: SerializerCategoriaDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Categoría restaurada',
+    type: SerializerCategoriaDto,
+  })
   async restore(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<SerializerCategoriaDto> {
@@ -236,7 +252,9 @@ export class CategoriaController {
 
   @Get('check-name/:nombre')
   @UseGuards(SucursalGuard)
-  @ApiOperation({ summary: 'Verificar si un nombre de categoría ya existe en la sucursal' })
+  @ApiOperation({
+    summary: 'Verificar si un nombre de categoría ya existe en la sucursal',
+  })
   @ApiHeader({
     name: 'X-Sucursal-Id',
     description: 'ID de la sucursal',
@@ -258,6 +276,10 @@ export class CategoriaController {
     @Query('excludeId') excludeId?: string,
     @SucursalId() sucursalId?: string,
   ): Promise<boolean> {
-    return this.service.existsByDenominacionAndSucursal(nombre, sucursalId, excludeId);
+    return this.service.existsByDenominacionAndSucursal(
+      nombre,
+      sucursalId,
+      excludeId,
+    );
   }
 }

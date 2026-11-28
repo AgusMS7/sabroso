@@ -23,7 +23,7 @@ export class MenuItem extends Base {
   @Column({ name: 'articulo_manufacturado_id' })
   articuloManufacturadoId: string;
 
-  @ManyToOne(() => Menu, menu => menu.menuItems, { nullable: false })
+  @ManyToOne(() => Menu, (menu) => menu.menuItems, { nullable: false })
   @JoinColumn({ name: 'menu_id' })
   menu: Menu;
 

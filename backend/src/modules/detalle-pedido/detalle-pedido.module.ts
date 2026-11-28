@@ -8,12 +8,14 @@ import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([
-    DetallePedido, 
-    Pedido, 
-    ArticuloInsumo, 
-    ArticuloManufacturado
-  ])],
+  imports: [
+    TypeOrmModule.forFeature([
+      DetallePedido,
+      Pedido,
+      ArticuloInsumo,
+      ArticuloManufacturado,
+    ]),
+  ],
   controllers: [DetallePedidoController],
   providers: [DetallePedidoService],
   exports: [DetallePedidoService],

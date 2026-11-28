@@ -51,7 +51,7 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
     // Procesar detalles (nuevo formato con cantidades)
     if (request.body && request.body.detalles) {
       const detalles = request.body.detalles;
-      
+
       if (typeof detalles === 'string') {
         try {
           const parsed = JSON.parse(detalles);
@@ -67,13 +67,16 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
       if (Array.isArray(request.body.detalles)) {
         request.body.detalles = request.body.detalles.map((detalle) => {
           // Normalizar campos legacy
-            if (!detalle.articuloManufacturadoId && detalle.articuloId) {
-              detalle.articuloManufacturadoId = detalle.articuloId;
-            }
-            if (!detalle.articuloInsumoId && (detalle.insumoId || detalle.idInsumo)) {
-              detalle.articuloInsumoId = detalle.insumoId || detalle.idInsumo;
-            }
-            return detalle;
+          if (!detalle.articuloManufacturadoId && detalle.articuloId) {
+            detalle.articuloManufacturadoId = detalle.articuloId;
+          }
+          if (
+            !detalle.articuloInsumoId &&
+            (detalle.insumoId || detalle.idInsumo)
+          ) {
+            detalle.articuloInsumoId = detalle.insumoId || detalle.idInsumo;
+          }
+          return detalle;
         });
       }
     }
@@ -81,7 +84,7 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
     // Procesar articulosIds (formato legacy para retrocompatibilidad)
     if (request.body && request.body.articulosIds) {
       const articulosIds = request.body.articulosIds;
-      
+
       if (typeof articulosIds === 'string') {
         try {
           const parsed = JSON.parse(articulosIds);
@@ -168,7 +171,7 @@ export class PromocionController {
   ): Promise<SerializerPromocionDto> {
     // Asignar sucursalId del header al DTO
     createDto.sucursalId = sucursalId;
-    
+
     return await this.service.createUnificado(
       createDto,
       imagen,
@@ -242,7 +245,7 @@ export class PromocionController {
   ): Promise<SerializerPromocionDto> {
     // Asignar sucursalId del header al DTO
     updateDto.sucursalId = sucursalId;
-    
+
     return this.service.updateUnificado(
       id,
       updateDto,
@@ -278,7 +281,9 @@ export class PromocionController {
   }
 
   @Get('productos')
-  @ApiOperation({ summary: 'Obtener promociones como productos de la sucursal' })
+  @ApiOperation({
+    summary: 'Obtener promociones como productos de la sucursal',
+  })
   @ApiResponse({
     status: 200,
     description: 'Lista de promociones en formato de producto para la sucursal',
@@ -290,10 +295,13 @@ export class PromocionController {
     @Headers('x-sucursal-id') sucursalIdFromHeaderRaw?: string,
   ): Promise<PromocionProductoDto[]> {
     // Permitir sucursalId por: header X-Sucursal-Id, decorator @SucursalId, o query param sucursalId
-    const sucursalId = sucursalIdFromQuery || sucursalIdFromHeaderRaw || sucursalIdFromHeader;
+    const sucursalId =
+      sucursalIdFromQuery || sucursalIdFromHeaderRaw || sucursalIdFromHeader;
 
     if (!sucursalId || String(sucursalId).trim() === '') {
-      throw new BadRequestException('Debe proporcionar sucursalId (header X-Sucursal-Id o query sucursalId)');
+      throw new BadRequestException(
+        'Debe proporcionar sucursalId (header X-Sucursal-Id o query sucursalId)',
+      );
     }
 
     return this.service.findPromocionesParaProductosBySucursal(sucursalId);
@@ -301,7 +309,8 @@ export class PromocionController {
 
   @Get()
   @ApiOperation({
-    summary: 'Obtener todas las promociones de la sucursal con filtros opcionales',
+    summary:
+      'Obtener todas las promociones de la sucursal con filtros opcionales',
   })
   @ApiResponse({
     status: 200,
@@ -314,21 +323,21 @@ export class PromocionController {
     @Query('fechaDesde') fechaDesde?: string,
     @Query('fechaHasta') fechaHasta?: string,
     @Query('activa') activa?: string,
-  @Query('includeDeleted') includeDeleted?: string,
-  @Query('onlyDeleted') onlyDeleted?: string,
+    @Query('includeDeleted') includeDeleted?: string,
+    @Query('onlyDeleted') onlyDeleted?: string,
   ): Promise<SerializerPromocionDto[]> {
     const filters: any = { sucursalId };
-    
+
     if (denominacion) filters.denominacion = denominacion;
     if (fechaDesde) filters.fechaDesde = fechaDesde;
     if (fechaHasta) filters.fechaHasta = fechaHasta;
-  if (activa === 'true') filters.activa = true;
-  else if (activa === 'false') filters.activa = false;
+    if (activa === 'true') filters.activa = true;
+    else if (activa === 'false') filters.activa = false;
 
-  if (includeDeleted === 'true') filters.includeDeleted = true;
-  if (onlyDeleted === 'true') filters.onlyDeleted = true;
+    if (includeDeleted === 'true') filters.includeDeleted = true;
+    if (onlyDeleted === 'true') filters.onlyDeleted = true;
 
-  return this.service.findWithFilters(filters);
+    return this.service.findWithFilters(filters);
   }
 
   @Get(':id')
@@ -439,7 +448,11 @@ export class PromocionController {
   @Put(':id/restore')
   @UseGuards(SucursalGuard)
   @ApiOperation({ summary: 'Restaurar promoción eliminada (soft delete)' })
-  @ApiResponse({ status: 200, description: 'Promoción restaurada', type: SerializerPromocionDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Promoción restaurada',
+    type: SerializerPromocionDto,
+  })
   async restore(
     @SucursalId() sucursalId: string,
     @Param('id') id: string,
@@ -462,55 +475,65 @@ export class PromocionController {
   }
 
   @Get('check-articulo-manufacturado/:id')
-  @ApiOperation({ summary: 'Verificar si un artículo manufacturado está en promociones activas' })
+  @ApiOperation({
+    summary:
+      'Verificar si un artículo manufacturado está en promociones activas',
+  })
   @ApiResponse({
     status: 200,
     description: 'Estado de verificación del artículo',
     schema: {
       type: 'object',
       properties: {
-        inActivePromotion: { type: 'boolean' }
-      }
-    }
+        inActivePromotion: { type: 'boolean' },
+      },
+    },
   })
   async checkArticuloManufacturadoInPromotions(
     @SucursalId() sucursalId: string,
     @Param('id') id: string,
   ): Promise<{ inActivePromotion: boolean }> {
-    const inActivePromotion = await this.service.isArticuloManufacturadoInActivePromotions(id);
+    const inActivePromotion =
+      await this.service.isArticuloManufacturadoInActivePromotions(id);
     return { inActivePromotion };
   }
 
   @Get('check-articulo-insumo/:id')
-  @ApiOperation({ summary: 'Verificar si un insumo está en promociones activas' })
+  @ApiOperation({
+    summary: 'Verificar si un insumo está en promociones activas',
+  })
   @ApiResponse({
     status: 200,
     description: 'Estado de verificación del insumo',
     schema: {
       type: 'object',
       properties: {
-        inActivePromotion: { type: 'boolean' }
-      }
-    }
+        inActivePromotion: { type: 'boolean' },
+      },
+    },
   })
   async checkArticuloInsumoInPromotions(
     @SucursalId() sucursalId: string,
     @Param('id') id: string,
   ): Promise<{ inActivePromotion: boolean }> {
-    const inActivePromotion = await this.service.isArticuloInsumoInActivePromotions(id);
+    const inActivePromotion =
+      await this.service.isArticuloInsumoInActivePromotions(id);
     return { inActivePromotion };
   }
 
   @Post('check-multiple-articulos-manufacturados')
   @UseGuards(SucursalGuard)
-  @ApiOperation({ summary: 'Verificar múltiples artículos manufacturados en promociones activas' })
+  @ApiOperation({
+    summary:
+      'Verificar múltiples artículos manufacturados en promociones activas',
+  })
   @ApiResponse({
     status: 200,
     description: 'Estado de verificación de los artículos',
     schema: {
       type: 'object',
-      additionalProperties: { type: 'boolean' }
-    }
+      additionalProperties: { type: 'boolean' },
+    },
   })
   @ApiBody({
     schema: {
@@ -518,16 +541,19 @@ export class PromocionController {
       properties: {
         articuloIds: {
           type: 'array',
-          items: { type: 'string' }
-        }
-      }
-    }
+          items: { type: 'string' },
+        },
+      },
+    },
   })
   async checkMultipleArticulosManufacturadosInPromotions(
     @SucursalId() sucursalId: string,
     @Body() body: { articuloIds: string[] },
   ): Promise<Record<string, boolean>> {
-    const resultMap = await this.service.checkMultipleArticulosManufacturadosInPromotions(body.articuloIds);
+    const resultMap =
+      await this.service.checkMultipleArticulosManufacturadosInPromotions(
+        body.articuloIds,
+      );
     const result: Record<string, boolean> = {};
     resultMap.forEach((value, key) => {
       result[key] = value;
@@ -537,14 +563,16 @@ export class PromocionController {
 
   @Post('check-multiple-articulos-insumos')
   @UseGuards(SucursalGuard)
-  @ApiOperation({ summary: 'Verificar múltiples insumos en promociones activas' })
+  @ApiOperation({
+    summary: 'Verificar múltiples insumos en promociones activas',
+  })
   @ApiResponse({
     status: 200,
     description: 'Estado de verificación de los insumos',
     schema: {
       type: 'object',
-      additionalProperties: { type: 'boolean' }
-    }
+      additionalProperties: { type: 'boolean' },
+    },
   })
   @ApiBody({
     schema: {
@@ -552,16 +580,18 @@ export class PromocionController {
       properties: {
         insumoIds: {
           type: 'array',
-          items: { type: 'string' }
-        }
-      }
-    }
+          items: { type: 'string' },
+        },
+      },
+    },
   })
   async checkMultipleInsumosInPromotions(
     @SucursalId() sucursalId: string,
     @Body() body: { insumoIds: string[] },
   ): Promise<Record<string, boolean>> {
-    const resultMap = await this.service.checkMultipleInsumosInPromotions(body.insumoIds);
+    const resultMap = await this.service.checkMultipleInsumosInPromotions(
+      body.insumoIds,
+    );
     const result: Record<string, boolean> = {};
     resultMap.forEach((value, key) => {
       result[key] = value;
@@ -572,8 +602,10 @@ export class PromocionController {
   @Get(':id/costos')
   @SkipSucursal()
   @ApiOperation({
-    summary: 'Calcular costos totales de los insumos utilizados por una promoción',
-    description: 'Calcula el costo total de todos los insumos necesarios para fabricar los artículos incluidos en la promoción'
+    summary:
+      'Calcular costos totales de los insumos utilizados por una promoción',
+    description:
+      'Calcula el costo total de todos los insumos necesarios para fabricar los artículos incluidos en la promoción',
   })
   @ApiResponse({
     status: 200,
@@ -602,20 +634,24 @@ export class PromocionController {
                     denominacion: { type: 'string' },
                     cantidadRequerida: { type: 'number' },
                     precioUnitario: { type: 'number' },
-                    costoTotalInsumo: { type: 'number' }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
+                    costoTotalInsumo: { type: 'number' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   })
   @ApiResponse({ status: 404, description: 'Promoción no encontrada' })
   async calcularCostosPromocion(@Param('id') promocionId: string) {
-    console.log(`🔍 [PromocionController] Endpoint /costos llamado con ID: ${promocionId}`);
-    console.log(`🔗 [PromocionController] URL completa: /api/promocion/${promocionId}/costos`);
+    console.log(
+      `🔍 [PromocionController] Endpoint /costos llamado con ID: ${promocionId}`,
+    );
+    console.log(
+      `🔗 [PromocionController] URL completa: /api/promocion/${promocionId}/costos`,
+    );
 
     try {
       console.log(`🔍 [PromocionService] Buscando promoción: ${promocionId}`);
@@ -625,12 +661,15 @@ export class PromocionController {
         promocionId: result.promocionId,
         denominacion: result.denominacion,
         costoTotal: result.costoTotal,
-        articulosCount: result.articulos.length
+        articulosCount: result.articulos.length,
       });
 
       return result;
     } catch (error) {
-      console.error(`❌ [PromocionController] Error al calcular costos para promoción ${promocionId}:`, error);
+      console.error(
+        `❌ [PromocionController] Error al calcular costos para promoción ${promocionId}:`,
+        error,
+      );
       console.error(`❌ [PromocionController] Stack trace:`, error.stack);
       throw error;
     }
@@ -640,7 +679,8 @@ export class PromocionController {
   @SkipSucursal()
   @ApiOperation({
     summary: 'Calcular costos totales de múltiples promociones',
-    description: 'Calcula los costos de varias promociones en una sola petición'
+    description:
+      'Calcula los costos de varias promociones en una sola petición',
   })
   @ApiResponse({
     status: 200,
@@ -671,16 +711,16 @@ export class PromocionController {
                       denominacion: { type: 'string' },
                       cantidadRequerida: { type: 'number' },
                       precioUnitario: { type: 'number' },
-                      costoTotalInsumo: { type: 'number' }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
+                      costoTotalInsumo: { type: 'number' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   })
   @ApiBody({
     schema: {
@@ -689,10 +729,10 @@ export class PromocionController {
         promocionIds: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Array de IDs de promociones a calcular'
-        }
-      }
-    }
+          description: 'Array de IDs de promociones a calcular',
+        },
+      },
+    },
   })
   async calcularCostosPromociones(@Body() body: { promocionIds: string[] }) {
     return this.service.calcularCostosPromociones(body.promocionIds);
@@ -701,14 +741,22 @@ export class PromocionController {
   @Get('test-endpoint')
   @SkipSucursal()
   @ApiOperation({ summary: 'Endpoint de prueba para verificar conectividad' })
-  @ApiResponse({ status: 200, description: 'Endpoint funcionando correctamente' })
-  async testEndpoint(): Promise<{ message: string; timestamp: string; server: string; status: string }> {
+  @ApiResponse({
+    status: 200,
+    description: 'Endpoint funcionando correctamente',
+  })
+  async testEndpoint(): Promise<{
+    message: string;
+    timestamp: string;
+    server: string;
+    status: string;
+  }> {
     console.log('🔧 [PromocionController] Test endpoint llamado');
     return {
       message: 'Endpoint de promociones funcionando correctamente',
       timestamp: new Date().toISOString(),
       server: 'NestJS Backend',
-      status: 'OK'
+      status: 'OK',
     };
   }
 
@@ -720,7 +768,7 @@ export class PromocionController {
     status: string;
     module: string;
     timestamp: string;
-    endpoints: string[]
+    endpoints: string[];
   }> {
     console.log('🔧 [PromocionController] Health check llamado');
 
@@ -733,49 +781,65 @@ export class PromocionController {
         'GET /api/promocion/:id/costos',
         'POST /api/promocion/calcular-costos',
         'GET /api/promocion/test-endpoint',
-        'GET /api/promocion/health'
-      ]
+        'GET /api/promocion/health',
+      ],
     };
   }
 
   @Get('test-costos/:id')
   @SkipSucursal()
-  @ApiOperation({ summary: 'Endpoint de prueba para verificar cálculo de costos' })
+  @ApiOperation({
+    summary: 'Endpoint de prueba para verificar cálculo de costos',
+  })
   @ApiResponse({ status: 200, description: 'Prueba de costos funcionando' })
-  async testCostosEndpoint(@Param('id') promocionId: string): Promise<{ message: string; promocionId: string }> {
-    console.log(`🔧 [PromocionController] Test costos endpoint llamado para promoción: ${promocionId}`);
+  async testCostosEndpoint(
+    @Param('id') promocionId: string,
+  ): Promise<{ message: string; promocionId: string }> {
+    console.log(
+      `🔧 [PromocionController] Test costos endpoint llamado para promoción: ${promocionId}`,
+    );
     return {
       message: `Endpoint de costos funcionando correctamente para promoción ${promocionId}`,
-      promocionId
+      promocionId,
     };
   }
 
   @Get('info-general')
-  @ApiOperation({ summary: 'Obtener información general de promociones para debugging' })
+  @ApiOperation({
+    summary: 'Obtener información general de promociones para debugging',
+  })
   @ApiResponse({ status: 200, description: 'Información general obtenida' })
   async getInfoGeneral(): Promise<{
     totalPromociones: number;
     promocionesActivas: number;
     promocionesConDetalles: number;
-    promocionesEjemplo: Array<{id: string; denominacion: string; detallesCount: number}>
+    promocionesEjemplo: Array<{
+      id: string;
+      denominacion: string;
+      detallesCount: number;
+    }>;
   }> {
-    console.log('🔧 [PromocionController] Obteniendo información general de promociones');
+    console.log(
+      '🔧 [PromocionController] Obteniendo información general de promociones',
+    );
 
     const todasLasPromociones = await this.service.findAllWithRelations();
-    const promocionesActivas = todasLasPromociones.filter(p => p.activa);
-    const promocionesConDetalles = todasLasPromociones.filter(p => p.detalles && p.detalles.length > 0);
+    const promocionesActivas = todasLasPromociones.filter((p) => p.activa);
+    const promocionesConDetalles = todasLasPromociones.filter(
+      (p) => p.detalles && p.detalles.length > 0,
+    );
 
-    const promocionesEjemplo = todasLasPromociones.slice(0, 5).map(p => ({
+    const promocionesEjemplo = todasLasPromociones.slice(0, 5).map((p) => ({
       id: p.id,
       denominacion: p.denominacion,
-      detallesCount: p.detalles?.length || 0
+      detallesCount: p.detalles?.length || 0,
     }));
 
     return {
       totalPromociones: todasLasPromociones.length,
       promocionesActivas: promocionesActivas.length,
       promocionesConDetalles: promocionesConDetalles.length,
-      promocionesEjemplo
+      promocionesEjemplo,
     };
   }
 }

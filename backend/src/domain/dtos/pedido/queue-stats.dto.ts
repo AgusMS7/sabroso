@@ -21,7 +21,9 @@ export class QueueStatsDto {
   @ApiProperty({ description: 'Tiempo promedio de preparación en minutos' })
   tiempoPromedioPreparacion: number;
 
-  @ApiProperty({ description: 'Tiempo estimado de espera para nuevos pedidos en minutos' })
+  @ApiProperty({
+    description: 'Tiempo estimado de espera para nuevos pedidos en minutos',
+  })
   tiempoEstimadoEspera: number;
 
   @ApiProperty({ description: 'Número de pedidos por tipo de envío' })
@@ -56,7 +58,9 @@ export class QueuePedidoDto {
   @ApiProperty({ description: 'Tipo de envío', enum: TipoEnvio })
   tipoEnvio: TipoEnvio;
 
-  @ApiProperty({ description: 'Tiempo transcurrido desde el pedido en minutos' })
+  @ApiProperty({
+    description: 'Tiempo transcurrido desde el pedido en minutos',
+  })
   tiempoTranscurrido: number;
 
   @ApiProperty({ description: 'Tiempo restante estimado en minutos' })
@@ -65,7 +69,10 @@ export class QueuePedidoDto {
   @ApiProperty({ description: 'Número de productos en el pedido' })
   numeroProductos: number;
 
-  @ApiProperty({ description: 'Complejidad del pedido', enum: ['low', 'medium', 'high'] })
+  @ApiProperty({
+    description: 'Complejidad del pedido',
+    enum: ['low', 'medium', 'high'],
+  })
   complejidad: 'low' | 'medium' | 'high';
 
   @ApiProperty({ description: 'Prioridad del pedido (1=baja, 5=alta)' })
@@ -89,10 +96,16 @@ export class QueuePedidoDto {
  * DTO para información completa de la cola
  */
 export class QueueCompleteDto {
-  @ApiProperty({ description: 'Estadísticas generales de la cola', type: QueueStatsDto })
+  @ApiProperty({
+    description: 'Estadísticas generales de la cola',
+    type: QueueStatsDto,
+  })
   estadisticas: QueueStatsDto;
 
-  @ApiProperty({ description: 'Lista de pedidos activos en cola', type: [QueuePedidoDto] })
+  @ApiProperty({
+    description: 'Lista de pedidos activos en cola',
+    type: [QueuePedidoDto],
+  })
   pedidosActivos: QueuePedidoDto[];
 }
 
@@ -144,7 +157,9 @@ export class DeliveryForecastDto {
   @ApiProperty({ description: 'Hora estimada de finalización' })
   horaEstimadaFinalizacion: Date;
 
-  @ApiProperty({ description: 'Rango de confianza del tiempo estimado (±minutos)' })
+  @ApiProperty({
+    description: 'Rango de confianza del tiempo estimado (±minutos)',
+  })
   rangoConfianza: number;
 }
 
@@ -152,21 +167,32 @@ export class DeliveryForecastDto {
  * DTO para métricas históricas
  */
 export class HistoricalMetricsDto {
-  @ApiProperty({ description: 'Tiempo promedio de preparación en la última hora' })
+  @ApiProperty({
+    description: 'Tiempo promedio de preparación en la última hora',
+  })
   tiempoPromedioUltimaHora: number;
 
-  @ApiProperty({ description: 'Tiempo promedio de preparación en el día actual' })
+  @ApiProperty({
+    description: 'Tiempo promedio de preparación en el día actual',
+  })
   tiempoPromedioHoy: number;
 
-  @ApiProperty({ description: 'Número de pedidos completados en la última hora' })
+  @ApiProperty({
+    description: 'Número de pedidos completados en la última hora',
+  })
   pedidosCompletadosUltimaHora: number;
 
   @ApiProperty({ description: 'Número de pedidos completados hoy' })
   pedidosCompletadosHoy: number;
 
-  @ApiProperty({ description: 'Eficiencia de la cocina en las últimas 2 horas' })
+  @ApiProperty({
+    description: 'Eficiencia de la cocina en las últimas 2 horas',
+  })
   eficienciaUltimas2Horas: number;
 
-  @ApiProperty({ description: 'Tendencia de demanda (1=creciente, 0=estable, -1=decreciente)' })
+  @ApiProperty({
+    description:
+      'Tendencia de demanda (1=creciente, 0=estable, -1=decreciente)',
+  })
   tendenciaDemanda: number;
-} 
+}

@@ -61,10 +61,7 @@ export class SeedingService implements OnModuleInit {
       const existingSucursales = await this.sucursalRepository.count();
 
       if (existingSucursales === 0) {
-        this.logger.log(
-          'Creating default sucursal...',
-          'SeedingService',
-        );
+        this.logger.log('Creating default sucursal...', 'SeedingService');
 
         // Create sucursal FIRST
         const sucursal = this.sucursalRepository.create({
@@ -97,7 +94,6 @@ export class SeedingService implements OnModuleInit {
       } else {
         this.logger.log('Default sucursal already exists', 'SeedingService');
       }
-
     } catch (error) {
       this.logger.error(
         'Error creating default data',

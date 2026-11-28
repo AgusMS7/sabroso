@@ -30,9 +30,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // Extraer roles de diferentes posibles ubicaciones
     let roles: string[] = [];
     if (payload['https://api-test/roles']) {
-      roles = Array.isArray(payload['https://api-test/roles']) ? payload['https://api-test/roles'] : [payload['https://api-test/roles']];
+      roles = Array.isArray(payload['https://api-test/roles'])
+        ? payload['https://api-test/roles']
+        : [payload['https://api-test/roles']];
     } else if (payload['https://sabroso.com/roles']) {
-      roles = Array.isArray(payload['https://sabroso.com/roles']) ? payload['https://sabroso.com/roles'] : [payload['https://sabroso.com/roles']];
+      roles = Array.isArray(payload['https://sabroso.com/roles'])
+        ? payload['https://sabroso.com/roles']
+        : [payload['https://sabroso.com/roles']];
     } else if (payload.roles) {
       roles = Array.isArray(payload.roles) ? payload.roles : [payload.roles];
     } else if (payload.role) {
@@ -43,8 +47,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     console.log('🔧 [JWT] Payload completo:', JSON.stringify(payload, null, 2));
     console.log('🔧 [JWT] Todas las keys del payload:', Object.keys(payload));
     console.log('🔧 [JWT] Buscando roles en:');
-    console.log('  - payload["https://api-test/roles"]:', payload['https://api-test/roles']);
-    console.log('  - payload["https://sabroso.com/roles"]:', payload['https://sabroso.com/roles']);
+    console.log(
+      '  - payload["https://api-test/roles"]:',
+      payload['https://api-test/roles'],
+    );
+    console.log(
+      '  - payload["https://sabroso.com/roles"]:',
+      payload['https://sabroso.com/roles'],
+    );
     console.log('  - payload.roles:', payload.roles);
     console.log('  - payload.role:', payload.role);
     console.log('🔧 [JWT] Roles extraídos FINAL:', roles);
@@ -57,7 +67,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       nickname: payload.nickname,
       roles: roles,
       role: roles[0] || 'cliente',
-      ...payload
+      ...payload,
     };
   }
 }

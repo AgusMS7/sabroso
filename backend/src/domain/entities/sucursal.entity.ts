@@ -1,10 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  OneToMany,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, OneToMany, JoinColumn } from 'typeorm';
 import { Base } from '../../common/bases/base.entity';
 import { Empresa } from './empresa.entity';
 import { Promocion } from './promocion.entity';
@@ -58,7 +52,10 @@ export class Sucursal extends Base {
   @OneToMany(() => ArticuloInsumo, (insumo) => insumo.sucursal)
   articulosInsumo: ArticuloInsumo[];
 
-  @OneToMany(() => ArticuloManufacturado, (manufacturado) => manufacturado.sucursal)
+  @OneToMany(
+    () => ArticuloManufacturado,
+    (manufacturado) => manufacturado.sucursal,
+  )
   articulosManufacturados: ArticuloManufacturado[];
 
   @OneToMany(() => CargaStockInsumo, (carga) => carga.sucursal)

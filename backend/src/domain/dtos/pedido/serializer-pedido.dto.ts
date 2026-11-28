@@ -107,9 +107,9 @@ export class SerializerPedidoDto {
   formaPago: FormaPago;
 
   @Expose()
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Información básica del domicilio de entrega, si existe.',
-    example: { id: 'uuid-domicilio', calle: 'Calle Falsa 123' }
+    example: { id: 'uuid-domicilio', calle: 'Calle Falsa 123' },
   })
   domicilioEntrega?: {
     id: string;
@@ -117,17 +117,17 @@ export class SerializerPedidoDto {
   };
 
   @Expose()
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Información básica del cliente que realizó el pedido.',
-    example: { id: 'uuid-cliente', nombre: 'Juan Pérez' }
+    example: { id: 'uuid-cliente', nombre: 'Juan Pérez' },
   })
   @Type(() => ClienteEnPedidoDto)
   cliente: ClienteEnPedidoDto;
 
   @Expose()
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Detalles de los artículos del pedido.',
-    type: () => [DetallePedidoItemDto] 
+    type: () => [DetallePedidoItemDto],
   })
   @Type(() => DetallePedidoItemDto)
   detalles?: DetallePedidoItemDto[];

@@ -8,7 +8,7 @@ export class UpdateDeliveryDto extends PartialType(CreateDeliveryDto) {
     description: 'Estado del delivery',
     enum: EstadoDelivery,
     example: EstadoDelivery.DISPONIBLE,
-    required: false
+    required: false,
   })
   @IsOptional()
   @IsEnum(EstadoDelivery)
@@ -17,9 +17,9 @@ export class UpdateDeliveryDto extends PartialType(CreateDeliveryDto) {
   @ApiProperty({
     description: 'ID del pedido actual asignado',
     example: 'uuid-string',
-    required: false
+    required: false,
   })
   @IsOptional()
   @IsUUID()
   pedidoActualId?: string;
-} 
+}

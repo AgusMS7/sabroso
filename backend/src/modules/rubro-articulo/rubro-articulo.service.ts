@@ -1,10 +1,17 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, In, Not } from 'typeorm';
 import { RubroArticulo } from 'src/domain/entities/rubro-articulo.entity';
 import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
-import { CreateRubroArticuloDto, UpdateRubroArticuloDto } from 'src/domain/dtos/rubro-articulo/rubro-articulo.dto';
+import {
+  CreateRubroArticuloDto,
+  UpdateRubroArticuloDto,
+} from 'src/domain/dtos/rubro-articulo/rubro-articulo.dto';
 import { SerializerRubroArticuloDto } from 'src/domain/dtos/rubro-articulo/serializer-rubro-articulo.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
@@ -22,7 +29,11 @@ export class CompleteRubroArticuloDto extends SimpleRubroArticuloDto {
 }
 
 @Injectable()
-export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubroArticuloDto, UpdateRubroArticuloDto> {
+export class RubroArticuloService extends BaseService<
+  RubroArticulo,
+  CreateRubroArticuloDto,
+  UpdateRubroArticuloDto
+> {
   constructor(
     @InjectRepository(RubroArticulo)
     private readonly rubroArticuloRepository: Repository<RubroArticulo>,
@@ -40,11 +51,16 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns DTO del rubro creado con datos completos
    */
-  async createRubro(createDto: CreateRubroArticuloDto, sucursalId: string): Promise<SerializerRubroArticuloDto> {
+  async createRubro(
+    createDto: CreateRubroArticuloDto,
+    sucursalId: string,
+  ): Promise<SerializerRubroArticuloDto> {
     const rubro = this.rubroArticuloRepository.create({
       ...createDto,
       idSucursal: sucursalId,
-      rubroPadre: createDto.rubroPadreId ? { id: createDto.rubroPadreId } : undefined
+      rubroPadre: createDto.rubroPadreId
+        ? { id: createDto.rubroPadreId }
+        : undefined,
     });
 
     const savedRubro = await this.rubroArticuloRepository.save(rubro);
@@ -58,7 +74,11 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns DTO del rubro actualizado con datos completos
    */
-  async updateRubro(id: string, updateDto: UpdateRubroArticuloDto, sucursalId: string): Promise<SerializerRubroArticuloDto> {
+  async updateRubro(
+    id: string,
+    updateDto: UpdateRubroArticuloDto,
+    sucursalId: string,
+  ): Promise<SerializerRubroArticuloDto> {
     const rubro = await this.findOneBySucursal(id, sucursalId);
 
     if (updateDto.rubroPadreId === id) {
@@ -67,7 +87,7 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
 
     // Determinar qué hacer con rubroPadre
     let rubroPadreToSet: any;
-    
+
     if (updateDto.rubroPadreId === null) {
       // Remover padre explícitamente
       rubroPadreToSet = null;
@@ -81,36 +101,37 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
 
     // Para el caso de remover padre, usar update directo del repositorio
     if (rubroPadreToSet === null) {
-      
       // Primero actualizar los campos básicos
       await this.rubroArticuloRepository.update(id, {
         denominacion: updateDto.denominacion || rubro.denominacion,
-        activo: updateDto.activo !== undefined ? updateDto.activo : rubro.activo,
+        activo:
+          updateDto.activo !== undefined ? updateDto.activo : rubro.activo,
       });
-      
+
       // Luego actualizar la relación a null usando un query más específico
       await this.rubroArticuloRepository.query(
         'UPDATE rubro_articulo SET id_rubro_padre = NULL WHERE id = $1',
-        [id]
+        [id],
       );
-      
     } else {
       // Para otros casos, usar el método tradicional
       await this.rubroArticuloRepository.save({
         ...rubro,
         ...updateDto,
-        rubroPadre: rubroPadreToSet
+        rubroPadre: rubroPadreToSet,
       });
     }
 
     // Obtener el rubro actualizado
     const updatedRubro = await this.rubroArticuloRepository.findOne({
       where: { id },
-      relations: ['rubroPadre']
+      relations: ['rubroPadre'],
     });
 
     if (!updatedRubro) {
-      throw new NotFoundException(`Rubro con ID ${id} no encontrado después de la actualización`);
+      throw new NotFoundException(
+        `Rubro con ID ${id} no encontrado después de la actualización`,
+      );
     }
 
     return this.getOneWithSucursal(updatedRubro.id, sucursalId);
@@ -128,20 +149,33 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
 
     // Cascada: buscar insumos del rubro -> detalles -> manufacturados a eliminar
     try {
-      const insumosIds = (rubro.articulosInsumo || []).map(i => i.id);
+      const insumosIds = (rubro.articulosInsumo || []).map((i) => i.id);
       if (insumosIds.length > 0) {
-        const detalles = await this.detalleArticuloManufacturadoRepository.find({
-          where: { articuloInsumo: { id: In(insumosIds) } },
-          relations: ['articuloManufacturado']
-        });
-        const manufactIds = Array.from(new Set(detalles.map(d => d.articuloManufacturado?.id).filter(Boolean)));
+        const detalles = await this.detalleArticuloManufacturadoRepository.find(
+          {
+            where: { articuloInsumo: { id: In(insumosIds) } },
+            relations: ['articuloManufacturado'],
+          },
+        );
+        const manufactIds = Array.from(
+          new Set(
+            detalles.map((d) => d.articuloManufacturado?.id).filter(Boolean),
+          ),
+        );
         if (manufactIds.length) {
-          await Promise.all(manufactIds.map(idM => this.articuloManufacturadoRepository.softDelete(idM!)));
+          await Promise.all(
+            manufactIds.map((idM) =>
+              this.articuloManufacturadoRepository.softDelete(idM),
+            ),
+          );
         }
       }
     } catch (e) {
       // Loguear pero no impedir eliminación del rubro
-      console.warn('⚠️ Error cascada eliminación manufacturados por rubro:', (e as Error).message);
+      console.warn(
+        '⚠️ Error cascada eliminación manufacturados por rubro:',
+        (e as Error).message,
+      );
     }
     return true;
   }
@@ -152,7 +186,7 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   async getDependencies(id: string, sucursalId: string) {
     const rubro = await this.rubroArticuloRepository.findOne({
       where: { id, idSucursal: sucursalId },
-      relations: ['articulosInsumo']
+      relations: ['articulosInsumo'],
     });
     if (!rubro) throw new NotFoundException('Rubro no encontrado');
 
@@ -160,13 +194,14 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
     let manufacturados: { id: string; denominacion: string }[] = [];
     if (insumos.length) {
       const detalles = await this.detalleArticuloManufacturadoRepository.find({
-        where: { articuloInsumo: { id: In(insumos.map(i => i.id)) } },
-        relations: ['articuloInsumo', 'articuloManufacturado']
+        where: { articuloInsumo: { id: In(insumos.map((i) => i.id)) } },
+        relations: ['articuloInsumo', 'articuloManufacturado'],
       });
       const unique = new Map<string, { id: string; denominacion: string }>();
-      detalles.forEach(d => {
+      detalles.forEach((d) => {
         const am: any = d.articuloManufacturado;
-        if (am?.id) unique.set(am.id, { id: am.id, denominacion: am.denominacion });
+        if (am?.id)
+          unique.set(am.id, { id: am.id, denominacion: am.denominacion });
       });
       manufacturados = Array.from(unique.values());
     }
@@ -177,7 +212,7 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
         insumos: insumos.length,
         manufacturados: manufacturados.length,
       },
-      insumos: insumos.map(i => ({ id: i.id, denominacion: i.denominacion })),
+      insumos: insumos.map((i) => ({ id: i.id, denominacion: i.denominacion })),
       manufacturados,
     };
   }
@@ -190,7 +225,7 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   private async findOneDetailed(id: string): Promise<RubroArticulo | null> {
     return this.rubroArticuloRepository.findOne({
       where: { id, deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros']
+      relations: ['rubroPadre', 'subRubros'],
     });
   }
 
@@ -200,19 +235,24 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns DTO del rubro con datos completos
    */
-  async getOneWithSucursal(id: string, sucursalId: string): Promise<SerializerRubroArticuloDto> {
+  async getOneWithSucursal(
+    id: string,
+    sucursalId: string,
+  ): Promise<SerializerRubroArticuloDto> {
     const rubro = await this.rubroArticuloRepository.findOne({
       where: { id, idSucursal: sucursalId, deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal'],
     });
 
     if (!rubro) {
-      throw new NotFoundException(`Rubro con ID ${id} no encontrado en la sucursal especificada`);
+      throw new NotFoundException(
+        `Rubro con ID ${id} no encontrado en la sucursal especificada`,
+      );
     }
 
     return toDto(SerializerRubroArticuloDto, {
       ...rubro,
-      cantidadArticulos: rubro.articulosInsumo?.length || 0
+      cantidadArticulos: rubro.articulosInsumo?.length || 0,
     });
   }
 
@@ -224,7 +264,7 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   async getOne(id: string): Promise<SerializerRubroArticuloDto> {
     const rubro = await this.rubroArticuloRepository.findOne({
       where: { id, deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal'],
     });
 
     if (!rubro) {
@@ -233,7 +273,7 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
 
     return toDto(SerializerRubroArticuloDto, {
       ...rubro,
-      cantidadArticulos: rubro.articulosInsumo?.length || 0
+      cantidadArticulos: rubro.articulosInsumo?.length || 0,
     });
   }
 
@@ -242,16 +282,25 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns Lista de DTOs de rubros raíz
    */
-  async getAllParentsBySucursal(sucursalId: string): Promise<SerializerRubroArticuloDto[]> {
+  async getAllParentsBySucursal(
+    sucursalId: string,
+  ): Promise<SerializerRubroArticuloDto[]> {
     const rubros = await this.rubroArticuloRepository.find({
-      where: { rubroPadre: IsNull(), idSucursal: sucursalId, deletedAt: IsNull() },
-      relations: ['subRubros', 'articulosInsumo', 'sucursal']
+      where: {
+        rubroPadre: IsNull(),
+        idSucursal: sucursalId,
+        deletedAt: IsNull(),
+      },
+      relations: ['subRubros', 'articulosInsumo', 'sucursal'],
     });
 
-    return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
-      ...rubro,
-      cantidadArticulos: rubro.articulosInsumo?.length || 0
-    })));
+    return toDtoList(
+      SerializerRubroArticuloDto,
+      rubros.map((rubro) => ({
+        ...rubro,
+        cantidadArticulos: rubro.articulosInsumo?.length || 0,
+      })),
+    );
   }
 
   /**
@@ -261,13 +310,16 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   async getAllParents(): Promise<SerializerRubroArticuloDto[]> {
     const rubros = await this.rubroArticuloRepository.find({
       where: { rubroPadre: IsNull(), deletedAt: IsNull() },
-      relations: ['subRubros', 'articulosInsumo', 'sucursal']
+      relations: ['subRubros', 'articulosInsumo', 'sucursal'],
     });
 
-    return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
-      ...rubro,
-      cantidadArticulos: rubro.articulosInsumo?.length || 0
-    })));
+    return toDtoList(
+      SerializerRubroArticuloDto,
+      rubros.map((rubro) => ({
+        ...rubro,
+        cantidadArticulos: rubro.articulosInsumo?.length || 0,
+      })),
+    );
   }
 
   /**
@@ -275,16 +327,18 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns Lista de DTOs de todos los rubros
    */
-  async getAllSimpleBySucursal(sucursalId: string): Promise<SimpleRubroArticuloDto[]> {
+  async getAllSimpleBySucursal(
+    sucursalId: string,
+  ): Promise<SimpleRubroArticuloDto[]> {
     try {
       const rubros = await this.rubroArticuloRepository.find({
         where: { idSucursal: sucursalId, deletedAt: IsNull() },
-        order: { denominacion: 'ASC' }
+        order: { denominacion: 'ASC' },
       });
 
-      return rubros.map(rubro => ({
+      return rubros.map((rubro) => ({
         id: rubro.id,
-        denominacion: rubro.denominacion
+        denominacion: rubro.denominacion,
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -299,12 +353,12 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
     try {
       const rubros = await this.rubroArticuloRepository.find({
         where: { deletedAt: IsNull() },
-        order: { denominacion: 'ASC' }
+        order: { denominacion: 'ASC' },
       });
 
-      return rubros.map(rubro => ({
+      return rubros.map((rubro) => ({
         id: rubro.id,
-        denominacion: rubro.denominacion
+        denominacion: rubro.denominacion,
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -316,16 +370,21 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns Árbol de rubros
    */
-  async getRubroTreeBySucursal(sucursalId: string): Promise<SerializerRubroArticuloDto[]> {
+  async getRubroTreeBySucursal(
+    sucursalId: string,
+  ): Promise<SerializerRubroArticuloDto[]> {
     const rubros = await this.rubroArticuloRepository.find({
       where: { idSucursal: sucursalId, deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal'],
     });
 
-    return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
-      ...rubro,
-      cantidadArticulos: rubro.articulosInsumo?.length || 0
-    })));
+    return toDtoList(
+      SerializerRubroArticuloDto,
+      rubros.map((rubro) => ({
+        ...rubro,
+        cantidadArticulos: rubro.articulosInsumo?.length || 0,
+      })),
+    );
   }
 
   /**
@@ -336,8 +395,16 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns Datos paginados de rubros
    */
-  async findAllPaginated(page: number = 1, limit: number = 10, search: string = '', sucursalId: string, includeDeleted: boolean = false, onlyDeleted: boolean = false) {
-    const query = this.rubroArticuloRepository.createQueryBuilder('rubro')
+  async findAllPaginated(
+    page: number = 1,
+    limit: number = 10,
+    search: string = '',
+    sucursalId: string,
+    includeDeleted: boolean = false,
+    onlyDeleted: boolean = false,
+  ) {
+    const query = this.rubroArticuloRepository
+      .createQueryBuilder('rubro')
       .leftJoinAndSelect('rubro.rubroPadre', 'rubroPadre')
       .leftJoinAndSelect('rubro.subRubros', 'subRubros')
       .leftJoinAndSelect('rubro.articulosInsumo', 'articulosInsumo')
@@ -354,8 +421,8 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
 
     // Aplicar filtro de búsqueda si se proporciona
     if (search && search.trim()) {
-      query.andWhere('rubro.denominacion ILIKE :search', { 
-        search: `%${search.trim()}%` 
+      query.andWhere('rubro.denominacion ILIKE :search', {
+        search: `%${search.trim()}%`,
       });
     }
 
@@ -366,20 +433,20 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
     const total = await query.getCount();
 
     // Aplicar paginación
-    const rubros = await query
-      .skip(offset)
-      .take(limit)
-      .getMany();
+    const rubros = await query.skip(offset).take(limit).getMany();
 
     // Transformar a DTOs con información adicional
-    const data = toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
-      ...rubro,
-      cantidadArticulos: rubro.articulosInsumo?.length || 0
-    })));
+    const data = toDtoList(
+      SerializerRubroArticuloDto,
+      rubros.map((rubro) => ({
+        ...rubro,
+        cantidadArticulos: rubro.articulosInsumo?.length || 0,
+      })),
+    );
 
     // Marcar flags eliminado/deletedAt en DTOs
-    data.forEach(d => {
-      const original = rubros.find(r => r.id === d.id) as any;
+    data.forEach((d) => {
+      const original = rubros.find((r) => r.id === d.id) as any;
       (d as any).deletedAt = original?.deletedAt || null;
       (d as any).eliminado = !!original?.deletedAt;
     });
@@ -391,18 +458,21 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
       limit: Number(limit),
       totalPages: Math.ceil(total / limit),
       hasNextPage: page < Math.ceil(total / limit),
-      hasPreviousPage: page > 1
+      hasPreviousPage: page > 1,
     };
   }
 
   /**
    * Restaura un rubro eliminado lógicamente
    */
-  async restoreRubro(id: string, sucursalId: string): Promise<SerializerRubroArticuloDto> {
+  async restoreRubro(
+    id: string,
+    sucursalId: string,
+  ): Promise<SerializerRubroArticuloDto> {
     const rubro = await this.rubroArticuloRepository.findOne({
       where: { id, idSucursal: sucursalId },
       withDeleted: true,
-      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal'],
     });
     if (!rubro) throw new NotFoundException(`Rubro con ID ${id} no encontrado`);
     if (!rubro.deletedAt) {
@@ -410,19 +480,19 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
         ...rubro,
         cantidadArticulos: rubro.articulosInsumo?.length || 0,
         deletedAt: null,
-        eliminado: false
+        eliminado: false,
       });
     }
     await this.rubroArticuloRepository.restore(id);
     const restored = await this.rubroArticuloRepository.findOne({
       where: { id, idSucursal: sucursalId, deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal'],
     });
     return toDto(SerializerRubroArticuloDto, {
       ...restored,
       cantidadArticulos: restored?.articulosInsumo?.length || 0,
       deletedAt: null,
-      eliminado: false
+      eliminado: false,
     });
   }
 
@@ -433,13 +503,16 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
   async getRubroTree(): Promise<SerializerRubroArticuloDto[]> {
     const rubros = await this.rubroArticuloRepository.find({
       where: { deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal']
+      relations: ['rubroPadre', 'subRubros', 'articulosInsumo', 'sucursal'],
     });
 
-    return toDtoList(SerializerRubroArticuloDto, rubros.map(rubro => ({
-      ...rubro,
-      cantidadArticulos: rubro.articulosInsumo?.length || 0
-    })));
+    return toDtoList(
+      SerializerRubroArticuloDto,
+      rubros.map((rubro) => ({
+        ...rubro,
+        cantidadArticulos: rubro.articulosInsumo?.length || 0,
+      })),
+    );
   }
 
   /**
@@ -448,18 +521,21 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns true si tiene artículos insumo asociados
    */
-  async hasArticulosBySucursal(id: string, sucursalId: string): Promise<boolean> {
+  async hasArticulosBySucursal(
+    id: string,
+    sucursalId: string,
+  ): Promise<boolean> {
     try {
       const count = await this.rubroArticuloRepository.count({
         where: {
           id,
           idSucursal: sucursalId,
           articulosInsumo: {
-            id: Not(IsNull())
+            id: Not(IsNull()),
           },
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
-        relations: ['articulosInsumo']
+        relations: ['articulosInsumo'],
       });
       return count > 0;
     } catch (error) {
@@ -478,11 +554,11 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
         where: {
           id,
           articulosInsumo: {
-            id: Not(IsNull())
+            id: Not(IsNull()),
           },
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
-        relations: ['articulosInsumo']
+        relations: ['articulosInsumo'],
       });
       return count > 0;
     } catch (error) {
@@ -505,31 +581,34 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param includeFullHierarchy Si debe incluir la jerarquía completa
    * @returns Datos preparados para DTO
    */
-  private prepareDtoData(rubro: RubroArticulo, includeFullHierarchy: boolean = false): any {
+  private prepareDtoData(
+    rubro: RubroArticulo,
+    includeFullHierarchy: boolean = false,
+  ): any {
     const data: any = {
       id: rubro.id,
       denominacion: rubro.denominacion,
       activo: rubro.activo,
       createdAt: rubro.createdAt,
       updatedAt: rubro.updatedAt || new Date(),
-      cantidadArticulos: rubro.articulosInsumo?.length || 0
+      cantidadArticulos: rubro.articulosInsumo?.length || 0,
     };
 
     // Incluir rubro padre si existe
     if (rubro.rubroPadre) {
       data.rubroPadre = {
         id: rubro.rubroPadre.id,
-        denominacion: rubro.rubroPadre.denominacion
+        denominacion: rubro.rubroPadre.denominacion,
       };
     }
 
     // Incluir subrubros si existen
     if (rubro.subRubros && rubro.subRubros.length > 0) {
       data.subRubros = rubro.subRubros
-        .filter(subRubro => !subRubro.deletedAt)
-        .map(subRubro => ({
+        .filter((subRubro) => !subRubro.deletedAt)
+        .map((subRubro) => ({
           id: subRubro.id,
-          denominacion: subRubro.denominacion
+          denominacion: subRubro.denominacion,
         }));
     }
 
@@ -548,11 +627,11 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
     for (const subRubro of rubro.subRubros) {
       // Cargar subrubros del subrubro actual
       const loadedSubRubro = await this.rubroArticuloRepository.findOne({
-        where: { 
+        where: {
           id: subRubro.id,
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
-        relations: ['subRubros']
+        relations: ['subRubros'],
       });
 
       if (loadedSubRubro && loadedSubRubro.subRubros.length > 0) {
@@ -586,14 +665,19 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param sucursalId ID de la sucursal
    * @returns Entidad RubroArticulo
    */
-  private async findOneBySucursal(id: string, sucursalId: string): Promise<RubroArticulo> {
+  private async findOneBySucursal(
+    id: string,
+    sucursalId: string,
+  ): Promise<RubroArticulo> {
     const rubro = await this.rubroArticuloRepository.findOne({
       where: { id, idSucursal: sucursalId, deletedAt: IsNull() },
-      relations: ['rubroPadre', 'subRubros']
+      relations: ['rubroPadre', 'subRubros'],
     });
 
     if (!rubro) {
-      throw new NotFoundException(`Rubro con ID ${id} no encontrado en la sucursal especificada`);
+      throw new NotFoundException(
+        `Rubro con ID ${id} no encontrado en la sucursal especificada`,
+      );
     }
 
     return rubro;
@@ -605,7 +689,10 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
    * @param newParentId ID del nuevo padre
    * @returns true si se crearía un ciclo
    */
-  private async checkForHierarchyCycles(rubroId: string, newParentId: string): Promise<boolean> {
+  private async checkForHierarchyCycles(
+    rubroId: string,
+    newParentId: string,
+  ): Promise<boolean> {
     let currentParentId = newParentId;
 
     // Recorrer hacia arriba en la jerarquía para detectar ciclos
@@ -618,7 +705,7 @@ export class RubroArticuloService extends BaseService<RubroArticulo, CreateRubro
       // Obtener el padre del padre actual
       const parent = await this.rubroArticuloRepository.findOne({
         where: { id: currentParentId, deletedAt: IsNull() },
-        relations: ['rubroPadre']
+        relations: ['rubroPadre'],
       });
 
       if (!parent || !parent.rubroPadre) {

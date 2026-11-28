@@ -22,11 +22,11 @@ import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articu
       Sucursal,
       ArticuloManufacturado,
       ArticuloInsumo,
-      DetalleArticuloManufacturado
+      DetalleArticuloManufacturado,
     ]),
     forwardRef(() => SucursalModule),
     forwardRef(() => ArticuloManufacturadoModule),
-    forwardRef(() => ArticuloInsumoModule)
+    forwardRef(() => ArticuloInsumoModule),
   ],
   controllers: [PromocionController],
   providers: [PromocionService, ImagenService, SucursalGuard],

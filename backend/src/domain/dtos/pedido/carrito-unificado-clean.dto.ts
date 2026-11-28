@@ -1,5 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsString, IsNotEmpty, IsOptional, IsUUID, Min, IsPositive, IsEnum, ValidateNested, IsArray } from 'class-validator';
+import {
+  IsNumber,
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsUUID,
+  Min,
+  IsPositive,
+  IsEnum,
+  ValidateNested,
+  IsArray,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 /**
@@ -7,8 +18,8 @@ import { Type } from 'class-transformer';
  */
 export enum TipoItemCarrito {
   ARTICULO_MANUFACTURADO = 'ARTICULO_MANUFACTURADO',
-  ARTICULO_INSUMO = 'ARTICULO_INSUMO', 
-  PROMOCION = 'PROMOCION'
+  ARTICULO_INSUMO = 'ARTICULO_INSUMO',
+  PROMOCION = 'PROMOCION',
 }
 
 /**
@@ -30,7 +41,9 @@ export class DetallePromocionDto {
   @IsPositive()
   cantidad: number;
 
-  @ApiPropertyOptional({ description: 'Tipo del artículo (MANUFACTURADO, INSUMO)' })
+  @ApiPropertyOptional({
+    description: 'Tipo del artículo (MANUFACTURADO, INSUMO)',
+  })
   @IsOptional()
   @IsString()
   tipo?: string;
@@ -41,54 +54,55 @@ export class DetallePromocionDto {
  * Puede ser un artículo manufacturado, insumo o promoción
  */
 export class ItemCarritoDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Tipo de ítem en el carrito',
     enum: TipoItemCarrito,
-    example: TipoItemCarrito.ARTICULO_MANUFACTURADO
+    example: TipoItemCarrito.ARTICULO_MANUFACTURADO,
   })
   @IsEnum(TipoItemCarrito)
   @IsNotEmpty()
   tipo: TipoItemCarrito;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'ID del producto (manufacturado, insumo o promoción)',
-    example: 'uuid-del-producto'
+    example: 'uuid-del-producto',
   })
   @IsString()
   @IsUUID('4')
   @IsNotEmpty()
   idProducto: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Cantidad del ítem',
     example: 2,
-    minimum: 1
+    minimum: 1,
   })
   @IsNumber()
   @IsPositive()
   @IsNotEmpty()
   cantidad: number;
 
-  @ApiPropertyOptional({ 
-    description: 'Precio unitario (se calculará automáticamente si no se proporciona)',
-    example: 15.50
+  @ApiPropertyOptional({
+    description:
+      'Precio unitario (se calculará automáticamente si no se proporciona)',
+    example: 15.5,
   })
   @IsOptional()
   @IsNumber()
   @Min(0)
   precioUnitario?: number;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Observaciones especiales para este ítem',
-    example: 'Sin cebolla'
+    example: 'Sin cebolla',
   })
   @IsOptional()
   @IsString()
   observaciones?: string;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Detalles de la promoción (solo cuando tipo es PROMOCION)',
-    type: [DetallePromocionDto]
+    type: [DetallePromocionDto],
   })
   @IsOptional()
   @IsArray()
@@ -101,18 +115,18 @@ export class ItemCarritoDto {
  * DTO para el carrito completo
  */
 export class CarritoUnificadoDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Lista de ítems en el carrito',
-    type: [ItemCarritoDto]
+    type: [ItemCarritoDto],
   })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ItemCarritoDto)
   items: ItemCarritoDto[];
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Observaciones generales del pedido',
-    example: 'Entregar en horario de almuerzo'
+    example: 'Entregar en horario de almuerzo',
   })
   @IsOptional()
   @IsString()
@@ -176,9 +190,15 @@ export class ItemCarritoDetalleDto {
   @ApiProperty({ description: 'Observaciones del ítem' })
   observaciones?: string;
 
-  @ApiProperty({ description: 'Errores específicos de este ítem', type: [String] })
+  @ApiProperty({
+    description: 'Errores específicos de este ítem',
+    type: [String],
+  })
   errores: string[];
 
-  @ApiProperty({ description: 'Advertencias específicas de este ítem', type: [String] })
+  @ApiProperty({
+    description: 'Advertencias específicas de este ítem',
+    type: [String],
+  })
   advertencias: string[];
 }

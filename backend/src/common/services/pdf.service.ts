@@ -28,9 +28,9 @@ export class PdfService {
             '--run-all-compositor-stages-before-draw',
             '--disable-background-timer-throttling',
             '--disable-backgrounding-occluded-windows',
-            '--disable-renderer-backgrounding'
+            '--disable-renderer-backgrounding',
           ],
-          timeout: 60000
+          timeout: 60000,
         });
 
         console.log('✅ PDF Service - Browser inicializado correctamente');
@@ -50,7 +50,10 @@ export class PdfService {
     let page: puppeteer.Page | null = null;
 
     try {
-      console.log('🔧 PDF Service - Iniciando generación de PDF para factura:', facturaData.id);
+      console.log(
+        '🔧 PDF Service - Iniciando generación de PDF para factura:',
+        facturaData.id,
+      );
 
       // Validar datos de entrada
       if (!facturaData) {
@@ -70,17 +73,20 @@ export class PdfService {
       // Generar HTML de la factura
       console.log('🔧 PDF Service - Generando HTML de factura...');
       const htmlContent = this.generateFacturaHtml(facturaData);
-      console.log('✅ PDF Service - HTML generado, longitud:', htmlContent.length);
+      console.log(
+        '✅ PDF Service - HTML generado, longitud:',
+        htmlContent.length,
+      );
 
       // Configurar el HTML en la página
       console.log('🔧 PDF Service - Configurando contenido HTML...');
       await page.setContent(htmlContent, {
         waitUntil: 'load',
-        timeout: 10000
+        timeout: 10000,
       });
 
       // Esperar un poco más para asegurar que todo esté renderizado
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       console.log('✅ PDF Service - Contenido HTML configurado');
 
       // Generar PDF
@@ -94,7 +100,7 @@ export class PdfService {
           right: '20px',
           bottom: '20px',
           left: '20px',
-        }
+        },
       });
       console.log('✅ PDF Service - PDF generado, tamaño:', pdfBuffer.length);
 
@@ -122,7 +128,10 @@ export class PdfService {
           await page.close();
           console.log('✅ PDF Service - Página cerrada');
         } catch (closeError) {
-          console.error('⚠��� PDF Service - Error cerrando página:', closeError);
+          console.error(
+            '⚠��� PDF Service - Error cerrando página:',
+            closeError,
+          );
         }
       }
       // No cerrar el browser para reutilizarlo
@@ -133,17 +142,20 @@ export class PdfService {
    * Generar HTML template para factura
    */
   private generateFacturaHtml(factura: any): string {
-    const fechaFacturacion = new Date(factura.fechaFacturacion).toLocaleDateString('es-AR');
+    const fechaFacturacion = new Date(
+      factura.fechaFacturacion,
+    ).toLocaleDateString('es-AR');
     const totalVenta = new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'ARS'
+      currency: 'ARS',
     }).format(factura.totalVenta);
 
     // Obtener información del cliente y pedido
     const cliente = factura.pedido?.cliente || factura.cliente;
     const pedido = factura.pedido;
 
-    const empresa = factura.pedido?.sucursal?.empresa || factura.sucursal?.empresa;
+    const empresa =
+      factura.pedido?.sucursal?.empresa || factura.sucursal?.empresa;
     const sucursal = factura.pedido?.sucursal || factura.sucursal;
     const domicilioSucursal = sucursal?.domicilios?.[0];
 
@@ -383,7 +395,9 @@ export class PdfService {
         </div>
 
         <!-- Información de la Sucursal -->
-        ${sucursal ? `
+        ${
+          sucursal
+            ? `
         <div class="section">
             <div class="section-title">📍 INFORMACIÓN DE LA SUCURSAL</div>
             <div class="info-grid">
@@ -397,7 +411,9 @@ export class PdfService {
                         <span class="info-value">${sucursal.horarioApertura} - ${sucursal.horarioCierre}</span>
                     </div>
                 </div>
-                ${domicilioSucursal ? `
+                ${
+                  domicilioSucursal
+                    ? `
                 <div>
                     <div class="info-item">
                         <span class="info-label">Dirección:</span>
@@ -408,15 +424,21 @@ export class PdfService {
                         <span class="info-value">${domicilioSucursal.localidad} (CP: ${domicilioSucursal.codigoPostal})</span>
                     </div>
                 </div>
-                ` : ''}
+                `
+                    : ''
+                }
             </div>
         </div>
-        ` : ''}
+        `
+            : ''
+        }
 
         <!-- Información del Cliente -->
         <div class="section">
             <div class="section-title">👤 INFORMACIÓN DEL CLIENTE</div>
-            ${cliente ? `
+            ${
+              cliente
+                ? `
                 <div class="info-grid">
                     <div>
                         <div class="info-item">
@@ -429,27 +451,39 @@ export class PdfService {
                         </div>
                     </div>
                     <div>
-                        ${cliente.email ? `
+                        ${
+                          cliente.email
+                            ? `
                         <div class="info-item">
                             <span class="info-label">Email:</span>
                             <span class="info-value">${cliente.email}</span>
                         </div>
-                        ` : ''}
-                        ${cliente.telefono ? `
+                        `
+                            : ''
+                        }
+                        ${
+                          cliente.telefono
+                            ? `
                         <div class="info-item">
                             <span class="info-label">Teléfono:</span>
                             <span class="info-value">${cliente.telefono}</span>
                         </div>
-                        ` : ''}
+                        `
+                            : ''
+                        }
                     </div>
                 </div>
-            ` : '<div class="info-item">No disponible</div>'}
+            `
+                : '<div class="info-item">No disponible</div>'
+            }
         </div>
 
         <!-- Información del Pedido -->
         <div class="section">
             <div class="section-title">📦 INFORMACIÓN DEL PEDIDO</div>
-            ${pedido ? `
+            ${
+              pedido
+                ? `
                 <div class="info-grid">
                     <div>
                         <div class="info-item">
@@ -472,7 +506,9 @@ export class PdfService {
                         </div>
                     </div>
                 </div>
-            ` : '<div class="info-item">No disponible</div>'}
+            `
+                : '<div class="info-item">No disponible</div>'
+            }
         </div>
 
         <!-- Información de Pago -->
@@ -485,27 +521,41 @@ export class PdfService {
                         <span class="info-value">${factura.formaPago.replace('_', ' ')}</span>
                     </div>
                 </div>
-                ${factura.mpPaymentId || factura.mpPaymentType ? `
+                ${
+                  factura.mpPaymentId || factura.mpPaymentType
+                    ? `
                 <div>
-                    ${factura.mpPaymentId ? `
+                    ${
+                      factura.mpPaymentId
+                        ? `
                     <div class="info-item">
                         <span class="info-label">ID Pago MP:</span>
                         <span class="info-value">${factura.mpPaymentId}</span>
                     </div>
-                    ` : ''}
-                    ${factura.mpPaymentType ? `
+                    `
+                        : ''
+                    }
+                    ${
+                      factura.mpPaymentType
+                        ? `
                     <div class="info-item">
                         <span class="info-label">Tipo de Pago:</span>
                         <span class="info-value">${factura.mpPaymentType}</span>
                     </div>
-                    ` : ''}
+                    `
+                        : ''
+                    }
                 </div>
-                ` : ''}
+                `
+                    : ''
+                }
             </div>
         </div>
 
         <!-- Productos/Servicios -->
-        ${pedido?.detallesPedido && pedido.detallesPedido.length > 0 ? `
+        ${
+          pedido?.detallesPedido && pedido.detallesPedido.length > 0
+            ? `
             <div class="section">
                 <div class="section-title">🍽️ PRODUCTOS/SERVICIOS</div>
                 <table>
@@ -518,11 +568,23 @@ export class PdfService {
                         </tr>
                     </thead>
                     <tbody>
-                        ${pedido.detallesPedido.map(detalle => {
-                            const articulo = detalle.articuloManufacturado || detalle.articuloInsumo;
-                            const precioUnitario = detalle.articuloManufacturado?.precioVenta || detalle.articuloInsumo?.precioVenta || 0;
-                            const subtotalFormatted = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(detalle.subtotal);
-                            const precioFormatted = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(precioUnitario);
+                        ${pedido.detallesPedido
+                          .map((detalle) => {
+                            const articulo =
+                              detalle.articuloManufacturado ||
+                              detalle.articuloInsumo;
+                            const precioUnitario =
+                              detalle.articuloManufacturado?.precioVenta ||
+                              detalle.articuloInsumo?.precioVenta ||
+                              0;
+                            const subtotalFormatted = new Intl.NumberFormat(
+                              'es-AR',
+                              { style: 'currency', currency: 'ARS' },
+                            ).format(detalle.subtotal);
+                            const precioFormatted = new Intl.NumberFormat(
+                              'es-AR',
+                              { style: 'currency', currency: 'ARS' },
+                            ).format(precioUnitario);
 
                             return `
                                 <tr>
@@ -535,11 +597,14 @@ export class PdfService {
                                     <td class="text-right"><strong>${subtotalFormatted}</strong></td>
                                 </tr>
                             `;
-                        }).join('')}
+                          })
+                          .join('')}
                     </tbody>
                 </table>
             </div>
-            ` : ''}
+            `
+            : ''
+        }
 
             <!-- Totales -->
             <div class="total-section">
@@ -548,7 +613,9 @@ export class PdfService {
             </div>
 
             <!-- Dirección de Entrega -->
-            ${pedido?.domicilioEntrega && pedido.tipoEnvio === 'DELIVERY' ? `
+            ${
+              pedido?.domicilioEntrega && pedido.tipoEnvio === 'DELIVERY'
+                ? `
                 <div class="address-section">
                     <div class="section-title">🚚 DIRECCIÓN DE ENTREGA</div>
                     <div style="font-size: 14px; line-height: 1.6;">
@@ -560,7 +627,9 @@ export class PdfService {
                         ${pedido.domicilioEntrega.codigoPostal ? ` (CP: ${pedido.domicilioEntrega.codigoPostal})` : ''}
                     </div>
                 </div>
-            ` : ''}
+            `
+                : ''
+            }
 
             <!-- Footer -->
             <div class="footer">

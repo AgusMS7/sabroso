@@ -1,9 +1,5 @@
 import { Base } from '../../common/bases/base.entity';
-import {
-  Entity,
-  Column,
-  OneToMany,
-} from 'typeorm';
+import { Entity, Column, OneToMany } from 'typeorm';
 import { ArticuloInsumo } from './articulo-insumo.entity';
 
 @Entity('unidad_medida')

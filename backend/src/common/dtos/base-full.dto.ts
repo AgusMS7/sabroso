@@ -17,6 +17,4 @@ export class FullBaseDto {
   @Expose()
   @ApiProperty({ example: '2024-08-15 14:30:22.234567' })
   updatedAt!: string;
-
-
 }

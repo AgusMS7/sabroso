@@ -14,9 +14,15 @@ import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturad
 
 @Module({
   imports: [
-  TypeOrmModule.forFeature([RubroArticulo, Sucursal, DomicilioSucursal, DetalleArticuloManufacturado, ArticuloManufacturado]),
+    TypeOrmModule.forFeature([
+      RubroArticulo,
+      Sucursal,
+      DomicilioSucursal,
+      DetalleArticuloManufacturado,
+      ArticuloManufacturado,
+    ]),
     ArticuloManufacturadoModule,
-    forwardRef(() => ArticuloInsumoModule)
+    forwardRef(() => ArticuloInsumoModule),
   ],
   controllers: [RubroArticuloController],
   providers: [RubroArticuloService, SucursalGuard, SucursalService],

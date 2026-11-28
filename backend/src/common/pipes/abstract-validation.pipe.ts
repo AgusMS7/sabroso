@@ -1,4 +1,9 @@
-import { PipeTransform, ArgumentMetadata, BadRequestException, ValidationPipe } from '@nestjs/common';
+import {
+  PipeTransform,
+  ArgumentMetadata,
+  BadRequestException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ValidationError } from 'class-validator';
 
 export class AbstractValidationPipe implements PipeTransform {
@@ -21,9 +26,7 @@ export class AbstractValidationPipe implements PipeTransform {
     const validationPipe = new ValidationPipe({
       ...this.options,
       exceptionFactory: (errors: ValidationError[]) => {
-        return new BadRequestException(
-          this.formatErrors(errors),
-        );
+        return new BadRequestException(this.formatErrors(errors));
       },
     });
 
@@ -37,24 +40,24 @@ export class AbstractValidationPipe implements PipeTransform {
     }
 
     const types = [String, Boolean, Number, Array, Object];
-    return !types.some(type => metatype === type);
+    return !types.some((type) => metatype === type);
   }
 
   private formatErrors(errors: ValidationError[]) {
     return errors.reduce((acc, error) => {
-      const constraints = error.constraints 
-        ? Object.values(error.constraints) 
+      const constraints = error.constraints
+        ? Object.values(error.constraints)
         : [`Validation failed for ${error.property}`];
-      
+
       acc[error.property] = constraints;
-      
+
       if (error.children && error.children.length > 0) {
         const childErrors = this.formatErrors(error.children);
-        Object.keys(childErrors).forEach(key => {
+        Object.keys(childErrors).forEach((key) => {
           acc[`${error.property}.${key}`] = childErrors[key];
         });
       }
-      
+
       return acc;
     }, {});
   }

@@ -6,20 +6,26 @@ export class SerializerFacturaDto {
   @ApiProperty({ description: 'Identificador único de la factura.' })
   @Expose()
   id: string;
-  
+
   @ApiProperty({ description: 'Fecha de facturación.' })
   @Expose()
   fechaFacturacion: Date;
-  
+
   @ApiProperty({ description: 'ID de pago de MercadoPago.', required: false })
   @Expose()
   mpPaymentId?: number;
 
-  @ApiProperty({ description: 'ID de orden del comerciante de MercadoPago.', required: false })
+  @ApiProperty({
+    description: 'ID de orden del comerciante de MercadoPago.',
+    required: false,
+  })
   @Expose()
   mpMerchantOrderId?: number;
 
-  @ApiProperty({ description: 'ID de preferencia de MercadoPago.', required: false })
+  @ApiProperty({
+    description: 'ID de preferencia de MercadoPago.',
+    required: false,
+  })
   @Expose()
   mpPreferenceId?: string;
 
@@ -44,9 +50,9 @@ export class SerializerFacturaDto {
         id: 'uuid-sucursal',
         nombre: 'Sucursal Principal',
         horarioApertura: '08:00:00',
-        horarioCierre: '23:00:00'
-      }
-    }
+        horarioCierre: '23:00:00',
+      },
+    },
   })
   @Expose()
   pedido: {

@@ -1,4 +1,12 @@
-import { IsArray, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import {
+  IsArray,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 
@@ -22,7 +30,7 @@ export class CreateArticuloManufacturadoCompletoDto {
     return value;
   })
   tiempoEstimadoCocina: number;
-  
+
   @ApiProperty({ description: 'Precio de venta' })
   @IsNumber()
   @Min(0)
@@ -49,7 +57,10 @@ export class CreateArticuloManufacturadoCompletoDto {
   @ApiProperty({ description: 'ID de la categoría' })
   @IsUUID()
   categoriaId: string;
-  @ApiProperty({ description: 'Lista de insumos con sus cantidades', type: 'array' })
+  @ApiProperty({
+    description: 'Lista de insumos con sus cantidades',
+    type: 'array',
+  })
   @IsArray()
   @Transform(({ value }) => {
     if (typeof value === 'string') {
@@ -65,4 +76,4 @@ export class CreateArticuloManufacturadoCompletoDto {
     insumoId: string;
     cantidad: number;
   }[];
-} 
+}

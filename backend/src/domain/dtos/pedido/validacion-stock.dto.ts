@@ -44,9 +44,9 @@ export class ErrorStockDto {
   @ApiProperty({ description: 'Mensaje descriptivo del error' })
   mensaje: string;
 
-  @ApiProperty({ 
-    description: 'Lista de insumos problemáticos', 
-    type: [InsumoProblematico] 
+  @ApiProperty({
+    description: 'Lista de insumos problemáticos',
+    type: [InsumoProblematico],
   })
   insumosProblematicos: InsumoProblematico[];
 }
@@ -61,9 +61,9 @@ export class AdvertenciaStockDto {
   @ApiProperty({ description: 'Mensaje descriptivo de la advertencia' })
   mensaje: string;
 
-  @ApiProperty({ 
-    description: 'Lista de insumos con advertencia', 
-    type: [InsumoAdvertencia] 
+  @ApiProperty({
+    description: 'Lista de insumos con advertencia',
+    type: [InsumoAdvertencia],
   })
   insumosAdvertencia: InsumoAdvertencia[];
 }
@@ -72,18 +72,18 @@ export class ValidacionStockResponseDto {
   @ApiProperty({ description: 'Indica si la validación fue exitosa' })
   esValido: boolean;
 
-  @ApiProperty({ 
-    description: 'Lista de errores de stock', 
-    type: [ErrorStockDto] 
+  @ApiProperty({
+    description: 'Lista de errores de stock',
+    type: [ErrorStockDto],
   })
   errores: ErrorStockDto[];
 
-  @ApiProperty({ 
-    description: 'Lista de advertencias de stock', 
-    type: [AdvertenciaStockDto] 
+  @ApiProperty({
+    description: 'Lista de advertencias de stock',
+    type: [AdvertenciaStockDto],
   })
   advertencias: AdvertenciaStockDto[];
 
   @ApiProperty({ description: 'Mensaje general del resultado' })
   mensaje: string;
-} 
+}

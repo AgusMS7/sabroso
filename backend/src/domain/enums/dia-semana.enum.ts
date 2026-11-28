@@ -5,5 +5,5 @@ export enum DiaSemana {
   JUEVES = 'JUEVES',
   VIERNES = 'VIERNES',
   SABADO = 'SABADO',
-  DOMINGO = 'DOMINGO'
+  DOMINGO = 'DOMINGO',
 }

@@ -25,4 +25,4 @@ export class CargaStockInsumoSerializerDto extends FullBaseDto {
   @ApiProperty({ description: 'ID del artículo insumo' })
   @Expose()
   articuloInsumoId: string;
-} 
+}

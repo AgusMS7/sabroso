@@ -1,11 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNumber, IsOptional, IsArray, ValidateNested, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsOptional,
+  IsArray,
+  ValidateNested,
+  IsEnum,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 // Enum para el tipo de producto
 export enum TipoProducto {
   ARTICULO = 'ARTICULO',
-  PROMOCION = 'PROMOCION'
+  PROMOCION = 'PROMOCION',
 }
 
 // DTO para información de descuento
@@ -114,7 +121,10 @@ export class PromocionProductoDto {
   @IsNumber()
   precioOriginal: number;
 
-  @ApiProperty({ description: 'URL de la imagen de la promoción', required: false })
+  @ApiProperty({
+    description: 'URL de la imagen de la promoción',
+    required: false,
+  })
   @IsOptional()
   @IsString()
   urlImagen?: string;

@@ -1,7 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiOkResponse, getSchemaPath } from '@nestjs/swagger';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const ApiPaginationResponse = (entity: any) => {
   return applyDecorators(
     ApiOkResponse({
@@ -10,7 +9,7 @@ export const ApiPaginationResponse = (entity: any) => {
         properties: {
           data: {
             type: 'array',
-            items: { $ref: getSchemaPath(entity) }
+            items: { $ref: getSchemaPath(entity) },
           },
           meta: {
             type: 'object',
@@ -20,11 +19,11 @@ export const ApiPaginationResponse = (entity: any) => {
               currentPage: { type: 'number' },
               previousPage: { type: 'number' },
               nextPage: { type: 'number' },
-              totalItems: { type: 'number' }
-            }
-          }
-        }
-      }
-    })
+              totalItems: { type: 'number' },
+            },
+          },
+        },
+      },
+    }),
   );
 };

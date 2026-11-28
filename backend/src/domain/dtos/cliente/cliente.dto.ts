@@ -1,7 +1,14 @@
-import { ApiPropertyOptional } from "@nestjs/swagger";
-import { Type } from "class-transformer";
-import { IsString, IsOptional, MaxLength, IsEmail, IsDate, IsUUID } from "class-validator";
-import { PartialType } from "@nestjs/mapped-types";
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsString,
+  IsOptional,
+  MaxLength,
+  IsEmail,
+  IsDate,
+  IsUUID,
+} from 'class-validator';
+import { PartialType } from '@nestjs/mapped-types';
 
 export class CreateClienteDto {
   @ApiPropertyOptional({ description: 'Nombre del cliente' })
@@ -28,13 +35,19 @@ export class CreateClienteDto {
   @MaxLength(100)
   email?: string;
 
-  @ApiPropertyOptional({ description: 'Fecha de nacimiento del cliente', type: Date })
+  @ApiPropertyOptional({
+    description: 'Fecha de nacimiento del cliente',
+    type: Date,
+  })
   @IsDate()
   @IsOptional()
   @Type(() => Date)
   fechaNacimiento?: Date;
 
-  @ApiPropertyOptional({ description: 'ID del domicilio principal', example: 'uuid-domicilio' })
+  @ApiPropertyOptional({
+    description: 'ID del domicilio principal',
+    example: 'uuid-domicilio',
+  })
   @IsUUID('4')
   @IsOptional()
   domicilioId?: string;
@@ -45,4 +58,4 @@ export class CreateClienteDto {
   usuarioId?: string;
 }
 
-export class UpdateClienteDto extends PartialType(CreateClienteDto){}
+export class UpdateClienteDto extends PartialType(CreateClienteDto) {}

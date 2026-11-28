@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { FullBaseDto } from "src/common/dtos/base-full.dto";
+import { FullBaseDto } from 'src/common/dtos/base-full.dto';
 
 export class SerializerClienteDto extends FullBaseDto {
   @ApiPropertyOptional({ description: 'Nombre del cliente' })
@@ -17,11 +17,14 @@ export class SerializerClienteDto extends FullBaseDto {
   @ApiPropertyOptional({ description: 'Fecha de nacimiento del cliente' })
   fechaNacimiento?: Date;
 
-  @ApiPropertyOptional({ description: 'ID del domicilio principal asociado', example: 'uuid-domicilio' })
+  @ApiPropertyOptional({
+    description: 'ID del domicilio principal asociado',
+    example: 'uuid-domicilio',
+  })
   domicilioId?: string;
 
-  @ApiPropertyOptional({ 
-    description: 'Información del domicilio principal (si está cargado)'
+  @ApiPropertyOptional({
+    description: 'Información del domicilio principal (si está cargado)',
   })
   domicilioPrincipal?: {
     id: string;
@@ -40,6 +43,9 @@ export class SerializerClienteDto extends FullBaseDto {
   @ApiPropertyOptional({ type: String, description: 'ID del usuario asociado' })
   usuarioId?: string;
 
-  @ApiPropertyOptional({ type: [String], description: 'IDs de productos favoritos' })
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'IDs de productos favoritos',
+  })
   productosFavoritosIds?: string[];
 }

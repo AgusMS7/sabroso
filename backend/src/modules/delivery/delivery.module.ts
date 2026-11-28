@@ -18,4 +18,4 @@ import { JwtAuthModule } from '../auth/jwt-auth.module';
   providers: [DeliveryService],
   exports: [DeliveryService],
 })
-export class DeliveryModule {} 
+export class DeliveryModule {}

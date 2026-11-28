@@ -18,7 +18,9 @@ export class SerializerUnidadMedidaDto {
   @Expose()
   activa: boolean;
 
-  @ApiPropertyOptional({ description: 'Cantidad de artículos insumo asociados.' })
+  @ApiPropertyOptional({
+    description: 'Cantidad de artículos insumo asociados.',
+  })
   @Expose()
   cantidadArticulos?: number;
 
@@ -26,15 +28,22 @@ export class SerializerUnidadMedidaDto {
   @Expose()
   createdAt: Date;
 
-  @ApiProperty({ description: 'Fecha de la última actualización del registro.' })
+  @ApiProperty({
+    description: 'Fecha de la última actualización del registro.',
+  })
   @Expose()
   updatedAt: Date;
-  
-  @ApiPropertyOptional({ description: 'Fecha de eliminación lógica (soft delete).', nullable: true })
+
+  @ApiPropertyOptional({
+    description: 'Fecha de eliminación lógica (soft delete).',
+    nullable: true,
+  })
   @Expose()
   deletedAt?: Date | null;
 
-  @ApiPropertyOptional({ description: 'Indica si la unidad fue eliminada lógicamente.' })
+  @ApiPropertyOptional({
+    description: 'Indica si la unidad fue eliminada lógicamente.',
+  })
   @Expose()
   eliminado?: boolean;
 }
