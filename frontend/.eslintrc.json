@@ -19,8 +19,9 @@
     "ecmaVersion": 2023,
     "sourceType": "module"
   },
-  "plugins": ["react", "prettier"],
+  "plugins": ["react", "prettier", "react-hooks"],
   "rules": {
-    "react/prop-types": 0
+    "react/prop-types": 0,
+    "tailwindcss/classnames-order": "off"
   }
 }
