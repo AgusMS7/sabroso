@@ -6,4 +6,5 @@ export interface UnidadDeMedida extends Base {
   activa?: boolean;
   fechaAlta?: string | Date;
   fechaModificacion?: string | Date;
+  eliminado?: boolean;
 }

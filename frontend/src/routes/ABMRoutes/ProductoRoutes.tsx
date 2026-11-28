@@ -1,6 +1,7 @@
 import { ABMProductos } from '../../components/ABM/Tables/ABMProductos';
 import { ProductoAddOrUpdate } from '../../components/ABM/AddOrUpdate/ProductoAddOrUpdate';
 import { ProductoDetailMigrado } from '../../components/ABM/Details/ProductoDetailMigrado';
+import { ABMProductosEliminados } from '../../components/ABM/Tables/ABMProductosEliminados';
 import { RankingView } from '../../views/EmployeeViews/RankingView';
 import { ProductionCalculatorView } from '../../views/adminViews/ProductionCalculatorView';
 import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
@@ -11,6 +12,11 @@ export const ProductoRoutes = [
     name: 'ABM Productos',
     path: '/employee/ABM/Productos',
     element: <AuthenticationGuard component={ABMProductos} />,
+  },
+  {
+    name: 'Productos Eliminados',
+    path: '/employee/ABM/Productos/eliminados',
+    element: <AuthenticationGuard component={ABMProductosEliminados} />,
   },
   {
     name: 'Detalle Producto',

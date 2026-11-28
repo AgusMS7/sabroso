@@ -81,12 +81,14 @@ class CategoriaService {
   /**
    * Obtener categorías paginadas
    */
-  async getCategoriasPaginated(page: number = 1, limit: number = 10, search?: string, token?: string) {
+  async getCategoriasPaginated(page: number = 1, limit: number = 10, search?: string, options?: { includeDeleted?: boolean; onlyDeleted?: boolean }, token?: string) {
     try {
       const params: any = { page, limit };
       if (search && search.trim() !== '') {
         params.search = search.trim();
       }
+      if (options?.includeDeleted) params.includeDeleted = true;
+      if (options?.onlyDeleted) params.onlyDeleted = true;
 
       return await apiService.get<{
         data: CategoriaDto[];
@@ -277,11 +279,9 @@ class CategoriaService {
    */
   async restoreCategoria(id: string, token?: string): Promise<CategoriaDto> {
     try {
-      // Por ahora retornamos la categoría como si fuera restaurada
-      // En un futuro el backend podría implementar este endpoint
-      const categoria = await this.getCategoriaById(id, token);
-      notify('Función de restauración no disponible actualmente', 'warning');
-      return categoria;
+      const response = await apiService.put<CategoriaDto>(`${this.endpoint}/${id}/restore`, {}, { token });
+      notify('Categoría restaurada exitosamente', 'success');
+      return response;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Error al restaurar categoría';
       notify(message, 'error');
@@ -292,16 +292,8 @@ class CategoriaService {
   /**
    * Obtener categorías eliminadas
    */
-  async getCategoriasEliminadas(token?: string): Promise<CategoriaDto[]> {
-    try {
-      // Por ahora retornamos un array vacío ya que el backend no implementa este endpoint
-      notify('Función de ver eliminadas no disponible actualmente', 'info');
-      return [];
-    } catch (error: any) {
-      const message = error.response?.data?.message || 'Error al obtener categorías eliminadas';
-      notify(message, 'error');
-      throw error;
-    }
+  async getCategoriasEliminadas(page: number = 1, limit: number = 10, search?: string, token?: string) {
+    return this.getCategoriasPaginated(page, limit, search, { onlyDeleted: true }, token);
   }
 
   /**

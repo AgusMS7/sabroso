@@ -32,6 +32,7 @@ export const ABMRubroArticulos = () => {
   const [parentFilter, setParentFilter] = useState<'all' | 'root' | 'children'>('all');
   const [sortField, setSortField] = useState<'id' | 'denominacion' | 'padre' | 'articulos'>('denominacion');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [mostrarEliminados, setMostrarEliminados] = useState(false);
 
   const { getAccessTokenSilently } = useAuth0();
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -60,7 +61,8 @@ export const ABMRubroArticulos = () => {
         page,
         itemsPerPage,
         search,
-        token
+        token,
+        mostrarEliminados ? { onlyDeleted: true } : undefined
       );
 
       console.log('✅ ABMRubros: Rubros cargados:', response.data.length, 'de', response.total);
@@ -77,7 +79,7 @@ export const ABMRubroArticulos = () => {
       setIsLoading(false);
       setIsChangingPage(false);
     }
-  }, [sucursalActiva, getAccessTokenSilently, itemsPerPage]);
+  }, [sucursalActiva, getAccessTokenSilently, itemsPerPage, mostrarEliminados]);
 
   const handleDeleteRegister = async (id?: string | number) => {
     if (id === undefined) return;
@@ -165,6 +167,16 @@ export const ABMRubroArticulos = () => {
                   <option value="root">Solo raíz</option>
                   <option value="children">Con padre</option>
                 </select>
+              </div>
+              <div className="flex items-center gap-2 mt-4 sm:mt-0">
+                <input
+                  type="checkbox"
+                  id="mostrarEliminados"
+                  className="w-4 h-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
+                  checked={mostrarEliminados}
+                  onChange={(e) => { setMostrarEliminados(e.target.checked); setCurrentPage(1); getRubros(1, searchTerm, false); }}
+                />
+                <label htmlFor="mostrarEliminados" className="text-sm text-text-dark-secondary">Mostrar eliminados</label>
               </div>
             </div>
           )}
@@ -280,15 +292,34 @@ export const ABMRubroArticulos = () => {
                                       disabled={isChangingPage}
                                     />
                                   </Link>
-                                  <RubroDeleteConfirm
-                                    rubroId={rubro.id}
-                                    rubroNombre={rubro.denominacion}
-                                    cantidadArticulos={rubro.cantidadArticulos ?? 0}
-                                    onConfirm={() => handleDeleteRegister(rubro.id)}
-                                    triggerContent={<FontAwesomeIcon icon={faTrashCan} />}
-                                    triggerClassName={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors ${rubro.deletedAt ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                    disabled={!!rubro.deletedAt || isChangingPage}
-                                  />
+                                  {!rubro.deletedAt && (
+                                    <RubroDeleteConfirm
+                                      rubroId={rubro.id}
+                                      rubroNombre={rubro.denominacion}
+                                      cantidadArticulos={rubro.cantidadArticulos ?? 0}
+                                      onConfirm={() => handleDeleteRegister(rubro.id)}
+                                      triggerContent={<FontAwesomeIcon icon={faTrashCan} />}
+                                      triggerClassName={`text-accent-magenta hover:text-accent-magenta-hover p-1.5 rounded-md hover:bg-dark-primary/50 transition-colors`}
+                                      disabled={isChangingPage}
+                                    />
+                                  )}
+                                  {rubro.deletedAt && (
+                                    <Button
+                                      type="button"
+                                      content="Restaurar"
+                                      className="text-green-400 hover:text-green-300 px-2 py-1 rounded-md hover:bg-dark-primary/50 transition-colors text-xs"
+                                      callback={async () => {
+                                        try {
+                                          const token = await getAccessTokenSilently();
+                                          await RubroArticuloService.restoreRubroArticulo(rubro.id, token);
+                                          notify('Rubro restaurado', 'success');
+                                          getRubros(currentPage, searchTerm, true);
+                                        } catch (e: any) {
+                                          notify(e.message || 'Error al restaurar', 'error');
+                                        }
+                                      }}
+                                    />
+                                  )}
                                 </div>
                               </td>
                             </tr>

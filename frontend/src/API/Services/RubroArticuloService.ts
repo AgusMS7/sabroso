@@ -38,13 +38,16 @@ export class RubroArticuloService {
     page: number = 1,
     limit: number = 10,
     search: string = '',
-    token: string
+  token: string,
+  options?: { includeDeleted?: boolean; onlyDeleted?: boolean }
   ): Promise<PaginatedRubroArticuloResponse> {
     const params = new URLSearchParams({
       page: page.toString(),
       limit: limit.toString(),
       search: search.trim()
     });
+  if (options?.includeDeleted) params.append('includeDeleted', 'true');
+  if (options?.onlyDeleted) params.append('onlyDeleted', 'true');
 
     return apiService.get<PaginatedRubroArticuloResponse>(
       `rubros-articulos/paginated?${params.toString()}`,
@@ -58,6 +61,16 @@ export class RubroArticuloService {
    */
   static async getRubroArticuloById(id: string, token: string): Promise<RubroArticuloDto> {
     return apiService.get<RubroArticuloDto>(`rubros-articulos/${id}`, undefined, { token });
+  }
+
+  /** Obtener dependencias (insumos y manufacturados) previas a eliminación */
+  static async getRubroDependencies(id: string, token: string): Promise<{
+    rubro: { id: string; denominacion: string };
+    counts: { insumos: number; manufacturados: number };
+    insumos: { id: string; denominacion: string }[];
+    manufacturados: { id: string; denominacion: string }[];
+  }> {
+    return apiService.get(`rubros-articulos/${id}/dependencies`, undefined, { token });
   }
 
   /**
@@ -92,6 +105,13 @@ export class RubroArticuloService {
    */
   static async deleteRubroArticulo(id: string, token: string): Promise<boolean> {
     return apiService.delete<boolean>(`rubros-articulos/${id}`, { token });
+  }
+
+  /**
+   * Restaura un rubro artículo eliminado lógicamente
+   */
+  static async restoreRubroArticulo(id: string, token: string): Promise<RubroArticuloDto> {
+    return apiService.put<RubroArticuloDto>(`rubros-articulos/${id}/restore`, {}, { token });
   }
 
   /**

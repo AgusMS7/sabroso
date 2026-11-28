@@ -86,32 +86,19 @@ export const ABMCategorias = () => {
     try {
       console.log('🔍 ABMCategorias: Cargando categorías paginadas para sucursal:', sucursalActiva.nombre);
 
-      if (mostrarEliminadas) {
-        // Para eliminadas, usar el método anterior (no paginado por ahora)
-        const categoriasData = await categoriaService.getCategoriasEliminadas();
-        setCategoriasOriginales(categoriasData);
-        setPaginatedData({
-          data: categoriasData,
-          total: categoriasData.length,
-          page: 1,
-          limit: categoriasData.length,
-          totalPages: 1,
-        });
-      } else {
-        // Usar el nuevo endpoint paginado
-        const result = await categoriaService.getCategoriasPaginated(
-          currentPage,
-          10,
-          debouncedSearch
-        );
-        
-        console.log('✅ ABMCategorias: Categorías paginadas cargadas:', result);
-        setPaginatedData(result);
-        
-        // Solo actualizar categorías originales en la primera carga
-        if (currentPage === 1 && !debouncedSearch) {
-          setCategoriasOriginales(result.data);
-        }
+      // Usar endpoint paginado con flags
+      const result = await categoriaService.getCategoriasPaginated(
+        currentPage,
+        10,
+        debouncedSearch,
+        mostrarEliminadas ? { onlyDeleted: true } : undefined
+      );
+
+      console.log('✅ ABMCategorias: Categorías paginadas cargadas:', result);
+      setPaginatedData(result);
+
+      if (currentPage === 1 && !debouncedSearch) {
+        setCategoriasOriginales(result.data);
       }
     } catch (err: any) {
       console.error('❌ ABMCategorias: Error al cargar categorías:', err);
@@ -486,7 +473,7 @@ export const ABMCategorias = () => {
                   </div>
 
                   {/* Controles de paginación */}
-                  {!mostrarEliminadas && paginatedData.totalPages > 1 && (
+                  {paginatedData.totalPages > 1 && (
                     <div className="mt-6">
                       <PaginationControls
                         currentPage={paginatedData.page}

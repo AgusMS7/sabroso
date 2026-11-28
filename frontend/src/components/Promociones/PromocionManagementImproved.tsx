@@ -18,27 +18,25 @@ import {
   faTimesCircle,
   faCheckCircle,
   faCalendarAlt,
-  // faDollarSign, // removido por no uso
-  // faImage,
   faTrash,
   faEye,
-  faSearch,
   faStore,
   faGlobe,
   faClock,
-  // faPercent,
-  // faChartLine,
-  // faExclamationTriangle,
   faUtensils,
   faCalculator,
   faChevronDown,
   faChevronUp,
+  faBoxOpen,
+  faUndo,
 } from '@fortawesome/free-solid-svg-icons';
+import { ProductionCalculatorService } from '../../API/Services/ProductionCalculatorService';
+import { apiService } from '../../API/Services/ApiService';
 import { notify, ToastAlert } from '../Toast/ToastAlert';
 import { PaginationControls } from '../Pagination/PaginationControls';
 import { ABMPageHeader } from '../ABM/Common/ABMPageHeader';
 import { ConfirmationModal } from '../Modal/ConfirmationModal';
-import { formatearSoloFecha, formatDateToInputTypeDate } from '../../Utils/DateUtils';
+import { formatearSoloFecha } from '../../Utils/DateUtils';
 import { formatearPrecio } from '../../Utils/CalculosUtils';
 import { PromocionDetailImproved } from './PromocionDetailImproved';
 
@@ -51,6 +49,8 @@ interface PromocionFiltersState {
   fechaDesde?: string;
   fechaHasta?: string;
   tipoPromocion?: string;
+  includeDeleted?: boolean;
+  onlyDeleted?: boolean;
 }
 
 const initialPromocionFilters: PromocionFiltersState = {
@@ -60,6 +60,8 @@ const initialPromocionFilters: PromocionFiltersState = {
   fechaDesde: '',
   fechaHasta: '',
   tipoPromocion: '',
+  includeDeleted: false,
+  onlyDeleted: false,
 };
 
 export const PromocionManagementImproved = () => {
@@ -130,19 +132,86 @@ export const PromocionManagementImproved = () => {
       if (filters.fechaHasta) {
         queryParams.fechaHasta = filters.fechaHasta;
       }
-
-      const response = await PromocionService.getPromociones(queryParams);
-
-      if (response && Array.isArray(response.data)) {
-        setPromociones(response.data);
-        setTotalItems(response.total || response.data.length);
-      } else if (Array.isArray(response)) {
-        setPromociones(response);
-        setTotalItems(response.length);
-      } else {
-        setPromociones([]);
-        setTotalItems(0);
+      if (filters.onlyDeleted) {
+        queryParams.onlyDeleted = true;
+      } else if (filters.includeDeleted) {
+        queryParams.includeDeleted = true;
       }
+
+  const response = await PromocionService.getPromociones(queryParams);
+
+      let loaded: any[] = [];
+      let total = 0;
+      if (response && Array.isArray(response.data)) {
+        loaded = response.data;
+        total = response.total || response.data.length;
+      } else if (Array.isArray(response)) {
+        loaded = response;
+        total = response.length;
+      }
+
+      if (loaded.length) {
+        try {
+          const prodService = ProductionCalculatorService.getInstance();
+          const idsSet = new Set<string>();
+          // Recolectar TODOS los posibles identificadores de artículos manufacturados usados en los detalles
+          loaded.forEach(p => (p.detalles || []).forEach((d: any) => {
+            const manufacturadoId = d.articuloManufacturadoId || d.articuloId || d.articuloManufacturado?.id || d.articulo?.id;
+            if (manufacturadoId && typeof manufacturadoId === 'string') idsSet.add(manufacturadoId);
+          }));
+          const ids = Array.from(idsSet);
+          let capacityMap: Record<string, { maxProduccion: number; puedeSerFabricado: boolean }> = {};
+          if (ids.length) {
+            try {
+              const batch = await prodService.getBatchProductionCapacity(ids);
+              if (batch?.productos) {
+                batch.productos.forEach((c: any) => {
+                  capacityMap[c.articuloManufacturadoId] = { maxProduccion: c.maxProduccion, puedeSerFabricado: c.puedeSerFabricado };
+                });
+              }
+            } catch (e) { console.warn('⚠️ No se pudo obtener capacidad batch promociones ABM', e); }
+          }
+          let insumosVendibles: any[] = [];
+          const insumoStock: Record<string, number> = {};
+          try {
+            insumosVendibles = await apiService.get<any[]>('/articulos-insumo/vendibles');
+            insumosVendibles.forEach(i => { if (i?.id) insumoStock[i.id] = Number(i.stockActual) || 0; });
+          } catch (e) { console.warn('⚠️ No se pudieron obtener insumos vendibles ABM', e); }
+
+          loaded = loaded.map(p => {
+            let maxBundles: number | null = null;
+            const faltantes: string[] = [];
+            (p.detalles || []).forEach((d: any) => {
+              // Compatibilidad amplia de campos
+              const manufacturadoId = d.articuloManufacturadoId || d.articuloId || d.articuloManufacturado?.id || d.articulo?.id;
+              const insumoId = d.insumoId || d.articuloInsumoId || d.insumo?.id || d.articuloInsumo?.id;
+              const qty = Number(d.cantidad) || 1;
+
+              // Si no hay ningún identificador válido, ignoramos este detalle (no lo hacemos limitante)
+              if (!manufacturadoId && !insumoId) return;
+
+              if (manufacturadoId && capacityMap[manufacturadoId]) {
+                const cap = capacityMap[manufacturadoId];
+                const producibles = cap.puedeSerFabricado && cap.maxProduccion > 0 ? Math.floor(cap.maxProduccion / qty) : 0;
+                if (producibles <= 0) faltantes.push(d.articuloManufacturado?.denominacion || d.articulo?.denominacion || manufacturadoId);
+                maxBundles = maxBundles === null ? producibles : Math.min(maxBundles, producibles);
+              } else if (insumoId && insumoStock[insumoId] !== undefined) {
+                const producibles = Math.floor(insumoStock[insumoId] / qty);
+                if (producibles <= 0) faltantes.push(d.insumo?.denominacion || d.articuloInsumo?.denominacion || insumoId);
+                maxBundles = maxBundles === null ? producibles : Math.min(maxBundles, producibles);
+              } else {
+                // Si conocemos el id pero no hay datos de capacidad/stock, no forzamos 0: asumimos que no limita hasta tener datos.
+              }
+            });
+            if (maxBundles === null) maxBundles = 0;
+            const disponible = maxBundles > 0;
+            return { ...p, _stockEvaluado: { disponible, cantidad: maxBundles, faltantes } };
+          });
+        } catch (e) { console.warn('⚠️ Error evaluando stock promociones ABM', e); }
+      }
+
+      setPromociones(loaded);
+      setTotalItems(total);
     } catch (error: any) {
       console.error('Error fetching promociones:', error);
       notify(`Error al cargar promociones: ${error.message}`, 'error');
@@ -216,203 +285,7 @@ export const PromocionManagementImproved = () => {
     }
   };
 
-  // Función para probar la conectividad del servidor
-  const handleTestConexion = async () => {
-    try {
-      console.log('🔍 [Frontend] Probando conectividad del servidor...');
-
-      // Probar endpoint de health check
-      const baseUrl = 'http://localhost:3000';
-      const healthUrl = `${baseUrl}/api/promocion/health`;
-
-      console.log('🔗 [Frontend] URL de health check:', healthUrl);
-
-      const response = await fetch(healthUrl, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        const text = await response.text();
-        console.error('❌ [Frontend] Respuesta del servidor:', text.substring(0, 200));
-
-        if (text.includes('<!DOCTYPE html>')) {
-          throw new Error('Servidor no encontrado. Verifica que esté corriendo en http://localhost:3000');
-        } else {
-          throw new Error(`Error HTTP ${response.status}: ${response.statusText}`);
-        }
-      }
-
-      const data = await response.json();
-      console.log('✅ [Frontend] Servidor funcionando:', data);
-
-      const message = `✅ Servidor OK - ${data.module} | ${data.endpoints.length} endpoints disponibles`;
-      notify(message, 'success');
-
-    } catch (error: any) {
-      console.error('❌ [Frontend] Error de conectividad:', error);
-
-      if (error.message.includes('fetch') || error.message.includes('Failed to fetch')) {
-        notify('❌ No se puede conectar al servidor. ¿Está corriendo en http://localhost:3000?', 'error');
-      } else if (error.message.includes('DOCTYPE')) {
-        notify('❌ Servidor no encontrado. Verifica que esté corriendo.', 'error');
-      } else {
-        notify(`❌ Error de conectividad: ${error.message}`, 'error');
-      }
-    }
-  };
-
-  // Función para listar promociones disponibles
-  const handleListarPromociones = async () => {
-    try {
-      console.log('🔍 [Frontend] Listando promociones disponibles...');
-
-      // Usar el servicio PromocionService en lugar de fetch directo
-      const queryParams: GetPromocionesQueryDto = {
-        limit: 20,
-        // Incluir sucursalId si está seleccionado en los filtros
-        ...(filters.sucursalId && filters.sucursalId !== '' && {
-          sucursalId: filters.sucursalId
-        })
-      };
-
-      console.log('🔧 [Frontend] Parámetros de búsqueda:', queryParams);
-
-      const response = await PromocionService.getPromociones(queryParams);
-
-      console.log('✅ [Frontend] Promociones encontradas:', response);
-
-      if (response && response.data && response.data.length > 0) {
-        const promocionesInfo = response.data.map((p: any) =>
-          `${p.id.substring(0, 8)}...: ${p.denominacion}`
-        ).join('\n');
-        notify(`Promociones encontradas:\n${promocionesInfo}`, 'info');
-      } else {
-        notify('No se encontraron promociones', 'warning');
-      }
-    } catch (error: any) {
-      console.error('❌ [Frontend] Error al listar promociones:', error);
-      console.error('❌ [Frontend] Detalles del error:', {
-        status: error.response?.status,
-        data: error.response?.data,
-        message: error.message
-      });
-      notify(`Error al listar promociones: ${error.message}`, 'error');
-    }
-  };
-
-  // Función de diagnóstico para promociones como productos
-  const handleDiagnosticarPromocionesProductos = async () => {
-    try {
-      console.log('🔍 [Frontend] Diagnosticando promociones como productos...');
-
-      // Verificar estado del localStorage
-      const stored = localStorage.getItem('sucursalActiva');
-      console.log('🔧 [Frontend] localStorage sucursalActiva:', stored);
-
-      let sucursalId = '';
-
-      if (stored) {
-        try {
-          const sucursal = JSON.parse(stored);
-          sucursalId = sucursal?.id || '';
-          console.log('🔧 [Frontend] Sucursal parseada:', sucursal);
-          console.log('🔧 [Frontend] Sucursal activa encontrada:', {
-            id: sucursalId,
-            nombre: sucursal?.nombre,
-            activa: sucursal?.activa
-          });
-        } catch (error) {
-          console.error('❌ [Frontend] Error parseando sucursal de localStorage:', error);
-          notify('Error al parsear la sucursal del localStorage', 'error');
-          return;
-        }
-      } else {
-        console.warn('⚠️ [Frontend] No hay sucursal en localStorage');
-        notify('No hay sucursal activa en localStorage. Por favor selecciona una sucursal.', 'warning');
-        return;
-      }
-
-      if (!sucursalId) {
-        notify('La sucursal no tiene ID válido. Por favor selecciona otra sucursal.', 'warning');
-        return;
-      }
-
-      console.log('🔧 [Frontend] Probando endpoint /productos con sucursalId:', sucursalId);
-
-      // Intentar obtener promociones como productos
-      const promociones = await PromocionService.getPromocionesComoProductos(sucursalId);
-
-      console.log('✅ [Frontend] Promociones como productos obtenidas:', promociones);
-      console.log('✅ [Frontend] Número de promociones:', promociones?.length || 0);
-
-      if (promociones && promociones.length > 0) {
-        const info = promociones.map(p =>
-          `${p.id.substring(0, 8)}...: ${p.denominacion} ($${p.precio})`
-        ).join('\n');
-        notify(`✅ Endpoint /productos funcionando correctamente:\n${info}`, 'success');
-      } else {
-        notify(`⚠️ El endpoint /productos responde correctamente pero no hay promociones para esta sucursal (ID: ${sucursalId})`, 'warning');
-        console.warn('⚠️ [Frontend] No hay promociones para esta sucursal');
-      }
-    } catch (error: any) {
-      console.error('❌ [Frontend] Error en diagnóstico:', error);
-      console.error('❌ [Frontend] Detalles completos del error:', {
-        status: error.response?.status,
-        statusText: error.response?.statusText,
-        data: error.response?.data,
-        message: error.message,
-        stack: error.stack,
-        config: error.config
-      });
-
-      if (error.response?.status === 400) {
-        notify(`Error 400: ${error.response.data?.message || 'Header X-Sucursal-Id requerido'}`, 'error');
-      } else if (error.response?.status === 404) {
-        notify(`Error 404: ${error.response.data?.message || 'Endpoint no encontrado'}`, 'error');
-      } else {
-        notify(`Error en diagnóstico: ${error.message}`, 'error');
-      }
-    }
-  };
-
-  // Función para verificar estado del sistema
-  const handleVerificarEstadoSistema = () => {
-    try {
-      console.log('🔍 [Frontend] Verificando estado del sistema...');
-
-      // Verificar localStorage
-      const stored = localStorage.getItem('sucursalActiva');
-      const userStored = localStorage.getItem('user');
-
-      console.log('🔧 [Frontend] Estado del localStorage:', {
-        sucursalActiva: stored ? JSON.parse(stored) : null,
-        user: userStored ? JSON.parse(userStored).email : null
-      });
-
-      // Verificar configuración del API
-      const backendUrl = import.meta.env.VITE_API_SERVER_URL;
-      console.log('🔧 [Frontend] Configuración del backend:', {
-        backendUrl,
-        environment: import.meta.env.MODE
-      });
-
-      // Mostrar información al usuario
-      const info = [
-        `Backend URL: ${backendUrl || 'No configurado'}`,
-        `Sucursal activa: ${stored ? JSON.parse(stored).nombre : 'Ninguna'}`,
-        `Usuario: ${userStored ? JSON.parse(userStored).email : 'No autenticado'}`
-      ].join('\n');
-
-      notify(`Estado del sistema:\n${info}`, 'info');
-    } catch (error) {
-      console.error('❌ [Frontend] Error verificando estado del sistema:', error);
-      notify('Error al verificar estado del sistema', 'error');
-    }
-  };
+  // Funciones de diagnóstico eliminadas por solicitud del usuario
 
   // Función para calcular costos de una promoción
   const handleCalcularCostos = async (promocionId: string) => {
@@ -511,7 +384,15 @@ export const PromocionManagementImproved = () => {
     }
   };
 
-  const getStatusInfo = (promocion: PromocionDto) => {
+  const getStatusInfo = (promocion: any) => {
+    if (promocion.eliminado) {
+      return {
+        text: 'Eliminada',
+        icon: faTimesCircle,
+        color: 'text-red-400 bg-red-500/20',
+        badge: true,
+      };
+    }
     if (isActiveNow(promocion)) {
       return {
         text: 'Activa ahora',
@@ -612,6 +493,24 @@ export const PromocionManagementImproved = () => {
                   </div>
                 </div>
               </div>
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <label className="flex items-center gap-2 text-xs text-text-dark-secondary">
+                  <input
+                    type="checkbox"
+                    checked={!!filters.includeDeleted && !filters.onlyDeleted}
+                    onChange={(e)=> setFilters(prev=> ({...prev, includeDeleted: e.target.checked, onlyDeleted: e.target.checked ? false : prev.onlyDeleted }))}
+                  />
+                  Incluir eliminadas
+                </label>
+                <label className="flex items-center gap-2 text-xs text-text-dark-secondary">
+                  <input
+                    type="checkbox"
+                    checked={!!filters.onlyDeleted}
+                    onChange={(e)=> setFilters(prev=> ({...prev, onlyDeleted: e.target.checked, includeDeleted: e.target.checked ? true : prev.includeDeleted }))}
+                  />
+                  Solo eliminadas
+                </label>
+              </div>
               <div className="flex items-center gap-2">
                 <Button content={<FontAwesomeIcon icon={faFilter} />} callback={handleFilterSubmit} className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover p-2 rounded-full" title="Aplicar filtros" />
                 <Button content={<FontAwesomeIcon icon={faRedo} />} callback={handleClearFilters} className="bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80 p-2 rounded-full" title="Limpiar filtros" />
@@ -621,7 +520,7 @@ export const PromocionManagementImproved = () => {
         />
 
         {/* Estadísticas rápidas */}
-        <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-4">
+  <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-5">
           <div className="rounded-xl border border-green-500/20 bg-gradient-to-br from-green-500/10 to-green-500/5 p-4">
             <div className="flex items-center">
               <FontAwesomeIcon icon={faCheckCircle} className="mr-3 text-2xl text-green-400" />
@@ -652,7 +551,7 @@ export const PromocionManagementImproved = () => {
               <div>
                 <p className="text-sm text-text-dark-secondary">Inactivas</p>
                 <p className="text-xl font-bold text-red-400">
-                  {promociones.filter((p) => !p.activa).length}
+                  {promociones.filter((p:any) => !p.activa || p.eliminado).length}
                 </p>
               </div>
             </div>
@@ -664,6 +563,17 @@ export const PromocionManagementImproved = () => {
               <div>
                 <p className="text-sm text-text-dark-secondary">Total</p>
                 <p className="text-xl font-bold text-accent-cyan">{totalItems}</p>
+              </div>
+            </div>
+          </div>
+          <div className="rounded-xl border border-red-500/30 bg-gradient-to-br from-red-500/10 to-red-500/5 p-4">
+            <div className="flex items-center">
+              <FontAwesomeIcon icon={faTrash} className="mr-3 text-2xl text-red-400" />
+              <div>
+                <p className="text-sm text-text-dark-secondary">Eliminadas</p>
+                <p className="text-xl font-bold text-red-400">
+                  {promociones.filter((p:any)=> p.eliminado).length}
+                </p>
               </div>
             </div>
           </div>
@@ -697,62 +607,13 @@ export const PromocionManagementImproved = () => {
           </div>
         ) : (
           <>
-            {/* Botones de diagnóstico */}
-            <div className="mb-6 flex justify-center gap-4">
-              <Button
-                type="button"
-                content={
-                  <>
-                    <FontAwesomeIcon icon={faGlobe} className="mr-2" />
-                    Probar Servidor
-                  </>
-                }
-                callback={handleTestConexion}
-                className="bg-blue-500 text-white hover:bg-blue-600 px-4 py-2 rounded-lg"
-                title="Probar conexión con el servidor"
-              />
-              <Button
-                type="button"
-                content={
-                  <>
-                    <FontAwesomeIcon icon={faTags} className="mr-2" />
-                    Listar Promociones
-                  </>
-                }
-                callback={handleListarPromociones}
-                className="bg-green-500 text-white hover:bg-green-600 px-4 py-2 rounded-lg"
-                title="Listar promociones disponibles"
-              />
-              <Button
-                type="button"
-                content={
-                  <>
-                    <FontAwesomeIcon icon={faSearch} className="mr-2" />
-                    Diagnosticar Productos
-                  </>
-                }
-                callback={handleDiagnosticarPromocionesProductos}
-                className="bg-blue-500 text-white hover:bg-blue-600 px-4 py-2 rounded-lg"
-                title="Diagnosticar endpoint de promociones como productos"
-              />
-              <Button
-                type="button"
-                content={
-                  <>
-                    <FontAwesomeIcon icon={faStore} className="mr-2" />
-                    Ver Estado Sistema
-                  </>
-                }
-                callback={handleVerificarEstadoSistema}
-                className="bg-purple-500 text-white hover:bg-purple-600 px-4 py-2 rounded-lg"
-                title="Verificar estado del sistema y configuración"
-              />
-            </div>
+            {/* Botones de diagnóstico eliminados por solicitud */}
 
             {/* Grid de promociones */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
               {promociones.map((promocion) => {
                 const statusInfo = getStatusInfo(promocion);
+                const stockInfo = (promocion as any)._stockEvaluado as { disponible: boolean; cantidad: number; faltantes: string[] } | undefined;
                 const sucursalInfo = getSucursalInfo(promocion);
 
                 return (
@@ -776,12 +637,21 @@ export const PromocionManagementImproved = () => {
                           </span>
                         </div>
                       </div>
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusInfo.color}`}
-                      >
-                        <FontAwesomeIcon icon={statusInfo.icon} className="mr-1" />
-                        {statusInfo.text}
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusInfo.color}`}>
+                          <FontAwesomeIcon icon={statusInfo.icon} className="mr-1" />
+                          {statusInfo.text}
+                        </span>
+                        {stockInfo && (
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${stockInfo.disponible ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}
+                            title={stockInfo.disponible ? `Capacidad estimada para producir combos: ${stockInfo.cantidad}` : `Faltantes: ${stockInfo.faltantes.slice(0,3).join(', ')}${stockInfo.faltantes.length>3?'…':''}`}
+                          >
+                            <FontAwesomeIcon icon={faBoxOpen} className="mr-1" />
+                            {stockInfo.disponible ? `Con stock (${stockInfo.cantidad})` : 'Sin stock'}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {/* Imagen */}
@@ -866,6 +736,15 @@ export const PromocionManagementImproved = () => {
 
                     {/* Acciones */}
                     <div className="flex flex-wrap gap-2">
+                      { (promocion as any).eliminado && (
+                        <Button
+                          type="button"
+                          content={<FontAwesomeIcon icon={faUndo} />}
+                          callback={async () => { try { await (await import('../../API/Requests/PromocionRequests/PromocionService')).default.restorePromocion(promocion.id); fetchPromociones(); } catch(e) { console.error(e); } }}
+                          className="flex-1 min-w-0 bg-green-600 text-white hover:bg-green-700"
+                          title="Restaurar promoción"
+                        />
+                      )}
                       <Button
                         type="button"
                         content={<FontAwesomeIcon icon={faEye} />}
