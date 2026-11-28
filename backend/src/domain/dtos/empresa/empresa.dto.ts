@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, Length, IsEmail, IsOptional, IsUrl, MinLength, MaxLength } from 'class-validator';
 
 export class CreateEmpresaDto {
-  @ApiProperty({ description: 'Nombre de la empresa.', example: 'El Buen Sabroso', maxLength: 255 })
+  @ApiProperty({ description: 'Nombre de la empresa.', example: 'Sabroso', maxLength: 255 })
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
@@ -20,7 +20,7 @@ export class CreateEmpresaDto {
   @Length(11, 11, { message: 'El CUIL debe tener exactamente 11 caracteres' })
   cuil: string;
 
-  @ApiPropertyOptional({ description: 'Email de contacto de la empresa.', example: 'info@elbuensabroso.com' })
+  @ApiPropertyOptional({ description: 'Email de contacto de la empresa.', example: 'info@sabroso.com' })
   @IsOptional()
   @IsEmail()
   @MaxLength(255)
@@ -32,7 +32,7 @@ export class CreateEmpresaDto {
   @MaxLength(20)
   telefono?: string;
 
-  @ApiPropertyOptional({ description: 'Sitio web de la empresa.', example: 'https://www.elbuensabroso.com' })
+  @ApiPropertyOptional({ description: 'Sitio web de la empresa.', example: 'https://www.sabroso.com' })
   @IsOptional()
   @IsUrl()
   @MaxLength(255)

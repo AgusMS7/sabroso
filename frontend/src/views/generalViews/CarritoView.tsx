@@ -1358,7 +1358,7 @@ export const CarritoView = () => {
         <header className="mb-10 text-center">
           <h1 className="mb-3 flex items-center justify-center font-display text-4xl text-accent-cyan md:text-5xl">
             <FontAwesomeIcon icon={faShoppingCart} className="mr-4" />
-            Tu Carrito CyberChic
+            Tu Carrito
           </h1>
           <p className="text-lg text-text-dark-secondary">
             Revisa tus productos y prepárate para una experiencia de otro nivel.
@@ -1616,7 +1616,7 @@ export const CarritoView = () => {
               <div className="sticky top-8 rounded-xl bg-dark-surface p-6 shadow-card-dark">
                 <h2 className="mb-5 flex items-center border-b border-border-dark-subtle pb-3 font-display text-2xl text-accent-cyan">
                   <FontAwesomeIcon icon={faListCheck} className="mr-3" />
-                  Resumen Cyber-Pedido
+                  Resumen del pedido
                 </h2>
                 <div className="text-md mb-6 space-y-3">
                   <div className="flex justify-between">
@@ -1851,7 +1851,7 @@ export const CarritoView = () => {
                               value="nuevo"
                               className="bg-gray-800 font-semibold text-accent-cyan"
                             >
-                              + Agregar nueva dirección CyberPunk
+                              + Agregar nueva dirección
                             </option>
                           </select>
                         )}

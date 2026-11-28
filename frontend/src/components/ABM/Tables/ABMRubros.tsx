@@ -358,7 +358,7 @@ export const ABMRubroArticulos = () => {
                   </>
                 ) : (
                   <>
-                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Rubros CyberChic</h3>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Rubros</h3>
                     <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
                       Define las categorías para tus creaciones futuristas. ¡Añade tu primer rubro!
                     </p>

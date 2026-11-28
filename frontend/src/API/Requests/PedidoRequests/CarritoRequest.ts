@@ -6,7 +6,7 @@ export const getProductosDelCarrito = async (userid: string): Promise<ArticuloMa
   const productos: ArticuloManufacturado[] = [];
   let storedCart: string | null = null;
   if (userid) {
-    storedCart = localStorage.getItem('buenSaborCart' + userid);
+    storedCart = localStorage.getItem('sabrosoCart' + userid);
   }
 
   if (!storedCart) {

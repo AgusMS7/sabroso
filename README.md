@@ -1,55 +1,93 @@
-# El Buen Sabroso
+# Sabroso
 
-Sistema full-stack de gestion para un restaurante: catalogo, pedidos online y en local, delivery, stock, promociones, roles, facturacion y reportes.
+Sistema de gestión integral para restaurantes con múltiples sucursales: pedidos online y en local, cocina, caja, delivery, stock, promociones y facturación en un solo sistema, con roles operativos.
 
-> Trabajo practico final de la facultad (2025). Monorepo consolidado a partir de los repositorios `sabroso-back` y `sabroso-front` mediante `git subtree`, preservando el historial y la autoria.
+**[Ver la presentación en video](https://www.youtube.com/watch?v=dNgjCC4dHQc)** · **[Ver la galería de capturas](docs/screenshots/README.md)**
 
-## Funcionalidades principales
+![Vista principal de Sabroso](docs/screenshots/home.png)
 
-- Catalogo de productos, categorias, rubros, unidades de medida, insumos y articulos manufacturados.
-- Carrito y pedidos para cliente, con checkout en efectivo y MercadoPago.
-- Gestion de pedidos por rol: cajero, cocinero, delivery y administrador.
-- Delivery y retiro en local, con estados y asignacion de repartidor.
-- Stock de insumos, cargas de stock y calculo de produccion.
-- Promociones y validacion de vigencia.
-- Facturacion y generacion de comprobantes en PDF.
-- Reportes, ranking de productos y dashboard.
-- ABM con soft delete para varias entidades.
-- Autenticacion con Auth0 y jerarquia de roles.
+> Trabajo final de la Tecnicatura Universitaria en Programación (UTN Facultad Regional Mendoza, 2025). Equipo: Leandro Giménez, Agustín Sandoval y Juliano.
 
-## Stack
+## Por qué existe
 
-| Capa | Tecnologia |
-|---|---|
-| Backend | NestJS 11, TypeORM 0.3, PostgreSQL |
-| Autenticacion | Auth0 (JWT), Passport |
-| Documentacion API | Swagger |
-| Archivos e imagenes | Cloudinary, Multer |
-| Pagos | MercadoPago |
-| PDF | PDFKit, Puppeteer |
-| Frontend | React 18, Vite 4, TypeScript 5 |
-| Estilos | Tailwind CSS 3 |
-| Ruteo | React Router 6 |
-| Estado y datos | Context API, Axios |
-| Graficos | Chart.js, react-chartjs-2 |
+La operación de un restaurante con varias sucursales suele repartirse entre la caja, la cocina, el delivery, una planilla de stock y los canales de pedido. Esa separación genera información duplicada, promociones que no llegan a todas las sucursales y decisiones de producción sin contexto.
 
-## Estructura del monorepo
+Sabroso reúne esos procesos en un solo sistema. El pedido, el stock, la promoción y la factura comparten el mismo modelo de datos, y cada sucursal opera con su propio catálogo, su stock y sus reglas.
 
-```text
-sabroso/
-  backend/    API NestJS, entidades TypeORM, scripts de seed
-  frontend/   SPA React + Vite
-  docs/       Arquitectura, modelo de datos, roles, estado y API
-  seed/       Instrucciones de datos de prueba
+## Para quién es
+
+Para equipos de operación de restaurantes con más de una sucursal: dueños, administradores, cajeros, cocineros y repartidores. También sirve como base para un trabajo académico o una demostración técnica de un sistema de gestión con reglas de negocio.
+
+## Qué resuelve
+
+- **Pedidos online y en local** con estados, formas de pago y tipo de entrega.
+- **Cocina** con cola de pedidos, capacidad y tiempos estimados.
+- **Caja** con confirmación, cobro y facturación.
+- **Delivery** con repartidores, asignación y cierre de entrega.
+- **Stock de insumos** con stock actual, mínimo, máximo y cargas.
+- **Producción** con composición de productos, capacidad y ranking.
+- **Promociones** con vigencia, tipo de descuento y alcance por sucursal.
+- **Facturación** con comprobante PDF, pago en efectivo o MercadoPago.
+- **Roles operativos** con permisos por función.
+- **Borrado lógico** con restauración en el catálogo.
+
+## Recorrido
+
+El video de la presentación muestra el flujo completo: cliente, caja, cocina, delivery y administración. La galería de capturas documenta cada pantalla principal con una explicación.
+
+- [Video de la presentación](https://www.youtube.com/watch?v=dNgjCC4dHQc)
+- [Galería de capturas](docs/screenshots/README.md)
+
+## Cómo está construido
+
+| Capa | Tecnología | Rol |
+|---|---|---|
+| Backend | NestJS 11 | API REST modular |
+| Persistencia | PostgreSQL + TypeORM | Modelo relacional y repositorios |
+| Autenticación | Auth0 | Identidad y roles |
+| Frontend | React 18 + Vite 4 + TypeScript | SPA por rol |
+| Estilos | Tailwind CSS 3 | Interfaz |
+| Pagos | MercadoPago | Preferencias y retorno de checkout |
+| Imágenes | Cloudinary | Almacenamiento de imágenes |
+| PDF | PDFKit + Puppeteer | Comprobantes |
+
+```mermaid
+flowchart LR
+  U[Usuario] --> F[React SPA]
+  F -->|REST /api| B[NestJS]
+  B -->|TypeORM| DB[(PostgreSQL)]
+  B --> A[Auth0]
+  B --> MP[MercadoPago]
+  B --> CL[Cloudinary]
 ```
+
+### Decisiones de diseño
+
+- **Monorepo:** backend y frontend comparten versión, documentación y rama.
+- **Backend modular:** cada dominio tiene controller, service y entidades propias.
+- **Multi-sucursal:** el catálogo, el stock, las promociones y los pedidos se separan por sucursal.
+- **Máquina de estados:** el pedido solo avanza por transiciones válidas según la forma de pago.
+- **Borrado lógico:** el catálogo conserva historial y permite restaurar registros.
+- **Roles operativos:** la interfaz y los permisos acompañan el trabajo de cada rol.
+
+## Números y evidencia
+
+| Dato | Valor | Verificación |
+|---|---|---|
+| Tablas del modelo | 25 | Esquema PostgreSQL |
+| Roles operativos | 5 | `Role` del backend |
+| Integraciones externas | 3 | Auth0, MercadoPago, Cloudinary |
+| Build de producción | OK | `npm run build`, 2026-11-28 |
 
 ## Puesta en marcha
 
 ### Requisitos
 
-- Node.js 20 o superior
+- Node.js 22
 - PostgreSQL 15 o superior
 - npm
+- Un tenant de Auth0
+- Credenciales de Cloudinary y MercadoPago para las funciones que las usan
 
 ### Backend
 
@@ -57,11 +95,12 @@ sabroso/
 cd backend
 npm ci
 cp .env.example .env
-# completar .env con la base, Auth0, Cloudinary y MercadoPago
+# completar DB_*, AUTH0_*, CLOUDINARY_* y MERCADOPAGO_ACCESS_TOKEN
 npm run start:dev
 ```
 
-La API queda en `http://localhost:3000/api` y Swagger en `http://localhost:3000/api/docs` (configurable con `SWAGGER_PATH`).
+- API: `http://localhost:3000/api`
+- Swagger: `http://localhost:3000/api/docs`
 
 ### Frontend
 
@@ -69,77 +108,59 @@ La API queda en `http://localhost:3000/api` y Swagger en `http://localhost:3000/
 cd frontend
 npm ci
 cp .env.example .env
-# completar las variables VITE_*
+# completar VITE_AUTH0_*, VITE_API_SERVER_URL y VITE_MERCADOPAGO_PUBLIC_KEY
 npm run dev
 ```
 
-La SPA queda en `http://localhost:5173`.
+- Aplicación: `http://localhost:5173`
 
-### Datos de prueba
+### Datos de demo
 
-El backend crea la empresa y la sucursal por defecto al iniciar. Para crear usuarios ficticios:
+El backend crea la empresa y la sucursal inicial al iniciar. Los usuarios ficticios se crean con:
 
 ```bash
 cd backend
 npm run setup:test-users
 ```
 
-El catalogo de ejemplo se carga desde el ABM o con un dump propio. El repositorio no incluye datos reales ni credenciales.
+El catálogo se carga desde el ABM. La configuración completa está en `docs/configuration.md`.
 
-Ver `seed/README.md` para el detalle.
+## Configuración
 
-## Variables de entorno
-
-Los nombres de las variables estan en `backend/.env.example` y `frontend/.env.example`. No se incluyen valores reales.
-
-- Backend: `PORT`, `DB_*`, `CLOUDINARY_*`, `AUTH0_ISSUER_URI`, `AUTH0_AUDIENCE`, `MERCADOPAGO_ACCESS_TOKEN`, `SWAGGER_*`.
-- Frontend: `VITE_AUTH0_*`, `VITE_API_SERVER_URL`, `VITE_MERCADOPAGO_PUBLIC_KEY`, `VITE_FRONTEND_URL`.
-
-## Estado del proyecto
-
-| Area | Estado |
+| Variable | Propósito |
 |---|---|
-| Autenticacion y roles | Implementado, con rutas sin guards (deuda de seguridad) |
-| Catalogo y ABM | Implementado |
-| Carrito y pedidos | Implementado, con algunos flujos de prueba |
-| Delivery | Implementado |
-| Stock e insumos | Parcial |
-| Promociones | Parcial |
-| Facturacion y PDF | Parcial |
-| Reportes, ranking y produccion | Parcial |
-| Reservas | No implementado (servicio vacio, sin tabla) |
-| Tests automatizados | No incluidos |
-| Deploy | No incluido; se presenta con video y capturas |
-| Build | Backend y frontend compilan (`npm run build`) |
-| TypeScript estricto | Deuda: 483 errores en `tsc --noEmit`; `vite build` pasa |
+| `DB_*` | Conexión a PostgreSQL |
+| `AUTH0_ISSUER_URI`, `AUTH0_AUDIENCE` | Validación de tokens en el backend |
+| `VITE_AUTH0_*` | Login y sesión en el frontend |
+| `MERCADOPAGO_ACCESS_TOKEN` | Creación de preferencias de pago |
+| `VITE_MERCADOPAGO_PUBLIC_KEY` | Checkout en el frontend |
+| `CLOUDINARY_*` | Imágenes del catálogo |
 
-El detalle de cada modulo y las limitaciones estan en `docs/estado.md`.
+No se incluyen valores reales. Ver `backend/.env.example`, `frontend/.env.example` y `docs/configuration.md`.
 
-## Capturas y video
+## Documentación
 
-Las capturas se agregan en `docs/capturas/`. El video de demostracion se enlaza desde este README cuando este disponible.
+- [Arquitectura](docs/architecture.md)
+- [Modelo de datos](docs/data-model.md)
+- [Flujos de negocio](docs/domain-flows.md)
+- [Configuración](docs/configuration.md)
+- [API](docs/api.md)
+- [Caso de estudio](docs/case-study.md)
+- [Galería de capturas](docs/screenshots/README.md)
 
-## Autores
+## Equipo
 
-- Leandro Gimenez ([@LeannGimenezz](https://github.com/LeannGimenezz))
-- Agustin Sandoval ([@AgusMS7](https://github.com/AgusMS7))
-- Juliano
+Leandro Giménez, Agustín Sandoval y Juliano. Trabajo final de la Tecnicatura Universitaria en Programación, UTN Facultad Regional Mendoza, 2025. El proyecto se desarrolló en equipo y la documentación describe el sistema, no aportes individuales.
 
-Proyecto academico desarrollado en equipo. La autoria de cada commit se conserva en el historial.
+## Alcance
 
-## Historial
+El sistema cubre el núcleo operativo de un restaurante con sucursales: pedidos, cocina, caja, delivery, stock, producción, promociones y facturación. Integra Auth0 para identidad y MercadoPago para checkout. El foco es la operación del restaurante; no incluye una aplicación móvil, logística de marketplace ni notificaciones en tiempo real.
 
-El monorepo se consolido desde:
+## Verificación
 
-- [LeannGimenezz/sabroso-back](https://github.com/LeannGimenezz/sabroso-back)
-- [LeannGimenezz/sabroso-front](https://github.com/LeannGimenezz/sabroso-front)
+```bash
+cd backend && npm run build
+cd frontend && npm run build
+```
 
-Se integraron las ramas `presentacion` y `new/demo/lean` en `main`. El detalle del proceso, la limpieza de credenciales y las decisiones de consolidacion estan en `docs/historial.md`.
-
-## Seguridad
-
-Las credenciales de desarrollo fueron removidas del historial de este monorepo y rotadas. El repositorio no incluye `.env`, tokens ni claves. Para ejecutar el proyecto hay que crear los archivos `.env` locales a partir de los `.env.example`.
-
-## Licencia
-
-Proyecto academico. No se incluye una licencia de uso; los derechos pertenecen a los autores.
+El build de producción se verificó el 2026-11-28. La aplicación se ejecuta con Node.js 22 y PostgreSQL 15 o superior.

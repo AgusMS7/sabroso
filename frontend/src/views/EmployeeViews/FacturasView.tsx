@@ -51,7 +51,7 @@ export const FacturasView = () => {
   }, []);
 
   if (isLoading) {
-    return <Loader texto="Cargando facturas CyberChic..." />;
+    return <Loader texto="Cargando facturas..." />;
   }
 
   return (
@@ -69,7 +69,7 @@ export const FacturasView = () => {
         <header className="mb-8 flex items-center justify-between">
           <h1 className="text-3xl md:text-4xl font-display text-accent-cyan flex items-center">
             <FontAwesomeIcon icon={faMoneyBills} className="mr-3" />
-            Gestión de Facturas CyberChic
+            Gestión de Facturas
           </h1>
         </header>
 

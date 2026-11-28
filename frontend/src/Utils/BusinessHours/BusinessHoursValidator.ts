@@ -1,5 +1,5 @@
 /**
- * Servicio de validación de horarios de negocio para El Buen Sabor
+ * Servicio de validación de horarios de negocio para Sabroso
  * 
  * Horarios según especificaciones:
  * - Lunes a viernes: 20:00 a 00:00

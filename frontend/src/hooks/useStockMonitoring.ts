@@ -30,7 +30,7 @@ export const useStockMonitoring = (options: UseStockMonitoringOptions = {}) => {
 
     // Si es solo para empleados, verificar rol
     if (employeeOnly) {
-      const userRoles = user?.['https://el-buen-sabor.com/roles'] || [];
+      const userRoles = user?.['https://sabroso.com/roles'] || [];
       const isEmployee = Array.isArray(userRoles) && 
         userRoles.some(role => ['administrador', 'cajero', 'cocinero'].includes(role));
       

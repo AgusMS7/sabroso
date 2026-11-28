@@ -33,7 +33,7 @@ interface CartProviderProps {
 
 const CartContext = createContext<CartContextProps>({} as CartContextProps);
 
-const GUEST_CART_KEY = 'buenSaborGuestCart';
+const GUEST_CART_KEY = 'sabrosoGuestCart';
 
 const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
   const [cart, setCart] = useState<DetalleCarrito[]>([]);
@@ -43,7 +43,7 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
   useEffect(() => {
     if (isAuthenticated && user?.sub) {
       // Si el usuario está autenticado, cargar su carrito
-      const userCartKey = 'buenSaborCart' + user.sub;
+      const userCartKey = 'sabrosoCart' + user.sub;
       const storedCart = localStorage.getItem(userCartKey);
 
       if (storedCart) {
@@ -76,7 +76,7 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
   // Guardar carrito cuando cambie
   useEffect(() => {
     if (cart.length >= 0) {
-      const cartKey = isAuthenticated && user?.sub ? 'buenSaborCart' + user.sub : GUEST_CART_KEY;
+      const cartKey = isAuthenticated && user?.sub ? 'sabrosoCart' + user.sub : GUEST_CART_KEY;
 
       // Asegurar que todos los valores de idArticuloManufacturado sean strings para preservar UUIDs
       const safeCart = cart.map((item) => ({
@@ -94,7 +94,7 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
   const resetCart = () => {
     setCart([]);
-    const cartKey = isAuthenticated && user?.sub ? 'buenSaborCart' + user.sub : GUEST_CART_KEY;
+    const cartKey = isAuthenticated && user?.sub ? 'sabrosoCart' + user.sub : GUEST_CART_KEY;
 
     localStorage.setItem(cartKey, JSON.stringify([]));
   };

@@ -161,10 +161,10 @@ export const RubroArticuloAddOrUpdate = () => {
               className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all"
               onChange={(e) => handleChange(e)}
               value={categoria.denominacion || ''}
-              placeholder="Ej: Pizzas Cyberpunk"
+              placeholder="Ej: Pizzas"
               required
             />
-            <p className="text-xs text-text-dark-secondary/70 italic">Ej: Pizzas Cyberpunk</p>
+            <p className="text-xs text-text-dark-secondary/70 italic">Ej: Pizzas</p>
             </div>
 
             {/* Categoría Padre */}

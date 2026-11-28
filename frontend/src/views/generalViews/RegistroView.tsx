@@ -614,7 +614,7 @@ const RegistroView: React.FC = () => {
     <div className="max-w-3xl mx-auto my-12 p-8 bg-white rounded-lg shadow-lg">
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold text-amber-700 mb-2">Completa tu Registro</h1>
-        <p className="text-gray-600">Necesitamos algunos datos para crear tu cuenta en El Buen Sabroso</p>
+        <p className="text-gray-600">Necesitamos algunos datos para crear tu cuenta en Sabroso</p>
         
         {/* Indicador de pasos */}
         <div className="flex items-center justify-center mt-6">

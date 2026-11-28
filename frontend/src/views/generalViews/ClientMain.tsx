@@ -770,7 +770,7 @@ export const ClientMain = () => {
             filter: 'brightness(0.3) blur(1.5px)',
           }}
         ></div>
-        {/* Overlay con gradiente CyberChic */}
+        {/* Overlay con gradiente Sabroso */}
         <div className="absolute inset-0 z-10 bg-gradient-to-r from-dark-primary/90 via-dark-surface/80 to-accent-magenta/40"></div>
         <div className="relative z-20 mx-auto max-w-2xl px-6 text-center flex flex-col items-center justify-center">
           <h2 className="mb-6 font-display text-4xl font-bold text-accent-cyan md:text-5xl lg:text-6xl drop-shadow-lg">

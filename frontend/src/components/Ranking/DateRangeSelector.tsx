@@ -43,7 +43,7 @@ export const DateRangeSelector: React.FC<DateRangeSelectorProps> = ({
         locale="es"
         placeholderText="Desde - Hasta"
         className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300 shadow-sm"
-        calendarClassName="cyberchic-datepicker"
+        calendarClassName="sabroso-datepicker"
         wrapperClassName="w-full"
         disabled={loading}
       />

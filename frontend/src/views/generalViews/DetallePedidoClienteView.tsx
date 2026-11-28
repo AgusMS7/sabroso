@@ -154,7 +154,7 @@ export const DetallePedidoClienteView = () => {
   if (isLoading) {
     return (
       <div className="bg-dark-primary min-h-screen flex items-center justify-center p-4">
-        <Loader texto="Cargando Detalles de tu Orden Cyber..." />
+        <Loader texto="Cargando detalles de tu pedido..." />
       </div>
     );
   }

@@ -1,8 +1,8 @@
 import { ChartData } from 'chart.js/auto';
 import { RankedManufacturados } from '../Interfaces/Ranking/RankedManufacturados';
 
-// CyberChic Palette for Charts
-const cyberChicBgColors = [
+// Sabroso Palette for Charts
+const sabrosoBgColors = [
   'rgba(0, 255, 255, 0.3)', // Cyan
   'rgba(255, 0, 255, 0.3)', // Magenta
   'rgba(0, 200, 255, 0.3)', // Light Blue variant
@@ -15,7 +15,7 @@ const cyberChicBgColors = [
   'rgba(200, 200, 0, 0.3)',   // Olive/Yellowish
 ];
 
-const cyberChicBorderColors = [
+const sabrosoBorderColors = [
   'rgb(0, 255, 255)',    // Cyan
   'rgb(255, 0, 255)',    // Magenta
   'rgb(0, 200, 255)',    // Light Blue variant
@@ -77,9 +77,9 @@ export const defineOnlyDatasetChart = (config: BaseChartData) => {
       }
     }
 
-    // Usar la paleta CyberChic
-    const defaultBgColors = cyberChicBgColors;
-    const defaultBorderColors = cyberChicBorderColors;
+    // Usar la paleta Sabroso
+    const defaultBgColors = sabrosoBgColors;
+    const defaultBorderColors = sabrosoBorderColors;
 
     // Crear un array de colores basado en la cantidad de datos
     const getColors = (colors: string[] | string | undefined, defaultColors: string[]) => {
@@ -134,8 +134,8 @@ export const defineMultiDatasetChart = (config: MultiDataSetChart) => {
         return null;
       }
 
-      // Usar la paleta CyberChic para datasets múltiples (colores sólidos para bg y border)
-      const defaultDatasetColors = cyberChicBorderColors; // Usar los colores de borde sólidos
+      // Usar la paleta Sabroso para datasets múltiples (colores sólidos para bg y border)
+      const defaultDatasetColors = sabrosoBorderColors; // Usar los colores de borde sólidos
 
       const rgb = dataset.rgb || defaultDatasetColors[index % defaultDatasetColors.length];
       const borderRgb = dataset.borderRgb || rgb;
@@ -143,7 +143,7 @@ export const defineMultiDatasetChart = (config: MultiDataSetChart) => {
       return {
         label: dataset.label || `Serie ${index + 1}`,
         data: dataset.data,
-        backgroundColor: rgb, // rgb es un color sólido de cyberChicBorderColors
+        backgroundColor: rgb, // rgb es un color sólido de sabrosoBorderColors
         borderColor: borderRgb,
         borderWidth: dataset.borderWidth ?? 2, // Quizás un poco más grueso para líneas
       };
