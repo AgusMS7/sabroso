@@ -11,7 +11,7 @@ module.exports = {
         'display': ['Playfair Display', 'serif'],
       },
       colors: {
-        // Nueva Paleta "CyberChic Eatery"
+        // Nueva paleta Sabroso
         'dark-primary': '#10141D',         // Fondo principal oscuro
         'dark-surface': '#1A202C',        // Fondo de superficies oscuras (cards, etc.)
         'text-dark-primary': '#E2E8F0',    // Texto principal sobre oscuro

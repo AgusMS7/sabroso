@@ -17,7 +17,7 @@ export const Dashboard: React.FC = () => {
     <section className="font-body mx-auto w-full max-w-7xl px-4 py-12 md:px-8">
       <header className="mb-10 text-center">
         <span className="mb-2 inline-block rounded-full bg-accent-cyan/20 px-4 py-1.5 text-sm font-medium text-accent-cyan">
-          Panel CyberChic
+          Panel Sabroso
         </span>
         <h1 className="mb-4 font-display text-4xl font-bold text-text-dark-primary md:text-5xl">
           Centro de Control Sabroso

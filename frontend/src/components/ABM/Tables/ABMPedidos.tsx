@@ -418,9 +418,9 @@ export const ABMPedidos = () => {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-5 py-3">
-                        {pedido.cliente?.nombre
-                          ? `${pedido.cliente.nombre} ${pedido.cliente.apellido}`
-                          : pedido.clienteId || 'N/A'}
+                  {pedido.cliente?.nombre
+                    ? `${pedido.cliente.nombre} ${pedido.cliente.apellido || ''}`.trim()
+                    : pedido.clienteId || 'N/A'}
                       </td>
                       <td className="whitespace-nowrap px-5 py-3">
                         {formatearSoloFecha(pedido.fechaPedido)}{' '}

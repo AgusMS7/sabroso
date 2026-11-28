@@ -28,7 +28,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  /* Aplicamos el fondo oscuro y el color de texto primario del tema CyberChic Eatery */
+  /* Aplicamos el fondo oscuro y el color de texto primario del tema Sabroso Eatery */
   /* Estas clases vienen de tailwind.config.cjs */
   @apply bg-dark-primary text-text-dark-primary;
 }

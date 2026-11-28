@@ -19,7 +19,7 @@ export const Footer = () => {
       className={`bg-dark-surface pt-16 border-t border-border-dark-subtle mt-auto transition-opacity duration-700 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
       aria-label="Pie de página principal"
     >
-      {/* Decoración superior CyberChic */}
+      {/* Decoración superior Sabroso */}
       <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent-cyan via-accent-magenta to-accent-cyan opacity-60 transform -translate-y-full pointer-events-none"></div>
       
       <div className="container mx-auto px-6 pb-12">

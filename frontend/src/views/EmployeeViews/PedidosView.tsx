@@ -84,7 +84,7 @@ export const PedidosView = () => {
   };
 
   if (isLoading && pedidos.length === 0) { 
-    return <Loader texto="Cargando pedidos CyberChic..." />;
+    return <Loader texto="Cargando pedidos..." />;
   }
 
   return (
@@ -102,7 +102,7 @@ export const PedidosView = () => {
         <header className="mb-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <h1 className="text-3xl md:text-4xl font-display text-accent-cyan flex items-center">
             <FontAwesomeIcon icon={faListAlt} className="mr-3" />
-            Planilla de Pedidos CyberChic
+            Planilla de Pedidos
           </h1>
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
             <EstadosSelectFiltro

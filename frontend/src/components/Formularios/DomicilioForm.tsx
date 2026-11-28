@@ -240,7 +240,7 @@ export const DomicilioForm = ({
 
   const submitThrottled = throttle(handleSubmit, THROTTLE_DELAY_SAVE_UPDATE, throttleConfig);
 
-  const formTitle = usarFlujoCompleto ? "Registro Completo CyberChic" : "Agregar Nuevo Domicilio";
+  const formTitle = usarFlujoCompleto ? "Registro Completo" : "Agregar Nuevo Domicilio";
   const formSubtitle = usarFlujoCompleto 
     ? "Ingresa tus datos y el domicilio para una experiencia futurista."
     : "Completa los datos de tu nuevo punto de entrega.";
@@ -380,7 +380,7 @@ export const DomicilioForm = ({
               onChange={(e) => handleChange(e, domicilio, setDomicilio)}
               className="w-full px-4 py-2.5 bg-dark-input text-text-dark-primary border border-border-dark-text-input rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-colors duration-300"
               required
-              placeholder='Ej: Av. Cyberpunk'
+              placeholder='Ej: Av. Ejemplo'
             />
           </div>
           

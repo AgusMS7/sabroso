@@ -1,13 +1,13 @@
 import { RouteObject } from 'react-router-dom';
 import { AuthenticationGuard } from '../../components/Auth0/AuthenticationGuard';
-import UsuarioManagementTable from '../../components/ABM/Tables/UsuarioManagementTable';
+import { ABMUsuarios } from '../../components/ABM/Tables/ABMUsuarios';
 import UsuarioManagementForm from '../../components/ABM/AddOrUpdate/UsuarioManagementForm';
 import UsuarioManagementDetail from '../../components/ABM/Details/UsuarioManagementDetail';
 
 export const UsuarioManagementRoutes: RouteObject[] = [
   {
     path: '/employee/ABM/Usuarios',
-    element: <AuthenticationGuard component={UsuarioManagementTable} requiredRoles={['administrador']} />,
+    element: <AuthenticationGuard component={ABMUsuarios} roles={['administrador']} />,
   },
   {
     path: '/employee/ABM/Usuarios/newRegister',

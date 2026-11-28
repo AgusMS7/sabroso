@@ -488,7 +488,7 @@ export const ABMCategorias = () => {
               ) : (
                 <div className="text-center py-12 bg-dark-surface rounded-xl shadow-card-dark">
                   <h3 className="text-xl font-display text-text-dark-primary mb-2">
-                    {mostrarEliminadas ? 'No hay categorías eliminadas' : 'Aún no hay Categorías CyberChic'}
+                    {mostrarEliminadas ? 'No hay categorías eliminadas' : 'Aún no hay Categorías'}
                   </h3>
                   <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
                     {mostrarEliminadas 

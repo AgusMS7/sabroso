@@ -212,7 +212,7 @@ export const PerfilView: React.FC = () => {
   if (isLoading || userContextLoading) {
     return (
       <div className="bg-dark-primary min-h-screen flex items-center justify-center p-4">
-        <Loader texto="Cargando tu Nido Cybernético..." />
+        <Loader texto="Cargando tu perfil..." />
       </div>
     );
   }
@@ -221,7 +221,7 @@ export const PerfilView: React.FC = () => {
       <div className="bg-dark-primary min-h-screen flex flex-col items-center justify-center text-center p-8">
         <FontAwesomeIcon icon={faSignInAlt} className="text-accent-cyan text-6xl mb-6" />
         <h2 className="text-3xl font-display text-text-dark-primary mb-3">Acceso Denegado</h2>
-        <p className="text-text-dark-secondary mb-8 max-w-md">Necesitas iniciar sesión en tu cuenta CyberChic para ver esta sección.</p>
+        <p className="text-text-dark-secondary mb-8 max-w-md">Necesitas iniciar sesión en tu cuenta para ver esta sección.</p>
         <Button type="button" callback={() => loginWithRedirect({ appState: { returnTo: '/perfil' } })} content="Iniciar Sesión Digital" className="bg-accent-cyan hover:bg-accent-cyan-hover text-dark-primary font-semibold py-3 px-6 rounded-lg shadow-md hover:shadow-lg transition-all text-lg" />
       </div>
     );
@@ -238,7 +238,7 @@ export const PerfilView: React.FC = () => {
     );
   }
 
-  const nombreUsuario = clienteInfo?.nombre && clienteInfo?.apellido ? `${clienteInfo.nombre} ${clienteInfo.apellido}` : user?.name || 'Usuario CyberChic';
+  const nombreUsuario = clienteInfo?.nombre && clienteInfo?.apellido ? `${clienteInfo.nombre} ${clienteInfo.apellido}` : user?.name || 'Usuario';
   const emailUsuario = clienteInfo?.email || user?.email || 'No disponible';
   const effectiveDeliveryId = deliveryId || resolvedDeliveryId;
   
@@ -252,7 +252,7 @@ export const PerfilView: React.FC = () => {
               {user?.picture ? (
                 <img
                   src={user.picture}
-                  alt="Avatar Cyberpunk"
+                  alt="Avatar"
                   className="h-28 w-28 rounded-full object-cover border-4 border-accent-cyan shadow-lg"
                 />
               ) : (
@@ -296,7 +296,7 @@ export const PerfilView: React.FC = () => {
             <FontAwesomeIcon icon={faInfoCircle} className="text-5xl text-accent-cyan mb-5" />
             <h2 className="text-2xl font-display text-text-dark-primary mb-3">Perfil Incompleto</h2>
             <p className="text-text-dark-secondary mb-6 max-w-md mx-auto">
-              Parece que tu holo-perfil aún necesita algunos datos. ¡Complétalo para una experiencia CyberChic total!
+              Parece que tu holo-perfil aún necesita algunos datos. ¡Complétalo para una experiencia completa!
             </p>
             <Link 
               to='/registro'
@@ -313,7 +313,7 @@ export const PerfilView: React.FC = () => {
             {/* Información Personal */}
             <section className="bg-dark-surface rounded-xl shadow-card-dark p-6 md:p-8">
               <h2 className="text-xl font-display text-accent-magenta border-b-2 border-accent-magenta/30 pb-3 mb-6 flex items-center">
-                <FontAwesomeIcon icon={faUserCircle} className="mr-3" /> Información Personal Cybernética
+                <FontAwesomeIcon icon={faUserCircle} className="mr-3" /> Información personal
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
                 <div>
@@ -471,7 +471,7 @@ export const PerfilView: React.FC = () => {
                     to="/MisPedidos"
                     className="bg-dark-input hover:bg-dark-hover border border-border-dark-subtle text-accent-cyan font-semibold py-3 px-8 rounded-lg shadow hover:shadow-md transition-all text-base"
                 >
-                    Ver Mis Pedidos Cybernéticos
+                    Ver mis pedidos
                 </Link>
             </section>
           </div>

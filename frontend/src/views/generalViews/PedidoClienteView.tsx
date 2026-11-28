@@ -146,7 +146,7 @@ export const PedidoClienteView = () => {
   if (isLoading || (auth0Loading && !hasTriedAuth)) {
     return (
       <div className="bg-dark-primary min-h-screen flex items-center justify-center p-4">
-        <Loader texto="Cargando tus Órdenes Cyber..." />
+        <Loader texto="Cargando tus pedidos..." />
       </div>
     );
   }
@@ -315,7 +315,7 @@ export const PedidoClienteView = () => {
         <header className="mb-10 text-center md:text-left">
           <h1 className="text-4xl md:text-5xl font-display text-accent-cyan mb-2 flex items-center">
             <FontAwesomeIcon icon={faReceipt} className="mr-4" />
-            Mis Pedidos CyberChic
+            Mis Pedidos
           </h1>
           <p className="text-lg text-text-dark-secondary">
             Monitorea tus órdenes en proceso y revisa tu historial de transacciones.

@@ -145,7 +145,7 @@ export const DomicilioSimpleForm = ({
       <div className="bg-dark-primary/50 p-5 rounded-t-xl border-b border-border-dark-subtle">
         <h2 className="text-2xl font-display text-accent-cyan flex items-center">
           <FontAwesomeIcon icon={faMapMarkerAlt} className="mr-3 text-xl" /> 
-          Agregar Nuevo Domicilio CyberChic
+          Agregar Nuevo Domicilio
         </h2>
         <p className="text-sm text-text-dark-secondary ml-9">Completa los datos para tu próxima entrega futurista.</p>
       </div>

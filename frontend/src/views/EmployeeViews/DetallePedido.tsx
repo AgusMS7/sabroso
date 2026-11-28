@@ -191,7 +191,7 @@ export const DetallePedidoView = () => {
   }, [id]); // Recargar cuando cambia el ID
 
   if (loading) {
-    return <Loader texto="Cargando detalles del pedido CyberChic..." />;
+    return <Loader texto="Cargando detalles del pedido..." />;
   }
 
   if (!pedidoCompleto) {
@@ -282,7 +282,7 @@ export const DetallePedidoView = () => {
             {cliente && (cliente.nombre || cliente.apellido) && (
               <section className="p-6 bg-dark-surface shadow-card-dark rounded-xl">
                 <h2 className="text-xl font-display text-accent-magenta mb-4 flex items-center">
-                  <FontAwesomeIcon icon={faUserCircle} className="mr-2" /> Cliente CyberChic
+                  <FontAwesomeIcon icon={faUserCircle} className="mr-2" /> Cliente
                 </h2>
                 <div className="space-y-1 text-sm">
                   <p><strong className="text-text-dark-secondary">Nombre:</strong> <span className="text-text-dark-primary">{cliente.nombre} {cliente.apellido}</span></p>
@@ -420,7 +420,7 @@ export const DetallePedidoView = () => {
                         {/* Mostrar ingredientes solo para artículos manufacturados */} 
                         {esArticuloManufacturado && detallesProducto[index] && detallesProducto[index].length > 0 && (
                           <div className="mt-3 pl-4 border-l-2 border-accent-magenta/30">
-                            <h4 className="text-sm font-semibold text-accent-magenta mb-1.5">Ingredientes CyberCore:</h4>
+                            <h4 className="text-sm font-semibold text-accent-magenta mb-1.5">Ingredientes:</h4>
                             <ul className="list-disc list-inside space-y-0.5">
                               {detallesProducto[index].map(ing => (
                                 <li key={ing.id} className="text-xs text-text-dark-secondary">

@@ -513,7 +513,7 @@ export const ABMIngredientes = () => {
                   </>
                 ) : (
                   <>
-                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Insumos CyberChic</h3>
+                    <h3 className="text-xl font-display text-text-dark-primary mb-2">Aún no hay Insumos</h3>
                     <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
                       Parece que la despensa digital está vacía. ¡Añade tu primer insumo para empezar!
                     </p>
