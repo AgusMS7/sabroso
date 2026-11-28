@@ -306,7 +306,7 @@ const ABMSucursales = () => {
             <img
               src="/no-results.svg"
               alt="No hay sucursales"
-              className="mx-auto mb-6 h-32 w-32 opacity-60"
+              className="mx-auto mb-6 size-32 opacity-60"
             />
             <h3 className="mb-2 font-display text-xl text-text-dark-primary">
               No se encontraron Sucursales
@@ -401,7 +401,7 @@ const ABMSucursales = () => {
                         <div className="flex items-start">
                           <FontAwesomeIcon
                             icon={faMapMarkerAlt}
-                            className="mr-2 mt-0.5 flex-shrink-0 text-accent-cyan"
+                            className="mr-2 mt-0.5 shrink-0 text-accent-cyan"
                           />
                           <div>
                             {sucursal.domicilio ? (

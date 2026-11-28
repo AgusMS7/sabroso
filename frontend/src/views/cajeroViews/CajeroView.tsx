@@ -65,7 +65,7 @@ const CajeroView: React.FC = () => {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="flex items-center space-x-3">
-          <FontAwesomeIcon icon={faSync} className="h-6 w-6 animate-spin text-accent-cyan" />
+          <FontAwesomeIcon icon={faSync} className="size-6 animate-spin text-accent-cyan" />
           <span className="text-xl text-text-dark-primary">Cargando pedidos pendientes...</span>
         </div>
       </div>
@@ -77,7 +77,7 @@ const CajeroView: React.FC = () => {
       {/* Header */}
       <div className="mb-8 text-center">
         <div className="mb-4 flex items-center justify-center space-x-3">
-          <FontAwesomeIcon icon={faStore} className="h-8 w-8 text-accent-cyan" />
+          <FontAwesomeIcon icon={faStore} className="size-8 text-accent-cyan" />
           <h1 className="font-display text-4xl font-bold text-text-dark-primary">Vista Cajero</h1>
         </div>
         <p className="mx-auto max-w-2xl text-lg text-text-dark-secondary">
@@ -102,7 +102,7 @@ const CajeroView: React.FC = () => {
             <div className="w-full text-center">
               <FontAwesomeIcon
                 icon={faShoppingCart}
-                className="mx-auto h-12 w-12 text-accent-cyan"
+                className="mx-auto size-12 text-accent-cyan"
               />
             </div>
           }
@@ -115,7 +115,7 @@ const CajeroView: React.FC = () => {
           className="text-center"
           accion={
             <div className="w-full text-center">
-              <FontAwesomeIcon icon={faClock} className="mx-auto h-12 w-12 text-accent-magenta" />
+              <FontAwesomeIcon icon={faClock} className="mx-auto size-12 text-accent-magenta" />
             </div>
           }
         />
@@ -129,7 +129,7 @@ const CajeroView: React.FC = () => {
           className="text-center"
           accion={
             <div className="w-full text-center">
-              <FontAwesomeIcon icon={faDollarSign} className="mx-auto h-12 w-12 text-accent-cyan" />
+              <FontAwesomeIcon icon={faDollarSign} className="mx-auto size-12 text-accent-cyan" />
             </div>
           }
         />
@@ -145,7 +145,7 @@ const CajeroView: React.FC = () => {
             <div className="w-full text-center">
               <FontAwesomeIcon
                 icon={faCheckCircle}
-                className="mx-auto mb-4 h-16 w-16 text-gray-400"
+                className="mx-auto mb-4 size-16 text-gray-400"
               />
             </div>
           }

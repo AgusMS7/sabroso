@@ -293,7 +293,7 @@ const ABMEmpresas = () => {
             <img
               src="/no-results.svg"
               alt="No hay empresas"
-              className="mx-auto mb-6 h-32 w-32 opacity-60"
+              className="mx-auto mb-6 size-32 opacity-60"
             />
             <h3 className="mb-2 font-display text-xl text-text-dark-primary">
               No se encontraron Empresas
@@ -344,7 +344,7 @@ const ABMEmpresas = () => {
                               <img
                                 src={empresa.logoUrl}
                                 alt={`Logo ${empresa.nombre}`}
-                                className="mr-3 h-8 w-8 rounded object-cover"
+                                className="mr-3 size-8 rounded object-cover"
                                 onError={(e) => {
                                   (e.target as HTMLImageElement).style.display = 'none';
                                 }}

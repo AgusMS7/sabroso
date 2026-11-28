@@ -503,7 +503,7 @@ export const ProductsView = () => {
                         onClick={() => toggleFiltro(key, val)}
                         className="hover:text-accent-cyan-hover"
                       >
-                        <XMarkIcon className="h-4 w-4" />
+                        <XMarkIcon className="size-4" />
                       </button>
                     </span>
                   ))
@@ -518,7 +518,7 @@ export const ProductsView = () => {
                       }}
                       className="hover:text-accent-magenta-hover"
                     >
-                      <XMarkIcon className="h-4 w-4" />
+                      <XMarkIcon className="size-4" />
                     </button>
                   </span>
                 )}
@@ -540,7 +540,7 @@ export const ProductsView = () => {
                     <Disclosure.Button className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-text-dark-primary transition-colors hover:bg-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70">
                       <span>{filtroItem.nombre}</span>
                       <ChevronUpIcon
-                        className={`h-5 w-5 text-text-dark-secondary transition-transform duration-200 ${
+                        className={`size-5 text-text-dark-secondary transition-transform duration-200 ${
                           open ? '' : 'rotate-180'
                         }`}
                       />
@@ -573,7 +573,7 @@ export const ProductsView = () => {
                                   type="checkbox"
                                   checked={filtros[filtroItem.key]?.includes(op) || false}
                                   onChange={() => toggleFiltro(filtroItem.key, op)}
-                                  className="h-4 w-4 rounded border-border-dark-subtle bg-dark-primary text-accent-cyan transition-colors focus:ring-accent-cyan focus:ring-offset-dark-surface"
+                                  className="size-4 rounded border-border-dark-subtle bg-dark-primary text-accent-cyan transition-colors focus:ring-accent-cyan focus:ring-offset-dark-surface"
                                 />
                                 <span className="transition-colors group-hover:text-accent-cyan">
                                   {op}
@@ -604,7 +604,7 @@ export const ProductsView = () => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative flex-grow sm:flex-grow-0">
+              <div className="relative grow sm:grow-0">
                 <input
                   type="text"
                   className="w-full rounded-md border border-border-dark-subtle bg-dark-surface px-3 py-2 pl-10 text-sm text-text-dark-primary outline-none transition-colors placeholder:text-text-dark-secondary/70 focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan sm:w-auto"
@@ -614,10 +614,10 @@ export const ProductsView = () => {
                 />
                 <FontAwesomeIcon
                   icon={faSearch}
-                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-text-dark-secondary/70"
+                  className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-dark-secondary/70"
                 />
               </div>
-              <div className="relative flex-grow sm:flex-grow-0">
+              <div className="relative grow sm:grow-0">
                 <label htmlFor="sortOrder" className="sr-only">
                   Ordenar por:
                 </label>
@@ -633,7 +633,7 @@ export const ProductsView = () => {
                   <option value="nombre-az">Nombre: A-Z</option>
                   <option value="nombre-za">Nombre: Z-A</option>
                 </select>
-                <ChevronUpIcon className="pointer-events-none absolute right-2 top-1/2 h-5 w-5 -translate-y-1/2 rotate-180 transform text-text-dark-secondary" />
+                <ChevronUpIcon className="pointer-events-none absolute right-2 top-1/2 size-5 -translate-y-1/2 rotate-180 text-text-dark-secondary" />
               </div>
             </div>
           </div>
@@ -673,7 +673,7 @@ export const ProductsView = () => {
                   <img
                     src="/no-results.svg"
                     alt="No hay productos"
-                    className="mx-auto mb-6 h-40 w-40 opacity-70"
+                    className="mx-auto mb-6 size-40 opacity-70"
                   />
                   <h3 className="mb-2 font-display text-2xl text-text-dark-primary">
                     Sin Delicias por Aquí

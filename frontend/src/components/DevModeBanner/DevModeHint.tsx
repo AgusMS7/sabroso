@@ -37,7 +37,7 @@ export const DevModeHint: React.FC = () => {
     <div className="fixed bottom-4 left-4 z-30">
       <div className="bg-gray-800/90 text-gray-300 px-3 py-2 rounded-lg shadow-lg max-w-xs text-xs border border-gray-600">
         <div className="flex items-center gap-2 mb-1">
-          <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
+          <div className="size-2 bg-blue-400 rounded-full animate-pulse"></div>
           <span className="font-medium">Modo Desarrollador</span>
         </div>
         <div className="text-gray-400">
@@ -47,7 +47,7 @@ export const DevModeHint: React.FC = () => {
         </div>
         <button
           onClick={() => setShowHint(false)}
-          className="absolute -top-1 -right-1 w-5 h-5 bg-gray-700 hover:bg-gray-600 rounded-full text-gray-400 hover:text-white text-xs flex items-center justify-center"
+          className="absolute -top-1 -right-1 size-5 bg-gray-700 hover:bg-gray-600 rounded-full text-gray-400 hover:text-white text-xs flex items-center justify-center"
         >
           ×
         </button>

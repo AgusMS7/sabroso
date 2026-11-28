@@ -173,7 +173,7 @@ export const RubroArticuloAddOrUpdate = () => {
             <div className="flex items-center gap-3 flex-wrap">
               {(!categoria.idRubroPadre && !categoria.rubroPadre) ? (
                 <>
-                  <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary min-h-[42px] px-4 py-2.5 text-sm text-text-dark-secondary flex items-center">No hay rubro padre</span>
+                  <span className="grow rounded-lg border border-border-dark-subtle bg-dark-primary min-h-[42px] px-4 py-2.5 text-sm text-text-dark-secondary flex items-center">No hay rubro padre</span>
                   {/* CategoryModal ya está estilizado */}
                   <CategoryModal 
                     setRubroArticuloPadre={setCategoria} 
@@ -183,7 +183,7 @@ export const RubroArticuloAddOrUpdate = () => {
               ) : (
                 <>
                   <span
-                    className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary truncate"
+                    className="grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary truncate"
                   >
                     {categoria.rubroPadre?.denominacion || (categoria.idRubroPadre ? `ID: ${categoria.idRubroPadre}` : 'No disponible')}
                   </span>

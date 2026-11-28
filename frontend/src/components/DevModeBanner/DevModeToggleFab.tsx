@@ -35,9 +35,9 @@ export const DevModeToggleFab: React.FC = () => {
         disabled={isToggling}
         className={`
           group relative flex items-center justify-center
-          w-14 h-14 rounded-full shadow-lg
-          transition-all duration-300 ease-in-out
-          hover:scale-110 hover:shadow-xl
+          size-14 rounded-full shadow-lg transition-all
+          duration-300 ease-in-out hover:scale-110
+          hover:shadow-xl
           ${isDevModeActive 
             ? 'bg-yellow-500 hover:bg-yellow-600' 
             : 'bg-gray-600 hover:bg-gray-700'
@@ -50,29 +50,29 @@ export const DevModeToggleFab: React.FC = () => {
         <FontAwesomeIcon 
           icon={isToggling ? faSpinner : (isDevModeActive ? faTools : faShield)} 
           className={`
-            w-6 h-6 text-white transition-transform duration-300
+            size-6 text-white transition-transform duration-300
             ${isToggling ? 'animate-spin' : 'group-hover:scale-110'}
           `}
         />
 
         {/* Indicador de estado */}
         <div className={`
-          absolute -top-1 -right-1 w-4 h-4 rounded-full border-2 border-white
+          absolute -top-1 -right-1 size-4 rounded-full border-2 border-white
           ${isDevModeActive ? 'bg-green-500' : 'bg-red-500'}
         `}>
           <FontAwesomeIcon 
             icon={isDevModeActive ? faEye : faEyeSlash} 
-            className="w-2 h-2 text-white absolute top-0.5 left-0.5"
+            className="size-2 text-white absolute top-0.5 left-0.5"
           />
         </div>
 
         {/* Tooltip expandido */}
         <div className="
-          absolute left-16 top-1/2 transform -translate-y-1/2
-          bg-gray-900 text-white text-sm px-3 py-2 rounded-lg
-          opacity-0 pointer-events-none group-hover:opacity-100
-          transition-opacity duration-200 whitespace-nowrap
-          border border-gray-700 shadow-xl
+          absolute left-16 top-1/2 -translate-y-1/2 bg-gray-900
+          text-white text-sm px-3 py-2 rounded-lg opacity-0
+          pointer-events-none group-hover:opacity-100 transition-opacity
+          duration-200 whitespace-nowrap border
+          border-gray-700 shadow-xl
         ">
           <div className="font-medium">
             {isDevModeActive ? '🔧 Modo Desarrollador' : '👁️ Vista Normal'}
@@ -83,8 +83,8 @@ export const DevModeToggleFab: React.FC = () => {
           
           {/* Flecha del tooltip */}
           <div className="
-            absolute right-full top-1/2 transform -translate-y-1/2
-            border-4 border-transparent border-r-gray-900
+            absolute right-full top-1/2 -translate-y-1/2 border-4
+            border-transparent border-r-gray-900
           "></div>
         </div>
       </button>
@@ -92,9 +92,9 @@ export const DevModeToggleFab: React.FC = () => {
       {/* Indicador de combinación de teclas (solo cuando está inactivo) */}
       {!isDevModeActive && (
         <div className="
-          absolute -top-12 left-1/2 transform -translate-x-1/2
-          bg-gray-800 text-gray-300 text-xs px-2 py-1 rounded
-          opacity-70 pointer-events-none
+          absolute -top-12 left-1/2 -translate-x-1/2 bg-gray-800
+          text-gray-300 text-xs px-2 py-1 rounded opacity-70
+          pointer-events-none
         ">
           Ctrl+Shift+DEV
         </div>

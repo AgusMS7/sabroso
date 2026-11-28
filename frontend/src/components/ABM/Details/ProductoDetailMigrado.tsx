@@ -120,7 +120,7 @@ export const ProductoDetailMigrado = () => {
                 <img
                   src={producto.urlImagen || "/burga.jpg"}
                   alt={producto.denominacion}
-                  className="w-full h-full object-cover"
+                  className="size-full object-cover"
                   onError={(e) => (e.currentTarget.src = '/burga.jpg')}
                 />
               </div>
@@ -247,7 +247,7 @@ export const ProductoDetailMigrado = () => {
                       
                       return (
                         <tr key={detalle.id || index} className="hover:bg-dark-surface/30 transition-colors">
-                          <td className="py-4 px-4">
+                          <td className="p-4">
                             <div className="flex flex-col">
                               <span className="text-text-dark-primary font-medium">
                                 {detalle.articuloInsumo?.denominacion || 'Ingrediente desconocido'}
@@ -259,24 +259,24 @@ export const ProductoDetailMigrado = () => {
                               )}
                             </div>
                           </td>
-                          <td className="py-4 px-4 text-center">
+                          <td className="p-4 text-center">
                             <span className="text-accent-cyan font-semibold">
                               {cantidad.toFixed(2)}
                             </span>
                           </td>
-                          <td className="py-4 px-4 text-center">
+                          <td className="p-4 text-center">
                             <span className="text-text-dark-primary">
                               {detalle.unidadMedida?.denominacion || 
                                detalle.articuloInsumo?.unidadMedida?.denominacion || 
                                'N/A'}
                             </span>
                           </td>
-                          <td className="py-4 px-4 text-right">
+                          <td className="p-4 text-right">
                             <span className="text-text-dark-primary">
                               ${precioUnitario.toFixed(2)}
                             </span>
                           </td>
-                          <td className="py-4 px-4 text-right">
+                          <td className="p-4 text-right">
                             <span className="text-accent-cyan font-semibold">
                               ${subtotal.toFixed(2)}
                             </span>
@@ -287,10 +287,10 @@ export const ProductoDetailMigrado = () => {
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-accent-cyan/30 bg-dark-surface/20">
-                      <td colSpan={4} className="py-4 px-4 text-right font-semibold text-text-dark-primary">
+                      <td colSpan={4} className="p-4 text-right font-semibold text-text-dark-primary">
                         Costo Total Estimado:
                       </td>
-                      <td className="py-4 px-4 text-right">
+                      <td className="p-4 text-right">
                         <span className="text-accent-cyan font-bold text-lg">
                           ${producto.detalles.reduce((total, detalle) => {
                             const cantidad = parseFloat(String(detalle.cantidad || 0));

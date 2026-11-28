@@ -23,7 +23,7 @@ const RegistroProgressBar = ({
     <div className="mb-8 mt-4">
       <div className="flex items-center justify-between">
         <div className="flex w-1/3 flex-col items-center">
-          <div className={`mb-2 flex h-12 w-12 items-center justify-center rounded-full ${
+          <div className={`mb-2 flex size-12 items-center justify-center rounded-full ${
             usuarioCreado ? 'bg-green-500' : 'bg-gray-300'
           }`}>
             {usuarioCreado ? 
@@ -37,7 +37,7 @@ const RegistroProgressBar = ({
         </div>
 
         <div className="flex w-1/3 flex-col items-center">
-          <div className={`mb-2 flex h-12 w-12 items-center justify-center rounded-full ${
+          <div className={`mb-2 flex size-12 items-center justify-center rounded-full ${
             domicilioCreado ? 'bg-green-500' : usuarioCreado ? 'bg-blue-400' : 'bg-gray-300'
           }`}>
             {domicilioCreado ? 
@@ -56,7 +56,7 @@ const RegistroProgressBar = ({
         </div>
 
         <div className="flex w-1/3 flex-col items-center">
-          <div className={`mb-2 flex h-12 w-12 items-center justify-center rounded-full ${
+          <div className={`mb-2 flex size-12 items-center justify-center rounded-full ${
             clienteCreado ? 'bg-green-500' : domicilioCreado ? 'bg-blue-400' : 'bg-gray-300'
           }`}>
             {clienteCreado ? 
@@ -451,7 +451,7 @@ const DomicilioStandaloneView: React.FC = () => {
                       type="checkbox" 
                       id="esDepartamento" 
                       name="esDepartamento" 
-                      className="mr-2 h-5 w-5"
+                      className="mr-2 size-5"
                     />
                     <label htmlFor="esDepartamento" className="font-bold">Es departamento</label>
                   </div>

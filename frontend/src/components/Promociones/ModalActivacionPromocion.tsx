@@ -228,7 +228,7 @@ export const ModalActivacionPromocion: React.FC<ModalActivacionPromocionProps> =
                           <ul className="space-y-1 text-sm text-text-dark-secondary">
                             {detalle.insumosLimitantes.map((insumo, idx) => (
                               <li key={idx} className="flex items-center">
-                                <span className="mr-2 h-2 w-2 rounded-full bg-orange-400"></span>
+                                <span className="mr-2 size-2 rounded-full bg-orange-400"></span>
                                 {insumo}
                               </li>
                             ))}

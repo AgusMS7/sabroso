@@ -255,7 +255,7 @@ export const PedidoClienteView = () => {
                       <button
                         key={`pg-${esHistorial ? 'hist' : 'proc'}-${num}`}
                         onClick={() => esHistorial ? setPageHist(num) : setPageProceso(num)}
-                        className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                        className={`min-w-8 rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
                       >
                         {num}
                       </button>

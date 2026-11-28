@@ -166,7 +166,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="flex items-center space-x-3">
-          <FontAwesomeIcon icon={faSync} className="h-6 w-6 animate-spin text-accent-cyan" />
+          <FontAwesomeIcon icon={faSync} className="size-6 animate-spin text-accent-cyan" />
           <span className="text-xl text-text-dark-primary">Cargando asignaciones...</span>
         </div>
       </div>
@@ -245,7 +245,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
           
           {deliveriesDisponibles.length === 0 ? (
             <div className="text-center py-12">
-              <FontAwesomeIcon icon={faMotorcycle} className="h-16 w-16 text-gray-400 mb-4" />
+              <FontAwesomeIcon icon={faMotorcycle} className="size-16 text-gray-400 mb-4" />
               <p className="text-text-dark-secondary mb-2">No hay deliveries disponibles</p>
               <p className="text-sm text-text-dark-secondary/70">
                 Los deliveries deben estar en estado &quot;DISPONIBLE&quot; y sin pedido asignado
@@ -294,7 +294,7 @@ const ABMAsignacionDeliveries: React.FC = () => {
           
           {pedidosPendientes.length === 0 ? (
             <div className="text-center py-12">
-              <FontAwesomeIcon icon={faCheckCircle} className="h-16 w-16 text-green-400 mb-4" />
+              <FontAwesomeIcon icon={faCheckCircle} className="size-16 text-green-400 mb-4" />
               <p className="text-text-dark-secondary mb-2">No hay pedidos pendientes de entrega</p>
               <p className="text-sm text-text-dark-secondary/70">
                 Los pedidos deben estar en estado &quot;PENDIENTE_ENTREGA&quot; para poder asignarlos

@@ -347,7 +347,7 @@ export const ABMProductos = () => {
                                 <img
                                   src={producto.urlImagen || "/burga.jpg"}
                                   alt={producto.denominacion?.toString()}
-                                  className="w-16 h-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
+                                  className="size-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
                                   onError={(e) => (e.currentTarget.src = '/burga.jpg')}
                                 />
                               </td>

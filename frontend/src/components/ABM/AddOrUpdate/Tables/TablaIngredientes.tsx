@@ -96,7 +96,7 @@ const TablaIngredientes = ({
                       callback={() => eliminarDetalle(detalle)}
                       type="button"
                       content={<FontAwesomeIcon icon={faTrashCan} />}
-                      className="text-accent-magenta hover:text-accent-magenta-hover p-3 w-12 h-12 rounded-md hover:bg-dark-surface/50 transition-colors"
+                      className="text-accent-magenta hover:text-accent-magenta-hover p-3 size-12 rounded-md hover:bg-dark-surface/50 transition-colors"
                       title="Quitar Ingrediente"
                     />
                   </td>

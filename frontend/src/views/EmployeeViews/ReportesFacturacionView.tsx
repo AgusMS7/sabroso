@@ -201,28 +201,28 @@ const ReportesFacturacionView: React.FC = () => {
           </h3>
           <div className="flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0 md:space-x-4">
             <div className="text-center">
-              <div className="bg-blue-100 rounded-full p-4 w-16 h-16 flex items-center justify-center mx-auto mb-2">
+              <div className="bg-blue-100 rounded-full p-4 size-16 flex items-center justify-center mx-auto mb-2">
                 <span className="text-2xl">🛒</span>
               </div>
               <p className="font-semibold">Cliente hace pedido</p>
             </div>
             <div className="text-gray-400">→</div>
             <div className="text-center">
-              <div className="bg-green-100 rounded-full p-4 w-16 h-16 flex items-center justify-center mx-auto mb-2">
+              <div className="bg-green-100 rounded-full p-4 size-16 flex items-center justify-center mx-auto mb-2">
                 <span className="text-2xl">💰</span>
               </div>
               <p className="font-semibold">Cajero confirma pago</p>
             </div>
             <div className="text-gray-400">→</div>
             <div className="text-center">
-              <div className="bg-purple-100 rounded-full p-4 w-16 h-16 flex items-center justify-center mx-auto mb-2">
+              <div className="bg-purple-100 rounded-full p-4 size-16 flex items-center justify-center mx-auto mb-2">
                 <span className="text-2xl">⚡</span>
               </div>
               <p className="font-semibold">Factura automática</p>
             </div>
             <div className="text-gray-400">→</div>
             <div className="text-center">
-              <div className="bg-indigo-100 rounded-full p-4 w-16 h-16 flex items-center justify-center mx-auto mb-2">
+              <div className="bg-indigo-100 rounded-full p-4 size-16 flex items-center justify-center mx-auto mb-2">
                 <span className="text-2xl">📊</span>
               </div>
               <p className="font-semibold">Estadísticas actualizadas</p>

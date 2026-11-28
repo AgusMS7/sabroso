@@ -36,7 +36,7 @@ export const TarjetaPromocion: React.FC<TarjetaPromocionProps> = ({
         <img
           src={promocion.urlImagen || '/promocion-placeholder.jpg'}
           alt={promocion.denominacion}
-          className="h-full w-full object-cover"
+          className="size-full object-cover"
           onError={(e) => {
             const target = e.target as HTMLImageElement;
             target.onerror = null;

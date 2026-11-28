@@ -675,11 +675,11 @@ export const ProductoAddOrUpdate = () => {
               <label htmlFor="urlImagen" className="text-sm font-medium">Imagen del producto</label>
               <div className="flex flex-col gap-3">
                 <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0">
+                  <div className="shrink-0">
                     {producto.urlImagen ? (
-                      <img src={producto.urlImagen} alt={producto.denominacion || 'Imagen del producto'} className="w-36 h-36 rounded-lg border-2 border-border-dark-subtle object-cover shadow-md" onError={(e)=>{e.currentTarget.src='/burga.jpg'}} />
+                      <img src={producto.urlImagen} alt={producto.denominacion || 'Imagen del producto'} className="size-36 rounded-lg border-2 border-border-dark-subtle object-cover shadow-md" onError={(e)=>{e.currentTarget.src='/burga.jpg'}} />
                     ) : (
-                      <div className="w-36 h-36 rounded-lg border-2 border-border-dark-subtle bg-dark-primary flex items-center justify-center">
+                      <div className="size-36 rounded-lg border-2 border-border-dark-subtle bg-dark-primary flex items-center justify-center">
                         <FontAwesomeIcon icon={faImage} className="text-3xl text-text-dark-secondary/60" />
                       </div>
                     )}
@@ -687,9 +687,9 @@ export const ProductoAddOrUpdate = () => {
                   <div className="flex flex-col items-start gap-2">
                     <input ref={fileInputRef} id="imagenFile" name="imagenFile" type="file" accept="image/*" className="hidden" onChange={(e)=>{ const f = e.target.files?.[0]; if(f){ setImagen(f); setProducto(prev=>({...prev, urlImagen: ''})); } }} />
                     <div className="flex items-center gap-2">
-                      <Button callback={()=>fileInputRef.current?.click()} type="button" content={<FontAwesomeIcon icon={faImage} />} className="p-3 w-12 h-12 rounded-md bg-accent-cyan/10 text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary transition-colors" title="Seleccionar imagen" />
+                      <Button callback={()=>fileInputRef.current?.click()} type="button" content={<FontAwesomeIcon icon={faImage} />} className="p-3 size-12 rounded-md bg-accent-cyan/10 text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary transition-colors" title="Seleccionar imagen" />
                       {(producto.urlImagen || imagen) && (
-                        <Button callback={()=>{ setImagen(null); setProducto(prev=>({...prev, urlImagen: ''})); }} type="button" content={<FontAwesomeIcon icon={faTrash} />} className="p-3 w-12 h-12 rounded-md bg-accent-magenta/10 text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary transition-colors" title="Eliminar imagen" />
+                        <Button callback={()=>{ setImagen(null); setProducto(prev=>({...prev, urlImagen: ''})); }} type="button" content={<FontAwesomeIcon icon={faTrash} />} className="p-3 size-12 rounded-md bg-accent-magenta/10 text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary transition-colors" title="Eliminar imagen" />
                       )}
                     </div>
                     <p className="text-xs text-text-dark-secondary">{id ? 'Sube una nueva imagen solo si deseas cambiar la actual.' : 'Selecciona una imagen para el producto.'}</p>
@@ -766,7 +766,7 @@ export const ProductoAddOrUpdate = () => {
                 {ingrediente.id && ingrediente.id !== null && (
                   <div className="flex w-full flex-col gap-3">
                     <div className="flex w-full flex-wrap gap-3">
-                      <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary">
+                      <span className="grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary">
                         {ingrediente.denominacion || 'Ingrediente seleccionado'}
                       </span>
                       <input
@@ -803,7 +803,7 @@ export const ProductoAddOrUpdate = () => {
                           }}
                           type="button"
                           content="Confirmar Ingrediente"
-                          className="flex-grow rounded-lg bg-accent-cyan px-4 py-2 font-medium text-dark-primary transition-colors hover:bg-accent-cyan-hover"
+                          className="grow rounded-lg bg-accent-cyan px-4 py-2 font-medium text-dark-primary transition-colors hover:bg-accent-cyan-hover"
                         />
                         <Button
                           callback={() => {

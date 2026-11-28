@@ -75,7 +75,7 @@ export const UnidadDeMedidaModal = ({ setUnidadDeMedida: unidadMedidaSet, trigge
           callback={() => toggleVisible(true)}
           content={triggerContent}
           type="button"
-          className={triggerClassName || (iconOnly ? 'p-2 w-10 h-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80' : 'bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md')}
+          className={triggerClassName || (iconOnly ? 'p-2 size-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80' : 'bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md')}
         />
       ) : (
         <Button
@@ -93,11 +93,11 @@ export const UnidadDeMedidaModal = ({ setUnidadDeMedida: unidadMedidaSet, trigge
       >
         <div className="h-20 top-0 sm:hidden sm:h-0" />
         <div className="flex min-h-full w-full items-center justify-center p-4 text-center">
-          <div className="transform overflow-hidden rounded-xl bg-dark-surface p-6 shadow-card-dark w-full max-w-4xl lg:max-w-5xl text-left">
+          <div className="overflow-hidden rounded-xl bg-dark-surface p-6 shadow-card-dark w-full max-w-4xl lg:max-w-5xl text-left">
             <div className="flex items-center justify-between pb-4 border-b border-border-dark-subtle mb-4">
               <h2 id="unidad-modal-title" className="text-xl font-display font-semibold text-text-dark-primary">Seleccionar Unidad de Medida</h2>
               <button onClick={() => toggleVisible(false)} type="button" aria-label="Cerrar" className="p-2 rounded-full text-text-dark-secondary hover:text-accent-cyan hover:bg-dark-primary transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-6"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
 
@@ -119,10 +119,10 @@ export const UnidadDeMedidaModal = ({ setUnidadDeMedida: unidadMedidaSet, trigge
               <table className="min-w-full text-left text-sm">
                 <thead className="font-semibold uppercase">
                   <tr className="border-b-2 border-border-dark-subtle bg-dark-primary text-text-dark-primary">
-                    <th className="px-4 py-4 w-1/5">ID</th>
-                    <th className="px-4 py-4 w-2/5">Denominación</th>
-                    <th className="px-4 py-4 w-1/5">Abreviatura</th>
-                    <th className="px-4 py-4 w-1/5 text-center">Seleccionar</th>
+                    <th className="p-4 w-1/5">ID</th>
+                    <th className="p-4 w-2/5">Denominación</th>
+                    <th className="p-4 w-1/5">Abreviatura</th>
+                    <th className="p-4 w-1/5 text-center">Seleccionar</th>
                   </tr>
                 </thead>
                 <tbody className="bg-dark-surface divide-y divide-border-dark-subtle">
@@ -135,10 +135,10 @@ export const UnidadDeMedidaModal = ({ setUnidadDeMedida: unidadMedidaSet, trigge
                   ) : paginated().length > 0 ? (
                     paginated().map(unidad => (
                       <tr key={unidad.id} className="border-b border-border-dark-subtle even:bg-dark-primary hover:bg-dark-surface/70 text-text-dark-secondary transition-colors">
-                        <td className="px-4 py-4 text-xs font-mono">{unidad.id ? unidad.id.substring(0,8)+'...' : 'N/A'}</td>
-                        <td className="px-4 py-4 text-text-dark-primary font-medium">{unidad.denominacion}</td>
-                        <td className="px-4 py-4"><span className="bg-dark-primary px-2 py-1 rounded text-accent-cyan font-semibold text-sm">{unidad.abreviatura}</span></td>
-                        <td className="px-4 py-4">
+                        <td className="p-4 text-xs font-mono">{unidad.id ? unidad.id.substring(0,8)+'...' : 'N/A'}</td>
+                        <td className="p-4 text-text-dark-primary font-medium">{unidad.denominacion}</td>
+                        <td className="p-4"><span className="bg-dark-primary px-2 py-1 rounded text-accent-cyan font-semibold text-sm">{unidad.abreviatura}</span></td>
+                        <td className="p-4">
                           <div className="flex justify-center">
                             <Button callback={() => selectUnidad(unidad)} content="Seleccionar" type="button" className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-md text-sm font-medium shadow-sm hover:shadow-md" />
                           </div>

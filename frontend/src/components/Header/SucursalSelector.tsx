@@ -100,7 +100,7 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
   if (isLoading) {
     return (
       <div className={`flex items-center gap-2 px-3 py-2 ${className}`}>
-        <MapPinIcon className="h-4 w-4 text-text-dark-secondary animate-spin" />
+        <MapPinIcon className="size-4 text-text-dark-secondary animate-spin" />
         <span className="text-sm text-text-dark-secondary">Cargando...</span>
       </div>
     );
@@ -110,7 +110,7 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
   if (error) {
     return (
       <div className={`flex items-center gap-2 px-3 py-2 ${className}`}>
-        <MapPinIcon className="h-4 w-4 text-accent-magenta" />
+        <MapPinIcon className="size-4 text-accent-magenta" />
         <button
           onClick={handleRetry}
           className="text-sm text-accent-magenta hover:text-accent-magenta-hover underline"
@@ -126,7 +126,7 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
   if (sucursales.length === 0) {
     return (
       <div className={`flex items-center gap-2 px-3 py-2 ${className}`}>
-        <MapPinIcon className="h-4 w-4 text-accent-cyan" />
+        <MapPinIcon className="size-4 text-accent-cyan" />
         <span className="text-sm text-accent-cyan">Sin sucursales</span>
       </div>
     );
@@ -142,9 +142,9 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
           aria-haspopup="listbox"
           aria-expanded={isOpen}
         >
-          <MapPinIcon className="h-4 w-4" />
+          <MapPinIcon className="size-4" />
           <span>Seleccionar Sucursal</span>
-          <ChevronDownIcon className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+          <ChevronDownIcon className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
         </button>
 
         {isOpen && (
@@ -159,7 +159,7 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
                   onClick={() => handleSucursalSelect(sucursal)}
                   className="w-full text-left px-3 py-2 text-sm hover:bg-dark-primary rounded-md transition-colors flex items-start gap-2"
                 >
-                  <MapPinIcon className="h-4 w-4 text-text-dark-secondary mt-0.5" />
+                  <MapPinIcon className="size-4 text-text-dark-secondary mt-0.5" />
                   <div>
                     <div className="font-medium text-text-dark-primary">{sucursal.nombre}</div>
                     {sucursal.domicilio && (
@@ -190,9 +190,9 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
         aria-expanded={isOpen}
         title={`Sucursal actual: ${sucursalActiva.nombre}`}
       >
-        <MapPinIcon className="h-4 w-4 text-accent-cyan" />
+        <MapPinIcon className="size-4 text-accent-cyan" />
         <span className="max-w-32 truncate">{sucursalActiva.nombre}</span>
-        <ChevronDownIcon className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDownIcon className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
@@ -215,7 +215,7 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
                   }`}
                   disabled={isSelected}
                 >
-                  <MapPinIcon className={`h-4 w-4 mt-0.5 ${
+                  <MapPinIcon className={`size-4 mt-0.5 ${
                     isSelected ? 'text-accent-cyan' : 'text-text-dark-secondary'
                   }`} />
                   <div className="flex-1">
@@ -258,11 +258,11 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
       {/* Modal de confirmación para cambio de sucursal */}
       {showConfirmModal && selectedSucursal && createPortal(
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[99999] p-4">
-          <div className="bg-dark-surface rounded-lg shadow-2xl max-w-md w-full p-6 transform transition-all border border-border-dark-subtle">
+          <div className="bg-dark-surface rounded-lg shadow-2xl max-w-md w-full p-6 transition-all border border-border-dark-subtle">
             {/* Header del modal */}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
-                <ExclamationTriangleIcon className="h-6 w-6 text-yellow-400" />
+                <ExclamationTriangleIcon className="size-6 text-yellow-400" />
                 <h3 className="text-lg font-semibold text-text-dark-primary">
                   Cambiar Sucursal
                 </h3>
@@ -271,7 +271,7 @@ export const SucursalSelector: React.FC<SucursalSelectorProps> = ({ className = 
                 onClick={handleCancelChange}
                 className="text-text-dark-secondary hover:text-text-dark-primary"
               >
-                <FontAwesomeIcon icon={faTimes} className="h-5 w-5" />
+                <FontAwesomeIcon icon={faTimes} className="size-5" />
               </button>
             </div>
 

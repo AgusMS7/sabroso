@@ -84,7 +84,7 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
           src={producto.urlImagen || '/burga.jpg'}
           loading="lazy"
           alt={producto.denominacion || 'Imagen de producto'}
-          className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
+          className="size-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
           onError={(e) => {
             e.currentTarget.src = '/burga.jpg';
           }}
@@ -106,7 +106,7 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
         )}
       </Link>
 
-      <div className="flex flex-grow flex-col p-4">
+      <div className="flex grow flex-col p-4">
         <h3
           className="mb-1 truncate text-base font-semibold text-gray-900 transition-colors duration-300 group-hover:text-amber-700"
           title={producto.denominacion || 'Producto Gourmet'}
@@ -122,7 +122,7 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
         {/* Tiempo de preparación y precio en una línea */}
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-1 text-xs text-gray-500">
-            <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="size-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -149,13 +149,13 @@ export const ProductCard = ({ producto }: ProductCardProps) => {
           className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-300
                       ${
                         isAuthenticated
-                          ? 'transform bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md hover:-translate-y-0.5 hover:from-amber-600 hover:to-orange-600 hover:shadow-lg hover:shadow-amber-200/50 active:scale-95'
+                          ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md hover:-translate-y-0.5 hover:from-amber-600 hover:to-orange-600 hover:shadow-lg hover:shadow-amber-200/50 active:scale-95'
                           : 'cursor-not-allowed border border-gray-200 bg-gray-100 text-gray-400'
                       }
                       focus:outline-none focus:ring-2 focus:ring-amber-300 focus:ring-offset-2`}
           aria-label="Agregar al carrito"
         >
-          <ShoppingCartIcon className="h-3.5 w-3.5" />
+          <ShoppingCartIcon className="size-3.5" />
           <span>{isAuthenticated ? 'Añadir' : 'Inicia sesión'}</span>
         </button>
       </div>

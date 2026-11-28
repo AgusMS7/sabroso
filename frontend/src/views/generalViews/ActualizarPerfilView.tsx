@@ -232,7 +232,7 @@ const ActualizarPerfilView: React.FC = () => {
                 },
               })
             }
-            className="bg-amber-500 hover:bg-amber-600 text-white py-3 px-6 rounded-lg shadow-md transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-opacity-50"
+            className="bg-amber-500 hover:bg-amber-600 text-white py-3 px-6 rounded-lg shadow-md transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-400/50"
           >
             Iniciar Sesión
           </button>
@@ -263,7 +263,7 @@ const ActualizarPerfilView: React.FC = () => {
       
       {successMessage && (
         <div className="bg-green-100 border border-green-400 text-green-700 dark:bg-green-900 dark:border-green-700 dark:text-green-200 px-4 py-3 rounded mb-6 flex items-start">
-          <svg className="h-5 w-5 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+          <svg className="size-5 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
           </svg>
           <span>{successMessage}</span>
@@ -272,7 +272,7 @@ const ActualizarPerfilView: React.FC = () => {
       
       {formErrors.general && (
         <div className="bg-red-100 border border-red-400 text-red-700 dark:bg-red-900 dark:border-red-700 dark:text-red-200 px-4 py-3 rounded mb-6 flex items-start">
-          <svg className="h-5 w-5 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+          <svg className="size-5 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
             <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
           </svg>
           <span>{formErrors.general}</span>
@@ -370,7 +370,7 @@ const ActualizarPerfilView: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/perfil')}
-            className="bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 px-6 rounded-lg shadow-md transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+            className="bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 px-6 rounded-lg shadow-md transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-gray-400/50 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
           >
             Cancelar
           </button>
@@ -378,11 +378,11 @@ const ActualizarPerfilView: React.FC = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="bg-amber-500 hover:bg-amber-600 text-white py-2 px-6 rounded-lg shadow-md transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-opacity-50 disabled:bg-gray-400 disabled:transform-none dark:disabled:bg-gray-700"
+            className="bg-amber-500 hover:bg-amber-600 text-white py-2 px-6 rounded-lg shadow-md transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-400/50 disabled:bg-gray-400 disabled:transform-none dark:disabled:bg-gray-700"
           >
             {isLoading ? (
               <span className="flex items-center">
-                <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <svg className="animate-spin -ml-1 mr-2 size-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>

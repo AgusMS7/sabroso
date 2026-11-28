@@ -24,18 +24,18 @@ export const ArticuloManufacturadoDetalle: React.FC<Props> = ({
     <div className={`bg-white rounded-lg shadow-sm border border-gray-200 p-4 ${className}`}>
       <div className="flex items-start space-x-4">
         {/* Imagen del producto */}
-        <div className="flex-shrink-0">
+        <div className="shrink-0">
           {articulo.urlImagen ? (
             <img
               src={articulo.urlImagen}
               alt={articulo.denominacion}
-              className="w-16 h-16 object-cover rounded-lg"
+              className="size-16 object-cover rounded-lg"
               onError={(e) => {
                 e.currentTarget.src = '/placeholder-food.jpg';
               }}
             />
           ) : (
-            <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center">
+            <div className="size-16 bg-gray-100 rounded-lg flex items-center justify-center">
               <FontAwesomeIcon icon={faImage} className="text-gray-400 text-xl" />
             </div>
           )}

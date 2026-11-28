@@ -406,7 +406,7 @@ const SucursalAddOrUpdate = () => {
                       name="activa"
                       checked={formData.activa}
                       onChange={handleInputChange}
-                      className="mr-3 h-5 w-5 rounded border border-border-dark-subtle bg-dark-primary text-accent-cyan focus:ring-2 focus:ring-accent-cyan"
+                      className="mr-3 size-5 rounded border border-border-dark-subtle bg-dark-primary text-accent-cyan focus:ring-2 focus:ring-accent-cyan"
                     />
                     <FontAwesomeIcon icon={faToggleOn} className="mr-2 text-accent-cyan" />
                     <span className="text-text-dark-primary">Sucursal activa</span>

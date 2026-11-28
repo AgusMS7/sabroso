@@ -104,19 +104,19 @@ export const CategoriaDetail = () => {
         {/* Título y estado */}
         <div className="flex items-start gap-6 mb-8">
           {/* Imagen de la categoría */}
-          <div className="w-24 h-24 rounded-xl overflow-hidden bg-dark-surface border border-border-dark-subtle flex-shrink-0">
+          <div className="size-24 rounded-xl overflow-hidden bg-dark-surface border border-border-dark-subtle shrink-0">
             {categoria.urlImagen ? (
               <img
                 src={categoria.urlImagen}
                 alt={categoria.denominacion}
-                className="w-full h-full object-cover"
+                className="size-full object-cover"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
                   target.src = "/placeholder-category.svg";
                 }}
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center">
+              <div className="size-full flex items-center justify-center">
                 <FontAwesomeIcon icon={faImage} className="text-2xl text-text-dark-secondary" />
               </div>
             )}
@@ -194,11 +194,11 @@ export const CategoriaDetail = () => {
                   <div className="bg-dark-primary/50 px-3 py-2 rounded-lg">
                     {categoria.urlImagen ? (
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-lg overflow-hidden bg-dark-surface border border-border-dark-subtle">
+                        <div className="size-12 rounded-lg overflow-hidden bg-dark-surface border border-border-dark-subtle">
                           <img
                             src={categoria.urlImagen}
                             alt={categoria.denominacion}
-                            className="w-full h-full object-cover"
+                            className="size-full object-cover"
                             onError={(e) => {
                               const target = e.target as HTMLImageElement;
                               target.src = "/placeholder-category.svg";

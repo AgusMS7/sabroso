@@ -26,7 +26,7 @@ export const TeamView = () => {
                 src={'/usFranco.png'}
                 loading="lazy"
                 alt="Photo by Radu Florin"
-                className="h-full w-full object-cover object-center"
+                className="size-full object-cover object-center"
               />
             </div>
             <div>
@@ -66,7 +66,7 @@ export const TeamView = () => {
                 src={'/usOcti.jpg'}
                 loading="lazy"
                 alt="Photo by christian ferrer"
-                className="h-full w-full object-cover object-center"
+                className="size-full object-cover object-center"
               />
             </div>
             <div>

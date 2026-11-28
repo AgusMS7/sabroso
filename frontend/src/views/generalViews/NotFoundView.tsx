@@ -50,13 +50,13 @@ export const NotFoundView = () => {
               src="https://th.bing.com/th/id/OIP.Luz1-U8J0zTbkjwgM-lylQHaFj?w=600&h=450&rs=1&pid=ImgDetMain"
               loading="lazy"
               alt="Página no encontrada"
-              className="absolute inset-0 h-full w-full object-cover object-center"
+              className="absolute inset-0 size-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-amber-600/40 to-orange-600/40 mix-blend-multiply"></div>
             <div className="absolute inset-0 bg-gradient-to-t from-gray-900/60 via-transparent to-transparent"></div>
             
             {/* Decorative Element */}
-            <div className="absolute bottom-6 left-6 right-6">
+            <div className="absolute bottom-6 inset-x-6">
               <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20">
                 <p className="text-white/90 text-sm font-medium">
                   &quot;El mejor sabor te está esperando en casa&quot;

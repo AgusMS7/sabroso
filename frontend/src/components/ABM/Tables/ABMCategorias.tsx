@@ -221,7 +221,7 @@ export const ABMCategorias = () => {
                   id="soloRaiz"
                   checked={soloCategoriasRaiz}
                   onChange={(e) => setSoloCategoriasRaiz(e.target.checked)}
-                  className="w-4 h-4 text-accent-cyan bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-cyan focus:ring-2"
+                  className="size-4 text-accent-cyan bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-cyan focus:ring-2"
                 />
                 <label htmlFor="soloRaiz" className="text-sm text-text-dark-secondary">
                   Solo categorías principales
@@ -233,7 +233,7 @@ export const ABMCategorias = () => {
                   id="eliminadas"
                   checked={mostrarEliminadas}
                   onChange={(e) => setMostrarEliminadas(e.target.checked)}
-                  className="w-4 h-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
+                  className="size-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
                 />
                 <label htmlFor="eliminadas" className="text-sm text-text-dark-secondary">
                   Mostrar eliminadas
@@ -345,19 +345,19 @@ export const ABMCategorias = () => {
                                 {categoria.id.substring(0, 8).toUpperCase()}
                               </td>
                               <td className="px-5 py-3">
-                                <div className="w-12 h-12 rounded-lg overflow-hidden bg-dark-primary border border-border-dark-subtle">
+                                <div className="size-12 rounded-lg overflow-hidden bg-dark-primary border border-border-dark-subtle">
                                   {categoria.urlImagen ? (
                                     <img
                                       src={categoria.urlImagen}
                                       alt={categoria.denominacion}
-                                      className="w-full h-full object-cover"
+                                      className="size-full object-cover"
                                       onError={(e) => {
                                         const target = e.target as HTMLImageElement;
                                         target.src = "/placeholder-category.svg";
                                       }}
                                     />
                                   ) : (
-                                    <div className="w-full h-full flex items-center justify-center">
+                                    <div className="size-full flex items-center justify-center">
                                       <FontAwesomeIcon icon={faImage} className="text-text-dark-secondary text-lg" />
                                     </div>
                                   )}

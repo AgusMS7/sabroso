@@ -324,7 +324,7 @@ const CajeroExtendidoView: React.FC = () => {
           className="flex items-center justify-between rounded-lg border border-red-200 bg-gradient-to-r from-red-50 to-pink-50 p-3"
         >
           <div className="flex items-center space-x-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-pink-500">
+            <div className="flex size-8 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-pink-500">
               <FontAwesomeIcon icon={faGift} className="text-xs text-white" />
             </div>
             <div>
@@ -351,7 +351,7 @@ const CajeroExtendidoView: React.FC = () => {
       return (
         <div key={index} className="flex items-center justify-between rounded-lg bg-blue-50 border border-blue-200 p-3">
           <div className="flex items-center space-x-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500">
+            <div className="flex size-8 items-center justify-center rounded-full bg-blue-500">
               <span className="text-sm font-bold text-white">{detalle.cantidad}</span>
             </div>
             <div>
@@ -376,7 +376,7 @@ const CajeroExtendidoView: React.FC = () => {
       return (
         <div key={index} className="flex items-center justify-between rounded-lg bg-dark-primary p-3">
           <div className="flex items-center space-x-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-cyan">
+            <div className="flex size-8 items-center justify-center rounded-full bg-accent-cyan">
               <span className="text-sm font-bold text-dark-primary">{detalle.cantidad}</span>
             </div>
             <div>
@@ -399,7 +399,7 @@ const CajeroExtendidoView: React.FC = () => {
     return (
       <div key={index} className="flex items-center justify-between rounded-lg bg-gray-100 border border-gray-200 p-3">
         <div className="flex items-center space-x-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-400">
+          <div className="flex size-8 items-center justify-center rounded-full bg-gray-400">
             <span className="text-sm font-bold text-white">{detalle.cantidad}</span>
           </div>
           <div>
@@ -418,7 +418,7 @@ const CajeroExtendidoView: React.FC = () => {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="flex items-center space-x-3">
-          <FontAwesomeIcon icon={faSync} className="h-6 w-6 animate-spin text-accent-cyan" />
+          <FontAwesomeIcon icon={faSync} className="size-6 animate-spin text-accent-cyan" />
           <span className="text-xl text-text-dark-primary">Cargando vista del cajero...</span>
         </div>
       </div>
@@ -456,7 +456,7 @@ const CajeroExtendidoView: React.FC = () => {
               <div className="w-full text-center">
                 <FontAwesomeIcon
                   icon={faShoppingCart}
-                  className="mx-auto h-12 w-12 text-accent-cyan"
+                  className="mx-auto size-12 text-accent-cyan"
                 />
               </div>
             }
@@ -471,7 +471,7 @@ const CajeroExtendidoView: React.FC = () => {
             className="text-center"
             accion={
               <div className="w-full text-center">
-                <FontAwesomeIcon icon={faBoxOpen} className="mx-auto h-12 w-12 text-accent-magenta" />
+                <FontAwesomeIcon icon={faBoxOpen} className="mx-auto size-12 text-accent-magenta" />
               </div>
             }
           />
@@ -484,7 +484,7 @@ const CajeroExtendidoView: React.FC = () => {
           className="text-center"
           accion={
             <div className="w-full text-center">
-              <FontAwesomeIcon icon={faMotorcycle} className="mx-auto h-12 w-12 text-accent-cyan" />
+              <FontAwesomeIcon icon={faMotorcycle} className="mx-auto size-12 text-accent-cyan" />
             </div>
           }
         />
@@ -506,7 +506,7 @@ const CajeroExtendidoView: React.FC = () => {
                 <div className="w-full text-center">
                   <FontAwesomeIcon
                     icon={faCheckCircle}
-                    className="mx-auto mb-4 h-16 w-16 text-gray-400"
+                    className="mx-auto mb-4 size-16 text-gray-400"
                   />
                 </div>
               }
@@ -610,7 +610,7 @@ const CajeroExtendidoView: React.FC = () => {
                       <button
                         key={`pg-pend-${num}`}
                         onClick={() => setPagePend(num)}
-                        className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                        className={`min-w-8 rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
                       >
                         {num}
                       </button>
@@ -653,7 +653,7 @@ const CajeroExtendidoView: React.FC = () => {
                 <div className="w-full text-center">
                   <FontAwesomeIcon
                     icon={faCheckCircle}
-                    className="mx-auto mb-4 h-16 w-16 text-gray-400"
+                    className="mx-auto mb-4 size-16 text-gray-400"
                   />
                 </div>
               }
@@ -786,7 +786,7 @@ const CajeroExtendidoView: React.FC = () => {
                       <button
                         key={`pg-ent-${num}`}
                         onClick={() => setPageEnt(num)}
-                        className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                        className={`min-w-8 rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
                       >
                         {num}
                       </button>
@@ -817,7 +817,7 @@ const CajeroExtendidoView: React.FC = () => {
       {/* Modal para asignar delivery */}
       {modalAsignarDelivery.show && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-dark-primary/80 p-4 backdrop-blur-md transition-opacity">
-          <div className="relative flex w-full max-w-lg transform flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 text-left shadow-card-dark transition-all sm:p-8">
+          <div className="relative flex w-full max-w-lg flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 text-left shadow-card-dark transition-all sm:p-8">
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-semibold text-text-dark-primary">Asignar Delivery</h3>
               <button

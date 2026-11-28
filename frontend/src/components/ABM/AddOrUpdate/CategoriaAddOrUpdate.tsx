@@ -178,7 +178,7 @@ export const CategoriaAddOrUpdate = () => {
                 value={formData.denominacion}
                 onChange={(e) => handleInputChange('denominacion', e.target.value)}
                 placeholder="Ej: Hamburguesas, Bebidas, Postres..."
-                className={`w-full px-4 py-3 bg-dark-primary border rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 transition-colors ${
+                className={`w-full px-4 py-3 bg-dark-primary border rounded-lg text-text-dark-primary placeholder:text-text-dark-secondary focus:outline-none focus:ring-2 transition-colors ${
                   errors.denominacion
                     ? 'border-red-500 focus:ring-red-500'
                     : 'border-border-dark-subtle focus:border-accent-cyan focus:ring-accent-cyan'
@@ -203,7 +203,7 @@ export const CategoriaAddOrUpdate = () => {
                 onChange={(e) => handleInputChange('descripcion', e.target.value)}
                 placeholder="Describe brevemente esta categoría..."
                 rows={3}
-                className="w-full px-4 py-3 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:border-accent-cyan focus:ring-accent-cyan transition-colors resize-none"
+                className="w-full px-4 py-3 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder:text-text-dark-secondary focus:outline-none focus:ring-2 focus:border-accent-cyan focus:ring-accent-cyan transition-colors resize-none"
                 maxLength={500}
               />
               <p className="mt-1 text-text-dark-secondary text-xs">
@@ -221,25 +221,25 @@ export const CategoriaAddOrUpdate = () => {
               {(currentImageUrl || imagen) && (
                 <div className="mb-4 p-4 bg-dark-primary/50 rounded-lg border border-border-dark-subtle">
                   <div className="flex items-center gap-4">
-                    <div className="w-20 h-20 rounded-lg overflow-hidden bg-dark-surface border border-border-dark-subtle">
+                    <div className="size-20 rounded-lg overflow-hidden bg-dark-surface border border-border-dark-subtle">
                       {imagen ? (
                         <img
                           src={URL.createObjectURL(imagen)}
                           alt="Preview"
-                          className="w-full h-full object-cover"
+                          className="size-full object-cover"
                         />
                       ) : currentImageUrl ? (
                         <img
                           src={currentImageUrl}
                           alt="Imagen actual"
-                          className="w-full h-full object-cover"
+                          className="size-full object-cover"
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
                             target.src = "/placeholder-category.svg";
                           }}
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center">
+                        <div className="size-full flex items-center justify-center">
                           <FontAwesomeIcon icon={faImage} className="text-text-dark-secondary text-xl" />
                         </div>
                       )}

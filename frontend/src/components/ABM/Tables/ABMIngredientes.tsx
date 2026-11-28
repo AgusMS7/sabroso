@@ -388,7 +388,7 @@ export const ABMIngredientes = () => {
                               <img
                                 src={insumo.urlImagen?.toString() || '/placeholder-image.svg'}
                                 alt={insumo.denominacion?.toString()}
-                                className="w-16 h-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
+                                className="size-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
                                 onError={(e) => (e.currentTarget.src = '/placeholder-image.svg')}
                               />
                             </td>

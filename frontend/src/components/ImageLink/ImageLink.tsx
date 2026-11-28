@@ -15,7 +15,7 @@ export const ImageLink = ({ type, imagen, name, route, dropdown }: Route) => {
         src={imagen}
         loading="lazy"
         alt={name}
-        className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-110"
+        className="absolute inset-0 size-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-110"
       />
 
       {/* Overlay con degradado mejorado */}
@@ -42,8 +42,8 @@ export const ImageLink = ({ type, imagen, name, route, dropdown }: Route) => {
           <span className="mr-2 text-sabroso-300 text-sm font-medium group-hover:text-sabroso-400 transition-colors">
             Gestionar
           </span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sabroso-500/30 text-white transition-transform duration-300 group-hover:bg-sabroso-500/50 group-hover:translate-x-1">
-            <FontAwesomeIcon icon={faArrowRight} className="h-3.5 w-3.5" />
+          <span className="flex size-8 items-center justify-center rounded-full bg-sabroso-500/30 text-white transition-transform duration-300 group-hover:bg-sabroso-500/50 group-hover:translate-x-1">
+            <FontAwesomeIcon icon={faArrowRight} className="size-3.5" />
           </span>
         </div>
       </div>

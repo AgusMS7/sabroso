@@ -131,7 +131,7 @@ export const SucursalMultiSelector: React.FC<SucursalMultiSelectorProps> = ({
                     />
                     <div
                       className={`
-                      mr-3 flex h-5 w-5 items-center justify-center rounded border-2 transition-all
+                      mr-3 flex size-5 items-center justify-center rounded border-2 transition-all
                       ${
                         selectedSucursales.includes(sucursal.id)
                           ? 'border-accent-cyan bg-accent-cyan text-dark-primary'

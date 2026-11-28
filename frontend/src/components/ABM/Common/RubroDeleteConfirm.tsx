@@ -87,11 +87,11 @@ export const RubroDeleteConfirm = ({
           onClick={() => setOpen(false)}
         >
           <div
-            className="relative w-full max-w-lg transform flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark"
+            className="relative w-full max-w-lg flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-start gap-4">
-              <h2 className="flex-grow text-2xl font-display text-text-dark-primary">
+              <h2 className="grow text-2xl font-display text-text-dark-primary">
                 ¿Eliminar este rubro?
               </h2>
               <Button

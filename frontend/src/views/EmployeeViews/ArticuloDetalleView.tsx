@@ -60,7 +60,7 @@ const UpdateImageModal: React.FC<UpdateImageModalProps> = ({ isOpen, onClose, on
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-dark-surface rounded-xl shadow-card-dark max-w-md w-full p-6">
         <h2 className="text-xl font-display text-accent-cyan mb-6">Actualizar Imagen</h2>
         
@@ -116,7 +116,7 @@ const UpdateImageModal: React.FC<UpdateImageModalProps> = ({ isOpen, onClose, on
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 placeholder="https://ejemplo.com/imagen.jpg"
-                className="w-full bg-dark-primary border border-border-dark-subtle rounded-lg p-3 text-text-dark-primary placeholder-text-dark-tertiary focus:outline-none focus:border-accent-cyan"
+                className="w-full bg-dark-primary border border-border-dark-subtle rounded-lg p-3 text-text-dark-primary placeholder:text-text-dark-tertiary focus:outline-none focus:border-accent-cyan"
               />
             </div>
           )}
@@ -342,7 +342,7 @@ export const ArticuloDetalleView: React.FC = () => {
               {/* Botón actualizar imagen */}
               <button
                 onClick={() => setShowImageModal(true)}
-                className="absolute top-4 right-4 bg-dark-primary bg-opacity-80 hover:bg-opacity-100 text-accent-cyan p-2 rounded-lg transition-all"
+                className="absolute top-4 right-4 bg-dark-primary/80 hover:bg-dark-primary text-accent-cyan p-2 rounded-lg transition-all"
                 title="Actualizar imagen"
               >
                 <FontAwesomeIcon icon={faUpload} />

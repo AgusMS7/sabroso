@@ -160,7 +160,7 @@ export const PromocionDetailImproved: React.FC<PromocionDetailImprovedProps> = (
                     return (
                       <div key={index} className="flex items-center justify-between rounded-lg bg-dark-primary p-4">
                         <div className="flex items-center space-x-4">
-                          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-accent-cyan/20">
+                          <div className="flex size-12 items-center justify-center rounded-lg bg-accent-cyan/20">
                             <FontAwesomeIcon icon={faUtensils} className="text-accent-cyan" />
                           </div>
                           <div>

@@ -68,7 +68,7 @@ export const ABMFormHeader = ({ title, backPath, onSave, saving = false, icon, h
                 <Button
                   type="button"
                   content={saving ? (
-                    <span className="inline-block h-5 w-5 rounded-full border-2 border-accent-cyan border-t-transparent animate-spin" />
+                    <span className="inline-block size-5 rounded-full border-2 border-accent-cyan border-t-transparent animate-spin" />
                   ) : (
                     <FontAwesomeIcon icon={faFloppyDisk} />
                   )}

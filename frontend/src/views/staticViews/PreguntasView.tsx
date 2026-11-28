@@ -23,10 +23,10 @@ export const PreguntasView = () => {
               <h3 className="font-semibold text-amber-500 sm:text-lg md:text-xl">
                 ¿Cómo puedo realizar un pedido?
               </h3>
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6"
+                  className="size-6"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -52,10 +52,10 @@ export const PreguntasView = () => {
               <h3 className="font-semibold text-amber-500 sm:text-lg md:text-xl">
                 ¿Cuáles son las opciones de pago disponibles?
               </h3>
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6"
+                  className="size-6"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -79,10 +79,10 @@ export const PreguntasView = () => {
               <h3 className="font-semibold text-amber-500 sm:text-lg md:text-xl">
                 ¿Cuánto tiempo tardará en llegar mi pedido?
               </h3>
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6"
+                  className="size-6"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -106,10 +106,10 @@ export const PreguntasView = () => {
               <h3 className="font-semibold text-amber-500 sm:text-lg md:text-xl">
                 ¿Puedo realizar cambios en mi pedido después de haberlo realizado?
               </h3>
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6"
+                  className="size-6"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -135,10 +135,10 @@ export const PreguntasView = () => {
               <h3 className="font-semibold text-amber-500 sm:text-lg md:text-xl">
                 ¿Cuál es la política de devoluciones y reembolsos?{' '}
               </h3>
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6"
+                  className="size-6"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -161,10 +161,10 @@ export const PreguntasView = () => {
               <h3 className="font-semibold text-amber-500 sm:text-lg md:text-xl">
                 ¿Dónde nos encontramos?
               </h3>
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-500">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6"
+                  className="size-6"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >

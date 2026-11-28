@@ -24,25 +24,25 @@ export const PromocionDetalle: React.FC<Props> = ({
     <div className={`bg-gradient-to-br from-purple-50 to-pink-50 rounded-lg shadow-sm border border-purple-200 p-4 ${className}`}>
       <div className="flex items-start space-x-4">
         {/* Imagen de la promoción */}
-        <div className="flex-shrink-0">
+        <div className="shrink-0">
           {promocion.urlImagen ? (
             <div className="relative">
               <img
                 src={promocion.urlImagen}
                 alt={promocion.denominacion}
-                className="w-16 h-16 object-cover rounded-lg"
+                className="size-16 object-cover rounded-lg"
                 onError={(e) => {
                   e.currentTarget.src = '/placeholder-promotion.jpg';
                 }}
               />
-              <div className="absolute -top-2 -right-2 bg-purple-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs">
+              <div className="absolute -top-2 -right-2 bg-purple-500 text-white rounded-full size-6 flex items-center justify-center text-xs">
                 <FontAwesomeIcon icon={faPercent} />
               </div>
             </div>
           ) : (
-            <div className="w-16 h-16 bg-purple-100 rounded-lg flex items-center justify-center relative">
+            <div className="size-16 bg-purple-100 rounded-lg flex items-center justify-center relative">
               <FontAwesomeIcon icon={faGift} className="text-purple-500 text-2xl" />
-              <div className="absolute -top-2 -right-2 bg-purple-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs">
+              <div className="absolute -top-2 -right-2 bg-purple-500 text-white rounded-full size-6 flex items-center justify-center text-xs">
                 <FontAwesomeIcon icon={faPercent} />
               </div>
             </div>

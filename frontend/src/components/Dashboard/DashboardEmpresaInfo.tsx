@@ -156,7 +156,7 @@ const DashboardEmpresaInfo: React.FC = () => {
             <img
               src={empresa.logoUrl}
               alt={`Logo ${empresa.nombre}`}
-              className="mr-3 h-10 w-10 rounded object-cover"
+              className="mr-3 size-10 rounded object-cover"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
               }}

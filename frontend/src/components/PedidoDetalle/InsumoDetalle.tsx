@@ -24,8 +24,8 @@ export const InsumoDetalle: React.FC<Props> = ({
     <div className={`bg-white rounded-lg shadow-sm border border-gray-200 p-4 ${className}`}>
       <div className="flex items-start space-x-4">
         {/* Icono del insumo */}
-        <div className="flex-shrink-0">
-          <div className="w-16 h-16 bg-orange-50 rounded-lg flex items-center justify-center">
+        <div className="shrink-0">
+          <div className="size-16 bg-orange-50 rounded-lg flex items-center justify-center">
             <FontAwesomeIcon icon={faBoxes} className="text-orange-500 text-2xl" />
           </div>
         </div>

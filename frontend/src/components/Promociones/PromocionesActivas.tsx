@@ -156,7 +156,7 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
           return (
             <div
               key={promocion.id}
-              className={`overflow-hidden rounded-xl bg-dark-surface shadow-card-dark transition-all duration-300 hover:scale-105 hover:transform hover:shadow-xl ${
+              className={`overflow-hidden rounded-xl bg-dark-surface shadow-card-dark transition-all duration-300 hover:scale-105 hover:shadow-xl${
                 !vigente ? 'opacity-75' : ''
               }`}
             >
@@ -166,10 +166,10 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
                   <img
                     src={promocion.urlImagen}
                     alt={promocion.denominacion}
-                    className="h-full w-full object-cover"
+                    className="size-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center">
+                  <div className="flex size-full items-center justify-center">
                     <FontAwesomeIcon icon={faImage} className="text-4xl text-text-dark-secondary" />
                   </div>
                 )}

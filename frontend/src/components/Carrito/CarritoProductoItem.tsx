@@ -49,12 +49,12 @@ export const CarritoProductoItem: React.FC<CarritoProductoItemProps> = ({
   return (
     <div className="group relative flex flex-col items-start gap-4 rounded-2xl border border-gray-200/50 bg-white/80 p-4 transition-all duration-300 hover:shadow-lg hover:shadow-gray-100/50 sm:flex-row">
       {/* Imagen del producto */}
-      <div className="relative flex-shrink-0">
-        <div className="h-20 w-20 overflow-hidden rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 shadow-sm sm:h-24 sm:w-24">
+      <div className="relative shrink-0">
+        <div className="size-20 overflow-hidden rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 shadow-sm sm:size-24">
           <img
             src={item.producto.urlImagen || '/burga.jpg'}
             alt={item.producto.denominacion}
-            className="h-full w-full object-cover"
+            className="size-full object-cover"
             onError={(e) => {
               e.currentTarget.src = '/burga.jpg';
             }}
@@ -63,9 +63,9 @@ export const CarritoProductoItem: React.FC<CarritoProductoItemProps> = ({
       </div>
 
       {/* Información del producto */}
-      <div className="min-w-0 flex-grow">
+      <div className="min-w-0 grow">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex-grow">
+          <div className="grow">
             <h3 className="mb-1 flex items-center gap-2 text-base font-semibold leading-tight text-gray-900 sm:text-lg">
               <FontAwesomeIcon icon={faUtensils} className="text-sm text-amber-500" />
               {item.producto.denominacion}
@@ -100,25 +100,25 @@ export const CarritoProductoItem: React.FC<CarritoProductoItemProps> = ({
                   <button
                     onClick={handleDecrement}
                     disabled={item.cantidad <= 1}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-600 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex size-8 items-center justify-center rounded-full bg-amber-100 text-amber-600 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <FontAwesomeIcon icon={faMinus} className="text-xs" />
                   </button>
 
-                  <span className="min-w-[2rem] text-center text-lg font-semibold text-gray-900">
+                  <span className="min-w-8 text-center text-lg font-semibold text-gray-900">
                     {item.cantidad}
                   </span>
 
                   <button
                     onClick={handleIncrement}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-600 transition-colors hover:bg-amber-200"
+                    className="flex size-8 items-center justify-center rounded-full bg-amber-100 text-amber-600 transition-colors hover:bg-amber-200"
                   >
                     <FontAwesomeIcon icon={faPlus} className="text-xs" />
                   </button>
 
                   <button
                     onClick={handleRemove}
-                    className="ml-2 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-red-100 hover:text-red-600"
+                    className="ml-2 flex size-8 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-red-100 hover:text-red-600"
                   >
                     <FontAwesomeIcon icon={faTrash} className="text-xs" />
                   </button>

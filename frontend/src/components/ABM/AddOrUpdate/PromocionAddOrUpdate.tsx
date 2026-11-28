@@ -892,7 +892,7 @@ export const PromocionAddOrUpdate = () => {
                   <div className="relative">
                     <FontAwesomeIcon
                       icon={faSearch}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 transform text-sm text-text-dark-secondary"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text-dark-secondary"
                     />
                     <input
                       type="text"
@@ -933,7 +933,7 @@ export const PromocionAddOrUpdate = () => {
                                 e.stopPropagation();
                                 handleCantidadChange(articulo.id, cantidad - 1);
                               }}
-                              className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs text-white transition-colors hover:bg-red-600"
+                              className="flex size-6 items-center justify-center rounded-full bg-red-500 text-xs text-white transition-colors hover:bg-red-600"
                             >
                               <FontAwesomeIcon icon={faMinus} />
                             </button>
@@ -946,7 +946,7 @@ export const PromocionAddOrUpdate = () => {
                                 e.stopPropagation();
                                 handleCantidadChange(articulo.id, cantidad + 1);
                               }}
-                              className="flex h-6 w-6 items-center justify-center rounded-full bg-green-500 text-xs text-white transition-colors hover:bg-green-600"
+                              className="flex size-6 items-center justify-center rounded-full bg-green-500 text-xs text-white transition-colors hover:bg-green-600"
                             >
                               <FontAwesomeIcon icon={faPlus} />
                             </button>
@@ -958,7 +958,7 @@ export const PromocionAddOrUpdate = () => {
                               e.stopPropagation();
                               handleDetalleToggle(articulo.id);
                             }}
-                            className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-border-dark-subtle transition-all hover:border-accent-cyan hover:bg-accent-cyan/10"
+                            className="flex size-8 items-center justify-center rounded-full border-2 border-border-dark-subtle transition-all hover:border-accent-cyan hover:bg-accent-cyan/10"
                           >
                             <FontAwesomeIcon
                               icon={faPlus}
@@ -975,7 +975,7 @@ export const PromocionAddOrUpdate = () => {
                             <img
                               src={articulo.urlImagen}
                               alt={articulo.denominacion}
-                              className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                              className="size-full object-cover transition-transform duration-300 hover:scale-105"
                               onError={(e) => {
                                 // Si la imagen falla al cargar, mostrar el ícono por defecto
                                 (e.target as HTMLImageElement).style.display = 'none';
@@ -986,7 +986,7 @@ export const PromocionAddOrUpdate = () => {
                             />
                           ) : null}
                           <div
-                            className={`flex h-full w-full flex-col items-center justify-center ${
+                            className={`flex size-full flex-col items-center justify-center ${
                               articulo.urlImagen ? 'hidden' : ''
                             }`}
                           >
@@ -1175,7 +1175,7 @@ export const PromocionAddOrUpdate = () => {
                   <button
                     type="button"
                     onClick={removeImage}
-                    className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs text-white transition-colors hover:bg-red-600"
+                    className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-red-500 text-xs text-white transition-colors hover:bg-red-600"
                   >
                     <FontAwesomeIcon icon={faTimes} />
                   </button>

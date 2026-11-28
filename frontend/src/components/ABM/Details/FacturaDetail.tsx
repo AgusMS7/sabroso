@@ -172,7 +172,7 @@ export const FacturaDetail = () => {
     valueClass?: string
   }> = ({icon, label, value, children, valueClass}) => (
     <div className="flex items-start py-3">
-      <FontAwesomeIcon icon={icon} className="text-accent-cyan mr-3 mt-1 w-5 text-center flex-shrink-0" />
+      <FontAwesomeIcon icon={icon} className="text-accent-cyan mr-3 mt-1 w-5 text-center shrink-0" />
       <div className="flex-1">
         <span className="text-sm text-text-dark-secondary font-medium">{label}:</span>
         {value !== undefined && (
@@ -351,7 +351,7 @@ export const FacturaDetail = () => {
                 />
                 
                 <div className="flex items-start py-3">
-                  <FontAwesomeIcon icon={faInfo} className="text-accent-cyan mr-3 mt-1 w-5 text-center flex-shrink-0" />
+                  <FontAwesomeIcon icon={faInfo} className="text-accent-cyan mr-3 mt-1 w-5 text-center shrink-0" />
                   <div className="flex-1">
                     <span className="text-sm text-text-dark-secondary font-medium">Estado del Pedido:</span>
                     <div className={`inline-block px-3 py-1 rounded-lg border-l-4 text-sm font-medium mt-1 ${getEstadoPedidoClass(pedido.estado)}`}>
@@ -455,10 +455,10 @@ export const FacturaDetail = () => {
                   </tbody>
                   <tfoot className="border-t-2 border-accent-cyan bg-dark-primary/30">
                     <tr>
-                      <td colSpan={3} className="px-4 py-4 text-right font-bold text-text-dark-primary text-lg">
+                      <td colSpan={3} className="p-4 text-right font-bold text-text-dark-primary text-lg">
                         TOTAL FACTURADO:
                       </td>
-                      <td className="px-4 py-4 text-right font-bold text-accent-cyan text-xl">
+                      <td className="p-4 text-right font-bold text-accent-cyan text-xl">
                         {formatCurrency(factura.totalVenta)}
                       </td>
                     </tr>

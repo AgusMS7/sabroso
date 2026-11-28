@@ -77,7 +77,7 @@ export const ProductDetailView = () => {
             onClick={() => navigate(-1)}
             className="mb-6 flex items-center gap-2 text-gray-300 hover:text-amber-400 transition-colors duration-300 group"
           >
-            <ArrowLeftIcon className="h-5 w-5 transition-transform group-hover:-translate-x-1" />
+            <ArrowLeftIcon className="size-5 transition-transform group-hover:-translate-x-1" />
             <span className="font-medium">Volver a productos</span>
           </button>
 
@@ -89,7 +89,7 @@ export const ProductDetailView = () => {
                   <img
                     src={producto.urlImagen || "/burga.jpg"}
                     alt={producto.denominacion || 'Producto'}
-                    className="w-full h-full object-cover"
+                    className="size-full object-cover"
                     onError={(e) => {
                       e.currentTarget.src = '/burga.jpg';
                     }}
@@ -123,7 +123,7 @@ export const ProductDetailView = () => {
                   <div className="flex items-center gap-2 mb-6">
                     <div className="flex items-center gap-1">
                       {[...Array(5)].map((_, i) => (
-                        <StarIcon key={i} className={`h-5 w-5 ${i < 4 ? 'text-amber-400' : 'text-gray-300'}`} />
+                        <StarIcon key={i} className={`size-5 ${i < 4 ? 'text-amber-400' : 'text-gray-300'}`} />
                       ))}
                     </div>
                     <span className="text-gray-300 text-sm">(4.5) • 127 reseñas</span>
@@ -141,7 +141,7 @@ export const ProductDetailView = () => {
                   <div className="grid grid-cols-2 gap-4 mb-8">
                     <div className="bg-gray-700 rounded-xl p-4">
                       <div className="flex items-center gap-2 text-gray-300 mb-1">
-                        <ClockIcon className="h-4 w-4" />
+                        <ClockIcon className="size-4" />
                         <span className="text-sm font-medium">Tiempo de preparación</span>
                       </div>
                       <p className="text-lg font-semibold text-white">
@@ -151,7 +151,7 @@ export const ProductDetailView = () => {
                     
                     <div className="bg-gray-700 rounded-xl p-4">
                       <div className="flex items-center gap-2 text-gray-300 mb-1">
-                        <ShoppingCartIcon className="h-4 w-4" />
+                        <ShoppingCartIcon className="size-4" />
                         <span className="text-sm font-medium">Disponibilidad</span>
                       </div>
                       <p className="text-lg font-semibold text-green-400">
@@ -181,7 +181,7 @@ export const ProductDetailView = () => {
                         >
                           <span className="text-lg font-medium text-gray-300">−</span>
                         </button>
-                        <span className="px-4 py-2 text-lg font-medium text-white min-w-[3rem] text-center">
+                        <span className="px-4 py-2 text-lg font-medium text-white min-w-12 text-center">
                           {cantidad}
                         </span>
                         <button
@@ -200,11 +200,11 @@ export const ProductDetailView = () => {
                     disabled={!isAuthenticated}
                     className={`w-full flex items-center justify-center gap-3 rounded-xl py-4 px-6 text-lg font-semibold transition-all duration-300 ${
                       isAuthenticated
-                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 shadow-lg hover:shadow-xl hover:shadow-amber-200/50 transform hover:-translate-y-1 active:scale-95'
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 shadow-lg hover:shadow-xl hover:shadow-amber-200/50 hover:-translate-y-1 active:scale-95'
                         : 'bg-gray-200 text-gray-500 cursor-not-allowed'
                     }`}
                   >
-                    <ShoppingCartIcon className="h-6 w-6" />
+                    <ShoppingCartIcon className="size-6" />
                     <span>
                       {isAuthenticated 
                         ? `Agregar al carrito • $${((producto.precioVenta || 0) * cantidad).toLocaleString('es-AR')}`

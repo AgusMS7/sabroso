@@ -354,7 +354,7 @@ export const ABMPedidos = () => {
             <img
               src="/no-results.svg"
               alt="No hay pedidos"
-              className="mx-auto mb-6 h-32 w-32 opacity-60"
+              className="mx-auto mb-6 size-32 opacity-60"
             />
             <h3 className="mb-2 font-display text-xl text-text-dark-primary">
               No se encontraron Pedidos

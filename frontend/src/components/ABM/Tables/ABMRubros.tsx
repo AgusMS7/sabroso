@@ -163,7 +163,7 @@ export const ABMRubroArticulos = () => {
                 <input
                   type="checkbox"
                   id="mostrarEliminados"
-                  className="w-4 h-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
+                  className="size-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
                   checked={mostrarEliminados}
                   onChange={(e) => { setMostrarEliminados(e.target.checked); setCurrentPage(1); getRubros(1, searchTerm, false); }}
                 />

@@ -61,7 +61,7 @@ function App() {
               <DevModeBanner onDismiss={() => setShowDevBanner(false)} />
             )}
             <Header />
-            <div className="flex-grow pt-24 md:pt-28">
+            <div className="grow pt-24 md:pt-28">
               <main
                 className={`page-container container mx-auto px-4 py-6 transition-opacity duration-300 md:px-8 ${
                   loading ? 'opacity-0' : 'opacity-100'

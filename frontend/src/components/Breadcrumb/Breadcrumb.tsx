@@ -42,7 +42,7 @@ export const Breadcrumb = () => {
                 : 'text-neutral-700 dark:text-neutral-200'
             } flex gap-1 items-center hover:text-sabroso-600 dark:hover:text-sabroso-400 transition-colors`}
           >
-            <div className="flex items-center justify-center w-6 h-6 rounded-full bg-sabroso-100 dark:bg-sabroso-900/30">
+            <div className="flex items-center justify-center size-6 rounded-full bg-sabroso-100 dark:bg-sabroso-900/30">
               <FontAwesomeIcon
                 icon={faHome}
                 size="xs"
