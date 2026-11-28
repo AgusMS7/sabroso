@@ -1,23 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faArrowLeft,
-  faEdit,
-  faBuilding,
-  faEnvelope,
-  faPhone,
-  faGlobe,
-  faIdCard,
-  faAlignLeft,
-  faImage,
-  faStore,
-  faCalendarAlt,
-  faMapMarkerAlt,
-  faClock,
-  faCheckCircle,
-  faTimesCircle,
-} from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faEdit, faBuilding, faEnvelope, faPhone, faGlobe, faIdCard, faAlignLeft, faImage, faStore, faCalendarAlt, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
 import { MoonLoader } from 'react-spinners';
 import EmpresaService from '../../../API/Requests/EmpresaRequests/EmpresaService';
 import { EmpresaDto } from '../../../Interfaces/ABM/Empresa';
@@ -117,7 +101,7 @@ const EmpresaDetail = () => {
                 <img
                   src={empresa.logoUrl}
                   alt={`Logo ${empresa.nombre}`}
-                  className="mr-3 h-10 w-10 rounded object-cover"
+                  className="mr-3 size-10 rounded object-cover"
                   onError={(e) => {
                     (e.target as HTMLImageElement).style.display = 'none';
                   }}
@@ -266,7 +250,7 @@ const EmpresaDetail = () => {
                       <img
                         src={empresa.logoUrl}
                         alt={`Logo ${empresa.nombre}`}
-                        className="h-16 w-16 rounded object-cover"
+                        className="size-16 rounded object-cover"
                         onError={(e) => {
                           (e.target as HTMLImageElement).style.display = 'none';
                         }}

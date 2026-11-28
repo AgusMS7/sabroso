@@ -68,7 +68,11 @@ export class SerializerPromocionDto {
   @Expose()
   activa: boolean;
 
-  @ApiPropertyOptional({ description: 'Indica si la promoción está soft-deleted (deletedAt no nulo).', default: false })
+  @ApiPropertyOptional({
+    description:
+      'Indica si la promoción está soft-deleted (deletedAt no nulo).',
+    default: false,
+  })
   @Expose()
   eliminado?: boolean;
 

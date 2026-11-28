@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { FullBaseDto } from "src/common/dtos/base-full.dto";
+import { FullBaseDto } from 'src/common/dtos/base-full.dto';
 import { Expose, Type } from 'class-transformer';
 
 export class UnidadMedidaDto {
@@ -8,7 +8,7 @@ export class UnidadMedidaDto {
 
   @Expose()
   denominacion: string;
-  
+
   @Expose()
   abreviatura?: string;
 }
@@ -50,7 +50,9 @@ export class SerializerArticuloInsumoDto extends FullBaseDto {
   @Expose()
   esParaElaborar?: boolean;
 
-  @ApiPropertyOptional({ description: 'Precio de venta para insumos vendibles' })
+  @ApiPropertyOptional({
+    description: 'Precio de venta para insumos vendibles',
+  })
   @Expose()
   precioVenta?: number;
 

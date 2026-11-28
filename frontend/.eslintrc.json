@@ -19,8 +19,42 @@
     "ecmaVersion": 2023,
     "sourceType": "module"
   },
-  "plugins": ["react", "prettier"],
+  "plugins": ["react", "prettier", "react-hooks"],
+  "settings": {
+    "react": {
+      "version": "detect"
+    },
+    "tailwindcss": {
+      "config": "tailwind.config.cjs"
+    }
+  },
   "rules": {
-    "react/prop-types": 0
+    "react/prop-types": 0,
+    "tailwindcss/classnames-order": "off",
+    "tailwindcss/no-custom-classname": [
+      "warn",
+      {
+        "whitelist": [
+          "^bg-(dark|accent|sabroso|border)-[a-z0-9-]+(?:\\/[0-9]+)?$",
+          "^bg-(dark|accent|sabroso)-[a-z0-9-]+-hover$",
+          "^bg-opacity-[0-9]+$",
+          "^border-(dark|accent|sabroso|border)-[a-z0-9-]+(?:\\/[0-9]+)?$",
+          "^border-opacity-[0-9]+$",
+          "^text-(dark|accent|sabroso)-[a-z0-9-]+(?:\\/[0-9]+)?$",
+          "^text-text-dark-[a-z]+$",
+          "^from-(dark|accent|sabroso)-[a-z0-9-]+(?:\\/[0-9]+)?$",
+          "^to-(dark|accent|sabroso)-[a-z0-9-]+(?:\\/[0-9]+)?$",
+          "^via-(dark|accent|sabroso)-[a-z0-9-]+(?:\\/[0-9]+)?$",
+          "^shadow-(dark|accent|sabroso)-[a-z0-9-]+(?:\\/[0-9]+)?$",
+          "^shadow-inner-dark$",
+          "^ring-(dark|accent|sabroso)-[a-z0-9-]+$",
+          "^ring-opacity-[0-9]+$",
+          "^carrito-[a-z-]+$",
+          "^(app|acciones|totales|departamento-fields|fa-spin|input-form-style|custom-scrollbar|animate-fade-in|font-body|text-md)$",
+          "^duration-(10000|1500)$",
+          "^(left|right)-1\\/6$"
+        ]
+      }
+    ]
   }
 }

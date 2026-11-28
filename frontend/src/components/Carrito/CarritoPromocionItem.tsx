@@ -72,12 +72,12 @@ export const CarritoPromocionItem: React.FC<CarritoPromocionItemProps> = ({
       </div>
 
       {/* Imagen de la promoción */}
-      <div className="relative flex-shrink-0">
-        <div className="h-20 w-20 overflow-hidden rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 shadow-sm sm:h-24 sm:w-24">
+      <div className="relative shrink-0">
+        <div className="size-20 overflow-hidden rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 shadow-sm sm:size-24">
           <img
             src={item.promocion.urlImagen || '/promocion-placeholder.jpg'}
             alt={item.promocion.denominacion}
-            className="h-full w-full object-cover"
+            className="size-full object-cover"
             onError={(e) => {
               e.currentTarget.src = '/promocion-placeholder.jpg';
             }}
@@ -86,9 +86,9 @@ export const CarritoPromocionItem: React.FC<CarritoPromocionItemProps> = ({
       </div>
 
       {/* Información de la promoción */}
-      <div className="min-w-0 flex-grow">
+      <div className="min-w-0 grow">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex-grow">
+          <div className="grow">
             <h3 className="mb-1 flex items-center gap-2 text-base font-semibold leading-tight text-gray-900 sm:text-lg">
               <FontAwesomeIcon icon={faTag} className="text-sm text-red-500" />
               {item.promocion.denominacion}
@@ -115,14 +115,14 @@ export const CarritoPromocionItem: React.FC<CarritoPromocionItemProps> = ({
               </div>
 
               {/* Productos incluidos en la promoción */}
-              {item.promocion.promocionDetalles && item.promocion.promocionDetalles.length > 0 && (
+              {item.promocion.detalles && item.promocion.detalles.length > 0 && (
                 <div className="mt-2">
                   <div className="mb-1 flex items-center gap-1 text-xs text-gray-700">
                     <FontAwesomeIcon icon={faInfoCircle} />
                     <span className="font-medium">Incluye:</span>
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    {item.promocion.promocionDetalles.slice(0, 3).map((detalle, index) => (
+                    {item.promocion.detalles.slice(0, 3).map((detalle, index) => (
                       <span
                         key={index}
                         className="rounded-md bg-red-100 px-2 py-1 text-xs text-red-700"
@@ -133,9 +133,9 @@ export const CarritoPromocionItem: React.FC<CarritoPromocionItemProps> = ({
                           'Producto'}
                       </span>
                     ))}
-                    {item.promocion.promocionDetalles.length > 3 && (
+                    {item.promocion.detalles.length > 3 && (
                       <span className="text-xs text-gray-500">
-                        +{item.promocion.promocionDetalles.length - 3} más...
+                        +{item.promocion.detalles.length - 3} más...
                       </span>
                     )}
                   </div>
@@ -160,25 +160,25 @@ export const CarritoPromocionItem: React.FC<CarritoPromocionItemProps> = ({
                   <button
                     onClick={handleDecrement}
                     disabled={item.cantidad <= 1}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600 transition-colors hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex size-8 items-center justify-center rounded-full bg-red-100 text-red-600 transition-colors hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <FontAwesomeIcon icon={faMinus} className="text-xs" />
                   </button>
 
-                  <span className="min-w-[2rem] text-center text-lg font-semibold text-gray-900">
+                  <span className="min-w-8 text-center text-lg font-semibold text-gray-900">
                     {item.cantidad}
                   </span>
 
                   <button
                     onClick={handleIncrement}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600 transition-colors hover:bg-red-200"
+                    className="flex size-8 items-center justify-center rounded-full bg-red-100 text-red-600 transition-colors hover:bg-red-200"
                   >
                     <FontAwesomeIcon icon={faPlus} className="text-xs" />
                   </button>
 
                   <button
                     onClick={handleRemove}
-                    className="ml-2 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-red-100 hover:text-red-600"
+                    className="ml-2 flex size-8 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-red-100 hover:text-red-600"
                   >
                     <FontAwesomeIcon icon={faTrash} className="text-xs" />
                   </button>

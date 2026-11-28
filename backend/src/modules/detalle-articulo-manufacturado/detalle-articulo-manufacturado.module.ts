@@ -13,17 +13,17 @@ import { UnidadMedidaModule } from '../unidad-medida/unidad-medida.module';
 @Module({
   imports: [
     TypeOrmModule.forFeature([
-      DetalleArticuloManufacturado, 
-      ArticuloInsumo, 
+      DetalleArticuloManufacturado,
+      ArticuloInsumo,
       ArticuloManufacturado,
-      UnidadMedida
+      UnidadMedida,
     ]),
     forwardRef(() => ArticuloInsumoModule),
     forwardRef(() => ArticuloManufacturadoModule),
-    forwardRef(() => UnidadMedidaModule)
+    forwardRef(() => UnidadMedidaModule),
   ],
   controllers: [DetalleArticuloManufacturadoController],
   providers: [DetalleArticuloManufacturadoService],
-  exports: [DetalleArticuloManufacturadoService]
+  exports: [DetalleArticuloManufacturadoService],
 })
 export class DetalleArticuloManufacturadoModule {}

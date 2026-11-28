@@ -30,11 +30,9 @@ import ModalActivacionPromocion from '../../Promociones/ModalActivacionPromocion
 
 const ITEMS_PER_PAGE_PROMOCIONES = 10;
 
-interface PromocionFiltersState
-  extends Omit<
-    GetPromocionesQueryDto,
-    'page' | 'limit' | 'sortBy' | 'order' | 'activa' | 'fechaDesde' | 'fechaHasta'
-  > {
+interface PromocionFiltersState {
+  denominacion?: string;
+  sucursalId?: string;
   activa?: string;
   fechaDesde?: string;
   fechaHasta?: string;
@@ -456,7 +454,7 @@ export const ABMPromociones = () => {
             <img
               src="/no-results.svg"
               alt="No hay promociones"
-              className="mx-auto mb-6 h-32 w-32 opacity-60"
+              className="mx-auto mb-6 size-32 opacity-60"
             />
             <h3 className="mb-2 font-display text-xl text-text-dark-primary">
               No se encontraron Promociones
@@ -497,10 +495,10 @@ export const ABMPromociones = () => {
                           <img
                             src={promo.urlImagen}
                             alt={promo.denominacion}
-                            className="h-10 w-10 rounded-md object-cover shadow-sm"
+                            className="size-10 rounded-md object-cover shadow-sm"
                           />
                         ) : (
-                          <div className="bg-dark-hover flex h-10 w-10 items-center justify-center rounded-md">
+                          <div className="bg-dark-hover flex size-10 items-center justify-center rounded-md">
                             <FontAwesomeIcon
                               icon={faImage}
                               className="text-text-dark-secondary/50"

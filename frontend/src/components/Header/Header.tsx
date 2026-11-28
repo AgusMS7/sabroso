@@ -8,7 +8,7 @@ import {
   UserIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
-import { Link, NavLink as RouterNavLink, useLocation } from 'react-router-dom';
+import { NavLink as RouterNavLink, useLocation } from 'react-router-dom';
 import { useUser } from '../../context/UserProvider';
 import { EmployeeStaticRoutes } from '../../routes/EmployeeRoutesConfigs';
 import { ClientStaticRoutes } from '../../routes/ClientRoutesConfigs';
@@ -26,16 +26,22 @@ import { useSucursal } from '../../context/SucursalProvider';
 
 // Componente ThemeToggler interno
 const ThemeToggler = () => {
-  const [scrolled, setScrolled] = useState(false);
-  
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  const { isDarkMode, toggleTheme } = useTheme();
 
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={isDarkMode ? 'Activar modo claro' : 'Activar modo oscuro'}
+      className="p-1.5 rounded-full text-text-dark-secondary hover:text-accent-cyan transition-colors duration-200 focus:outline-none"
+    >
+      {isDarkMode ? (
+        <SunIcon className="size-6 text-text-dark-secondary" aria-hidden="true" />
+      ) : (
+        <MoonIcon className="size-6 text-text-dark-secondary" aria-hidden="true" />
+      )}
+    </button>
+  );
 };
 
 // Componente Login interno
@@ -59,11 +65,11 @@ const Login = ({ scrolled, isMobileMenuOpen }: LoginProps) => {
             <img 
               src={user.picture} 
               alt={user.name || "Usuario"} 
-              className="h-8 w-8 rounded-full object-cover border-2 border-accent-cyan"
+              className="size-8 rounded-full object-cover border-2 border-accent-cyan"
             />
           ) : (
             <span className="p-1.5">
-              <UserIcon className="h-5 w-5 text-text-dark-secondary group-hover:text-accent-cyan" aria-hidden="true" />
+              <UserIcon className="size-5 text-text-dark-secondary group-hover:text-accent-cyan" aria-hidden="true" />
             </span>
           )}
         </Menu.Button>
@@ -90,7 +96,7 @@ const Login = ({ scrolled, isMobileMenuOpen }: LoginProps) => {
                     to="/perfil"
                     className={`${active ? 'bg-dark-primary text-accent-cyan' : 'text-text-dark-secondary'} flex items-center gap-3 px-4 py-2 text-sm hover:bg-dark-primary hover:text-accent-cyan`}
                   >
-                    <UserIcon className={`h-5 w-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
+                    <UserIcon className={`size-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
                     Mi Perfil
                   </RouterNavLink>
                 )}
@@ -101,7 +107,7 @@ const Login = ({ scrolled, isMobileMenuOpen }: LoginProps) => {
                     to="/TuPedido"
                     className={`${active ? 'bg-dark-primary text-accent-cyan' : 'text-text-dark-secondary'} flex items-center gap-3 px-4 py-2 text-sm hover:bg-dark-primary hover:text-accent-cyan`}
                   >
-                    <ShoppingCartIcon className={`h-5 w-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
+                    <ShoppingCartIcon className={`size-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
                     Mis Pedidos
                   </RouterNavLink>
                 )}
@@ -112,7 +118,7 @@ const Login = ({ scrolled, isMobileMenuOpen }: LoginProps) => {
                     onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}
                     className={`${active ? 'bg-dark-primary' : ''} flex w-full items-center gap-3 px-4 py-2 text-sm text-accent-magenta hover:bg-dark-primary hover:text-accent-magenta/80`}
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 flex-shrink-0 text-accent-magenta" viewBox="0 0 20 20" fill="currentColor">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="size-5 shrink-0 text-accent-magenta" viewBox="0 0 20 20" fill="currentColor">
                       <path fillRule="evenodd" d="M3 3a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9.414l-1 1V16H4V4h9v2.586l1-1V4a1 1 0 0 0-1-1H3zm14.707 3.707a1 1 0 0 0-1.414-1.414L10 11.586l-2.293-2.293a1 1 0 1 0-1.414 1.414L8.586 13l-2.293 2.293a1 1 0 0 0 1.414 1.414L10 14.414l2.293 2.293a1 1 0 0 0 1.414-1.414L11.414 13l2.293-2.293z" clipRule="evenodd" />
                     </svg>
                     Cerrar sesión
@@ -128,7 +134,7 @@ const Login = ({ scrolled, isMobileMenuOpen }: LoginProps) => {
                     onClick={() => loginWithRedirect({ appState: { returnTo: window.location.pathname } })}
                     className={`${active ? 'bg-dark-primary text-accent-cyan' : 'text-accent-cyan'} flex w-full items-center gap-3 px-4 py-3 text-sm font-medium hover:bg-dark-primary hover:text-accent-cyan/80`}
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 flex-shrink-0 text-accent-cyan" viewBox="0 0 20 20" fill="currentColor">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="size-5 shrink-0 text-accent-cyan" viewBox="0 0 20 20" fill="currentColor">
                       <path fillRule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm.75-11.25a.75.75 0 0 0-1.5 0v2.5h-2.5a.75.75 0 0 0 0 1.5h2.5v2.5a.75.75 0 0 0 1.5 0v-2.5h2.5a.75.75 0 0 0 0-1.5h-2.5v-2.5z" clipRule="evenodd" />
                     </svg>
                     Iniciar sesión
@@ -141,7 +147,7 @@ const Login = ({ scrolled, isMobileMenuOpen }: LoginProps) => {
                     to="/registro"
                     className={`${active ? 'bg-dark-primary text-accent-cyan' : 'text-text-dark-secondary'} flex items-center gap-3 px-4 py-3 text-sm hover:bg-dark-primary hover:text-accent-cyan`}
                   >
-                    <UserIcon className={`h-5 w-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
+                    <UserIcon className={`size-5 ${active ? 'text-accent-cyan' : 'text-text-dark-secondary'}`} aria-hidden="true" />
                     Registrarse
                   </RouterNavLink>
                 )}
@@ -158,9 +164,9 @@ export const Header = () => {
   const { userRole } = useUser();
   const { cart } = useCart();
   const location = useLocation();
-  const { user, logout, isAuthenticated } = useAuth0();
+  const { logout, isAuthenticated } = useAuth0();
   const devContext = useDevelopmentContext();
-  const { isDevModeActive } = useDevMode();
+  useDevMode();
   const { sucursalActiva, isSucursalRequired } = useSucursal();
   const [scrolled, setScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -214,7 +220,7 @@ export const Header = () => {
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between px-container-x">
         <RouterNavLink to="/" className="flex items-center space-x-3 group relative z-10">
-          <img src="/logo.png" alt="Sabroso logo" className="h-24 w-24 object-contain rounded-md" />
+          <img src="/logo.png" alt="Sabroso logo" className="size-24 object-contain rounded-md" />
           <span className="font-display text-3xl text-text-dark-primary group-hover:text-accent-cyan transition-colors duration-300">Sabroso</span>
         </RouterNavLink>
         
@@ -225,9 +231,9 @@ export const Header = () => {
             aria-label="Menú principal"
           >
             {isMobileMenuOpen ? (
-              <XMarkIcon className="block h-6 w-6 text-text-dark-secondary" aria-hidden="true" />
+              <XMarkIcon className="block size-6 text-text-dark-secondary" aria-hidden="true" />
             ) : (
-              <Bars3Icon className="block h-6 w-6 text-text-dark-secondary" aria-hidden="true" />
+              <Bars3Icon className="block size-6 text-text-dark-secondary" aria-hidden="true" />
             )}
           </button>
           
@@ -306,11 +312,11 @@ export const Header = () => {
           {isAuthenticated && (
             <RouterNavLink to="/Carrito" className="relative text-text-dark-secondary hover:text-accent-cyan p-1.5">
               {cart.length > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent-cyan text-xs font-bold text-dark-primary">
+                <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-accent-cyan text-xs font-bold text-dark-primary">
                   {cart.length}
                 </span>
               )}
-              <ShoppingCartIcon className="h-6 w-6 text-text-dark-secondary group-hover:text-accent-cyan" aria-hidden="true" />
+              <ShoppingCartIcon className="size-6 text-text-dark-secondary group-hover:text-accent-cyan" aria-hidden="true" />
             </RouterNavLink>
           )}
           

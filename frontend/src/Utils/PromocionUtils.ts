@@ -47,7 +47,6 @@ export const calcularTiempoRestante = (
     };
   }
 
-  const totalMinutos = Math.floor(diferencia / (1000 * 60));
   const totalHoras = Math.floor(diferencia / (1000 * 60 * 60));
   const dias = Math.floor(diferencia / (1000 * 60 * 60 * 24));
   const horas = Math.floor((diferencia % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));

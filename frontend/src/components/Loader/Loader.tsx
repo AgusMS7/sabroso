@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
 
 interface LoaderInterface {
-  texto: string;
+  texto?: string;
   closeLoading?: React.Dispatch<React.SetStateAction<boolean>>;
   showCloseLoading?: boolean;
 }

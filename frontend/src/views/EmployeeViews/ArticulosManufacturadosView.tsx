@@ -199,7 +199,7 @@ export const ArticulosManufacturadosView: React.FC = () => {
   const renderProductImage = (articulo: ArticuloManufacturado) => {
     if (!articulo.urlImagen) {
       return (
-        <div className="w-16 h-16 bg-dark-surface rounded-lg flex items-center justify-center border border-border-dark-subtle">
+        <div className="size-16 bg-dark-surface rounded-lg flex items-center justify-center border border-border-dark-subtle">
           <FontAwesomeIcon icon={faImage} className="text-text-dark-tertiary text-xl" />
         </div>
       );
@@ -209,7 +209,7 @@ export const ArticulosManufacturadosView: React.FC = () => {
       <img
         src={articulo.urlImagen}
         alt={articulo.denominacion || 'Producto'}
-        className="w-16 h-16 rounded-lg object-cover border border-border-dark-subtle"
+        className="size-16 rounded-lg object-cover border border-border-dark-subtle"
         onError={(e) => {
           const target = e.target as HTMLImageElement;
           target.style.display = 'none';
@@ -318,20 +318,20 @@ export const ArticulosManufacturadosView: React.FC = () => {
                 <div className="relative">
                   <FontAwesomeIcon
                     icon={faSearch}
-                    className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-dark-tertiary"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-text-dark-tertiary"
                   />
                   <input
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Buscar por nombre..."
-                    className="w-full pl-10 pr-10 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-tertiary focus:outline-none focus:border-accent-cyan transition-colors"
+                    className="w-full px-10 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder:text-text-dark-tertiary focus:outline-none focus:border-accent-cyan transition-colors"
                   />
                   {searchTerm && (
                     <button
                       type="button"
                       onClick={clearSearch}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-text-dark-tertiary hover:text-text-dark-primary"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-text-dark-tertiary hover:text-text-dark-primary"
                     >
                       <FontAwesomeIcon icon={faTimes} />
                     </button>
@@ -435,7 +435,7 @@ export const ArticulosManufacturadosView: React.FC = () => {
                         </td>
                         <td className="p-4">
                           <span className="text-text-dark-secondary">
-                            {articulo.categoria?.denominacion || articulo.categoriaNombre || 'Sin categoría'}
+                            {articulo.categoria?.denominacion || 'Sin categoría'}
                           </span>
                         </td>
                         <td className="p-4">

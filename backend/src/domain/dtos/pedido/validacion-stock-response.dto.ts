@@ -44,12 +44,18 @@ export class ValidacionStockResponseDto {
   @ApiProperty({ description: 'Indica si el pedido puede ser confirmado' })
   esValido: boolean;
 
-  @ApiProperty({ description: 'Lista de errores de stock', type: [ErrorStockDto] })
+  @ApiProperty({
+    description: 'Lista de errores de stock',
+    type: [ErrorStockDto],
+  })
   errores: ErrorStockDto[];
 
-  @ApiProperty({ description: 'Lista de advertencias de stock', type: [AdvertenciaStockDto] })
+  @ApiProperty({
+    description: 'Lista de advertencias de stock',
+    type: [AdvertenciaStockDto],
+  })
   advertencias: AdvertenciaStockDto[];
 
   @ApiProperty({ description: 'Mensaje general de la validación' })
   mensaje: string;
-} 
+}

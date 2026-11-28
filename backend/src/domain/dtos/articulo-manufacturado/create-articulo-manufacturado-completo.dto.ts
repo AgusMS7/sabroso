@@ -1,6 +1,39 @@
-import { IsArray, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsArray,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
+
+interface InsumoItem {
+  insumoId: string;
+  cantidad: number;
+}
+
+type TransformValue = { value: unknown };
+
+function toNumberValue({ value }: TransformValue): unknown {
+  if (typeof value === 'string') {
+    return parseFloat(value);
+  }
+  return value;
+}
+
+function parseInsumosValue({ value }: TransformValue): unknown {
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value) as InsumoItem[];
+    } catch {
+      return [];
+    }
+  }
+  return value;
+}
 
 export class CreateArticuloManufacturadoCompletoDto {
   @ApiProperty({ description: 'Denominación del artículo manufacturado' })
@@ -15,54 +48,35 @@ export class CreateArticuloManufacturadoCompletoDto {
   @ApiProperty({ description: 'Tiempo estimado de cocina en minutos' })
   @IsNumber()
   @Min(0)
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return parseFloat(value);
-    }
-    return value;
-  })
+  @Transform(toNumberValue)
   tiempoEstimadoCocina: number;
-  
+
   @ApiProperty({ description: 'Precio de venta' })
   @IsNumber()
   @Min(0)
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return parseFloat(value);
-    }
-    return value;
-  })
+  @Transform(toNumberValue)
   precioVenta: number;
 
   @ApiProperty({ description: 'Costo del artículo manufacturado' })
   @IsOptional()
   @IsNumber()
   @Min(0)
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return parseFloat(value);
-    }
-    return value;
-  })
+  @Transform(toNumberValue)
   costo?: number;
 
   @ApiProperty({ description: 'ID de la categoría' })
   @IsUUID()
   categoriaId: string;
-  @ApiProperty({ description: 'Lista de insumos con sus cantidades', type: 'array' })
-  @IsArray()
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      try {
-        return JSON.parse(value);
-      } catch {
-        return [];
-      }
-    }
-    return value;
+
+  @ApiPropertyOptional({ description: 'ID de la sucursal' })
+  @IsOptional()
+  sucursalId?: string;
+
+  @ApiProperty({
+    description: 'Lista de insumos con sus cantidades',
+    type: 'array',
   })
-  insumos: {
-    insumoId: string;
-    cantidad: number;
-  }[];
-} 
+  @IsArray()
+  @Transform(parseInsumosValue)
+  insumos: InsumoItem[];
+}

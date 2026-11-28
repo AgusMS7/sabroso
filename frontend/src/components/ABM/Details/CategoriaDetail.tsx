@@ -22,7 +22,7 @@ export const CategoriaDetail = () => {
   
   const [categoria, setCategoria] = useState<CategoriaDto | null>(null);
   const [subcategorias, setSubcategorias] = useState<CategoriaDto[]>([]);
-  const [categoriaPadre, setCategoriaPadre] = useState<CategoriaDto | null>(null);
+  const [categoriaPadre, ] = useState<CategoriaDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [conteoArticulos, setConteoArticulos] = useState<number>(0);
 
@@ -47,16 +47,6 @@ export const CategoriaDetail = () => {
         setSubcategorias([]);
       }
 
-      // Cargar categoría padre si existe
-      if (categoriaData.categoriaId) {
-        try {
-          const padreData = await categoriaService.getCategoriaById(categoriaData.categoriaId);
-          setCategoriaPadre(padreData);
-        } catch (error) {
-          setCategoriaPadre(null);
-        }
-      }
-
       // Verificar conteo de artículos
       try {
         const tieneArticulos = await categoriaService.tieneArticulos(categoriaId);
@@ -73,30 +63,7 @@ export const CategoriaDetail = () => {
     }
   };
 
-  const handleDelete = async () => {
-    if (!categoria) return;
-    
-    if (subcategorias.length > 0) {
-      notify('No se puede eliminar una categoría que tiene subcategorías', 'error');
-      return;
-    }
-
-    if (conteoArticulos > 0) {
-      notify('No se puede eliminar una categoría que tiene productos asociados', 'error');
-      return;
-    }
-
-    const confirmDelete = window.confirm('¿Estás seguro de que deseas eliminar esta categoría?');
-    if (!confirmDelete) return;
-
-    try {
-      await categoriaService.deleteCategoria(categoria.id);
-      navigate('/employee/ABM/Categorias');
-    } catch (error: any) {
-      notify('Error al eliminar categoría: ' + (error.message || 'Error desconocido'), 'error');
-    }
-  };
-
+  
   if (isLoading) {
     return (
       <div className="bg-dark-primary py-16 flex items-center justify-center">
@@ -137,19 +104,19 @@ export const CategoriaDetail = () => {
         {/* Título y estado */}
         <div className="flex items-start gap-6 mb-8">
           {/* Imagen de la categoría */}
-          <div className="w-24 h-24 rounded-xl overflow-hidden bg-dark-surface border border-border-dark-subtle flex-shrink-0">
+          <div className="size-24 rounded-xl overflow-hidden bg-dark-surface border border-border-dark-subtle shrink-0">
             {categoria.urlImagen ? (
               <img
                 src={categoria.urlImagen}
                 alt={categoria.denominacion}
-                className="w-full h-full object-cover"
+                className="size-full object-cover"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
                   target.src = "/placeholder-category.svg";
                 }}
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center">
+              <div className="size-full flex items-center justify-center">
                 <FontAwesomeIcon icon={faImage} className="text-2xl text-text-dark-secondary" />
               </div>
             )}
@@ -174,11 +141,9 @@ export const CategoriaDetail = () => {
                   Activa
                 </span>
               )}
-              {!categoria.categoriaId && (
-                <span className="px-3 py-1 bg-accent-cyan/20 text-accent-cyan rounded-full text-sm font-medium">
-                  Categoría Principal
-                </span>
-              )}
+              <span className="px-3 py-1 bg-accent-cyan/20 text-accent-cyan rounded-full text-sm font-medium">
+                Categoría Principal
+              </span>
             </div>
           </div>
         </div>
@@ -229,11 +194,11 @@ export const CategoriaDetail = () => {
                   <div className="bg-dark-primary/50 px-3 py-2 rounded-lg">
                     {categoria.urlImagen ? (
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-lg overflow-hidden bg-dark-surface border border-border-dark-subtle">
+                        <div className="size-12 rounded-lg overflow-hidden bg-dark-surface border border-border-dark-subtle">
                           <img
                             src={categoria.urlImagen}
                             alt={categoria.denominacion}
-                            className="w-full h-full object-cover"
+                            className="size-full object-cover"
                             onError={(e) => {
                               const target = e.target as HTMLImageElement;
                               target.src = "/placeholder-category.svg";

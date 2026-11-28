@@ -1,11 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsEmail, IsEnum, IsOptional, IsDateString } from 'class-validator';
-import { EstadoDelivery } from '../../entities/delivery.entity';
+import {
+  IsNotEmpty,
+  IsString,
+  IsEmail,
+  IsOptional,
+  IsDateString,
+} from 'class-validator';
 
 export class CreateDeliveryDto {
   @ApiProperty({
     description: 'Nombre del delivery',
-    example: 'Juan Carlos'
+    example: 'Juan Carlos',
   })
   @IsNotEmpty()
   @IsString()
@@ -13,7 +18,7 @@ export class CreateDeliveryDto {
 
   @ApiProperty({
     description: 'Apellido del delivery',
-    example: 'Pérez'
+    example: 'Pérez',
   })
   @IsNotEmpty()
   @IsString()
@@ -21,7 +26,7 @@ export class CreateDeliveryDto {
 
   @ApiProperty({
     description: 'Teléfono del delivery',
-    example: '+5491123456789'
+    example: '+5491123456789',
   })
   @IsNotEmpty()
   @IsString()
@@ -29,7 +34,7 @@ export class CreateDeliveryDto {
 
   @ApiProperty({
     description: 'DNI del delivery',
-    example: '12345678'
+    example: '12345678',
   })
   @IsNotEmpty()
   @IsString()
@@ -37,7 +42,7 @@ export class CreateDeliveryDto {
 
   @ApiProperty({
     description: 'Email del delivery',
-    example: 'juan.perez@delivery.com'
+    example: 'juan.perez@delivery.com',
   })
   @IsNotEmpty()
   @IsEmail()
@@ -46,7 +51,7 @@ export class CreateDeliveryDto {
   @ApiProperty({
     description: 'Tipo de vehículo del delivery',
     example: 'Motocicleta',
-    required: false
+    required: false,
   })
   @IsOptional()
   @IsString()
@@ -55,7 +60,7 @@ export class CreateDeliveryDto {
   @ApiProperty({
     description: 'Patente del vehículo',
     example: 'ABC123',
-    required: false
+    required: false,
   })
   @IsOptional()
   @IsString()
@@ -63,7 +68,7 @@ export class CreateDeliveryDto {
 
   @ApiProperty({
     description: 'Fecha de inicio del delivery',
-    example: '2023-01-15'
+    example: '2023-01-15',
   })
   @IsNotEmpty()
   @IsDateString()
@@ -71,9 +76,9 @@ export class CreateDeliveryDto {
 
   @ApiProperty({
     description: 'ID del usuario asociado',
-    example: 'uuid-string'
+    example: 'uuid-string',
   })
   @IsNotEmpty()
   @IsString()
   idUsuario: string;
-} 
+}

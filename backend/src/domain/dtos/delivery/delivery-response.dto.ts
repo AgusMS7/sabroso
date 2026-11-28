@@ -47,4 +47,4 @@ export class DeliveryResponseDto {
 
   @ApiProperty()
   fechaModificacion: Date;
-} 
+}

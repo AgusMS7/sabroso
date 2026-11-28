@@ -22,7 +22,7 @@ export class UsuarioService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg = error.response?.data?.message || error.message || 'Error al crear usuario';
+      const errorMsg = (error.response?.data as { message?: string })?.message || error.message || 'Error al crear usuario';
       console.error('Error al crear usuario:', error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
@@ -39,7 +39,7 @@ export class UsuarioService {
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg =
-        error.response?.data?.message || error.message || 'Error al obtener usuarios';
+        (error.response?.data as { message?: string })?.message || error.message || 'Error al obtener usuarios';
       console.error('Error al obtener usuarios:', error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
@@ -53,7 +53,7 @@ export class UsuarioService {
       return response.data;
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg = error.response?.data?.message || error.message || 'Error al obtener usuario';
+      const errorMsg = (error.response?.data as { message?: string })?.message || error.message || 'Error al obtener usuario';
       console.error(`Error al obtener usuario ${id}:`, error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
@@ -71,7 +71,7 @@ export class UsuarioService {
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg =
-        error.response?.data?.message || error.message || 'Error al actualizar usuario';
+        (error.response?.data as { message?: string })?.message || error.message || 'Error al actualizar usuario';
       console.error(`Error al actualizar usuario ${id}:`, error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
@@ -86,7 +86,7 @@ export class UsuarioService {
     } catch (err) {
       const error = err as AxiosError;
       const errorMsg =
-        error.response?.data?.message || error.message || 'Error al desactivar usuario';
+        (error.response?.data as { message?: string })?.message || error.message || 'Error al desactivar usuario';
       console.error(`Error al desactivar usuario ${id}:`, error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;
@@ -100,7 +100,7 @@ export class UsuarioService {
       notify('Usuario activado correctamente', 'success');
     } catch (err) {
       const error = err as AxiosError;
-      const errorMsg = error.response?.data?.message || error.message || 'Error al activar usuario';
+      const errorMsg = (error.response?.data as { message?: string })?.message || error.message || 'Error al activar usuario';
       console.error(`Error al activar usuario ${id}:`, error.response?.data || error.message);
       notify(errorMsg, 'error');
       throw error;

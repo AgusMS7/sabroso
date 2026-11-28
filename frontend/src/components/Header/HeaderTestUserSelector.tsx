@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TestUser, TEST_USERS } from '../Auth0/TestUserSelector';
-import { getRoleColor, getRoleDisplayName, ROLE_LEVELS } from '../../Utils/Constants/RoleHierarchy';
+import { getRoleColor, getRoleDisplayName } from '../../Utils/Constants/RoleHierarchy';
 import { useDevelopmentContext } from '../Auth0/Auth0ProviderWithNavigate';
 
 interface Props {
@@ -21,8 +21,7 @@ export const HeaderTestUserSelector: React.FC<Props> = ({ currentUser, onUserCha
   // Usar las funciones del sistema jerárquico
   const getRoleLabel = (role: string) => getRoleDisplayName(role);
   const getRoleColorClass = (role: string) => getRoleColor(role);
-  const getRoleLevel = (role: string) => ROLE_LEVELS[role as keyof typeof ROLE_LEVELS] || 0;
-
+  
   if (!currentUser) {
     return (
       <div className="relative">
@@ -52,7 +51,7 @@ export const HeaderTestUserSelector: React.FC<Props> = ({ currentUser, onUserCha
                 <img 
                   src={user.picture} 
                   alt={user.name}
-                  className="w-8 h-8 rounded-full"
+                  className="size-8 rounded-full"
                 />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-900">{user.name}</div>
@@ -77,14 +76,14 @@ export const HeaderTestUserSelector: React.FC<Props> = ({ currentUser, onUserCha
         <img 
           src={currentUser.picture} 
           alt={currentUser.name}
-          className="w-6 h-6 rounded-full"
+          className="size-6 rounded-full"
         />
         <div className="text-left hidden sm:block">
           <div className="text-xs font-medium">{currentUser.name}</div>
           <div className="text-xs opacity-90">{getRoleLabel(currentUser.role)}</div>
         </div>
         <svg 
-          className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} 
+          className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} 
           fill="none" 
           stroke="currentColor" 
           viewBox="0 0 24 24"
@@ -114,7 +113,7 @@ export const HeaderTestUserSelector: React.FC<Props> = ({ currentUser, onUserCha
               <img 
                 src={user.picture} 
                 alt={user.name}
-                className="w-8 h-8 rounded-full"
+                className="size-8 rounded-full"
               />
               <div className="flex-1">
                 <div className="text-sm font-medium text-gray-900">{user.name}</div>
@@ -123,7 +122,7 @@ export const HeaderTestUserSelector: React.FC<Props> = ({ currentUser, onUserCha
                 </div>
               </div>
               {currentUser.sub === user.sub && (
-                <svg className="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
+                <svg className="size-5 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                 </svg>
               )}

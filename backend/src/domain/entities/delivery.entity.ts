@@ -1,14 +1,4 @@
-import {
-  Entity,
-  Column,
-  PrimaryGeneratedColumn,
-  ManyToOne,
-  JoinColumn,
-  CreateDateColumn,
-  UpdateDateColumn,
-  DeleteDateColumn,
-  OneToMany,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Base } from '../../common/bases/base.entity';
 import { User } from './user.entity';
 
@@ -20,7 +10,6 @@ export enum EstadoDelivery {
 
 @Entity('delivery')
 export class Delivery extends Base {
-  
   @Column({ name: 'nombre', type: 'varchar', length: 100, nullable: false })
   nombre: string;
 
@@ -30,10 +19,22 @@ export class Delivery extends Base {
   @Column({ name: 'telefono', type: 'varchar', length: 20, nullable: false })
   telefono: string;
 
-  @Column({ name: 'dni', type: 'varchar', length: 20, nullable: false, unique: true })
+  @Column({
+    name: 'dni',
+    type: 'varchar',
+    length: 20,
+    nullable: false,
+    unique: true,
+  })
   dni: string;
 
-  @Column({ name: 'email', type: 'varchar', length: 100, nullable: false, unique: true })
+  @Column({
+    name: 'email',
+    type: 'varchar',
+    length: 100,
+    nullable: false,
+    unique: true,
+  })
   email: string;
 
   @Column({
@@ -41,7 +42,7 @@ export class Delivery extends Base {
     type: 'enum',
     enum: EstadoDelivery,
     nullable: false,
-    default: EstadoDelivery.DISPONIBLE
+    default: EstadoDelivery.DISPONIBLE,
   })
   estado: EstadoDelivery;
 

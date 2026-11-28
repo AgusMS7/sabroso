@@ -1,61 +1,121 @@
-import { Controller, Post, Body, Param, Get, HttpCode, HttpStatus } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
-import { MercadoPagoService } from './mercadopago.service';
+import {
+  Controller,
+  Post,
+  Body,
+  Param,
+  Get,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiBody,
+} from '@nestjs/swagger';
+import { MercadoPagoConfig, Preference } from 'mercadopago';
+import {
+  MercadoPagoService,
+  type MercadoPagoWebhookData,
+} from './mercadopago.service';
 import { PedidoService } from '../pedido/pedido.service';
-import { PreferenceMPDto, CreatePreferenceRequestDto } from 'src/domain/dtos/mercadopago/preference-mp.dto';
+import {
+  PreferenceMPDto,
+  CreatePreferenceRequestDto,
+} from 'src/domain/dtos/mercadopago/preference-mp.dto';
+
+interface ControllerErrorDetails {
+  message: string;
+  status?: number;
+  response?: unknown;
+  cause?: unknown;
+  stack?: string;
+}
+
+interface CheckConfigResponse {
+  success: boolean;
+  config?: Record<string, unknown>;
+  error?: string;
+}
+
+interface PublicKeyInfoResponse {
+  success: boolean;
+  message?: string;
+  error?: string;
+  info?: Record<string, unknown>;
+}
 
 @ApiTags('MercadoPago')
 @Controller('mercadopago')
 export class MercadoPagoController {
   constructor(
     private readonly mercadoPagoService: MercadoPagoService,
-    private readonly pedidoService: PedidoService
+    private readonly pedidoService: PedidoService,
   ) {}
 
+  private getErrorDetails(error: unknown): ControllerErrorDetails {
+    if (error instanceof Error) {
+      const status = (error as Error & { status?: unknown }).status;
+      const response = (error as Error & { response?: unknown }).response;
+      const cause = (error as Error & { cause?: unknown }).cause;
+      return {
+        message: error.message,
+        status: typeof status === 'number' ? status : undefined,
+        response,
+        cause,
+        stack: error.stack,
+      };
+    }
+    return { message: String(error) };
+  }
+
   @Post('test-simple')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'TEST - Crear preferencia mínima para diagnóstico',
-    description: 'Endpoint de prueba para diagnosticar problemas con MercadoPago'
+    description:
+      'Endpoint de prueba para diagnosticar problemas con MercadoPago',
   })
   async testSimplePreference(): Promise<any> {
     try {
       console.log('🧪 Iniciando prueba de preferencia mínima...');
-      
-      const result = await this.mercadoPagoService.createSimplePreference(null, 100);
-      
+
+      const result = await this.mercadoPagoService.createSimplePreference(
+        null,
+        100,
+      );
+
       return {
         success: true,
         message: 'Preferencia creada exitosamente',
-        data: result
+        data: result,
       };
-    } catch (error) {
+    } catch (error: unknown) {
+      const err = this.getErrorDetails(error);
       console.error('❌ Error en prueba de preferencia:', error);
       return {
         success: false,
-        message: error.message,
-        error: error.response || error
+        message: err.message,
+        error: err.response || error,
       };
     }
   }
 
   @Post('test-ultra-basic')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'TEST - Preferencia ultra básica para MercadoPago',
-    description: 'Prueba con la configuración más básica posible'
+    description: 'Prueba con la configuración más básica posible',
   })
   async testUltraBasic(): Promise<any> {
     try {
       console.log('🔬 Iniciando prueba ultra básica...');
-      
-      // Importar directamente las clases de MercadoPago
-      const { MercadoPagoConfig, Preference } = require('mercadopago');
-      
+
       const client = new MercadoPagoConfig({
-        accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN || 'TEST-token'
+        accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN || 'TEST-token',
       });
-      
+
       const preference = new Preference(client);
-      
+
       // Configuración ultra básica
       const body = {
         items: [
@@ -64,75 +124,88 @@ export class MercadoPagoController {
             title: 'Test Product',
             quantity: 1,
             unit_price: 100,
-            currency_id: 'ARS'
-          }
+            currency_id: 'ARS',
+          },
         ],
         back_urls: {
           success: 'http://localhost:5173/MP_PostPago',
           failure: 'http://localhost:5173/payment/failure',
-          pending: 'http://localhost:5173/payment/pending'
+          pending: 'http://localhost:5173/payment/pending',
         },
-        auto_return: 'approved'
+        auto_return: 'approved',
       };
-      
-      console.log('📤 Enviando configuración ultra básica:', JSON.stringify(body, null, 2));
-      
+
+      console.log(
+        '📤 Enviando configuración ultra básica:',
+        JSON.stringify(body, null, 2),
+      );
+
       const response = await preference.create({ body });
-      
-      console.log('✅ Respuesta de MercadoPago:', JSON.stringify({
-        id: response.id,
-        init_point: response.init_point,
-        status: response.api_response?.status
-      }, null, 2));
-      
+
+      console.log(
+        '✅ Respuesta de MercadoPago:',
+        JSON.stringify(
+          {
+            id: response.id,
+            init_point: response.init_point,
+            status: response.api_response?.status,
+          },
+          null,
+          2,
+        ),
+      );
+
       return {
         success: true,
         message: 'Prueba ultra básica exitosa',
         data: {
           id: response.id,
           init_point: response.init_point,
-          sandbox_init_point: response.sandbox_init_point
-        }
+          sandbox_init_point: response.sandbox_init_point,
+        },
       };
-      
-    } catch (error) {
+    } catch (error: unknown) {
+      const err = this.getErrorDetails(error);
       console.error('❌ Error en prueba ultra básica:', {
-        message: error.message,
-        status: error.status,
-        cause: error.cause
+        message: err.message,
+        status: err.status,
+        cause: err.cause,
       });
-      
+
       return {
         success: false,
-        message: error.message,
-        error: error
+        message: err.message,
+        error: error,
       };
     }
   }
 
   @Post('create-preference')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Crear preferencia de MercadoPago',
-    description: 'Crea una preferencia de pago en MercadoPago con el monto especificado'
+    description:
+      'Crea una preferencia de pago en MercadoPago con el monto especificado',
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Preferencia creada exitosamente', 
-    type: PreferenceMPDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Preferencia creada exitosamente',
+    type: PreferenceMPDto,
   })
-  @ApiResponse({ 
-    status: 400, 
-    description: 'Error en los datos de entrada' 
+  @ApiResponse({
+    status: 400,
+    description: 'Error en los datos de entrada',
   })
-  @ApiResponse({ 
-    status: 500, 
-    description: 'Error interno del servidor' 
+  @ApiResponse({
+    status: 500,
+    description: 'Error interno del servidor',
   })
   @ApiBody({ type: CreatePreferenceRequestDto })
-  async createPreference(@Body() requestData: CreatePreferenceRequestDto): Promise<PreferenceMPDto> {
+  async createPreference(
+    @Body() requestData: CreatePreferenceRequestDto,
+  ): Promise<PreferenceMPDto> {
     try {
       const { id, montoTotal } = requestData;
-      
+
       // Validar monto
       if (!montoTotal || montoTotal <= 0) {
         throw new Error('El monto total debe ser mayor a 0');
@@ -140,44 +213,47 @@ export class MercadoPagoController {
 
       // Crear preferencia con datos simples
       const preference = await this.mercadoPagoService.createSimplePreference(
-        id && id > 0 ? id : null, 
-        montoTotal
+        id && id > 0 ? id : null,
+        montoTotal,
       );
 
       return preference;
     } catch (error) {
       console.error('Error en create-preference:', error);
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
   @Post('pedido/:id/create-preference')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Crear preferencia de MercadoPago para un pedido existente',
-    description: 'Crea una preferencia de pago en MercadoPago basada en un pedido específico'
+    description:
+      'Crea una preferencia de pago en MercadoPago basada en un pedido específico',
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Preferencia creada exitosamente', 
-    type: PreferenceMPDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Preferencia creada exitosamente',
+    type: PreferenceMPDto,
   })
-  @ApiResponse({ 
-    status: 404, 
-    description: 'Pedido no encontrado' 
+  @ApiResponse({
+    status: 404,
+    description: 'Pedido no encontrado',
   })
-  @ApiParam({ 
-    name: 'id', 
+  @ApiParam({
+    name: 'id',
     description: 'ID del pedido',
-    type: 'string'
+    type: 'string',
   })
-  async createPreferenceForPedido(@Param('id') pedidoId: string): Promise<PreferenceMPDto> {
+  async createPreferenceForPedido(
+    @Param('id') pedidoId: string,
+  ): Promise<PreferenceMPDto> {
     try {
       // Obtener el pedido completo
       const pedido = await this.pedidoService.findOneWithRelations(pedidoId, [
         'detallesPedido',
         'detallesPedido.articuloManufacturado',
         'detallesPedido.articuloInsumo',
-        'cliente'
+        'cliente',
       ]);
 
       if (!pedido) {
@@ -190,92 +266,94 @@ export class MercadoPagoController {
       return preference;
     } catch (error) {
       console.error('Error en create-preference-for-pedido:', error);
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Webhook de MercadoPago',
-    description: 'Endpoint para recibir notificaciones de MercadoPago'
+    description: 'Endpoint para recibir notificaciones de MercadoPago',
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Webhook procesado exitosamente' 
+  @ApiResponse({
+    status: 200,
+    description: 'Webhook procesado exitosamente',
   })
-  async webhook(@Body() webhookData: any): Promise<{ status: string }> {
+  webhook(@Body() webhookData: MercadoPagoWebhookData): { status: string } {
     try {
-      await this.mercadoPagoService.processWebhook(webhookData);
+      this.mercadoPagoService.processWebhook(webhookData);
       return { status: 'ok' };
     } catch (error) {
       console.error('Error procesando webhook:', error);
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
   @Get('health')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Health check del módulo MercadoPago',
-    description: 'Verifica que el módulo de MercadoPago esté funcionando correctamente'
+    description:
+      'Verifica que el módulo de MercadoPago esté funcionando correctamente',
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Módulo funcionando correctamente' 
+  @ApiResponse({
+    status: 200,
+    description: 'Módulo funcionando correctamente',
   })
-  async healthCheck(): Promise<{ status: string; timestamp: string }> {
+  healthCheck(): { status: string; timestamp: string } {
     return {
       status: 'ok',
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     };
   }
 
   @Get('check-config')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Verificar configuración de MercadoPago',
-    description: 'Verifica que las variables de entorno estén configuradas correctamente'
+    description:
+      'Verifica que las variables de entorno estén configuradas correctamente',
   })
-  async checkConfig(): Promise<any> {
+  checkConfig(): CheckConfigResponse {
     try {
       const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
       const frontendUrl = process.env.FRONTEND_URL;
       const backendUrl = process.env.BACKEND_URL;
-      
+
       return {
         success: true,
         config: {
           hasAccessToken: !!accessToken,
-          accessTokenPrefix: accessToken ? accessToken.substring(0, 10) + '...' : 'NO CONFIGURADO',
+          accessTokenPrefix: accessToken
+            ? accessToken.substring(0, 10) + '...'
+            : 'NO CONFIGURADO',
           frontendUrl: frontendUrl || 'NO CONFIGURADO',
           backendUrl: backendUrl || 'NO CONFIGURADO',
-          nodeEnv: process.env.NODE_ENV || 'NO CONFIGURADO'
-        }
+          nodeEnv: process.env.NODE_ENV || 'NO CONFIGURADO',
+        },
       };
     } catch (error) {
       return {
         success: false,
-        error: error.message
+        error: (error as Error).message,
       };
     }
   }
 
   @Post('test-without-autoreturn')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'TEST - Sin auto_return',
-    description: 'Prueba sin auto_return para diagnóstico'
+    description: 'Prueba sin auto_return para diagnóstico',
   })
   async testWithoutAutoReturn(): Promise<any> {
     try {
       console.log('🔬 Prueba sin auto_return...');
-      
-      const { MercadoPagoConfig, Preference } = require('mercadopago');
-      
+
       const client = new MercadoPagoConfig({
-        accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN
+        accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN || 'TEST-token',
       });
-      
+
       const preference = new Preference(client);
-      
+
       // Configuración sin auto_return
       const body = {
         items: [
@@ -284,57 +362,57 @@ export class MercadoPagoController {
             title: 'Test Product',
             quantity: 1,
             unit_price: 100,
-            currency_id: 'ARS'
-          }
+            currency_id: 'ARS',
+          },
         ],
         back_urls: {
           success: 'https://your-domain.com/success',
           failure: 'https://your-domain.com/failure',
-          pending: 'https://your-domain.com/pending'
-        }
+          pending: 'https://your-domain.com/pending',
+        },
         // SIN auto_return
       };
-      
-      console.log('📤 Configuración sin auto_return:', JSON.stringify(body, null, 2));
-      
+
+      console.log(
+        '📤 Configuración sin auto_return:',
+        JSON.stringify(body, null, 2),
+      );
+
       const response = await preference.create({ body });
-      
+
       return {
         success: true,
         message: 'Prueba sin auto_return exitosa',
         data: {
           id: response.id,
-          init_point: response.init_point
-        }
+          init_point: response.init_point,
+        },
       };
-      
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('❌ Error sin auto_return:', error);
       return {
         success: false,
-        message: error.message,
-        error: error
+        message: (error as Error).message,
+        error: error,
       };
     }
   }
 
   @Post('test-minimal')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'TEST - Configuración mínima absoluta',
-    description: 'Solo items, sin back_urls ni auto_return'
+    description: 'Solo items, sin back_urls ni auto_return',
   })
   async testMinimal(): Promise<any> {
     try {
       console.log('🔬 Prueba mínima absoluta...');
-      
-      const { MercadoPagoConfig, Preference } = require('mercadopago');
-      
+
       const client = new MercadoPagoConfig({
-        accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN
+        accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN || 'TEST-token',
       });
-      
+
       const preference = new Preference(client);
-      
+
       // Solo lo esencial
       const body = {
         items: [
@@ -343,78 +421,85 @@ export class MercadoPagoController {
             title: 'Test Product',
             quantity: 1,
             unit_price: 100,
-            currency_id: 'ARS'
-          }
-        ]
+            currency_id: 'ARS',
+          },
+        ],
       };
-      
+
       console.log('📤 Configuración mínima:', JSON.stringify(body, null, 2));
-      
+
       const response = await preference.create({ body });
-      
+
       return {
         success: true,
         message: 'Prueba mínima exitosa',
         data: {
           id: response.id,
-          init_point: response.init_point
-        }
+          init_point: response.init_point,
+        },
       };
-      
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('❌ Error configuración mínima:', error);
       return {
         success: false,
-        message: error.message,
-        error: error
+        message: (error as Error).message,
+        error: error,
       };
     }
   }
 
   @Get('get-public-key-info')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Información sobre PUBLIC_KEY para frontend',
-    description: 'Explica cómo obtener la PUBLIC_KEY necesaria para el componente Wallet'
+    description:
+      'Explica cómo obtener la PUBLIC_KEY necesaria para el componente Wallet',
   })
-  async getPublicKeyInfo(): Promise<any> {
+  getPublicKeyInfo(): PublicKeyInfoResponse {
     try {
       const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
-      
+
       if (!accessToken) {
         return {
           success: false,
-          message: 'ACCESS_TOKEN no configurado en backend'
+          message: 'ACCESS_TOKEN no configurado en backend',
         };
       }
 
       const isProductionToken = accessToken.startsWith('APP_USR-');
       const isTestToken = accessToken.startsWith('TEST-');
-      
+
       return {
         success: true,
         info: {
-          backend_access_token_type: isProductionToken ? 'PRODUCCIÓN' : isTestToken ? 'TEST' : 'DESCONOCIDO',
+          backend_access_token_type: isProductionToken
+            ? 'PRODUCCIÓN'
+            : isTestToken
+              ? 'TEST'
+              : 'DESCONOCIDO',
           backend_access_token_prefix: accessToken.substring(0, 10) + '...',
           frontend_needs: {
-            public_key_type: isProductionToken ? 'PROD-tu_public_key' : 'TEST-tu_public_key',
+            public_key_type: isProductionToken
+              ? 'PROD-tu_public_key'
+              : 'TEST-tu_public_key',
             variable_name: 'VITE_MERCADOPAGO_PUBLIC_KEY',
             file_location: 'sabroso-front/.env',
-            where_to_get: 'https://www.mercadopago.com.ar/developers/ → Tu aplicación → Credenciales'
+            where_to_get:
+              'https://www.mercadopago.com.ar/developers/ → Tu aplicación → Credenciales',
           },
           instructions: [
             '1. Ve a https://www.mercadopago.com.ar/developers/',
             '2. Selecciona tu aplicación',
             '3. Ve a la sección "Credenciales"',
             '4. Copia la PUBLIC_KEY (diferente al ACCESS_TOKEN)',
-            '5. Agrégala a sabroso-front/.env como VITE_MERCADOPAGO_PUBLIC_KEY'
-          ]
-        }
+            '5. Agrégala a sabroso-front/.env como VITE_MERCADOPAGO_PUBLIC_KEY',
+          ],
+        },
       };
     } catch (error) {
       return {
         success: false,
-        error: error.message
+        error: (error as Error).message,
       };
     }
   }
-} 
+}

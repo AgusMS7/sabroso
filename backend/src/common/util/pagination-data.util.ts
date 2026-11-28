@@ -1,4 +1,3 @@
-
 // Definición de la interfaz PaginationMetadata que faltaba
 export interface PaginationMetadata {
   totalItems: number;
@@ -11,12 +10,12 @@ export interface PaginationMetadata {
 export const getPagingData = <T>(
   data: T[],
   page: number,
-  limit: number
+  limit: number,
 ): PaginationMetadata => {
   return {
     totalItems: data.length,
     itemsPerPage: limit,
     currentPage: page,
-    totalPages: Math.ceil(data.length / limit) || 1
+    totalPages: Math.ceil(data.length / limit) || 1,
   };
 };

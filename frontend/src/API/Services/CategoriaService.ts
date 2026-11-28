@@ -3,12 +3,7 @@
  * Basado en la documentación de endpoints del backend
  */
 import { apiService } from './ApiService';
-import {
-  CreateCategoriaDto,
-  CategoriaDto,
-  UpdateCategoriaDto,
-  GetCategoriasQueryDto
-} from '../Types/categoria.types';
+import { CreateCategoriaDto, CategoriaDto, UpdateCategoriaDto } from '../Types/categoria.types';
 import { notify } from '../../components/Toast/ToastAlert';
 
 class CategoriaService {
@@ -161,7 +156,7 @@ class CategoriaService {
   /**
    * Obtener subcategorías de una categoría padre
    */
-  async getSubcategorias(categoriaId: string, token?: string): Promise<CategoriaDto[]> {
+  async getSubcategorias(_categoriaId: string, _token?: string): Promise<CategoriaDto[]> {
     try {
       // En el backend actual, no hay relación padre-hijo entre categorías
       // Retornamos array vacío

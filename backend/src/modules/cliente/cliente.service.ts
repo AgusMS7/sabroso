@@ -14,9 +14,9 @@ import {
 import { SerializerClienteDto } from '../../domain/dtos/cliente/cliente-serializer.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
-import { toDto } from 'src/common/util/transform-dto.util';
 import { User } from 'src/domain/entities/user.entity';
 import { Domicilio } from 'src/domain/entities/domicilio.entity';
+import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
 @Injectable()
 export class ClienteService extends BaseService<
@@ -63,28 +63,32 @@ export class ClienteService extends BaseService<
       this.logger.debug(`Buscando cliente con Auth0Id: ${auth0Id}`);
 
       // Primero intentar encontrar el cliente existente
-      let cliente = await this.findByAuth0Id(auth0Id);
+      const cliente = await this.findByAuth0Id(auth0Id);
 
       if (cliente) {
         this.logger.debug(`Cliente encontrado con ID: ${cliente.id}`);
         return cliente;
       }
 
-      this.logger.debug(`Cliente no encontrado, buscando usuario con Auth0Id: ${auth0Id}`);
+      this.logger.debug(
+        `Cliente no encontrado, buscando usuario con Auth0Id: ${auth0Id}`,
+      );
 
       // Si no existe cliente, buscar el usuario
       const user = await this.userRepository.findOne({
-        where: { auth0Id }
+        where: { auth0Id },
       });
 
       if (!user) {
         throw new NotFoundException(
           `No se encontró un usuario con el Auth0Id: ${auth0Id}. ` +
-          `El usuario debe estar registrado antes de crear un cliente.`
+            `El usuario debe estar registrado antes de crear un cliente.`,
         );
       }
 
-      this.logger.debug(`Usuario encontrado: ${user.username}, creando cliente automáticamente`);
+      this.logger.debug(
+        `Usuario encontrado: ${user.username}, creando cliente automáticamente`,
+      );
 
       // Verificar si ya existe un cliente con este usuario (por si acaso)
       const existingCliente = await this.clienteRepository.findOne({
@@ -92,14 +96,16 @@ export class ClienteService extends BaseService<
       });
 
       if (existingCliente) {
-        this.logger.debug(`Cliente ya existe para el usuario: ${existingCliente.id}`);
+        this.logger.debug(
+          `Cliente ya existe para el usuario: ${existingCliente.id}`,
+        );
         return existingCliente;
       }
 
       // Crear nuevo cliente asociado al usuario
       const nuevoCliente = this.clienteRepository.create({
         nombre: user.username, // Usar username como nombre inicial
-        usuario: user
+        usuario: user,
       });
 
       const clienteGuardado = await this.clienteRepository.save(nuevoCliente);
@@ -112,15 +118,19 @@ export class ClienteService extends BaseService<
 
       if (!clienteCompleto) {
         throw new NotFoundException(
-          `No se pudo cargar el cliente recién creado con ID: ${clienteGuardado.id}`
+          `No se pudo cargar el cliente recién creado con ID: ${clienteGuardado.id}`,
         );
       }
 
-      this.logger.log(`✅ Cliente creado automáticamente para Auth0Id: ${auth0Id}, Cliente ID: ${clienteCompleto.id}`);
+      this.logger.log(
+        `✅ Cliente creado automáticamente para Auth0Id: ${auth0Id}, Cliente ID: ${clienteCompleto.id}`,
+      );
 
       return clienteCompleto;
     } catch (error) {
-      this.logger.error(`Error en findOrCreateByAuth0Id: ${error.message}`);
+      this.logger.error(
+        `Error en findOrCreateByAuth0Id: ${(error as Error).message}`,
+      );
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -267,9 +277,9 @@ export class ClienteService extends BaseService<
       this.logger.log('Creando cliente sin usuario asociado');
       return this.mapToDto(await super.create(dto));
     } catch (error) {
-      this.logger.error(`Error al crear cliente: ${error.message}`);
+      this.logger.error(`Error al crear cliente: ${(error as Error).message}`);
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -344,7 +354,7 @@ export class ClienteService extends BaseService<
       return this.mapToDto(entity);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -377,7 +387,7 @@ export class ClienteService extends BaseService<
    * @param entity Entidad cliente
    * @returns DTO del cliente
    */
-  public async mapToDto(entity: Cliente): Promise<SerializerClienteDto> {
+  public mapToDto(entity: Cliente): SerializerClienteDto {
     const dto = new SerializerClienteDto();
 
     // Solo incluir los campos requeridos
@@ -468,7 +478,9 @@ export class ClienteService extends BaseService<
             cliente.productosFavoritos = [];
           }
 
-          cliente.productosFavoritos.push({ id: productoId } as any);
+          cliente.productosFavoritos.push({
+            id: productoId,
+          } as ArticuloManufacturado);
         }
       } else {
         // Quitar de favoritos

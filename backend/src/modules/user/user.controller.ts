@@ -8,7 +8,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { User } from '../../domain/entities/user.entity';
@@ -44,11 +43,7 @@ export class UserController extends ControllerFactory<
     type: SerializerUserDto,
   })
   @ApiResponse({ status: 400, description: 'Solicitud incorrecta' })
-  async createUser(@Body() createUserDto: CreateUserDto, @Req() req) {
-    // Extrae el token del header Authorization
-    const authHeader = req.headers.authorization;
-    const token = authHeader ? authHeader.split(' ')[1] : null;
-
+  async createUser(@Body() createUserDto: CreateUserDto) {
     return await this.userService.createUser(createUserDto);
   }
 

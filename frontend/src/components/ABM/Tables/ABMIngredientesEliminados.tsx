@@ -71,7 +71,7 @@ export const ABMIngredientesEliminados = () => {
               {insumos.map(i => (
                 <div key={i.id} className="bg-dark-surface border border-border-dark-subtle rounded-lg p-4 flex flex-col gap-3 shadow-card-dark">
                   <div className="flex items-center gap-3">
-                    <img src={i.urlImagen?.toString() || '/placeholder-image.svg'} alt={i.denominacion?.toString()} className="w-14 h-14 object-cover rounded-md bg-dark-primary border border-border-dark-subtle" />
+                    <img src={i.urlImagen?.toString() || '/placeholder-image.svg'} alt={i.denominacion?.toString()} className="size-14 object-cover rounded-md bg-dark-primary border border-border-dark-subtle" />
                     <div className="flex-1">
                       <h4 className="text-text-dark-primary font-semibold text-sm line-clamp-2">{i.denominacion}</h4>
                       <p className="text-[11px] text-text-dark-secondary">{i.unidadMedida?.denominacion}</p>

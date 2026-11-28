@@ -28,7 +28,6 @@ import {
   CreateArticuloManufacturadoDto,
   UpdateArticuloManufacturadoDto,
 } from 'src/domain/dtos/articulo-manufacturado/articulo-manufacturado.dto';
-import { ArticuloManufacturado } from 'src/domain/entities';
 import {
   ArticuloManufacturadoService,
   ArticuloManufacturadoRankingDto,
@@ -52,7 +51,10 @@ export class ArticuloManufacturadoController {
   constructor(protected readonly service: ArticuloManufacturadoService) {}
 
   @Get('paginated')
-  @ApiOperation({ summary: 'Listado paginado de artículos manufacturados (con soporte soft delete)' })
+  @ApiOperation({
+    summary:
+      'Listado paginado de artículos manufacturados (con soporte soft delete)',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
@@ -77,7 +79,9 @@ export class ArticuloManufacturadoController {
   }
 
   @Get(':id/dependencies')
-  @ApiOperation({ summary: 'Dependencias (promociones) de un artículo manufacturado' })
+  @ApiOperation({
+    summary: 'Dependencias (promociones) de un artículo manufacturado',
+  })
   async dependencies(@Param('id') id: string) {
     return this.service.getDependencies(id);
   }
@@ -88,15 +92,19 @@ export class ArticuloManufacturadoController {
     return this.service.restore(id);
   }
 
-    // Alias PATCH para compatibilidad con frontend existente
-    @Patch(':id/restore')
-    @ApiOperation({ summary: 'Restaurar artículo manufacturado (soft deleted) [PATCH alias]' })
-    async restorePatch(@Param('id') id: string) {
-      return this.service.restore(id);
-    }
+  // Alias PATCH para compatibilidad con frontend existente
+  @Patch(':id/restore')
+  @ApiOperation({
+    summary: 'Restaurar artículo manufacturado (soft deleted) [PATCH alias]',
+  })
+  async restorePatch(@Param('id') id: string) {
+    return this.service.restore(id);
+  }
 
   @Get('ranking')
-  @ApiOperation({ summary: 'Obtener ranking de productos más vendidos de la sucursal' })
+  @ApiOperation({
+    summary: 'Obtener ranking de productos más vendidos de la sucursal',
+  })
   @ApiQuery({ name: 'desde', required: false, type: Date })
   @ApiQuery({ name: 'hasta', required: false, type: Date })
   async getRanking(
@@ -108,7 +116,9 @@ export class ArticuloManufacturadoController {
   }
 
   @Get('ranking/excel')
-  @ApiOperation({ summary: 'Descargar ranking de productos de la sucursal en formato Excel' })
+  @ApiOperation({
+    summary: 'Descargar ranking de productos de la sucursal en formato Excel',
+  })
   @ApiQuery({ name: 'desde', required: false, type: Date })
   @ApiQuery({ name: 'hasta', required: false, type: Date })
   async getRankingExcel(
@@ -116,7 +126,11 @@ export class ArticuloManufacturadoController {
     @Query('desde') desde?: Date,
     @Query('hasta') hasta?: Date,
   ) {
-    const ranking = await this.service.rankingBySucursal(sucursalId, desde, hasta);
+    const ranking = await this.service.rankingBySucursal(
+      sucursalId,
+      desde,
+      hasta,
+    );
 
     // Crear Excel perfectamente estructurado en columnas y filas
     const fechaDesde = desde
@@ -231,7 +245,8 @@ export class ArticuloManufacturadoController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Lista de productos de la sucursal con capacidad de producción calculada',
+    description:
+      'Lista de productos de la sucursal con capacidad de producción calculada',
     schema: {
       type: 'array',
       items: {
@@ -265,7 +280,8 @@ export class ArticuloManufacturadoController {
 
   @Post('production-capacity/batch')
   @ApiOperation({
-    summary: 'Calcular capacidad de producción para múltiples productos de la sucursal',
+    summary:
+      'Calcular capacidad de producción para múltiples productos de la sucursal',
   })
   @ApiBody({
     schema: {
@@ -291,7 +307,8 @@ export class ArticuloManufacturadoController {
 
   @Post('production/simulate')
   @ApiOperation({
-    summary: 'Simular un plan de producción de la sucursal y verificar viabilidad',
+    summary:
+      'Simular un plan de producción de la sucursal y verificar viabilidad',
   })
   @ApiBody({
     schema: {
@@ -318,12 +335,16 @@ export class ArticuloManufacturadoController {
       productionPlan: { articuloManufacturadoId: string; cantidad: number }[];
     },
   ) {
-    return this.service.simulateProductionBySucursal(sucursalId, body.productionPlan);
+    return this.service.simulateProductionBySucursal(
+      sucursalId,
+      body.productionPlan,
+    );
   }
 
   @Get()
   @ApiOperation({
-    summary: 'Obtener todos los artículos manufacturados activos de la sucursal',
+    summary:
+      'Obtener todos los artículos manufacturados activos de la sucursal',
   })
   @ApiQuery({ name: 'nombre', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number })
@@ -338,7 +359,11 @@ export class ArticuloManufacturadoController {
     page: number;
     limit: number;
   }> {
-    const result = await this.service.findAllActiveBySucursal(sucursalId, nombre, paginationDto);
+    const result = await this.service.findAllActiveBySucursal(
+      sucursalId,
+      nombre,
+      paginationDto,
+    );
     return {
       data: result.data.map((item) => this.service.mapEntityToDto(item)),
       total: result.total,
@@ -363,7 +388,8 @@ export class ArticuloManufacturadoController {
     }),
   )
   @ApiOperation({
-    summary: 'Crear un artículo manufacturado en la sucursal (con o sin insumos)',
+    summary:
+      'Crear un artículo manufacturado en la sucursal (con o sin insumos)',
   })
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiBody({
@@ -396,16 +422,26 @@ export class ArticuloManufacturadoController {
     @Body() dto: CreateArticuloManufacturadoDto,
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<SerializerArticuloManufacturadoDto> {
-    console.log('🔍 [ArticuloController] Create - SucursalId del decorador:', sucursalId);
+    console.log(
+      '🔍 [ArticuloController] Create - SucursalId del decorador:',
+      sucursalId,
+    );
     console.log('🔍 [ArticuloController] Create - DTO recibido:', dto);
 
     // Asignar sucursalId del header al DTO
     dto.sucursalId = sucursalId;
 
-    console.log('🔍 [ArticuloController] Create - DTO con sucursalId asignado:', dto);
+    console.log(
+      '🔍 [ArticuloController] Create - DTO con sucursalId asignado:',
+      dto,
+    );
 
     // Llama al método unificado
-    const result = await this.service.createUnificado(dto, imagen, dto.urlImagen);
+    const result = await this.service.createUnificado(
+      dto,
+      imagen,
+      dto.urlImagen,
+    );
 
     console.log('✅ [ArticuloController] Create - Resultado:', result);
 
@@ -436,10 +472,13 @@ export class ArticuloManufacturadoController {
     @Param('id') id: string,
   ): Promise<SerializerArticuloManufacturadoDto> {
     try {
-      const result = await this.service.getWithInsumosBySucursal(sucursalId, id);
+      const result = await this.service.getWithInsumosBySucursal(
+        sucursalId,
+        id,
+      );
       return result;
     } catch (error) {
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -454,7 +493,9 @@ export class ArticuloManufacturadoController {
   ): Promise<SerializerArticuloManufacturadoDto> {
     // Validar formato UUID antes de proceder
     if (!id || id === 'undefined' || id === 'null' || !this.isValidUUID(id)) {
-      throw new BadRequestException(`ID de artículo manufacturado inválido: "${id}". Debe ser un UUID válido.`);
+      throw new BadRequestException(
+        `ID de artículo manufacturado inválido: "${id}". Debe ser un UUID válido.`,
+      );
     }
 
     // Usa el método que no filtra por sucursal para permitir acceso desde carrito
@@ -466,7 +507,8 @@ export class ArticuloManufacturadoController {
    * Validar si un string es un UUID válido
    */
   private isValidUUID(uuid: string): boolean {
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     return uuidRegex.test(uuid);
   }
 
@@ -485,7 +527,9 @@ export class ArticuloManufacturadoController {
       },
     }),
   )
-  @ApiOperation({ summary: 'Actualizar un artículo manufacturado de la sucursal' })
+  @ApiOperation({
+    summary: 'Actualizar un artículo manufacturado de la sucursal',
+  })
   @ApiParam({ name: 'id', description: 'ID del artículo manufacturado' })
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiBody({

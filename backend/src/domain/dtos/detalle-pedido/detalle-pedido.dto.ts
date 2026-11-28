@@ -1,12 +1,20 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsNumber, IsString, IsNotEmpty, IsOptional, IsUUID, Min, IsPositive, IsEnum } from 'class-validator';
+import {
+  IsNumber,
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsUUID,
+  IsPositive,
+  IsEnum,
+} from 'class-validator';
 import { Expose, Type } from 'class-transformer';
 
 // Enum para tipos de productos en el carrito/pedido
 export enum TipoProductoPedido {
   ARTICULO_MANUFACTURADO = 'ARTICULO_MANUFACTURADO',
   ARTICULO_INSUMO = 'ARTICULO_INSUMO',
-  PROMOCION = 'PROMOCION'
+  PROMOCION = 'PROMOCION',
 }
 
 // DTO para crear detalle pedido
@@ -17,35 +25,46 @@ export class CreateDetallePedidoDto {
   @IsNotEmpty()
   cantidad: number;
 
-  @ApiPropertyOptional({ description: 'ID del Artículo Insumo asociado.', example: 'uuid-articulo-insumo' })
+  @ApiPropertyOptional({
+    description: 'ID del Artículo Insumo asociado.',
+    example: 'uuid-articulo-insumo',
+  })
   @IsOptional()
   @IsString()
   @IsUUID('4')
   articuloInsumoId?: string;
 
-  @ApiPropertyOptional({ description: 'ID del Artículo Manufacturado asociado.', example: 'uuid-articulo-manufacturado' })
+  @ApiPropertyOptional({
+    description: 'ID del Artículo Manufacturado asociado.',
+    example: 'uuid-articulo-manufacturado',
+  })
   @IsOptional()
   @IsString()
   @IsUUID('4')
   articuloManufacturadoId?: string;
 
-  @ApiPropertyOptional({ description: 'ID de la Promoción asociada.', example: 'uuid-promocion' })
+  @ApiPropertyOptional({
+    description: 'ID de la Promoción asociada.',
+    example: 'uuid-promocion',
+  })
   @IsOptional()
   @IsString()
   @IsUUID('4')
   promocionId?: string;
 
-  @ApiPropertyOptional({ 
-    description: 'Tipo de producto para facilitar el procesamiento', 
+  @ApiPropertyOptional({
+    description: 'Tipo de producto para facilitar el procesamiento',
     enum: TipoProductoPedido,
-    example: TipoProductoPedido.ARTICULO_MANUFACTURADO
+    example: TipoProductoPedido.ARTICULO_MANUFACTURADO,
   })
   @IsOptional()
   @IsEnum(TipoProductoPedido)
   tipoProducto?: TipoProductoPedido;
 }
 
-export class UpdateDetallePedidoDto extends PartialType(CreateDetallePedidoDto) {}
+export class UpdateDetallePedidoDto extends PartialType(
+  CreateDetallePedidoDto,
+) {}
 
 // DTO para respuestas simplificadas
 export class ArticuloEnDetalleSimpleDto {
@@ -62,7 +81,9 @@ export class ArticuloEnDetalleSimpleDto {
   precioVenta: number;
 
   @Expose()
-  @ApiPropertyOptional({ description: 'URL de la imagen del artículo manufacturado' })
+  @ApiPropertyOptional({
+    description: 'URL de la imagen del artículo manufacturado',
+  })
   urlImagen?: string;
 }
 
@@ -88,12 +109,18 @@ export class DetalleProductoPromocionDto {
 
   @Expose()
   @Type(() => ArticuloEnDetalleSimpleDto)
-  @ApiPropertyOptional({ type: () => ArticuloEnDetalleSimpleDto, description: 'Artículo manufacturado en la promoción' })
+  @ApiPropertyOptional({
+    type: () => ArticuloEnDetalleSimpleDto,
+    description: 'Artículo manufacturado en la promoción',
+  })
   articuloManufacturado?: ArticuloEnDetalleSimpleDto;
 
   @Expose()
   @Type(() => InsumoEnDetalleSimpleDto)
-  @ApiPropertyOptional({ type: () => InsumoEnDetalleSimpleDto, description: 'Artículo insumo en la promoción' })
+  @ApiPropertyOptional({
+    type: () => InsumoEnDetalleSimpleDto,
+    description: 'Artículo insumo en la promoción',
+  })
   articuloInsumo?: InsumoEnDetalleSimpleDto;
 }
 
@@ -116,7 +143,10 @@ export class PromocionEnDetalleSimpleDto {
 
   @Expose()
   @Type(() => DetalleProductoPromocionDto)
-  @ApiPropertyOptional({ type: [DetalleProductoPromocionDto], description: 'Productos que componen la promoción' })
+  @ApiPropertyOptional({
+    type: [DetalleProductoPromocionDto],
+    description: 'Productos que componen la promoción',
+  })
   detalles?: DetalleProductoPromocionDto[];
 }
 
@@ -134,36 +164,48 @@ export class DetallePedidoSimpleDto {
   subtotal: number;
 
   @Expose()
-  @ApiPropertyOptional({ description: 'Subtotal de costo para este detalle (opcional)' })
+  @ApiPropertyOptional({
+    description: 'Subtotal de costo para este detalle (opcional)',
+  })
   subtotalCosto?: number;
 
   @Expose()
-  @ApiPropertyOptional({ 
-    description: 'Tipo de producto en este detalle', 
-    enum: TipoProductoPedido 
+  @ApiPropertyOptional({
+    description: 'Tipo de producto en este detalle',
+    enum: TipoProductoPedido,
   })
   tipoProducto?: TipoProductoPedido;
 
   @Expose()
   @Type(() => ArticuloEnDetalleSimpleDto)
-  @ApiPropertyOptional({ type: () => ArticuloEnDetalleSimpleDto, description: 'Artículo manufacturado asociado' })
+  @ApiPropertyOptional({
+    type: () => ArticuloEnDetalleSimpleDto,
+    description: 'Artículo manufacturado asociado',
+  })
   articuloManufacturado?: ArticuloEnDetalleSimpleDto;
 
   @Expose()
   @Type(() => InsumoEnDetalleSimpleDto)
-  @ApiPropertyOptional({ type: () => InsumoEnDetalleSimpleDto, description: 'Artículo insumo asociado (si aplica)' })
+  @ApiPropertyOptional({
+    type: () => InsumoEnDetalleSimpleDto,
+    description: 'Artículo insumo asociado (si aplica)',
+  })
   articuloInsumo?: InsumoEnDetalleSimpleDto;
 
   @Expose()
   @Type(() => PromocionEnDetalleSimpleDto)
-  @ApiPropertyOptional({ type: () => PromocionEnDetalleSimpleDto, description: 'Promoción asociada (si aplica)' })
+  @ApiPropertyOptional({
+    type: () => PromocionEnDetalleSimpleDto,
+    description: 'Promoción asociada (si aplica)',
+  })
   promocion?: PromocionEnDetalleSimpleDto;
 
   // Helper computed properties para el frontend
   @Expose()
   @ApiPropertyOptional({ description: 'Nombre del producto (computado)' })
   get nombreProducto(): string {
-    if (this.articuloManufacturado) return this.articuloManufacturado.denominacion;
+    if (this.articuloManufacturado)
+      return this.articuloManufacturado.denominacion;
     if (this.articuloInsumo) return this.articuloInsumo.denominacion;
     if (this.promocion) return this.promocion.denominacion;
     return 'Producto desconocido';
@@ -172,7 +214,8 @@ export class DetallePedidoSimpleDto {
   @Expose()
   @ApiPropertyOptional({ description: 'Precio unitario (computado)' })
   get precioUnitario(): number {
-    if (this.articuloManufacturado) return this.articuloManufacturado.precioVenta;
+    if (this.articuloManufacturado)
+      return this.articuloManufacturado.precioVenta;
     if (this.articuloInsumo) return this.articuloInsumo.precioCompra;
     if (this.promocion) return this.promocion.precioPromocional;
     return 0;
@@ -181,7 +224,8 @@ export class DetallePedidoSimpleDto {
   @Expose()
   @ApiPropertyOptional({ description: 'URL de imagen (computada)' })
   get imagenUrl(): string | null {
-    if (this.articuloManufacturado?.urlImagen) return this.articuloManufacturado.urlImagen;
+    if (this.articuloManufacturado?.urlImagen)
+      return this.articuloManufacturado.urlImagen;
     if (this.promocion?.urlImagen) return this.promocion.urlImagen;
     return null;
   }

@@ -66,7 +66,9 @@ export class MenuController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Obtener lista de menús de la sucursal con filtros' })
+  @ApiOperation({
+    summary: 'Obtener lista de menús de la sucursal con filtros',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Lista de menús de la sucursal obtenida exitosamente',
@@ -157,7 +159,11 @@ export class MenuController {
   ): Promise<SerializerMenuDto> {
     // Asignar sucursalId del header al DTO
     updateMenuDto.sucursalId = sucursalId;
-    return await this.menuService.actualizarMenuBySucursal(sucursalId, id, updateMenuDto);
+    return await this.menuService.actualizarMenuBySucursal(
+      sucursalId,
+      id,
+      updateMenuDto,
+    );
   }
 
   @Delete(':id')
@@ -203,7 +209,10 @@ export class MenuController {
     @Body() createMenuItemDto: Omit<CreateMenuItemDto, 'menuId'>,
   ) {
     const createDto = { ...createMenuItemDto, menuId };
-    return await this.menuService.agregarItemAlMenuBySucursal(sucursalId, createDto);
+    return await this.menuService.agregarItemAlMenuBySucursal(
+      sucursalId,
+      createDto,
+    );
   }
 
   @Get(':menuId/items')
@@ -217,7 +226,10 @@ export class MenuController {
     @SucursalId() sucursalId: string,
     @Param('menuId') menuId: string,
   ) {
-    return await this.menuService.obtenerItemsDelMenuBySucursal(sucursalId, menuId);
+    return await this.menuService.obtenerItemsDelMenuBySucursal(
+      sucursalId,
+      menuId,
+    );
   }
 
   @Put('items/:itemId')
@@ -262,6 +274,9 @@ export class MenuController {
     @SucursalId() sucursalId: string,
     @Param('itemId') itemId: string,
   ): Promise<void> {
-    return await this.menuService.eliminarItemDelMenuBySucursal(sucursalId, itemId);
+    return await this.menuService.eliminarItemDelMenuBySucursal(
+      sucursalId,
+      itemId,
+    );
   }
 }

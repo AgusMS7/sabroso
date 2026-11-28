@@ -1,18 +1,30 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, In } from 'typeorm';
 import { DetallePedido } from 'src/domain/entities/detalle-pedido.entity';
-import { CreateDetallePedidoDto, DetallePedidoSimpleDto, UpdateDetallePedidoDto } from 'src/domain/dtos/detalle-pedido/detalle-pedido.dto';
+import {
+  CreateDetallePedidoDto,
+  DetallePedidoSimpleDto,
+  UpdateDetallePedidoDto,
+} from 'src/domain/dtos/detalle-pedido/detalle-pedido.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { Pedido } from 'src/domain/entities/pedido.entity';
-import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
+import { toDtoList } from 'src/common/util/transform-dto.util';
 import { SerializerDetallePedidoDto } from 'src/domain/dtos/detalle-pedido/serializer-detalle-pedido.dto';
 import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
 @Injectable()
-export class DetallePedidoService extends BaseService<DetallePedido, CreateDetallePedidoDto, UpdateDetallePedidoDto> {
+export class DetallePedidoService extends BaseService<
+  DetallePedido,
+  CreateDetallePedidoDto,
+  UpdateDetallePedidoDto
+> {
   constructor(
     @InjectRepository(DetallePedido)
     private readonly detallePedidoRepository: Repository<DetallePedido>,
@@ -39,12 +51,12 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
   async getByPedidoId(pedidoId: string): Promise<DetallePedidoSimpleDto[]> {
     try {
       const detalles = await this.detallePedidoRepository.find({
-        where: { 
+        where: {
           pedido: { id: pedidoId },
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
         relations: ['articuloManufacturado', 'articuloInsumo'],
-        order: { createdAt: 'ASC' }
+        order: { createdAt: 'ASC' },
       });
 
       if (!detalles.length) {
@@ -61,24 +73,26 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
    * Obtiene los detalles de múltiples pedidos en una sola consulta
    * Mejora el rendimiento cuando se necesita obtener detalles de varios pedidos
    */
-  async getByPedidoIds(pedidoIds: string[]): Promise<Map<string, DetallePedidoSimpleDto[]>> {
+  async getByPedidoIds(
+    pedidoIds: string[],
+  ): Promise<Map<string, DetallePedidoSimpleDto[]>> {
     try {
       if (!pedidoIds.length) {
         return new Map();
       }
 
       const detalles = await this.detallePedidoRepository.find({
-        where: { 
+        where: {
           pedido: { id: In(pedidoIds) },
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
         relations: ['articuloManufacturado', 'articuloInsumo', 'pedido'],
-        order: { createdAt: 'ASC' }
+        order: { createdAt: 'ASC' },
       });
 
       // Agrupamos por pedidoId
       const detallePorPedido = new Map<string, DetallePedido[]>();
-      
+
       for (const detalle of detalles) {
         const pedidoId = detalle.pedido.id;
         if (!detallePorPedido.has(pedidoId)) {
@@ -89,7 +103,7 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
 
       // Convertimos cada grupo a DTOs
       const resultado = new Map<string, DetallePedidoSimpleDto[]>();
-      
+
       for (const [pedidoId, detallesList] of detallePorPedido.entries()) {
         resultado.set(pedidoId, this.toDtoListWithCache(detallesList));
       }
@@ -103,46 +117,58 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
   /**
    * Transforma a DTOs con caché para mejorar rendimiento
    */
-  private toDtoListWithCache(detalles: DetallePedido[]): DetallePedidoSimpleDto[] {
-    return toDtoList(DetallePedidoSimpleDto, detalles.map(detalle => ({
-      id: detalle.id,
-      cantidad: detalle.cantidad,
-      subtotal: detalle.subtotal,
-      subtotalCosto: detalle.subtotalCosto,
-      articuloManufacturado: detalle.articuloManufacturado ? {
-        id: detalle.articuloManufacturado.id,
-        denominacion: detalle.articuloManufacturado.denominacion,
-        precioVenta: detalle.articuloManufacturado.precioVenta || 0,
-        urlImagen: detalle.articuloManufacturado.urlImagen
-      } : undefined,
-      articuloInsumo: detalle.articuloInsumo ? {
-        id: detalle.articuloInsumo.id,
-        denominacion: detalle.articuloInsumo.denominacion,
-        precioVenta: detalle.articuloInsumo.precioCompra || 0
-      } : undefined
-    })));
+  private toDtoListWithCache(
+    detalles: DetallePedido[],
+  ): DetallePedidoSimpleDto[] {
+    return toDtoList(
+      DetallePedidoSimpleDto,
+      detalles.map((detalle) => ({
+        id: detalle.id,
+        cantidad: detalle.cantidad,
+        subtotal: detalle.subtotal,
+        subtotalCosto: detalle.subtotalCosto,
+        articuloManufacturado: detalle.articuloManufacturado
+          ? {
+              id: detalle.articuloManufacturado.id,
+              denominacion: detalle.articuloManufacturado.denominacion,
+              precioVenta: detalle.articuloManufacturado.precioVenta || 0,
+              urlImagen: detalle.articuloManufacturado.urlImagen,
+            }
+          : undefined,
+        articuloInsumo: detalle.articuloInsumo
+          ? {
+              id: detalle.articuloInsumo.id,
+              denominacion: detalle.articuloInsumo.denominacion,
+              precioVenta: detalle.articuloInsumo.precioCompra || 0,
+            }
+          : undefined,
+      })),
+    );
   }
 
   /**
    * Determina si un pedido tiene algún artículo específico
    */
-  async pedidoContainsArticulo(pedidoId: string, articuloId: string): Promise<boolean> {
+  async pedidoContainsArticulo(
+    pedidoId: string,
+    articuloId: string,
+  ): Promise<boolean> {
     try {
       const count = await this.detallePedidoRepository.count({
         where: [
-          { 
-            pedido: { id: pedidoId }, 
+          {
+            pedido: { id: pedidoId },
             articuloManufacturado: { id: articuloId },
-            deletedAt: IsNull()
+            deletedAt: IsNull(),
           },
-          { 
-            pedido: { id: pedidoId }, 
+          {
+            pedido: { id: pedidoId },
             articuloInsumo: { id: articuloId },
-            deletedAt: IsNull()
-          }
-        ]
+            deletedAt: IsNull(),
+          },
+        ],
       });
-      
+
       return count > 0;
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -152,18 +178,20 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
   /**
    * Calcula totales para un pedido (útil para verificaciones)
    */
-  async calcularTotalesPedido(pedidoId: string): Promise<{ total: number, totalCosto: number }> {
+  async calcularTotalesPedido(
+    pedidoId: string,
+  ): Promise<{ total: number; totalCosto: number }> {
     try {
       const detalles = await this.getByPedidoId(pedidoId);
-      
+
       let total = 0;
       let totalCosto = 0;
-      
+
       for (const detalle of detalles) {
         total += detalle.subtotal;
         totalCosto += detalle.subtotalCosto || 0;
       }
-      
+
       return { total, totalCosto };
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -173,7 +201,10 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
   /**
    * Actualiza la cantidad de un detalle y recalcula subtotales
    */
-  async actualizarCantidad(id: string, cantidad: number): Promise<SerializerDetallePedidoDto> {
+  async actualizarCantidad(
+    id: string,
+    cantidad: number,
+  ): Promise<SerializerDetallePedidoDto> {
     try {
       if (cantidad <= 0) {
         throw new BadRequestException('La cantidad debe ser mayor a cero');
@@ -182,7 +213,7 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
       // Obtener detalle
       const detalle = await this.detallePedidoRepository.findOne({
         where: { id, deletedAt: IsNull() },
-        relations: ['articuloManufacturado', 'articuloInsumo', 'pedido']
+        relations: ['articuloManufacturado', 'articuloInsumo', 'pedido'],
       });
 
       if (!detalle) {
@@ -192,7 +223,7 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
       // Calcular nuevos subtotales
       const precioUnitario = detalle.subtotal / detalle.cantidad;
       const costoUnitario = detalle.subtotalCosto / detalle.cantidad;
-      
+
       detalle.cantidad = cantidad;
       detalle.subtotal = precioUnitario * cantidad;
       detalle.subtotalCosto = costoUnitario * cantidad;
@@ -201,11 +232,13 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
       const updatedDetalle = await this.detallePedidoRepository.save(detalle);
 
       // Actualizar totales del pedido
-      const { total, totalCosto } = await this.calcularTotalesPedido(detalle.pedido.id);
-      
+      const { total, totalCosto } = await this.calcularTotalesPedido(
+        detalle.pedido.id,
+      );
+
       await this.pedidoRepository.update(detalle.pedido.id, {
         total,
-        totalCosto
+        totalCosto,
       });
 
       return this.mapToSerializerDto(updatedDetalle);
@@ -221,7 +254,7 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
     try {
       // Verificar que exista el pedido
       const pedido = await this.pedidoRepository.findOne({
-        where: { id: pedidoId, deletedAt: IsNull() }
+        where: { id: pedidoId, deletedAt: IsNull() },
       });
 
       if (!pedido) {
@@ -230,17 +263,17 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
 
       // Obtener detalles
       const detalles = await this.detallePedidoRepository.find({
-        where: { pedido: { id: pedidoId }, deletedAt: IsNull() }
+        where: { pedido: { id: pedidoId }, deletedAt: IsNull() },
       });
 
       if (detalles.length > 0) {
         // Soft delete de los detalles
         await this.detallePedidoRepository.softRemove(detalles);
-        
+
         // Actualizar totales del pedido
         await this.pedidoRepository.update(pedidoId, {
           total: 0,
-          totalCosto: 0
+          totalCosto: 0,
         });
       }
     } catch (error) {
@@ -258,28 +291,28 @@ export class DetallePedidoService extends BaseService<DetallePedido, CreateDetal
     dto.subtotal = detalle.subtotal;
     dto.subtotalCosto = detalle.subtotalCosto;
     dto.createdAt = new Date(detalle.createdAt);
-    
+
     if (detalle.pedido) {
       dto.pedido = {
         id: detalle.pedido.id,
-        numero: detalle.pedido.id.slice(0, 8).toUpperCase() // Simplificación para ejemplo
+        numero: detalle.pedido.id.slice(0, 8).toUpperCase(), // Simplificación para ejemplo
       };
     }
-    
+
     if (detalle.articuloManufacturado) {
       dto.articuloManufacturado = {
         id: detalle.articuloManufacturado.id,
-        denominacion: detalle.articuloManufacturado.denominacion
+        denominacion: detalle.articuloManufacturado.denominacion,
       };
     }
-    
+
     if (detalle.articuloInsumo) {
       dto.articuloInsumo = {
         id: detalle.articuloInsumo.id,
-        denominacion: detalle.articuloInsumo.denominacion
+        denominacion: detalle.articuloInsumo.denominacion,
       };
     }
-    
+
     return dto;
   }
 }

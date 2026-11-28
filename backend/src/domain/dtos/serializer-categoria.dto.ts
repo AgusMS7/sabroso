@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Expose, Type } from 'class-transformer';
+import { Expose } from 'class-transformer';
 
 export class SerializerCategoriaDto {
   @ApiProperty({ description: 'Identificador único de la categoría.' })
@@ -22,11 +22,15 @@ export class SerializerCategoriaDto {
   @Expose()
   createdAt: Date;
 
-  @ApiProperty({ description: 'Fecha de la última actualización de la categoría.' })
+  @ApiProperty({
+    description: 'Fecha de la última actualización de la categoría.',
+  })
   @Expose()
   updatedAt: Date;
 
-  @ApiPropertyOptional({ description: 'Cantidad de artículos manufacturados asociados' })
+  @ApiPropertyOptional({
+    description: 'Cantidad de artículos manufacturados asociados',
+  })
   @Expose()
   cantidadArticulosManufacturados?: number;
-} 
+}

@@ -19,7 +19,7 @@ export const DropdownHeader = ({ routes }: DropdownProps) => {
             Dashboard
           </span>
           <ChevronDownIcon 
-            className="h-5 w-5 text-sabroso-500 dark:text-sabroso-400 transition-transform duration-300 group-hover:rotate-180" 
+            className="size-5 text-sabroso-500 dark:text-sabroso-400 transition-transform duration-300 group-hover:rotate-180" 
             aria-hidden="true" 
           />
         </Menu.Button>

@@ -388,7 +388,7 @@ export const ABMIngredientes = () => {
                               <img
                                 src={insumo.urlImagen?.toString() || '/placeholder-image.svg'}
                                 alt={insumo.denominacion?.toString()}
-                                className="w-16 h-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
+                                className="size-16 object-cover rounded-md bg-dark-primary p-1 border border-border-dark-subtle"
                                 onError={(e) => (e.currentTarget.src = '/placeholder-image.svg')}
                               />
                             </td>
@@ -502,7 +502,7 @@ export const ABMIngredientes = () => {
                   <>
                     <h3 className="text-xl font-display text-text-dark-primary mb-2">No se encontraron insumos</h3>
                     <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
-                      No hay insumos que coincidan con "{searchTerm}". Intenta con otro término de búsqueda.
+                      No hay insumos que coincidan con &quot;{searchTerm}&quot;. Intenta con otro término de búsqueda.
                     </p>
                     <Button
                       content="Limpiar búsqueda"

@@ -1,6 +1,7 @@
 import { UsuarioService, ClienteService, RegistroService } from './index';
-import { Usuario, CreateUsuarioRequest } from '../Types/usuario.types';
-import { Cliente, CreateClienteRequest } from '../Types/cliente.types';
+import { UsuarioDto as Usuario, CreateUsuarioDto, UpdateUsuarioDto } from '../Types/usuario.types';
+import { ClienteDto as Cliente, CreateClienteDto } from '../Types/cliente.types';
+import { DatosRegistroCompleto } from '../Types/registro.types';
 
 export interface Auth0User {
   sub: string;
@@ -96,41 +97,53 @@ class AuthenticationService {
    */
   async registrarUsuarioCompleto(
     auth0User: Auth0User,
-    datosCliente: Partial<CreateClienteRequest>,
+    datosCliente: Partial<CreateClienteDto>,
     datosDomicilio: any,
     token: string
   ): Promise<{ usuario: Usuario; cliente: Cliente; domicilio: any }> {
     try {
       console.log('[AuthService] Iniciando registro completo para:', auth0User.email);
 
-      // Preparar datos del usuario
-      const datosUsuario: CreateUsuarioRequest = {
+      const usuarioData: CreateUsuarioDto = {
         auth0Id: auth0User.sub,
         email: auth0User.email,
         username: auth0User.nickname || auth0User.email.split('@')[0],
-        nombre: auth0User.given_name || auth0User.name?.split(' ')[0] || '',
-        apellido: auth0User.family_name || auth0User.name?.split(' ').slice(1).join(' ') || '',
-        telefono: '', // Se completará en el formulario
-        fechaNacimiento: new Date(), // Se completará en el formulario
-        imagenUrl: auth0User.picture,
+        role: 'cliente',
+      };
+
+      const datos: DatosRegistroCompleto = {
+        usuario: {
+          auth0Id: usuarioData.auth0Id,
+          userName: usuarioData.username,
+          email: usuarioData.email,
+          telefono: datosCliente.telefono,
+        },
+        cliente: {
+          nombre: datosCliente.nombre || auth0User.given_name || '',
+          apellido: datosCliente.apellido || auth0User.family_name || '',
+          telefono: datosCliente.telefono || '',
+          email: auth0User.email,
+          fechaNacimiento:
+            datosCliente.fechaNacimiento instanceof Date
+              ? datosCliente.fechaNacimiento.toISOString()
+              : datosCliente.fechaNacimiento,
+        },
+        domicilio: datosDomicilio,
       };
 
       // Usar el servicio de registro unificado
-      const resultado = await RegistroService.registroCompleto(
-        {
-          usuarioData: datosUsuario,
-          clienteData: {
-            ...datosCliente,
-            email: auth0User.email,
-            auth0Id: auth0User.sub,
-          },
-          domicilioData: datosDomicilio,
-        },
-        token
-      );
+      const resultado = await RegistroService.registroCompleto(datos, undefined, token);
+
+      if (!resultado.usuario || !resultado.cliente) {
+        throw new Error('El registro no devolvió usuario y cliente');
+      }
 
       console.log('[AuthService] Registro completo exitoso');
-      return resultado;
+      return {
+        usuario: resultado.usuario,
+        cliente: resultado.cliente,
+        domicilio: resultado.domicilio,
+      };
     } catch (error) {
       console.error('[AuthService] Error en registro completo:', error);
       throw new Error('Error al registrar el usuario');
@@ -142,7 +155,7 @@ class AuthenticationService {
    */
   async completarRegistro(
     usuario: Usuario,
-    datosCliente: Partial<CreateClienteRequest>,
+    datosCliente: Partial<CreateClienteDto>,
     datosDomicilio: any,
     token: string
   ): Promise<{ cliente: Cliente; domicilio: any }> {
@@ -150,15 +163,17 @@ class AuthenticationService {
       console.log('[AuthService] Completando registro para usuario:', usuario.id);
 
       // Crear el cliente
-      const cliente = await ClienteService.create(
-        {
-          ...datosCliente,
-          usuarioId: usuario.id,
-          auth0Id: usuario.auth0Id,
-          email: usuario.email,
-        },
-        token
-      );
+      const clienteData: CreateClienteDto = {
+        nombre: datosCliente.nombre || '',
+        apellido: datosCliente.apellido || '',
+        telefono: datosCliente.telefono || '',
+        email: datosCliente.email || usuario.email,
+        fechaNacimiento: datosCliente.fechaNacimiento,
+        usuarioId: usuario.id,
+        domicilioId: datosCliente.domicilioId,
+      };
+
+      const cliente = await ClienteService.createCliente(clienteData, token);
 
       // Crear el domicilio asociado al cliente
       const domicilio = await this.crearDomicilioParaCliente(cliente.id, datosDomicilio, token);
@@ -177,7 +192,7 @@ class AuthenticationService {
   private async obtenerUsuarioPorAuth0Id(auth0Id: string, token: string): Promise<Usuario | null> {
     try {
       // Primero intentamos buscar por auth0Id
-      const usuarios = await UsuarioService.getAll(token);
+      const usuarios = await UsuarioService.getUsuarios(undefined, token);
       const usuario = usuarios.find((u: Usuario) => u.auth0Id === auth0Id);
 
       if (usuario) {
@@ -202,7 +217,7 @@ class AuthenticationService {
     try {
       // Usar el servicio de domicilio para crear
       const domicilio = await import('./DomicilioService').then((module) =>
-        module.default.create(
+        module.default.createDomicilio(
           {
             ...datosDomicilio,
             clienteId,
@@ -229,14 +244,12 @@ class AuthenticationService {
     try {
       console.log('[AuthService] Sincronizando datos de Auth0 para usuario:', usuarioId);
 
-      const datosActualizados: Partial<Usuario> = {
+      const datosActualizados: UpdateUsuarioDto = {
         email: auth0User.email,
-        nombre: auth0User.given_name || auth0User.name?.split(' ')[0],
-        apellido: auth0User.family_name || auth0User.name?.split(' ').slice(1).join(' '),
-        imagenUrl: auth0User.picture,
+        username: auth0User.nickname || auth0User.name,
       };
 
-      const usuarioActualizado = await UsuarioService.update(usuarioId, datosActualizados, token);
+      const usuarioActualizado = await UsuarioService.updateUsuario(usuarioId, datosActualizados, token);
       console.log('[AuthService] Datos sincronizados correctamente');
 
       return usuarioActualizado;
@@ -274,7 +287,7 @@ class AuthenticationService {
       if (cliente) {
         try {
           const domicilios = await import('./DomicilioService').then((module) =>
-            module.default.getByClienteId(cliente!.id, token)
+            module.default.getDomiciliosByClienteId(cliente!.id, token)
           );
           tienesDomicilio = domicilios && domicilios.length > 0;
         } catch (error) {
@@ -334,7 +347,7 @@ class AuthenticationService {
 
           if (cliente) {
             domicilios = await import('./DomicilioService').then((module) =>
-              module.default.getByClienteId(cliente!.id, token)
+              module.default.getDomiciliosByClienteId(cliente!.id, token)
             );
           }
         } catch (error) {

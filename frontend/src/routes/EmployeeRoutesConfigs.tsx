@@ -2,7 +2,6 @@ import { EmployeeMain } from '../views/EmployeeViews/EmployeeMain';
 import { ClientMain } from '../views/generalViews/ClientMain';
 import { ProductsView } from '../views/generalViews/ProductsView';
 import { PedidoClienteView } from '../views/generalViews/PedidoClienteView';
-import { AuthenticationGuard } from '../components/Auth0/AuthenticationGuard';
 import { IngredienteABMRoutes } from './ABMRoutes/IngredienteRoutes';
 import { ProductoRoutes, RankingRoutes, ProductionRoutes } from './ABMRoutes/ProductoRoutes';
 import { RubroArticuloRoutes } from './ABMRoutes/RubroArticuloRoutes';
@@ -19,7 +18,6 @@ import { EmpresaABMRoutes } from './ABMRoutes/EmpresaRoutes'; // Importar las nu
 import { CajeroRoutes } from './ABMRoutes/CajeroRoutes'; // Importar las rutas de Cajero
 import { CocineroRoutes } from './ABMRoutes/CocineroRoutes'; // Importar las rutas de Cocinero
 import { DeliveryRoutes } from './ABMRoutes/DeliveryRoutes'; // Importar las rutas de Delivery
-import { employeeRoles } from '../Utils/Constants/UserRoles';
 
 // Combinamos todas las rutas disponibles para cualquier tipo de empleado
 const AllEmployeeDinamicRoutes = [
@@ -61,7 +59,7 @@ export const EmployeeStaticRoutes = [
 ];
 
 // Siempre devolvemos todas las rutas, independientemente del rol
-export const getEmployeeRoutes = (role: string) => {
+export const getEmployeeRoutes = (_role: string) => {
   return [...AllEmployeeDinamicRoutes, ...EmployeeStaticRoutes];
 };
 

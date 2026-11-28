@@ -1,15 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faSave,
-  faArrowLeft,
-  faBuilding,
-  faClock,
-  faMapMarkerAlt,
-  faTag,
-  faToggleOn,
-} from '@fortawesome/free-solid-svg-icons';
+import { faBuilding, faClock, faMapMarkerAlt, faTag, faToggleOn } from '@fortawesome/free-solid-svg-icons';
 
 import SucursalService from '../../../API/Requests/SucursalRequests/SucursalService';
 import EmpresaService from '../../../API/Requests/EmpresaRequests/EmpresaService';
@@ -17,7 +9,6 @@ import {
   CreateSucursalDto,
   UpdateSucursalDto,
 } from '../../../Interfaces/ABM/Sucursal';
-import { Button } from '../../Botones/Button';
 import { ABMFormHeader } from '../Common/ABMFormHeader';
 import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
@@ -311,10 +302,7 @@ const SucursalAddOrUpdate = () => {
     }
   };
 
-  const handleGoBack = () => {
-    navigate('/employee/ABM/Sucursales');
-  };
-
+  
   if (isLoadingData) {
     return (
       <div className="flex h-96 flex-col items-center justify-center rounded-xl bg-dark-surface p-8 shadow-card-dark">
@@ -418,7 +406,7 @@ const SucursalAddOrUpdate = () => {
                       name="activa"
                       checked={formData.activa}
                       onChange={handleInputChange}
-                      className="mr-3 h-5 w-5 rounded border border-border-dark-subtle bg-dark-primary text-accent-cyan focus:ring-2 focus:ring-accent-cyan"
+                      className="mr-3 size-5 rounded border border-border-dark-subtle bg-dark-primary text-accent-cyan focus:ring-2 focus:ring-accent-cyan"
                     />
                     <FontAwesomeIcon icon={faToggleOn} className="mr-2 text-accent-cyan" />
                     <span className="text-text-dark-primary">Sucursal activa</span>

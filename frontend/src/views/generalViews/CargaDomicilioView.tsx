@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import axios from 'axios';
-import { backend_url } from '../../Utils/ConstUtils';
 import { notify } from '../../components/Toast/ToastAlert';
 import { Button } from '../../components/Botones/Button';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../Utils/NavigationUtils';

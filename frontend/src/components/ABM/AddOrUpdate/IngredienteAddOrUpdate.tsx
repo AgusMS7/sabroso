@@ -18,9 +18,8 @@ import { CategoryModal } from './Modal/CategoriaModal';
 // } from '../../../API/Requests/IngredienteRequests/IngredienteRequests'; // Eliminado
 import { insumoService } from '../../../API/Services/InsumoService'; // Importado - servicio migrado
 import { CreateInsumoDto, InsumoDto } from '../../../Interfaces/ABM/Insumo'; // Importado
-import { handleChange, handleImageChange } from '../../../Utils/FormUtils';
 import { Button } from '../../Botones/Button';
-import { ClipLoader, MoonLoader } from 'react-spinners';
+import { MoonLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { AxiosError } from 'axios';
 import { ABMFormHeader } from '../Common/ABMFormHeader';
@@ -319,13 +318,6 @@ export const IngredienteAddOrUpdate = () => {
   return (
     <div className="bg-dark-primary py-8 sm:py-12 lg:py-16 min-h-screen font-body">
       <div className="mx-auto max-w-screen-md px-4 md:px-8">
-  {/* Determinar si hay cambios respecto al snapshot inicial */}
-  {(() => {
-    // current snapshot
-    const currentSnapshot = serializeFormState(formData, categoria, unidadDeMedida, imagen);
-    var isDirtyForm = initialSnapshot ? currentSnapshot !== initialSnapshot : false;
-    return null;
-  })()}
   <ABMFormHeader
     title={id === undefined ? 'Nuevo Insumo' : 'Editar Insumo'}
     backPath={'/employee/ABM/Ingredientes'}
@@ -421,7 +413,7 @@ export const IngredienteAddOrUpdate = () => {
                 type="checkbox"
                 name="esParaElaborar"
                 id="esParaElaborar"
-                className="h-4 w-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan"
+                className="size-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan"
                 checked={formData.esParaElaborar}
                 onChange={handleFormInputChange}
               />
@@ -448,8 +440,8 @@ export const IngredienteAddOrUpdate = () => {
             <div className="flex flex-col gap-2 md:col-span-1">
               <label htmlFor="idRubroArticulo" className="text-sm font-medium">Categoría (Rubro)</label>
               <div className="flex items-center gap-3">
-                <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary min-h-[42px] px-4 py-2.5 text-sm text-text-dark-primary flex items-center truncate">{categoria ? categoria.denominacion : 'No seleccionada'}</span>
-                <div className="flex-shrink-0">
+                <span className="grow rounded-lg border border-border-dark-subtle bg-dark-primary min-h-[42px] px-4 py-2.5 text-sm text-text-dark-primary flex items-center truncate">{categoria ? categoria.denominacion : 'No seleccionada'}</span>
+                <div className="shrink-0">
                   <CategoryModal setRubroArticulo={setCategoria} id={id} triggerContent={<FontAwesomeIcon icon={faTags} />} iconOnly={true} triggerClassName="p-2 w-10 h-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80" />
                 </div>
               </div>
@@ -459,8 +451,8 @@ export const IngredienteAddOrUpdate = () => {
             <div className="flex flex-col gap-2 md:col-span-1">
               <label htmlFor="idUnidadMedida" className="text-sm font-medium">Unidad de Medida</label>
               <div className="flex items-center gap-3">
-                <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center truncate">{unidadDeMedida ? `${unidadDeMedida.denominacion} (${unidadDeMedida.abreviatura})` : 'No seleccionada'}</span>
-                <div className="flex-shrink-0">
+                <span className="grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary min-h-[42px] flex items-center truncate">{unidadDeMedida ? `${unidadDeMedida.denominacion} (${unidadDeMedida.abreviatura})` : 'No seleccionada'}</span>
+                <div className="shrink-0">
                   <UnidadDeMedidaModal setUnidadDeMedida={setUnidadDeMedida} id={id} triggerContent={<FontAwesomeIcon icon={faRuler} />} iconOnly={true} triggerClassName="p-2 w-10 h-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80" />
                 </div>
               </div>
@@ -470,13 +462,13 @@ export const IngredienteAddOrUpdate = () => {
             <div className="flex flex-col gap-2 md:col-span-2">
               <label htmlFor="imagenFile" className="text-sm font-medium">Imagen del Insumo</label>
               <div className="flex items-start gap-4">
-                <div className="flex-shrink-0">
+                <div className="shrink-0">
                   {(formData.urlImagen && !imagen) ? (
-                    <img src={formData.urlImagen} alt={'Vista previa actual'} className="w-36 h-36 rounded-lg border-2 border-border-dark-subtle object-cover shadow-md" />
+                    <img src={formData.urlImagen} alt={'Vista previa actual'} className="size-36 rounded-lg border-2 border-border-dark-subtle object-cover shadow-md" />
                   ) : imagen ? (
-                    <img src={URL.createObjectURL(imagen)} alt={'Vista previa nueva imagen'} className="w-36 h-36 rounded-lg border-2 border-accent-cyan object-cover shadow-md" />
+                    <img src={URL.createObjectURL(imagen)} alt={'Vista previa nueva imagen'} className="size-36 rounded-lg border-2 border-accent-cyan object-cover shadow-md" />
                   ) : (
-                    <div className="w-36 h-36 rounded-lg border-2 border-border-dark-subtle bg-dark-primary flex items-center justify-center">
+                    <div className="size-36 rounded-lg border-2 border-border-dark-subtle bg-dark-primary flex items-center justify-center">
                       <FontAwesomeIcon icon={faImage} className="text-3xl text-text-dark-secondary/60" />
                     </div>
                   )}
@@ -485,9 +477,9 @@ export const IngredienteAddOrUpdate = () => {
                 <div className="flex flex-col items-start gap-2">
                   <input ref={fileInputRef} name="imagenFile" id="imagenFile" type="file" accept="image/*" className="hidden" onChange={handleImageFileChange} />
                   <div className="flex items-center gap-2">
-                    <Button callback={() => fileInputRef.current?.click()} content={<FontAwesomeIcon icon={faImage} />} type="button" className="p-2 w-10 h-10 rounded-md bg-accent-cyan/10 text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary transition-colors" title="Seleccionar imagen" />
+                    <Button callback={() => fileInputRef.current?.click()} content={<FontAwesomeIcon icon={faImage} />} type="button" className="p-2 size-10 rounded-md bg-accent-cyan/10 text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary transition-colors" title="Seleccionar imagen" />
                     {(formData.urlImagen || imagen) && (
-                      <Button callback={removeImage} content={<FontAwesomeIcon icon={faTrash} />} type="button" className="p-2 w-10 h-10 rounded-md bg-accent-magenta/10 text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary transition-colors" title="Eliminar imagen" />
+                      <Button callback={removeImage} content={<FontAwesomeIcon icon={faTrash} />} type="button" className="p-2 size-10 rounded-md bg-accent-magenta/10 text-accent-magenta hover:bg-accent-magenta hover:text-dark-primary transition-colors" title="Eliminar imagen" />
                     )}
                   </div>
                   <p className="text-xs text-text-dark-secondary">Subí una imagen cuadrada o rectangular (opcional)</p>

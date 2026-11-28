@@ -23,4 +23,4 @@ export class PaginatedResponseDto<TData> {
 
   @ApiProperty({ type: () => PaginationMetadata })
   meta: PaginationMetadata;
-} 
+}

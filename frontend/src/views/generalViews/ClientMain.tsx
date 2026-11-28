@@ -2,12 +2,35 @@ import { Link } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowRight, faUtensils, faTruck, faHeart, faStar, faArrowDown, faTag, faGift, faPercent, faBolt, faFire } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faUtensils, faTruck, faHeart, faArrowDown, faGift, faBolt, faFire } from '@fortawesome/free-solid-svg-icons';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
 import { categoriaService } from '../../API/Services/CategoriaService';
 import { CategoriaDto } from '../../API/Types/categoria.types';
 import { useSucursal } from '../../context/SucursalProvider';
 import { notify } from '../../components/Toast/ToastAlert';
+
+interface HeroSlide {
+  id: string | number;
+  image: string;
+  title: string;
+  subtitle: string;
+  isIntro?: boolean;
+  isPromocion?: boolean;
+  isComingSoon?: boolean;
+  isQuality?: boolean;
+  icon?: typeof faFire;
+  tipoPromocion?: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  activa?: boolean;
+  precios?: {
+    porcentajeDescuento: number;
+    precioOriginal: number;
+    precioPromocional: number;
+    ahorro: number;
+  };
+  detalles?: unknown[];
+}
 
 export const ClientMain = () => {
   const { sucursalActiva } = useSucursal();
@@ -195,7 +218,7 @@ export const ClientMain = () => {
   };
 
   // Preparar slides dinámicos con pantalla de introducción + promociones
-  const heroSlides = React.useMemo(() => {
+  const heroSlides = React.useMemo<HeroSlide[]>(() => {
     const introSlide = {
       id: "intro-promociones",
       image: "/burgasMain.jpg",
@@ -278,17 +301,7 @@ export const ClientMain = () => {
   }, [heroSlides.length]);
 
   // Función para obtener el ícono según el tipo de promoción
-  const getPromocionIcon = (tipoPromocion?: string) => {
-    switch (tipoPromocion) {
-      case 'DESCUENTO':
-        return faPercent;
-      case 'PRECIO_FIJO':
-        return faTag;
-      default:
-        return faGift;
-    }
-  };
-
+  
   return (
     <div className="page-container flex w-full flex-col">
       {/* Hero Section con Carrusel Comercial Rediseñado */}
@@ -318,7 +331,7 @@ export const ClientMain = () => {
                 src={slide.image}
                 loading={index === 0 ? "eager" : "lazy"}
                 alt={`Sabroso - ${slide.title}`}
-                className="h-full w-full object-cover object-center"
+                className="size-full object-cover object-center"
               />
               
               {/* Overlay más dramático para mayor contraste */}
@@ -329,7 +342,7 @@ export const ClientMain = () => {
         ))}
         
         {/* Contenido principal rediseñado */}
-        <div className="relative z-10 w-full h-full flex items-center">
+        <div className="relative z-10 size-full flex items-center">
           <div className="container mx-auto px-6 lg:px-8">
             <div className="grid lg:grid-cols-12 gap-8 items-center min-h-[80vh]">
               
@@ -371,9 +384,9 @@ export const ClientMain = () => {
                         
                         <div className="flex items-center gap-4 text-accent-cyan">
                           <div className="flex gap-1">
-                            <div className="w-2 h-2 bg-accent-cyan rounded-full animate-pulse"></div>
-                            <div className="w-2 h-2 bg-accent-cyan rounded-full animate-pulse" style={{animationDelay: '0.3s'}}></div>
-                            <div className="w-2 h-2 bg-accent-cyan rounded-full animate-pulse" style={{animationDelay: '0.6s'}}></div>
+                            <div className="size-2 bg-accent-cyan rounded-full animate-pulse"></div>
+                            <div className="size-2 bg-accent-cyan rounded-full animate-pulse" style={{animationDelay: '0.3s'}}></div>
+                            <div className="size-2 bg-accent-cyan rounded-full animate-pulse" style={{animationDelay: '0.6s'}}></div>
                           </div>
                           <span className="text-lg font-medium">Descubre nuestras ofertas</span>
                         </div>
@@ -449,7 +462,7 @@ export const ClientMain = () => {
                     <>
                       <Link
                         to="/Productos"
-                        className="group relative overflow-hidden bg-accent-magenta hover:bg-accent-magenta/90 text-white px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 hover:shadow-xl flex items-center justify-center gap-3"
+                        className="group relative overflow-hidden bg-accent-magenta hover:bg-accent-magenta/90 text-white px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 hover:scale-105 hover:shadow-xl flex items-center justify-center gap-3"
                       >
                         <FontAwesomeIcon icon={faBolt} className="group-hover:animate-pulse" />
                         <span>¡Ordenar Ahora!</span>
@@ -460,7 +473,7 @@ export const ClientMain = () => {
                       </Link>
                       <Link
                         to="/Productos"
-                        className="group relative overflow-hidden border-2 border-accent-cyan text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 flex items-center justify-center gap-3"
+                        className="group relative overflow-hidden border-2 border-accent-cyan text-accent-cyan hover:bg-accent-cyan hover:text-dark-primary px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 hover:scale-105 flex items-center justify-center gap-3"
                       >
                         <span>Ver Menú Completo</span>
                       </Link>
@@ -468,7 +481,7 @@ export const ClientMain = () => {
                   ) : (
                     <Link
                       to="/Productos"
-                      className="group relative overflow-hidden bg-accent-cyan hover:bg-accent-cyan/90 text-dark-primary px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 hover:shadow-xl flex items-center justify-center gap-3"
+                      className="group relative overflow-hidden bg-accent-cyan hover:bg-accent-cyan/90 text-dark-primary px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 hover:scale-105 hover:shadow-xl flex items-center justify-center gap-3"
                     >
                       <span>Explorar Productos</span>
                       <FontAwesomeIcon 
@@ -494,7 +507,7 @@ export const ClientMain = () => {
                       <div className="bg-dark-surface/90 backdrop-blur-xl rounded-2xl p-8 border border-accent-cyan/30 shadow-2xl max-w-md">
                         {/* Badge de descuento */}
                         {heroSlides[activeIndex].precios.porcentajeDescuento > 0 && (
-                          <div className="absolute -top-4 -right-4 bg-accent-magenta text-white rounded-full w-16 h-16 flex items-center justify-center font-bold text-lg shadow-lg">
+                          <div className="absolute -top-4 -right-4 bg-accent-magenta text-white rounded-full size-16 flex items-center justify-center font-bold text-lg shadow-lg">
                             -{heroSlides[activeIndex].precios.porcentajeDescuento}%
                           </div>
                         )}
@@ -585,7 +598,7 @@ export const ClientMain = () => {
         
         {/* Indicadores de slide rediseñados */}
         <div 
-          className="absolute bottom-8 left-1/2 transform -translate-x-1/2 z-10 flex gap-3"
+          className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex gap-3"
           style={{
             opacity: isVisible ? 1 : 0,
             transition: "opacity 0.5s ease"
@@ -597,7 +610,7 @@ export const ClientMain = () => {
               className={`transition-all duration-300 ${
                 activeIndex === index 
                   ? 'w-8 h-3 bg-accent-cyan rounded-full' 
-                  : 'w-3 h-3 bg-white/30 hover:bg-white/60 rounded-full'
+                  : 'size-3 bg-white/30 hover:bg-white/60 rounded-full'
               }`}
               onClick={() => setActiveIndex(index)}
               aria-label={`Ver slide ${index + 1}`}
@@ -620,7 +633,7 @@ export const ClientMain = () => {
           >
             <span className="text-sm font-medium mb-2 group-hover:text-accent-cyan">Continuar</span>
             <div className="p-3 rounded-full bg-white/10 backdrop-blur-sm hover:bg-accent-cyan/20 transition-all animate-bounce group-hover:animate-none border border-white/20">
-              <FontAwesomeIcon icon={faArrowDown} className="h-4 w-4" />
+              <FontAwesomeIcon icon={faArrowDown} className="size-4" />
             </div>
           </button>
         </div>
@@ -643,7 +656,7 @@ export const ClientMain = () => {
           
           {loading ? (
             <div className="flex justify-center items-center h-64">
-              <div className="animate-spin rounded-full h-16 w-16 border-4 border-accent-cyan border-t-transparent"></div>
+              <div className="animate-spin rounded-full size-16 border-4 border-accent-cyan border-t-transparent"></div>
             </div>
           ) : categorias.length > 0 ? (
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
@@ -657,7 +670,7 @@ export const ClientMain = () => {
                     src={categoria.urlImagen || "/placeholder-category.svg"}
                     loading="lazy"
                     alt={categoria.denominacion}
-                    className="absolute inset-0 h-full w-full object-cover object-center transition duration-700 group-hover:scale-105"
+                    className="absolute inset-0 size-full object-cover object-center transition duration-700 group-hover:scale-105"
                     onError={(e) => {
                       const target = e.target as HTMLImageElement;
                       target.src = "/placeholder-category.svg";
@@ -680,7 +693,7 @@ export const ClientMain = () => {
                       </p>
                       <FontAwesomeIcon
                         icon={faArrowRight}
-                        className="ml-2 h-3 w-3 text-accent-cyan transition-transform group-hover:translate-x-2"
+                        className="ml-2 size-3 text-accent-cyan transition-transform group-hover:translate-x-2"
                       />
                     </div>
                   </div>
@@ -690,7 +703,7 @@ export const ClientMain = () => {
           ) : (
             <div className="text-center py-16">
               <div className="flex justify-center mb-6">
-                <div className="w-20 h-20 flex items-center justify-center border-2 border-accent-cyan/30 rounded-full bg-dark-surface/50">
+                <div className="size-20 flex items-center justify-center border-2 border-accent-cyan/30 rounded-full bg-dark-surface/50">
                   <FontAwesomeIcon icon={faUtensils} className="text-3xl text-accent-cyan/50" />
                 </div>
               </div>
@@ -725,8 +738,8 @@ export const ClientMain = () => {
           
           <div className="grid gap-8 md:grid-cols-3">
             <div className="group flex flex-col items-center rounded-lg bg-dark-primary p-8 text-center shadow-card-dark transition-all duration-300 hover:-translate-y-2 hover:shadow-xl hover:ring-1 hover:ring-accent-cyan/50">
-              <div className="mb-6 transform rounded-full bg-accent-cyan/20 p-5 transition-transform group-hover:scale-110">
-                <FontAwesomeIcon icon={faUtensils} className="h-8 w-8 text-accent-cyan" />
+              <div className="mb-6 rounded-full bg-accent-cyan/20 p-5 transition-transform group-hover:scale-110">
+                <FontAwesomeIcon icon={faUtensils} className="size-8 text-accent-cyan" />
               </div>
               <h3 className="mb-4 text-xl font-bold text-text-dark-primary font-display">Calidad Premium</h3>
               <p className="text-text-dark-secondary font-body">
@@ -735,8 +748,8 @@ export const ClientMain = () => {
             </div>
             
             <div className="group flex flex-col items-center rounded-lg bg-dark-primary p-8 text-center shadow-card-dark transition-all duration-300 hover:-translate-y-2 hover:shadow-xl hover:ring-1 hover:ring-accent-magenta/50">
-              <div className="mb-6 transform rounded-full bg-accent-magenta/20 p-5 transition-transform group-hover:scale-110">
-                <FontAwesomeIcon icon={faTruck} className="h-8 w-8 text-accent-magenta" />
+              <div className="mb-6 rounded-full bg-accent-magenta/20 p-5 transition-transform group-hover:scale-110">
+                <FontAwesomeIcon icon={faTruck} className="size-8 text-accent-magenta" />
               </div>
               <h3 className="mb-4 text-xl font-bold text-text-dark-primary font-display">Entrega Rápida</h3>
               <p className="text-text-dark-secondary font-body">
@@ -745,8 +758,8 @@ export const ClientMain = () => {
             </div>
             
             <div className="group flex flex-col items-center rounded-lg bg-dark-primary p-8 text-center shadow-card-dark transition-all duration-300 hover:-translate-y-2 hover:shadow-xl hover:ring-1 hover:ring-accent-cyan/50">
-              <div className="mb-6 transform rounded-full bg-accent-cyan/20 p-5 transition-transform group-hover:scale-110">
-                <FontAwesomeIcon icon={faHeart} className="h-8 w-8 text-accent-cyan" />
+              <div className="mb-6 rounded-full bg-accent-cyan/20 p-5 transition-transform group-hover:scale-110">
+                <FontAwesomeIcon icon={faHeart} className="size-8 text-accent-cyan" />
               </div>
               <h3 className="mb-4 text-xl font-bold text-text-dark-primary font-display">Hecho con Amor</h3>
               <p className="text-text-dark-secondary font-body">
@@ -783,7 +796,7 @@ export const ClientMain = () => {
           <div className="flex flex-col sm:flex-row gap-4 w-full justify-center">
             <Link
               to="/Productos"
-              className="group relative overflow-hidden rounded-md bg-accent-cyan px-8 py-4 text-lg font-medium text-dark-primary transition-all hover:bg-accent-cyan-hover hover:shadow-lg transform hover:-translate-y-px focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface"
+              className="group relative overflow-hidden rounded-md bg-accent-cyan px-8 py-4 text-lg font-medium text-dark-primary transition-all hover:bg-accent-cyan-hover hover:shadow-lg hover:-translate-y-px focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:ring-offset-2 focus:ring-offset-dark-surface"
             >
               <span className="relative z-10">Ver menú</span>
             </Link>

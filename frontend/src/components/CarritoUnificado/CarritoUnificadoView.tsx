@@ -24,7 +24,6 @@ export const CarritoUnificadoView: React.FC<CarritoUnificadoViewProps> = ({ clas
     isValidating,
     totalItems,
     estaVacio,
-    totalEstimado,
     removerItem,
     actualizarCantidad,
     limpiarCarrito,
@@ -156,18 +155,18 @@ export const CarritoUnificadoView: React.FC<CarritoUnificadoViewProps> = ({ clas
                 <div className="flex items-center ml-4">
                   <button
                     onClick={() => actualizarCantidad(item.idProducto, item.tipo, item.cantidad - 1)}
-                    className="w-8 h-8 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center transition-colors"
+                    className="size-8 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center transition-colors"
                   >
                     <FontAwesomeIcon icon={faMinus} size="sm" />
                   </button>
                   
-                  <span className="mx-3 font-semibold min-w-[2rem] text-center">
+                  <span className="mx-3 font-semibold min-w-8 text-center">
                     {item.cantidad}
                   </span>
                   
                   <button
                     onClick={() => actualizarCantidad(item.idProducto, item.tipo, item.cantidad + 1)}
-                    className="w-8 h-8 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center transition-colors"
+                    className="size-8 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center transition-colors"
                   >
                     <FontAwesomeIcon icon={faPlus} size="sm" />
                   </button>

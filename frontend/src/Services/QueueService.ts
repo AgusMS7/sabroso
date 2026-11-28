@@ -172,7 +172,7 @@ export class QueueService {
   public async getDeliveryForecast(
     numeroProductos: number = 1,
     tipoEnvio: 'DELIVERY' | 'TAKE_AWAY' = 'TAKE_AWAY',
-    useCache: boolean = false // No cachear pronósticos por ser específicos
+    _useCache: boolean = false // No cachear pronósticos por ser específicos
   ): Promise<DeliveryForecastResponse> {
     try {
       const data = await ApiService.get<DeliveryForecastResponse>('pedidos/forecast', {

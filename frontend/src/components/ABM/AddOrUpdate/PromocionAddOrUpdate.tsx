@@ -1,32 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faSave,
-  faArrowLeft,
-  faImage,
-  faTimes,
-  faTag,
-  faCalendarAlt,
-  faClock,
-  faDollarSign,
-  faMapMarkerAlt,
-  faList,
-  faInfoCircle,
-  faToggleOn,
-  faCheck,
-  faSearch,
-  faUtensils,
-  faEye,
-  faPlus,
-  faMinus,
-} from '@fortawesome/free-solid-svg-icons';
+import { faSave, faArrowLeft, faImage, faTimes, faTag, faCalendarAlt, faClock, faDollarSign, faMapMarkerAlt, faInfoCircle, faToggleOn, faSearch, faUtensils, faEye, faPlus, faMinus } from '@fortawesome/free-solid-svg-icons';
 
-import {
-  CreatePromocionDto,
-  UpdatePromocionDto,
-  PromocionDto,
-} from '../../../Interfaces/ABM/Promocion';
+import { CreatePromocionDto } from '../../../Interfaces/ABM/Promocion';
 import { SucursalDto } from '../../../Interfaces/ABM/Sucursal';
 import { ArticuloManufacturadoDto } from '../../../Interfaces/ABM/ArticuloManufacturado';
 import PromocionService from '../../../API/Requests/PromocionRequests/PromocionService';
@@ -36,7 +13,7 @@ import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatDateToInputTypeDate, formatDateForBackend } from '../../../Utils/DateUtils';
-import { SucursalMultiSelector } from '../../Promociones/SucursalMultiSelector';
+import { useSucursal } from '../../../context/SucursalProvider';
 
 
 // Función auxiliar para convertir formato de hora de HH:mm:ss a HH:mm para inputs
@@ -89,6 +66,7 @@ export const PromocionAddOrUpdate = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { sucursalActiva } = useSucursal();
 
   const [formData, setFormData] = useState<FormData>(initialFormData);
 
@@ -156,7 +134,7 @@ export const PromocionAddOrUpdate = () => {
           console.log('🔍 Detalles de promoción:', promocion.detalles);
           console.log('🔍 Artículos de promoción:', promocion.articulos);
           console.log('Sucursal de promoción:', promocion.sucursal);
-          console.log('SucursalId directo:', promocion.sucursalId);
+          console.log('SucursalId directo:', promocion.idSucursal ?? promocion.sucursal?.id);
 
           // Store original data for validation
 
@@ -914,7 +892,7 @@ export const PromocionAddOrUpdate = () => {
                   <div className="relative">
                     <FontAwesomeIcon
                       icon={faSearch}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 transform text-sm text-text-dark-secondary"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text-dark-secondary"
                     />
                     <input
                       type="text"
@@ -955,7 +933,7 @@ export const PromocionAddOrUpdate = () => {
                                 e.stopPropagation();
                                 handleCantidadChange(articulo.id, cantidad - 1);
                               }}
-                              className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs text-white transition-colors hover:bg-red-600"
+                              className="flex size-6 items-center justify-center rounded-full bg-red-500 text-xs text-white transition-colors hover:bg-red-600"
                             >
                               <FontAwesomeIcon icon={faMinus} />
                             </button>
@@ -968,7 +946,7 @@ export const PromocionAddOrUpdate = () => {
                                 e.stopPropagation();
                                 handleCantidadChange(articulo.id, cantidad + 1);
                               }}
-                              className="flex h-6 w-6 items-center justify-center rounded-full bg-green-500 text-xs text-white transition-colors hover:bg-green-600"
+                              className="flex size-6 items-center justify-center rounded-full bg-green-500 text-xs text-white transition-colors hover:bg-green-600"
                             >
                               <FontAwesomeIcon icon={faPlus} />
                             </button>
@@ -980,7 +958,7 @@ export const PromocionAddOrUpdate = () => {
                               e.stopPropagation();
                               handleDetalleToggle(articulo.id);
                             }}
-                            className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-border-dark-subtle transition-all hover:border-accent-cyan hover:bg-accent-cyan/10"
+                            className="flex size-8 items-center justify-center rounded-full border-2 border-border-dark-subtle transition-all hover:border-accent-cyan hover:bg-accent-cyan/10"
                           >
                             <FontAwesomeIcon
                               icon={faPlus}
@@ -997,7 +975,7 @@ export const PromocionAddOrUpdate = () => {
                             <img
                               src={articulo.urlImagen}
                               alt={articulo.denominacion}
-                              className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                              className="size-full object-cover transition-transform duration-300 hover:scale-105"
                               onError={(e) => {
                                 // Si la imagen falla al cargar, mostrar el ícono por defecto
                                 (e.target as HTMLImageElement).style.display = 'none';
@@ -1008,7 +986,7 @@ export const PromocionAddOrUpdate = () => {
                             />
                           ) : null}
                           <div
-                            className={`flex h-full w-full flex-col items-center justify-center ${
+                            className={`flex size-full flex-col items-center justify-center ${
                               articulo.urlImagen ? 'hidden' : ''
                             }`}
                           >
@@ -1141,7 +1119,7 @@ export const PromocionAddOrUpdate = () => {
               {filteredArticulos.length === 0 && searchArticulos && (
                 <div className="py-8 text-center text-text-dark-secondary">
                   <FontAwesomeIcon icon={faSearch} className="mb-2 text-2xl opacity-50" />
-                  <p>No se encontraron productos que coincidan con "{searchArticulos}"</p>
+                  <p>No se encontraron productos que coincidan con &quot;{searchArticulos}&quot;</p>
                 </div>
               )}
 
@@ -1197,7 +1175,7 @@ export const PromocionAddOrUpdate = () => {
                   <button
                     type="button"
                     onClick={removeImage}
-                    className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs text-white transition-colors hover:bg-red-600"
+                    className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-red-500 text-xs text-white transition-colors hover:bg-red-600"
                   >
                     <FontAwesomeIcon icon={faTimes} />
                   </button>

@@ -176,20 +176,20 @@ export class StockNotificationService {
 
     // Mostrar alertas de emergencia (sin stock)
     emergency.forEach(alert => {
-      notify(alert.message, 'error', 10000); // Mostrar por 10 segundos
+      notify(alert.message, 'error');
     });
 
     // Mostrar alertas críticas
     critical.forEach(alert => {
-      notify(alert.message, 'warning', 8000); // Mostrar por 8 segundos
+      notify(alert.message, 'warning');
     });
 
     // Mostrar advertencias (solo la primera para no saturar)
     if (warning.length > 0) {
       if (warning.length === 1) {
-        notify(warning[0].message, 'info', 5000);
+        notify(warning[0].message, 'info');
       } else {
-        notify(`${warning.length} ingredientes con stock bajo. Revisar inventario.`, 'info', 5000);
+        notify(`${warning.length} ingredientes con stock bajo. Revisar inventario.`, 'info');
       }
     }
   }

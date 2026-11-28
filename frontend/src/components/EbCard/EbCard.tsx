@@ -25,9 +25,9 @@ const EbCard: React.FC<EbCardProps> = ({
       {imagenUrl && (
         <img src={imagenUrl} alt={titulo} className="w-full h-52 object-cover" /> // h-52 es 13rem o 208px, similar a los 200px originales. Ajusta si es necesario.
       )}
-      <div className="p-container-x flex flex-col flex-grow">
+      <div className="p-container-x flex flex-col grow">
         <h3 className="font-display text-2xl text-text-dark-primary mb-2">{titulo}</h3>
-        <p className="font-sans text-sm text-text-dark-secondary mb-4 flex-grow">{descripcion}</p>
+        <p className="font-sans text-sm text-text-dark-secondary mb-4 grow">{descripcion}</p>
         {precio && <p className="font-sans text-xl font-bold text-accent-cyan mb-4 text-right">{precio}</p>}
         {accion && <div className="mt-auto self-end pb-4 pr-4">{accion}</div>}
       </div>

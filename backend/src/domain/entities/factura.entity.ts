@@ -1,20 +1,10 @@
-import {
-  Entity,
-  Column,
-  PrimaryGeneratedColumn,
-  OneToOne,
-  JoinColumn,
-  CreateDateColumn,
-  UpdateDateColumn,
-  DeleteDateColumn,
-} from 'typeorm';
+import { Entity, Column, OneToOne, JoinColumn } from 'typeorm';
 import { Pedido } from './pedido.entity';
 import { FormaPago } from '../enums/forma-pago.enum';
 import { Base } from '../../common/bases/base.entity';
 
 @Entity('factura')
-export class Factura extends Base{
-
+export class Factura extends Base {
   @Column({ name: 'fecha_facturacion', type: 'timestamp', nullable: false })
   fechaFacturacion: Date;
 
@@ -33,7 +23,13 @@ export class Factura extends Base{
   @Column({ type: 'enum', enum: FormaPago })
   formaPago: FormaPago;
 
-  @Column({ name: 'total_venta', type: 'decimal', precision: 10, scale: 2, nullable: false })
+  @Column({
+    name: 'total_venta',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: false,
+  })
   totalVenta: number;
 
   @OneToOne(() => Pedido, { nullable: false })

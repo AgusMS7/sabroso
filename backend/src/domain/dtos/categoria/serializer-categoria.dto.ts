@@ -22,11 +22,15 @@ export class SerializerCategoriaDto {
   @Expose()
   createdAt: Date;
 
-  @ApiProperty({ description: 'Fecha de la última actualización de la categoría.' })
+  @ApiProperty({
+    description: 'Fecha de la última actualización de la categoría.',
+  })
   @Expose()
   updatedAt: Date;
 
-  @ApiPropertyOptional({ description: 'Cantidad de artículos manufacturados asociados' })
+  @ApiPropertyOptional({
+    description: 'Cantidad de artículos manufacturados asociados',
+  })
   @Expose()
   cantidadArticulosManufacturados?: number;
 
@@ -41,11 +45,15 @@ export class SerializerCategoriaDto {
     nombre: string;
   };
 
-  @ApiPropertyOptional({ description: 'Fecha de eliminación lógica (soft delete)' })
+  @ApiPropertyOptional({
+    description: 'Fecha de eliminación lógica (soft delete)',
+  })
   @Expose()
   deletedAt?: Date | null;
 
-  @ApiPropertyOptional({ description: 'Indica si la categoría está eliminada lógicamente' })
+  @ApiPropertyOptional({
+    description: 'Indica si la categoría está eliminada lógicamente',
+  })
   @Expose()
   eliminado?: boolean;
 }

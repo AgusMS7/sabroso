@@ -5,16 +5,10 @@ import { Button } from '../../components/Botones/Button';
 import { useNavigate } from 'react-router-dom';
 import { Loader } from '../../components/Loader/Loader';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faHistory,
-  faExclamationCircle,
-  faEye,
-  faReceipt,
-  faHourglassHalf
-} from '@fortawesome/free-solid-svg-icons';
+import { faExclamationCircle, faEye, faReceipt, faHourglassHalf } from '@fortawesome/free-solid-svg-icons';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
 import CartConstants from '../../Utils/Constants/CartConstants';
-import { formatearFecha, formatearHora } from '../../Utils/DateUtils';
+import { formatearFecha } from '../../Utils/DateUtils';
 import { useAuth0 } from '@auth0/auth0-react';
 import { apiService } from '../../API/Services/ApiService';
 
@@ -127,9 +121,6 @@ export const PedidoClienteView = () => {
 
   const pedidosEnProceso = pedidos.filter(
     (p) => ['PENDIENTE_PAGO', 'PAGADO', 'PREPARACION', 'EN_CAMINO', 'PENDIENTE_ENTREGA'].includes(p.estado || '')
-  );
-  const pedidosFinalizados = pedidos.filter(
-    (p) => ['COMPLETADO', 'CANCELADO', 'NOTA_CREDITO'].includes(p.estado || '')
   );
 
   const parsearFecha = (fecha: string | null | Date): Date => {
@@ -264,7 +255,7 @@ export const PedidoClienteView = () => {
                       <button
                         key={`pg-${esHistorial ? 'hist' : 'proc'}-${num}`}
                         onClick={() => esHistorial ? setPageHist(num) : setPageProceso(num)}
-                        className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                        className={`min-w-8 rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
                       >
                         {num}
                       </button>

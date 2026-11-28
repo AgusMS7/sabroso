@@ -1,8 +1,15 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, Not, In } from 'typeorm';
 import { UnidadMedida } from 'src/domain/entities/unidad-medida.entity';
-import { CreateUnidadMedidaDto, UpdateUnidadMedidaDto } from 'src/domain/dtos/unidad-medida/unidad-medida.dto';
+import {
+  CreateUnidadMedidaDto,
+  UpdateUnidadMedidaDto,
+} from 'src/domain/dtos/unidad-medida/unidad-medida.dto';
 import { SerializerUnidadMedidaDto } from 'src/domain/dtos/unidad-medida/serializer-unidad-medida.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
@@ -11,18 +18,33 @@ import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
 import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
+interface UnidadMedidaDtoData {
+  id: string;
+  denominacion: string;
+  abreviatura: string;
+  activa: boolean;
+  createdAt: string;
+  updatedAt: string | Date;
+  deletedAt: string | null;
+  eliminado: boolean;
+}
+
 @Injectable()
-export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadMedidaDto, UpdateUnidadMedidaDto> {
+export class UnidadMedidaService extends BaseService<
+  UnidadMedida,
+  CreateUnidadMedidaDto,
+  UpdateUnidadMedidaDto
+> {
   constructor(
     @InjectRepository(UnidadMedida)
     private readonly unidadMedidaRepository: Repository<UnidadMedida>,
-    
+
     @InjectRepository(ArticuloInsumo)
     private readonly articuloInsumoRepository: Repository<ArticuloInsumo>,
-  @InjectRepository(DetalleArticuloManufacturado)
-  private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
-  @InjectRepository(ArticuloManufacturado)
-  private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
+    @InjectRepository(DetalleArticuloManufacturado)
+    private readonly detalleArticuloManufacturadoRepository: Repository<DetalleArticuloManufacturado>,
+    @InjectRepository(ArticuloManufacturado)
+    private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
   ) {
     super(unidadMedidaRepository);
   }
@@ -32,30 +54,33 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
    * @param createDto DTO con los datos para crear la unidad de medida
    * @returns DTO de la unidad de medida creada
    */
-  async createUnidadMedida(createDto: CreateUnidadMedidaDto): Promise<SerializerUnidadMedidaDto> {
+  async createUnidadMedida(
+    createDto: CreateUnidadMedidaDto,
+  ): Promise<SerializerUnidadMedidaDto> {
     try {
       // Verificar si ya existe una unidad de medida con el mismo nombre o abreviatura
       const existente = await this.unidadMedidaRepository.findOne({
         where: [
           { denominacion: createDto.denominacion, deletedAt: IsNull() },
-          { abreviatura: createDto.abreviatura, deletedAt: IsNull() }
-        ]
+          { abreviatura: createDto.abreviatura, deletedAt: IsNull() },
+        ],
       });
 
       if (existente) {
         throw new ConflictException(
-          `Ya existe una unidad de medida con la misma denominación o abreviatura: ${existente.denominacion} (${existente.abreviatura})`
+          `Ya existe una unidad de medida con la misma denominación o abreviatura: ${existente.denominacion} (${existente.abreviatura})`,
         );
       }
 
       // Crear unidad de medida
       const unidadMedida = this.unidadMedidaRepository.create({
         denominacion: createDto.denominacion,
-        abreviatura: createDto.abreviatura
+        abreviatura: createDto.abreviatura,
       });
 
       // Guardar
-      const savedUnidadMedida = await this.unidadMedidaRepository.save(unidadMedida);
+      const savedUnidadMedida =
+        await this.unidadMedidaRepository.save(unidadMedida);
 
       // Transformar a DTO
       return this.mapToSerializerDto(savedUnidadMedida);
@@ -70,29 +95,42 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
    * @param updateDto DTO con los datos para actualizar
    * @returns DTO de la unidad de medida actualizada
    */
-  async updateUnidadMedida(id: string, updateDto: UpdateUnidadMedidaDto): Promise<SerializerUnidadMedidaDto> {
+  async updateUnidadMedida(
+    id: string,
+    updateDto: UpdateUnidadMedidaDto,
+  ): Promise<SerializerUnidadMedidaDto> {
     try {
       // Verificar que la unidad de medida existe
       const unidadMedida = await this.unidadMedidaRepository.findOne({
-        where: { id, deletedAt: IsNull() }
+        where: { id, deletedAt: IsNull() },
       });
 
       if (!unidadMedida) {
-        throw new NotFoundException(`No se encontró una unidad de medida con el ID: ${id}`);
+        throw new NotFoundException(
+          `No se encontró una unidad de medida con el ID: ${id}`,
+        );
       }
 
       // Verificar si ya existe otra unidad de medida con el mismo nombre o abreviatura
       if (updateDto.denominacion || updateDto.abreviatura) {
         const existente = await this.unidadMedidaRepository.findOne({
           where: [
-            { denominacion: updateDto.denominacion, deletedAt: IsNull(), id: Not(id) },
-            { abreviatura: updateDto.abreviatura, deletedAt: IsNull(), id: Not(id) }
-          ]
+            {
+              denominacion: updateDto.denominacion,
+              deletedAt: IsNull(),
+              id: Not(id),
+            },
+            {
+              abreviatura: updateDto.abreviatura,
+              deletedAt: IsNull(),
+              id: Not(id),
+            },
+          ],
         });
 
         if (existente) {
           throw new ConflictException(
-            `Ya existe otra unidad de medida con la misma denominación o abreviatura: ${existente.denominacion} (${existente.abreviatura})`
+            `Ya existe otra unidad de medida con la misma denominación o abreviatura: ${existente.denominacion} (${existente.abreviatura})`,
           );
         }
       }
@@ -101,13 +139,14 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
       if (updateDto.denominacion !== undefined) {
         unidadMedida.denominacion = updateDto.denominacion;
       }
-      
+
       if (updateDto.abreviatura !== undefined) {
         unidadMedida.abreviatura = updateDto.abreviatura;
       }
 
       // Guardar cambios
-      const updatedUnidadMedida = await this.unidadMedidaRepository.save(unidadMedida);
+      const updatedUnidadMedida =
+        await this.unidadMedidaRepository.save(unidadMedida);
 
       // Transformar a DTO
       return this.mapToSerializerDto(updatedUnidadMedida);
@@ -124,11 +163,13 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
     try {
       // Verificar que la unidad de medida existe
       const unidadMedida = await this.unidadMedidaRepository.findOne({
-        where: { id, deletedAt: IsNull() }
+        where: { id, deletedAt: IsNull() },
       });
 
       if (!unidadMedida) {
-        throw new NotFoundException(`No se encontró una unidad de medida con el ID: ${id}`);
+        throw new NotFoundException(
+          `No se encontró una unidad de medida con el ID: ${id}`,
+        );
       }
 
       // Eliminar lógicamente
@@ -143,11 +184,17 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
    */
   async restoreUnidadMedida(id: string): Promise<SerializerUnidadMedidaDto> {
     try {
-      const unidad = await this.unidadMedidaRepository.findOne({ where: { id }, withDeleted: true });
-      if (!unidad) throw new NotFoundException(`No se encontró una unidad de medida con el ID: ${id}`);
+      const unidad = await this.unidadMedidaRepository.findOne({
+        where: { id },
+        withDeleted: true,
+      });
+      if (!unidad)
+        throw new NotFoundException(
+          `No se encontró una unidad de medida con el ID: ${id}`,
+        );
 
       // Si no está eliminada, devolvemos tal cual
-      if (!(unidad as any).deletedAt) {
+      if (!unidad.deletedAt) {
         return this.mapToSerializerDto(unidad);
       }
 
@@ -158,7 +205,9 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
         await this.unidadMedidaRepository.update(id, { activa: true });
       }
 
-      const restored = await this.unidadMedidaRepository.findOne({ where: { id } });
+      const restored = await this.unidadMedidaRepository.findOne({
+        where: { id },
+      });
       return this.mapToSerializerDto(restored!);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -173,18 +222,20 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
     try {
       // Verificar que la unidad de medida existe
       const unidadMedida = await this.unidadMedidaRepository.findOne({
-        where: { id }
+        where: { id },
       });
 
       if (!unidadMedida) {
-        throw new NotFoundException(`No se encontró una unidad de medida con el ID: ${id}`);
+        throw new NotFoundException(
+          `No se encontró una unidad de medida con el ID: ${id}`,
+        );
       }
 
       // Verificar si está siendo utilizada por algún artículo insumo
       const enUso = await this.isPresentInArticuloInsumo(id);
       if (enUso) {
         throw new ConflictException(
-          'No se puede eliminar la unidad de medida porque está siendo utilizada por artículos insumo'
+          'No se puede eliminar la unidad de medida porque está siendo utilizada por artículos insumo',
         );
       }
 
@@ -203,10 +254,13 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
     try {
       const unidadesMedida = await this.unidadMedidaRepository.find({
         where: { deletedAt: IsNull() },
-        order: { denominacion: 'ASC' }
+        order: { denominacion: 'ASC' },
       });
 
-      return toDtoList(SerializerUnidadMedidaDto, unidadesMedida.map(unidad => this.prepareDtoData(unidad)));
+      return toDtoList(
+        SerializerUnidadMedidaDto,
+        unidadesMedida.map((unidad) => this.prepareDtoData(unidad)),
+      );
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -220,11 +274,13 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
   async findOneById(id: string): Promise<SerializerUnidadMedidaDto> {
     try {
       const unidadMedida = await this.unidadMedidaRepository.findOne({
-        where: { id, deletedAt: IsNull() }
+        where: { id, deletedAt: IsNull() },
       });
 
       if (!unidadMedida) {
-        throw new NotFoundException(`No se encontró una unidad de medida con el ID: ${id}`);
+        throw new NotFoundException(
+          `No se encontró una unidad de medida con el ID: ${id}`,
+        );
       }
 
       return this.mapToSerializerDto(unidadMedida);
@@ -245,12 +301,15 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
         .where('unidadMedida.deletedAt IS NULL')
         .andWhere(
           '(LOWER(unidadMedida.denominacion) LIKE LOWER(:searchText) OR LOWER(unidadMedida.abreviatura) LIKE LOWER(:searchText))',
-          { searchText: `%${searchText}%` }
+          { searchText: `%${searchText}%` },
         )
         .orderBy('unidadMedida.denominacion', 'ASC')
         .getMany();
 
-      return toDtoList(SerializerUnidadMedidaDto, unidadesMedida.map(unidad => this.prepareDtoData(unidad)));
+      return toDtoList(
+        SerializerUnidadMedidaDto,
+        unidadesMedida.map((unidad) => this.prepareDtoData(unidad)),
+      );
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -269,7 +328,13 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
     search?: string,
     includeDeleted?: boolean,
     onlyDeleted?: boolean,
-  ): Promise<{ data: SerializerUnidadMedidaDto[]; total: number; page: number; limit: number; totalPages: number }>{
+  ): Promise<{
+    data: SerializerUnidadMedidaDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
     try {
       const qb = this.unidadMedidaRepository.createQueryBuilder('unidadMedida');
 
@@ -285,7 +350,7 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
       if (search && search.trim() !== '') {
         qb.andWhere(
           '(LOWER(unidadMedida.denominacion) LIKE LOWER(:search) OR LOWER(unidadMedida.abreviatura) LIKE LOWER(:search))',
-          { search: `%${search.trim()}%` }
+          { search: `%${search.trim()}%` },
         );
       }
 
@@ -296,11 +361,19 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
       const [items, total] = await qb.getManyAndCount();
 
       if (onlyDeleted || includeDeleted) {
-        console.log('[UnidadMedidaService.findAllPaginated] flags:', { includeDeleted, onlyDeleted, returned: items.length, total });
+        console.log('[UnidadMedidaService.findAllPaginated] flags:', {
+          includeDeleted,
+          onlyDeleted,
+          returned: items.length,
+          total,
+        });
       }
 
       return {
-        data: toDtoList(SerializerUnidadMedidaDto, items.map(u => this.prepareDtoData(u)) ),
+        data: toDtoList(
+          SerializerUnidadMedidaDto,
+          items.map((u) => this.prepareDtoData(u)),
+        ),
         total,
         page,
         limit,
@@ -319,7 +392,7 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
   private async isPresentInArticuloInsumo(id: string): Promise<boolean> {
     try {
       const count = await this.articuloInsumoRepository.count({
-        where: { unidadMedida: { id }, deletedAt: IsNull() }
+        where: { unidadMedida: { id }, deletedAt: IsNull() },
       });
       return count > 0;
     } catch (error) {
@@ -332,7 +405,9 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
    * @param unidadMedida Entidad UnidadMedida
    * @returns DTO serializado
    */
-  private mapToSerializerDto(unidadMedida: UnidadMedida): SerializerUnidadMedidaDto {
+  private mapToSerializerDto(
+    unidadMedida: UnidadMedida,
+  ): SerializerUnidadMedidaDto {
     return toDto(SerializerUnidadMedidaDto, this.prepareDtoData(unidadMedida));
   }
 
@@ -341,16 +416,16 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
    * @param unidadMedida Entidad UnidadMedida
    * @returns Datos preparados para el DTO
    */
-  private prepareDtoData(unidadMedida: UnidadMedida): any {
+  private prepareDtoData(unidadMedida: UnidadMedida): UnidadMedidaDtoData {
     return {
       id: unidadMedida.id,
       denominacion: unidadMedida.denominacion,
       abreviatura: unidadMedida.abreviatura,
       activa: unidadMedida.activa,
       createdAt: unidadMedida.createdAt,
-  updatedAt: unidadMedida.updatedAt || new Date(),
-  deletedAt: (unidadMedida as any).deletedAt || null,
-  eliminado: !!(unidadMedida as any).deletedAt,
+      updatedAt: unidadMedida.updatedAt || new Date(),
+      deletedAt: unidadMedida.deletedAt || null,
+      eliminado: !!unidadMedida.deletedAt,
     };
   }
 
@@ -359,7 +434,9 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
    * @param ids Lista de IDs
    * @returns Mapa de unidades de medida por ID
    */
-  async findByIds(ids: string[]): Promise<Map<string, SerializerUnidadMedidaDto>> {
+  async findByIds(
+    ids: string[],
+  ): Promise<Map<string, SerializerUnidadMedidaDto>> {
     try {
       if (!ids.length) {
         return new Map();
@@ -367,11 +444,11 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
 
       const unidadesMedida = await this.unidadMedidaRepository.find({
         where: { id: In(ids), deletedAt: IsNull() },
-        order: { denominacion: 'ASC' }
+        order: { denominacion: 'ASC' },
       });
 
       const result = new Map<string, SerializerUnidadMedidaDto>();
-      
+
       for (const unidad of unidadesMedida) {
         result.set(unidad.id, this.mapToSerializerDto(unidad));
       }
@@ -394,17 +471,18 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
       where: { unidadMedida: { id } },
       relations: ['unidadMedida'],
     });
-    const insumoIds = insumos.map(i => i.id);
+    const insumoIds = insumos.map((i) => i.id);
     let manufacturados: { id: string; denominacion: string }[] = [];
     if (insumoIds.length) {
       const detalles = await this.detalleArticuloManufacturadoRepository.find({
         where: { articuloInsumo: { id: In(insumoIds) } },
-        relations: ['articuloManufacturado', 'articuloInsumo']
+        relations: ['articuloManufacturado', 'articuloInsumo'],
       });
       const unique = new Map<string, { id: string; denominacion: string }>();
-      detalles.forEach(d => {
-        const am: any = d.articuloManufacturado;
-        if (am?.id) unique.set(am.id, { id: am.id, denominacion: am.denominacion });
+      detalles.forEach((d) => {
+        const am = d.articuloManufacturado;
+        if (am?.id)
+          unique.set(am.id, { id: am.id, denominacion: am.denominacion });
       });
       manufacturados = Array.from(unique.values());
     }
@@ -415,7 +493,7 @@ export class UnidadMedidaService extends BaseService<UnidadMedida, CreateUnidadM
         insumos: insumos.length,
         manufacturados: manufacturados.length,
       },
-      insumos: insumos.map(i => ({ id: i.id, denominacion: i.denominacion })),
+      insumos: insumos.map((i) => ({ id: i.id, denominacion: i.denominacion })),
       manufacturados,
     };
   }

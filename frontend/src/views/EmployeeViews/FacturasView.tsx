@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faMoneyBills, faFileInvoiceDollar, faArrowLeft, faSpinner, faCheckCircle, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
+import { faMoneyBills, faFileInvoiceDollar, faArrowLeft, faCheckCircle, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
 import { Loader } from '../../components/Loader/Loader';
 import { Factura } from '../../Interfaces/ABM/Factura';
 import { AxiosError } from 'axios';
@@ -9,7 +9,7 @@ import { getAll } from '../../API/Requests/BaseRequests';
 import { ConfirmationModal } from '../../components/Modal/ConfirmationModal';
 import { anularFactura } from '../../API/Requests/PlanillaRequests/FacturaRequests';
 import CartConstants from '../../Utils/Constants/CartConstants';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Botones/Button';
 import { formatearSoloFecha } from '../../Utils/DateUtils';
 import { useAuth0 } from '@auth0/auth0-react';

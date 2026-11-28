@@ -5,5 +5,5 @@ export enum TipoMenu {
   CENA = 'CENA',
   ESPECIAL = 'ESPECIAL',
   PROMOCION = 'PROMOCION',
-  COMBO = 'COMBO'
+  COMBO = 'COMBO',
 }

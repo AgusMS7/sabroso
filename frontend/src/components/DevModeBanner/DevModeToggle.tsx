@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faToggleOn,
@@ -47,7 +47,7 @@ export const DevModeToggle: React.FC = () => {
       >
         <FontAwesomeIcon
           icon={isDevModeActive ? faTools : faShield}
-          className="w-4 h-4"
+          className="size-4"
         />
         {isDevModeActive ? 'DEV' : 'PROD'}
       </button>
@@ -86,7 +86,7 @@ export const DevModeToggle: React.FC = () => {
               >
                 <FontAwesomeIcon
                   icon={isDevModeActive ? faToggleOn : faToggleOff}
-                  className="w-8 h-8"
+                  className="size-8"
                 />
               </button>
             </div>

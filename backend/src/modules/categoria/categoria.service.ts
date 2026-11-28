@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull, Like } from 'typeorm';
+import { Repository, IsNull, Like, FindOptionsWhere } from 'typeorm';
 import { Categoria } from 'src/domain/entities/categoria.entity';
 import {
   CreateCategoriaDto,
@@ -33,9 +33,12 @@ export class CategoriaService extends BaseService<
    * @param sucursalId Filtro opcional por sucursal
    * @returns Lista de categorías que coinciden con los criterios
    */
-  async findAllActive(nombre?: string, sucursalId?: string): Promise<SerializerCategoriaDto[]> {
+  async findAllActive(
+    nombre?: string,
+    sucursalId?: string,
+  ): Promise<SerializerCategoriaDto[]> {
     try {
-      const where: any = { deletedAt: IsNull() };
+      const where: FindOptionsWhere<Categoria> = { deletedAt: IsNull() };
 
       if (nombre) {
         where.denominacion = Like(`%${nombre}%`);
@@ -77,9 +80,12 @@ export class CategoriaService extends BaseService<
       const queryBuilder = this.categoriaRepository
         .createQueryBuilder('categoria')
         .leftJoinAndSelect('categoria.sucursal', 'sucursal')
-        .leftJoinAndSelect('categoria.articulosManufacturados', 'articulosManufacturados')
-  .withDeleted()
-  .where('1=1');
+        .leftJoinAndSelect(
+          'categoria.articulosManufacturados',
+          'articulosManufacturados',
+        )
+        .withDeleted()
+        .where('1=1');
 
       if (onlyDeleted) {
         queryBuilder.andWhere('categoria.deletedAt IS NOT NULL');
@@ -91,12 +97,14 @@ export class CategoriaService extends BaseService<
       if (search && search.trim() !== '') {
         queryBuilder.andWhere(
           'LOWER(categoria.denominacion) LIKE LOWER(:search)',
-          { search: `%${search.trim()}%` }
+          { search: `%${search.trim()}%` },
         );
       }
 
       if (sucursalId) {
-        queryBuilder.andWhere('categoria.idSucursal = :sucursalId', { sucursalId });
+        queryBuilder.andWhere('categoria.idSucursal = :sucursalId', {
+          sucursalId,
+        });
       }
 
       const offset = (page - 1) * limit;
@@ -105,7 +113,9 @@ export class CategoriaService extends BaseService<
 
       const [categorias, total] = await queryBuilder.getManyAndCount();
 
-      const mappedCategorias = categorias.map((categoria) => this.mapEntityToDto(categoria));
+      const mappedCategorias = categorias.map((categoria) =>
+        this.mapEntityToDto(categoria),
+      );
 
       return {
         data: mappedCategorias,
@@ -160,10 +170,13 @@ export class CategoriaService extends BaseService<
    * @param sucursalId Filtro opcional por sucursal
    * @returns Categoría serializada con datos adicionales
    */
-  async findOneWithRelations(id: string, sucursalId?: string): Promise<SerializerCategoriaDto> {
+  async findOneWithRelations(
+    id: string,
+    sucursalId?: string,
+  ): Promise<SerializerCategoriaDto> {
     try {
-      const where: any = { id, deletedAt: IsNull() };
-      
+      const where: FindOptionsWhere<Categoria> = { id, deletedAt: IsNull() };
+
       if (sucursalId) {
         where.idSucursal = sucursalId;
       }
@@ -235,8 +248,9 @@ export class CategoriaService extends BaseService<
       };
     }
 
-  dto.deletedAt = (entity as any).deletedAt ?? null;
-  dto.eliminado = !!(entity as any).deletedAt;
+    const deletedAt = (entity.deletedAt ?? null) as unknown as Date | null;
+    dto.deletedAt = deletedAt;
+    dto.eliminado = !!entity.deletedAt;
 
     return dto;
   }
@@ -309,7 +323,10 @@ export class CategoriaService extends BaseService<
   ): Promise<SerializerCategoriaDto> {
     try {
       // Verificar denominación única en la sucursal
-      const exists = await this.existsByDenominacionAndSucursal(dto.denominacion, dto.idSucursal);
+      const exists = await this.existsByDenominacionAndSucursal(
+        dto.denominacion,
+        dto.idSucursal,
+      );
       if (exists) {
         throw new BadRequestException(
           `Ya existe una categoría con la denominación: ${dto.denominacion} en esta sucursal`,
@@ -317,17 +334,17 @@ export class CategoriaService extends BaseService<
       }
 
       const entity = await super.create(dto);
-      
+
       // Cargar relaciones para el mapeo
       const entityWithRelations = await this.categoriaRepository.findOne({
         where: { id: entity.id },
         relations: ['sucursal', 'articulosManufacturados'],
       });
-      
+
       return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -349,9 +366,16 @@ export class CategoriaService extends BaseService<
         const currentEntity = await this.categoriaRepository.findOne({
           where: { id, deletedAt: IsNull() },
         });
-        
-        const sucursalIdToCheck = dto.idSucursal !== undefined ? dto.idSucursal : currentEntity?.idSucursal;
-        const exists = await this.existsByDenominacionAndSucursal(dto.denominacion, sucursalIdToCheck, id);
+
+        const sucursalIdToCheck =
+          dto.idSucursal !== undefined
+            ? dto.idSucursal
+            : currentEntity?.idSucursal;
+        const exists = await this.existsByDenominacionAndSucursal(
+          dto.denominacion,
+          sucursalIdToCheck,
+          id,
+        );
         if (exists) {
           throw new BadRequestException(
             `Ya existe otra categoría con la denominación: ${dto.denominacion} en esta sucursal`,
@@ -360,17 +384,17 @@ export class CategoriaService extends BaseService<
       }
 
       const entity = await super.update(id, dto);
-      
+
       // Cargar relaciones para el mapeo
       const entityWithRelations = await this.categoriaRepository.findOne({
         where: { id: entity.id },
         relations: ['sucursal', 'articulosManufacturados'],
       });
-      
+
       return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -390,7 +414,9 @@ export class CategoriaService extends BaseService<
   ): Promise<string | null> {
     try {
       if (imagen) {
-        console.log(`📤 Subiendo imagen a Cloudinary para categoría ${entity.id}`);
+        console.log(
+          `📤 Subiendo imagen a Cloudinary para categoría ${entity.id}`,
+        );
         const cloudinaryResponse = await this.imagenService.uploadImage(
           imagen,
           entity.id,
@@ -405,7 +431,10 @@ export class CategoriaService extends BaseService<
       console.log(`ℹ️ No se proporcionó imagen para categoría ${entity.id}`);
       return null;
     } catch (error) {
-      console.error(`❌ Error al subir imagen para categoría ${entity.id}:`, error);
+      console.error(
+        `❌ Error al subir imagen para categoría ${entity.id}:`,
+        error,
+      );
       throw ErrorManager.createSignatureError(
         `Error al procesar imagen: ${(error as Error).message}`,
       );
@@ -428,7 +457,10 @@ export class CategoriaService extends BaseService<
       console.log(`🆕 Creando categoría: ${dto.denominacion}`);
 
       // Verificar denominación única en la sucursal
-      const exists = await this.existsByDenominacionAndSucursal(dto.denominacion, dto.idSucursal);
+      const exists = await this.existsByDenominacionAndSucursal(
+        dto.denominacion,
+        dto.idSucursal,
+      );
       if (exists) {
         throw new BadRequestException(
           `Ya existe una categoría con la denominación: ${dto.denominacion} en esta sucursal`,
@@ -465,7 +497,7 @@ export class CategoriaService extends BaseService<
       return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -499,8 +531,15 @@ export class CategoriaService extends BaseService<
 
       // Si viene denominación, verificar que sea única en la sucursal
       if (dto.denominacion) {
-        const sucursalIdToCheck = dto.idSucursal !== undefined ? dto.idSucursal : categoriaExistente.idSucursal;
-        const exists = await this.existsByDenominacionAndSucursal(dto.denominacion, sucursalIdToCheck, id);
+        const sucursalIdToCheck =
+          dto.idSucursal !== undefined
+            ? dto.idSucursal
+            : categoriaExistente.idSucursal;
+        const exists = await this.existsByDenominacionAndSucursal(
+          dto.denominacion,
+          sucursalIdToCheck,
+          id,
+        );
         if (exists) {
           throw new BadRequestException(
             `Ya existe otra categoría con la denominación: ${dto.denominacion} en esta sucursal`,
@@ -533,7 +572,7 @@ export class CategoriaService extends BaseService<
       return this.mapEntityToDto(updatedEntity!);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }

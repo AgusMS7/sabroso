@@ -2,26 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { DeliveryDto, CreateDeliveryDto, UpdateDeliveryDto, EstadoDelivery } from '../../../Interfaces/Delivery';
 import { DeliveryService } from '../../../API/Services/DeliveryService';
 import usuarioService from '../../../API/Services/UsuarioService';
-import { Usuario as UserDto } from '../../../Interfaces/ABM/Usuario';
+import { UsuarioDto as UserDto } from '../../../API/Types/usuario.types';
 import { useAuth0 } from '@auth0/auth0-react';
 import { notify } from '../../Toast/ToastAlert';
 import EbButton from '../../EbButton/EbButton';
 import EbCard from '../../EbCard/EbCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faPlus, 
-  faEdit, 
-  faTrash, 
-  faSync, 
-  faMotorcycle,
-  faUser,
-  faPhone,
-  faIdCard,
-  faEnvelope,
-  faCar,
-  faCalendar,
-  faFlag
-} from '@fortawesome/free-solid-svg-icons';
+import { faPlus, faEdit, faTrash, faSync, faMotorcycle, faUser, faPhone, faIdCard, faEnvelope, faCar, faCalendar } from '@fortawesome/free-solid-svg-icons';
 
 const ABMDeliveries: React.FC = () => {
   const { getAccessTokenSilently } = useAuth0();
@@ -54,7 +41,7 @@ const ABMDeliveries: React.FC = () => {
       const token = await getAccessTokenSilently();
       const [deliveriesData, usuariosData] = await Promise.all([
         DeliveryService.getAllDeliveries(token),
-        usuarioService.getAllUsers(token)
+        usuarioService.getUsuarios(undefined, token)
       ]);
       setDeliveries(deliveriesData);
       setUsuarios(usuariosData);
@@ -174,7 +161,7 @@ const ABMDeliveries: React.FC = () => {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="flex items-center space-x-3">
-          <FontAwesomeIcon icon={faSync} className="h-6 w-6 animate-spin text-accent-cyan" />
+          <FontAwesomeIcon icon={faSync} className="size-6 animate-spin text-accent-cyan" />
           <span className="text-xl text-text-dark-primary">Cargando deliveries...</span>
         </div>
       </div>
@@ -354,7 +341,7 @@ const ABMDeliveries: React.FC = () => {
       {/* Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-dark-primary/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="relative w-full max-w-2xl transform overflow-hidden rounded-xl bg-dark-surface p-6 shadow-card-dark">
+          <div className="relative w-full max-w-2xl overflow-hidden rounded-xl bg-dark-surface p-6 shadow-card-dark">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-2xl font-display font-bold text-text-dark-primary">
                 {modalMode === 'create' ? 'Nuevo Delivery' : 'Editar Delivery'}

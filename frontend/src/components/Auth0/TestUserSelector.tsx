@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getRoleColor, getRoleDisplayName, ROLE_LEVELS } from '../../Utils/Constants/RoleHierarchy';
+import { getRoleColor, getRoleDisplayName } from '../../Utils/Constants/RoleHierarchy';
 
 export interface TestUser {
   sub: string;
@@ -76,8 +76,7 @@ export const TestUserSelector: React.FC<Props> = ({ currentUser, onUserChange, o
 
   const getRoleColorClass = (role: string) => getRoleColor(role);
 
-  const getRoleLevel = (role: string) => ROLE_LEVELS[role as keyof typeof ROLE_LEVELS] || 0;
-
+  
   if (!currentUser) {
     return (
       <div className="fixed top-4 right-4 bg-yellow-100 border-2 border-yellow-400 rounded-lg p-4 shadow-lg z-50 max-w-xs">
@@ -93,7 +92,7 @@ export const TestUserSelector: React.FC<Props> = ({ currentUser, onUserChange, o
               <img
                 src={user.picture}
                 alt={user.name}
-                className="w-6 h-6 rounded-full"
+                className="size-6 rounded-full"
               />
               <div>
                 <div>{user.name}</div>
@@ -116,14 +115,14 @@ export const TestUserSelector: React.FC<Props> = ({ currentUser, onUserChange, o
           <img 
             src={currentUser.picture} 
             alt={currentUser.name}
-            className="w-8 h-8 rounded-full"
+            className="size-8 rounded-full"
           />
           <div className="text-left">
             <div className="text-sm font-medium">{currentUser.name}</div>
             <div className="text-xs opacity-90">{getRoleLabel(currentUser.role)}</div>
           </div>
           <svg 
-            className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} 
+            className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} 
             fill="none" 
             stroke="currentColor" 
             viewBox="0 0 24 24"
@@ -153,7 +152,7 @@ export const TestUserSelector: React.FC<Props> = ({ currentUser, onUserChange, o
                 <img 
                   src={user.picture} 
                   alt={user.name}
-                  className="w-10 h-10 rounded-full"
+                  className="size-10 rounded-full"
                 />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-900">{user.name}</div>
@@ -163,7 +162,7 @@ export const TestUserSelector: React.FC<Props> = ({ currentUser, onUserChange, o
                   </div>
                 </div>
                 {currentUser.sub === user.sub && (
-                  <svg className="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
+                  <svg className="size-5 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                   </svg>
                 )}

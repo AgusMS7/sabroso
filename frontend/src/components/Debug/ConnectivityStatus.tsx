@@ -33,7 +33,7 @@ export const ConnectivityStatus: React.FC = () => {
         api: false,
         healthy: false,
         loading: false,
-        error: error.message
+        error: (error as Error).message
       });
     }
   };

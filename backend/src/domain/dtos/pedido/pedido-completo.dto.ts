@@ -47,10 +47,16 @@ export class PedidoCompletoDto {
     direccionCompleta?: string; // Dirección formateada para mostrar
   };
 
-  @ApiProperty({ description: 'Detalles del pedido', type: [DetallePedidoSimpleDto] })
+  @ApiProperty({
+    description: 'Detalles del pedido',
+    type: [DetallePedidoSimpleDto],
+  })
   detalles: DetallePedidoSimpleDto[];
 
-  @ApiProperty({ description: 'Información de la sucursal del pedido', required: false })
+  @ApiProperty({
+    description: 'Información de la sucursal del pedido',
+    required: false,
+  })
   sucursal?: {
     id: string;
     nombre: string;

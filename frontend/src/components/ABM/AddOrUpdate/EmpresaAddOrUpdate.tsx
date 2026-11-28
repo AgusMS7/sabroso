@@ -15,7 +15,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 
 import EmpresaService from '../../../API/Requests/EmpresaRequests/EmpresaService';
-import { CreateEmpresaDto, UpdateEmpresaDto, EmpresaDto } from '../../../Interfaces/ABM/Empresa';
+import { CreateEmpresaDto, UpdateEmpresaDto } from '../../../Interfaces/ABM/Empresa';
 import { Button } from '../../Botones/Button';
 import { notify } from '../../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';

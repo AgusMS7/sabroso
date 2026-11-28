@@ -234,7 +234,7 @@ export const DomicilioSimpleForm = ({
               name="esDepartamento"
               checked={domicilio.esDepartamento || false}
               onChange={(e) => handleCheckboxChange(e, domicilio, setDomicilio)}
-              className="h-4 w-4 rounded border-border-dark-text-input bg-dark-input text-accent-cyan focus:ring-accent-cyan focus:ring-offset-dark-surface transition-colors duration-300"
+              className="size-4 rounded border-border-dark-text-input bg-dark-input text-accent-cyan focus:ring-accent-cyan focus:ring-offset-dark-surface transition-colors duration-300"
             />
             <label htmlFor="esDepartamento" className="ml-2 text-sm font-semibold text-text-dark-secondary">
               Es departamento / Unidad funcional

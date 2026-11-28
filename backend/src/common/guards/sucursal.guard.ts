@@ -8,8 +8,13 @@ import { Reflector } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { validate as isUUID } from 'uuid';
+import type { Request } from 'express';
 import { Sucursal } from 'src/domain/entities/sucursal.entity';
 import { SKIP_SUCURSAL_KEY } from '../decorators/skip-sucursal.decorator';
+
+interface SucursalRequest extends Request {
+  sucursalId?: string;
+}
 
 @Injectable()
 export class SucursalGuard implements CanActivate {
@@ -21,23 +26,27 @@ export class SucursalGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // Verificar si el endpoint tiene el decorador @SkipSucursal
-    const skipSucursal = this.reflector.getAllAndOverride<boolean>(SKIP_SUCURSAL_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const skipSucursal = this.reflector.getAllAndOverride<boolean>(
+      SKIP_SUCURSAL_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     if (skipSucursal) {
-      console.log('🔄 [SucursalGuard] Endpoint marcado como @SkipSucursal, saltando validación');
+      console.log(
+        '🔄 [SucursalGuard] Endpoint marcado como @SkipSucursal, saltando validación',
+      );
       return true;
     }
 
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<SucursalRequest>();
 
     // Debug: Log todos los headers recibidos
     console.log('🔍 [SucursalGuard] Headers recibidos:', {
       'x-sucursal-id': request.headers['x-sucursal-id'],
       'X-Sucursal-Id': request.headers['X-Sucursal-Id'],
-      allHeaders: Object.keys(request.headers).filter(h => h.toLowerCase().includes('sucursal'))
+      allHeaders: Object.keys(request.headers).filter((h) =>
+        h.toLowerCase().includes('sucursal'),
+      ),
     });
 
     // Obtener sucursalId del header X-Sucursal-Id
@@ -51,9 +60,14 @@ export class SucursalGuard implements CanActivate {
     }
 
     // Validar formato UUID
-    if (!isUUID(sucursalId)) {
-      console.error('❌ [SucursalGuard] Header X-Sucursal-Id no es UUID válido:', sucursalId);
-      throw new BadRequestException('Header X-Sucursal-Id debe ser un UUID válido');
+    if (typeof sucursalId !== 'string' || !isUUID(sucursalId)) {
+      console.error(
+        '❌ [SucursalGuard] Header X-Sucursal-Id no es UUID válido:',
+        sucursalId,
+      );
+      throw new BadRequestException(
+        'Header X-Sucursal-Id debe ser un UUID válido',
+      );
     }
 
     // Validar que la sucursal existe y está activa
@@ -62,7 +76,10 @@ export class SucursalGuard implements CanActivate {
     });
 
     if (!sucursal) {
-      console.error('❌ [SucursalGuard] Sucursal no válida o inactiva:', sucursalId);
+      console.error(
+        '❌ [SucursalGuard] Sucursal no válida o inactiva:',
+        sucursalId,
+      );
       throw new BadRequestException('Sucursal no válida o inactiva');
     }
 

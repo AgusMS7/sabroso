@@ -4,26 +4,7 @@ import { ABMRoutes, PlanillaRoutes } from '../../Interfaces/NavigationInterfaces
 import { useUser } from '../../context/UserProvider';
 import { useDevMode } from '../../context/DevModeProvider';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faCogs,
-  faBoxOpen,
-  faBoxesStacked,
-  faTag,
-  faClipboardList,
-  faReceipt,
-  faRankingStar,
-  faUsersCog,
-  faChevronRight,
-  faTags,
-  faIndustry,
-  faCalculator,
-  faCashRegister,
-  faFireAlt,
-  faMotorcycle,
-  faStore,
-  faPercent,
-  faBuilding,
-} from '@fortawesome/free-solid-svg-icons';
+import { faCogs, faBoxOpen, faBoxesStacked, faTag, faClipboardList, faReceipt, faRankingStar, faUsersCog, faChevronRight, faTags, faIndustry, faCalculator, faFireAlt, faMotorcycle, faStore, faPercent, faBuilding } from '@fortawesome/free-solid-svg-icons';
 // Mapeo de nombres de ruta a iconos y rutas específicas
 const routeMap: { [key: string]: { icon: any; path: string } } = {
   'Gestión de Sucursales | Sucursales': {
@@ -126,7 +107,7 @@ export const DashboardABMSection: React.FC = () => {
                   <Link
                     to={`/${targetPath}`}
                     key={route.name + route.type}
-                    className="hover:bg-dark-hover group flex transform flex-col items-center rounded-xl border border-gray-700/50 bg-dark-surface p-6 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-cyan hover:shadow-lg"
+                    className="hover:bg-dark-hover group flex flex-col items-center rounded-xl border border-gray-700/50 bg-dark-surface p-6 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-cyan hover:shadow-lg"
                   >
                     <FontAwesomeIcon
                       icon={icon}
@@ -166,7 +147,7 @@ export const DashboardABMSection: React.FC = () => {
                   <Link
                     to={`/${targetPath}`}
                     key={route.name + route.type}
-                    className="hover:bg-dark-hover hover:border-accent-purple group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg"
+                    className="hover:bg-dark-hover hover:border-accent-purple group flex items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg"
                   >
                     <div className="flex items-center space-x-4">
                       <FontAwesomeIcon
@@ -203,7 +184,7 @@ export const DashboardABMSection: React.FC = () => {
             {(userRole === 'administrador' || userRole === 'cajero' || userRole === 'cocinero') && (
               <Link
                 to="/ProductionCalculator"
-                className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
+                className="hover:bg-dark-hover group flex items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
               >
                 <div className="flex items-center space-x-4">
                   <FontAwesomeIcon
@@ -229,7 +210,7 @@ export const DashboardABMSection: React.FC = () => {
             {(userRole === 'administrador' || userRole === 'cocinero') && (
               <Link
                 to="/cocinero"
-                className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
+                className="hover:bg-dark-hover group flex items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
               >
                 <div className="flex items-center space-x-4">
                   <FontAwesomeIcon
@@ -255,7 +236,7 @@ export const DashboardABMSection: React.FC = () => {
             {(userRole === 'administrador' || userRole === 'cajero') && (
               <Link
                 to="/employee/cajero-extendido"
-                className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
+                className="hover:bg-dark-hover group flex items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
               >
                 <div className="flex items-center space-x-4">
                   <FontAwesomeIcon
@@ -281,7 +262,7 @@ export const DashboardABMSection: React.FC = () => {
             {(userRole === 'delivery' || userRole === 'administrador') && (
               <Link
                 to="/employee/delivery"
-                className="hover:bg-dark-hover group flex transform items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
+                className="hover:bg-dark-hover group flex items-center justify-between rounded-xl border border-gray-700/50 bg-dark-surface p-5 shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-accent-magenta hover:shadow-lg"
               >
                 <div className="flex items-center space-x-4">
                   <FontAwesomeIcon

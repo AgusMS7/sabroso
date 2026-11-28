@@ -34,7 +34,7 @@ export const Banner = ({
           <h2 className={`${textClassName}`}>{text}</h2>
         </div>
 
-        {content && <div className="mt-4 sm:mt-0 sm:ml-6 flex-grow">{content}</div>}
+        {content && <div className="mt-4 sm:mt-0 sm:ml-6 grow">{content}</div>}
 
         {homeButton && (
           <div className="mt-4 sm:mt-0 sm:ml-auto">

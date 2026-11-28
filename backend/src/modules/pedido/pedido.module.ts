@@ -18,7 +18,12 @@ import { SucursalModule } from '../sucursal/sucursal.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Pedido, DetallePedido, DetalleArticuloManufacturado, Sucursal]),
+    TypeOrmModule.forFeature([
+      Pedido,
+      DetallePedido,
+      DetalleArticuloManufacturado,
+      Sucursal,
+    ]),
     ClienteModule,
     DomicilioModule,
     ArticuloManufacturadoModule,
@@ -26,7 +31,7 @@ import { SucursalModule } from '../sucursal/sucursal.module';
     FacturaModule,
     DetallePedidoModule,
     forwardRef(() => MercadoPagoModule),
-    forwardRef(() => SucursalModule)
+    forwardRef(() => SucursalModule),
   ],
   controllers: [PedidoController],
   providers: [PedidoService, SucursalGuard],

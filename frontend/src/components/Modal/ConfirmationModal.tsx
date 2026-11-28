@@ -78,16 +78,16 @@ export const ConfirmationModal = ({
           onClick={() => close()}
         >
           <div
-            className={`relative w-full max-w-lg transform flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark transition-all ${variant === 'warning' ? 'border-l-4 border-amber-400/50' : ''}`}
+            className={`relative w-full max-w-lg flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark transition-all${variant === 'warning' ? 'border-l-4 border-amber-400/50' : ''}`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-4">
               {variant === 'warning' && (
-                <div className="flex-shrink-0 mt-1">
+                <div className="shrink-0 mt-1">
                   <FontAwesomeIcon icon={faExclamationTriangle} className="text-amber-400 text-2xl" />
                 </div>
               )}
-              <h2 id="modal-title" className="flex-grow text-2xl font-display text-text-dark-primary">
+              <h2 id="modal-title" className="grow text-2xl font-display text-text-dark-primary">
                 {contentText}
               </h2>
               <EbButton

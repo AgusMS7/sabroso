@@ -7,32 +7,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faArrowLeft, 
-  faSearch, 
-  faFilter, 
-  faDownload, 
-  faSortAlphaDown, 
-  faSortAlphaUp,
-  faChartBar,
-  faCalendar,
-  faTruck,
-  faShoppingBag,
-  faCog,
-  faTag,
-  faBoxes,
-  faImage,
-  faWeight,
-  faPercent,
-  faGift,
-  faSpinner,
-  faExclamationTriangle,
-  faClock,
-  faMapMarkerAlt,
-  faUser,
-  faDollarSign,
-  faListAlt
-} from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faSearch, faDownload, faSortAlphaDown, faSortAlphaUp, faChartBar, faCalendar, faTruck, faShoppingBag, faCog, faTag, faBoxes, faImage, faGift, faSpinner, faExclamationTriangle, faMapMarkerAlt, faUser } from '@fortawesome/free-solid-svg-icons';
 
 import { notify } from '../../components/Toast/ToastAlert';
 import { pedidoService } from '../../API/Services/PedidoService';
@@ -92,6 +67,7 @@ interface DetalleItem {
     precioCompra: number;
     unidadMedida?: string;
     stockActual?: number;
+    urlImagen?: string;
   };
   promocion?: {
     id: string;
@@ -103,7 +79,7 @@ interface DetalleItem {
     descripcion?: string;
     detalles?: Array<{
       cantidad: number;
-      articulo: string;
+      articulo: string | { precioVenta?: number };
     }>;
   };
 }
@@ -132,7 +108,7 @@ export const DetallePedidoView: React.FC = () => {
   const [filterType, setFilterType] = useState<'all' | 'manufacturado' | 'insumo' | 'promocion'>('all');
   const [sortBy, setSortBy] = useState<'name' | 'price' | 'quantity' | 'subtotal'>('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [showFilters, setShowFilters] = useState(false);
+  const [, ] = useState(false);
   const [showStats, setShowStats] = useState(false);
 
   // Cargar datos del pedido
@@ -157,7 +133,8 @@ export const DetallePedidoView: React.FC = () => {
       console.log('✅ Pedido cargado:', pedidoData);
       console.log('✅ Detalles del pedido:', pedidoData.detalles);
 
-      setPedido(pedidoData);
+      // El backend devuelve una estructura equivalente a PedidoDetallado
+      setPedido(pedidoData as unknown as PedidoDetallado);
     } catch (err: any) {
       console.error('❌ Error al cargar pedido:', err);
       setError(err.message || 'Error al cargar el pedido');
@@ -643,13 +620,13 @@ export const DetallePedidoView: React.FC = () => {
           <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
             {/* Búsqueda */}
             <div className="relative flex-1 max-w-md">
-              <FontAwesomeIcon icon={faSearch} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-dark-secondary" />
+              <FontAwesomeIcon icon={faSearch} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-dark-secondary" />
               <input
                 type="text"
                 placeholder="Buscar productos..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-dark-primary border border-gray-600 rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan"
+                className="w-full pl-10 pr-4 py-3 bg-dark-primary border border-gray-600 rounded-lg text-text-dark-primary placeholder:text-text-dark-secondary focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan"
               />
             </div>
 
@@ -797,19 +774,19 @@ export const DetallePedidoView: React.FC = () => {
                       <td className="px-6 py-5">
                         <div className="flex items-center space-x-4">
                           {/* Imagen o icono */}
-                          <div className="flex-shrink-0">
+                          <div className="shrink-0">
                             {imagen ? (
                               <img
                                 src={imagen}
                                 alt={nombre}
-                                className="w-14 h-14 rounded-lg object-cover border border-border-dark-subtle shadow-sm"
+                                className="size-14 rounded-lg object-cover border border-border-dark-subtle shadow-sm"
                                 onError={(e) => {
                                   e.currentTarget.style.display = 'none';
                                   e.currentTarget.nextElementSibling?.classList.remove('hidden');
                                 }}
                               />
                             ) : null}
-                            <div className={`w-14 h-14 rounded-lg bg-dark-primary flex items-center justify-center border border-border-dark-subtle ${imagen ? 'hidden' : ''}`}>
+                            <div className={`size-14 rounded-lg bg-dark-primary flex items-center justify-center border border-border-dark-subtle ${imagen ? 'hidden' : ''}`}>
                               <FontAwesomeIcon icon={config.icon} className={`text-lg ${config.iconColor}`} />
                             </div>
                           </div>
@@ -818,7 +795,7 @@ export const DetallePedidoView: React.FC = () => {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center space-x-2 mb-2">
                               <FontAwesomeIcon icon={config.icon} className={`${config.iconColor} text-xs`} />
-                              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${config.badgeColor} border border-current border-opacity-30`}>
+                              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${config.badgeColor} border border-current/30`}>
                                 {config.label}
                               </span>
                               {tipo === 'promocion' && (
@@ -835,7 +812,7 @@ export const DetallePedidoView: React.FC = () => {
                         </div>
                       </td>
                       <td className="px-6 py-5 text-center">
-                        <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-dark-primary border border-border-dark-subtle text-lg font-bold text-accent-cyan">
+                        <span className="inline-flex items-center justify-center size-10 rounded-full bg-dark-primary border border-border-dark-subtle text-lg font-bold text-accent-cyan">
                           {detalle.cantidad}
                         </span>
                       </td>

@@ -9,7 +9,7 @@ import {
   IsArray,
   ValidateNested,
 } from 'class-validator';
-import { Transform, Type } from 'class-transformer';
+import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { TipoPromocion } from 'src/domain/enums/tipo-promocion.enum';
 import { CreatePromocionDetalleDto } from './promocion-detalle.dto';
 
@@ -17,7 +17,9 @@ export class CreatePromocionDto {
   @ApiProperty({ description: 'Denominación de la promoción.', maxLength: 255 })
   @IsString()
   @IsNotEmpty()
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: TransformFnParams): string | undefined =>
+    (value as string | undefined)?.trim(),
+  )
   denominacion: string;
 
   @ApiProperty({
@@ -65,18 +67,20 @@ export class CreatePromocionDto {
   })
   @IsOptional()
   @IsNumber()
-  @Transform(({ value }) => {
+  @Transform(({ value }: TransformFnParams): number | undefined => {
     if (typeof value === 'string') {
       return parseFloat(value);
     }
-    return value;
+    return value as number | undefined;
   })
   precioPromocional?: number;
 
   @ApiPropertyOptional({ description: 'URL de la imagen de la promoción' })
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: TransformFnParams): string | undefined =>
+    (value as string | undefined)?.trim(),
+  )
   urlImagen?: string;
 
   @ApiProperty({ description: 'Tipo de promoción.', enum: TipoPromocion })
@@ -105,7 +109,7 @@ export class CreatePromocionDto {
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CreatePromocionDetalleDto)
-  @Transform(({ value }) => {
+  @Transform(({ value }: TransformFnParams): CreatePromocionDetalleDto[] => {
     console.log(
       '🔍 Transform detalles - valor recibido:',
       value,
@@ -131,19 +135,19 @@ export class CreatePromocionDto {
       }
 
       try {
-        const parsed = JSON.parse(trimmedValue);
+        const parsed: unknown = JSON.parse(trimmedValue);
         if (Array.isArray(parsed)) {
           console.log(
             '✅ Transform detalles - JSON parseado exitosamente:',
             parsed,
           );
-          return parsed;
+          return parsed as CreatePromocionDetalleDto[];
         } else {
           console.log(
             '⚠️ Transform detalles - JSON parseado no es array, convirtiendo a array:',
             [parsed],
           );
-          return [parsed];
+          return [parsed as CreatePromocionDetalleDto];
         }
       } catch (error) {
         console.log('⚠️ Transform detalles - error parseando JSON:', error);
@@ -154,7 +158,7 @@ export class CreatePromocionDto {
     // Si ya es array, devolverlo tal como está
     if (Array.isArray(value)) {
       console.log('✅ Transform detalles - ya es array:', value);
-      return value;
+      return value as CreatePromocionDetalleDto[];
     }
 
     // Para cualquier otro tipo, devolver array vacío

@@ -10,7 +10,7 @@ import { base_category } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { CategoryModal } from './Modal/CategoriaModal';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { Button } from '../../Botones/Button';
-import { ClipLoader, MoonLoader } from 'react-spinners';
+import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faXmark, faTags } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
@@ -140,7 +140,7 @@ export const RubroArticuloAddOrUpdate = () => {
           title={isNew ? 'Nuevo Rubro' : 'Editar Rubro'}
           icon={faTags}
           backPath={'/employee/ABM/RubroArticulos'}
-          onSave={() => document.getElementById('rubro-form')?.requestSubmit()}
+          onSave={() => (document.getElementById('rubro-form') as HTMLFormElement | null)?.requestSubmit()}
           saving={isSubmitting}
           confirmOnBack={true}
           confirmOnSave={true}
@@ -173,7 +173,7 @@ export const RubroArticuloAddOrUpdate = () => {
             <div className="flex items-center gap-3 flex-wrap">
               {(!categoria.idRubroPadre && !categoria.rubroPadre) ? (
                 <>
-                  <span className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary min-h-[42px] px-4 py-2.5 text-sm text-text-dark-secondary flex items-center">No hay rubro padre</span>
+                  <span className="grow rounded-lg border border-border-dark-subtle bg-dark-primary min-h-[42px] px-4 py-2.5 text-sm text-text-dark-secondary flex items-center">No hay rubro padre</span>
                   {/* CategoryModal ya está estilizado */}
                   <CategoryModal 
                     setRubroArticuloPadre={setCategoria} 
@@ -183,7 +183,7 @@ export const RubroArticuloAddOrUpdate = () => {
               ) : (
                 <>
                   <span
-                    className="flex-grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary truncate"
+                    className="grow rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary truncate"
                   >
                     {categoria.rubroPadre?.denominacion || (categoria.idRubroPadre ? `ID: ${categoria.idRubroPadre}` : 'No disponible')}
                   </span>

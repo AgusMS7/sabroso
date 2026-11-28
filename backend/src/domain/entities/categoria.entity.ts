@@ -18,7 +18,9 @@ export class Categoria extends Base {
   @Column({ name: 'id_sucursal', nullable: true })
   idSucursal: string;
 
-  @ManyToOne(() => Sucursal, (sucursal) => sucursal.categorias, { nullable: true })
+  @ManyToOne(() => Sucursal, (sucursal) => sucursal.categorias, {
+    nullable: true,
+  })
   @JoinColumn({ name: 'id_sucursal' })
   sucursal: Sucursal;
 

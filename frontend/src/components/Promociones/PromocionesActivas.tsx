@@ -1,21 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faTag,
-  faClock,
-  faCalendarAlt,
-  faDollarSign,
-  faPercent,
-  faUtensils,
-  faMapMarkerAlt,
-  faImage,
-  faSpinner,
-  faExclamationCircle,
-  faInfoCircle,
-  faStar,
-} from '@fortawesome/free-solid-svg-icons';
+import { faTag, faClock, faCalendarAlt, faDollarSign, faPercent, faUtensils, faMapMarkerAlt, faImage, faExclamationCircle, faInfoCircle, faStar } from '@fortawesome/free-solid-svg-icons';
 
-import { PromocionDto, PromocionVigenteDto } from '../../Interfaces/ABM/Promocion';
+import { PromocionDto } from '../../Interfaces/ABM/Promocion';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
 import { MoonLoader } from 'react-spinners';
 import { formatearSoloFecha, formatearHoraSimple } from '../../Utils/DateUtils';
@@ -169,7 +156,7 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
           return (
             <div
               key={promocion.id}
-              className={`overflow-hidden rounded-xl bg-dark-surface shadow-card-dark transition-all duration-300 hover:scale-105 hover:transform hover:shadow-xl ${
+              className={`overflow-hidden rounded-xl bg-dark-surface shadow-card-dark transition-all duration-300 hover:scale-105 hover:shadow-xl${
                 !vigente ? 'opacity-75' : ''
               }`}
             >
@@ -179,10 +166,10 @@ export const PromocionesActivas: React.FC<PromocionesActivasProps> = ({
                   <img
                     src={promocion.urlImagen}
                     alt={promocion.denominacion}
-                    className="h-full w-full object-cover"
+                    className="size-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center">
+                  <div className="flex size-full items-center justify-center">
                     <FontAwesomeIcon icon={faImage} className="text-4xl text-text-dark-secondary" />
                   </div>
                 )}

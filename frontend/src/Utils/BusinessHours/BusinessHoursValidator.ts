@@ -21,26 +21,12 @@ export interface BusinessHoursValidationResult {
 
 export class BusinessHoursValidator {
   // Definición de horarios según requerimientos
-  private static readonly BUSINESS_HOURS: BusinessHours[] = [
-    // Lunes a Viernes: 20:00 a 00:00
-    { dayOfWeek: 1, openTime: '20:00', closeTime: '23:59' }, // Lunes
-    { dayOfWeek: 2, openTime: '20:00', closeTime: '23:59' }, // Martes
-    { dayOfWeek: 3, openTime: '20:00', closeTime: '23:59' }, // Miércoles
-    { dayOfWeek: 4, openTime: '20:00', closeTime: '23:59' }, // Jueves
-    { dayOfWeek: 5, openTime: '20:00', closeTime: '23:59' }, // Viernes
-    
-    // Sábados y Domingos: 11:00 a 15:00 y 20:00 a 00:00
-    { dayOfWeek: 6, openTime: '11:00', closeTime: '15:00' }, // Sábado mañana
-    { dayOfWeek: 6, openTime: '20:00', closeTime: '23:59' }, // Sábado noche
-    { dayOfWeek: 0, openTime: '11:00', closeTime: '15:00' }, // Domingo mañana
-    { dayOfWeek: 0, openTime: '20:00', closeTime: '23:59' }, // Domingo noche
-  ];
-
+  
   /**
    * Valida si el negocio está abierto en el momento actual
    * ⚠️ COMENTADO TEMPORALMENTE - FUNCIONAMIENTO 24 HORAS
    */
-  public static isBusinessOpen(checkTime?: Date): BusinessHoursValidationResult {
+  public static isBusinessOpen(_checkTime?: Date): BusinessHoursValidationResult {
     // ⚠️ VALIDACIÓN DE HORARIOS COMENTADA - FUNCIONAMIENTO 24 HORAS
     // DESCOMENTAR LAS LÍNEAS SIGUIENTES PARA ACTIVAR VALIDACIÓN DE HORARIOS
     
@@ -91,7 +77,7 @@ export class BusinessHoursValidator {
    * Valida si se puede realizar un pedido en el momento actual
    * ⚠️ COMENTADO TEMPORALMENTE - FUNCIONAMIENTO 24 HORAS
    */
-  public static canPlaceOrder(checkTime?: Date): BusinessHoursValidationResult {
+  public static canPlaceOrder(_checkTime?: Date): BusinessHoursValidationResult {
     // ⚠️ VALIDACIÓN DE HORARIOS COMENTADA - FUNCIONAMIENTO 24 HORAS
     // DESCOMENTAR LAS LÍNEAS SIGUIENTES PARA ACTIVAR VALIDACIÓN DE HORARIOS
     
@@ -142,85 +128,27 @@ export class BusinessHoursValidator {
   /**
    * Obtiene el próximo horario de apertura
    */
-  private static getNextOpenTime(fromTime: Date): string {
-    const daysOfWeek = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-    let checkDate = new Date(fromTime);
-    
-    // Verificar hasta 7 días adelante
-    for (let i = 0; i < 7; i++) {
-      const dayOfWeek = checkDate.getDay();
-      const todayHours = this.BUSINESS_HOURS.filter(h => h.dayOfWeek === dayOfWeek);
-      
-      for (const hours of todayHours) {
-        const openDateTime = this.createDateTime(checkDate, hours.openTime);
-        
-        if (openDateTime > fromTime) {
-          return `${daysOfWeek[dayOfWeek]} a las ${hours.openTime}`;
-        }
-      }
-      
-      // Avanzar al siguiente día
-      checkDate.setDate(checkDate.getDate() + 1);
-      checkDate.setHours(0, 0, 0, 0);
-    }
-
-    return 'Consultar horarios de atención';
-  }
-
+  
   /**
    * Verifica si una hora está dentro de un rango
    */
-  private static isTimeInRange(time: string, start: string, end: string): boolean {
-    const timeMinutes = this.timeToMinutes(time);
-    const startMinutes = this.timeToMinutes(start);
-    const endMinutes = this.timeToMinutes(end);
-
-    // Manejar casos donde el cierre es después de medianoche
-    if (endMinutes < startMinutes) {
-      return timeMinutes >= startMinutes || timeMinutes <= endMinutes;
-    }
-
-    return timeMinutes >= startMinutes && timeMinutes <= endMinutes;
-  }
-
+  
   /**
    * Convierte tiempo HH:mm a minutos desde medianoche
    */
-  private static timeToMinutes(time: string): number {
-    const [hours, minutes] = time.split(':').map(Number);
-    return hours * 60 + minutes;
-  }
-
+  
   /**
    * Formatea una fecha a string HH:mm
    */
-  private static formatTime(date: Date): string {
-    return date.toTimeString().substring(0, 5);
-  }
-
+  
   /**
    * Crea un objeto Date con fecha y hora específica
    */
-  private static createDateTime(date: Date, time: string): Date {
-    const [hours, minutes] = time.split(':').map(Number);
-    const newDate = new Date(date);
-    newDate.setHours(hours, minutes, 0, 0);
-    return newDate;
-  }
-
+  
   /**
    * Obtiene el nombre del período (mañana/noche)
    */
-  private static getPeriodName(hours: BusinessHours): string {
-    const openHour = parseInt(hours.openTime.split(':')[0]);
-    
-    if (openHour < 16) {
-      return 'horario de almuerzo';
-    } else {
-      return 'horario de cena';
-    }
-  }
-
+  
   /**
    * Obtiene información detallada del estado del negocio
    */

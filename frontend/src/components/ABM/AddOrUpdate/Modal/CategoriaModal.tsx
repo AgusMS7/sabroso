@@ -13,7 +13,7 @@ import { useAuth0 } from '@auth0/auth0-react';
 
 export interface CategoryModalProps {
   setRubroArticuloPadre?: React.Dispatch<React.SetStateAction<RubroArticulo>>;
-  setRubroArticulo?: React.Dispatch<React.SetStateAction<RubroArticulo>>;
+  setRubroArticulo?: React.Dispatch<React.SetStateAction<RubroArticulo | null>>;
   id?: string | number;
   triggerContent?: React.ReactNode;
   triggerClassName?: string;
@@ -140,16 +140,16 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id, tri
         key={categoria.id || `cat-${Math.random()}`}
         className="border-b border-border-dark-subtle even:bg-dark-primary hover:bg-dark-surface/70 text-text-dark-secondary transition-colors"
       >
-        <td className="px-4 py-4 text-text-dark-secondary text-xs font-mono">
+        <td className="p-4 text-text-dark-secondary text-xs font-mono">
           {categoria.id ? categoria.id.substring(0, 8) + '...' : 'N/A'}
         </td>
-        <td className="px-4 py-4 text-text-dark-primary font-medium">
+        <td className="p-4 text-text-dark-primary font-medium">
           {categoria.denominacion}
         </td>
-        <td className="px-4 py-4 text-text-dark-secondary text-sm">
+        <td className="p-4 text-text-dark-secondary text-sm">
           {categoria.idRubroPadre ? String(categoria.idRubroPadre).substring(0, 8) + '...' : 'Sin padre'}
         </td>
-        <td className="px-4 py-4">
+        <td className="p-4">
           <div className="flex justify-center">
             <Button
               callback={() => {
@@ -171,7 +171,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id, tri
         callback={() => toggleVisible(true)}
         content={triggerContent}
         type="button"
-        className={triggerClassName || (iconOnly ? 'p-2 w-10 h-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80' : 'bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md')}
+        className={triggerClassName || (iconOnly ? 'p-2 size-10 rounded-md bg-dark-primary text-text-dark-secondary hover:bg-dark-primary/80' : 'bg-accent-magenta text-dark-primary hover:bg-accent-magenta-hover px-4 py-2 rounded-md')}
       />
     ) : (
       <Button
@@ -191,7 +191,7 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id, tri
       className="p-2 rounded-full text-text-dark-secondary hover:text-accent-cyan hover:bg-dark-surface transition-colors"
       aria-label="Cerrar modal"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-6">
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
       </svg>
     </button>
@@ -212,8 +212,8 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id, tri
         <div className='h-20 top-0 sm:hidden sm:h-0'></div>
         <div className="flex min-h-full w-full items-center justify-center p-4 text-center">
           <div
-            className="transform overflow-hidden rounded-xl bg-dark-surface p-6 shadow-card-dark
-            text-left align-middle transition-all sm:my-8 w-full max-w-4xl lg:max-w-5xl"
+            className="overflow-hidden rounded-xl bg-dark-surface p-6 shadow-card-dark text-left
+            align-middle transition-all sm:my-8 w-full max-w-4xl lg:max-w-5xl"
           >
             <div className="flex items-center justify-between pb-4 border-b border-border-dark-subtle mb-4">
               <h2 id="modal-title" className="text-xl font-display font-semibold text-text-dark-primary">
@@ -240,16 +240,16 @@ export const CategoryModal = ({ setRubroArticuloPadre, setRubroArticulo, id, tri
                 <table className="min-w-full text-left text-sm">
                   <thead className="font-semibold uppercase">
                     <tr className="border-b-2 border-border-dark-subtle bg-dark-primary text-text-dark-primary">
-                      <th scope="col" className="px-4 py-4 w-1/6">
+                      <th scope="col" className="p-4 w-1/6">
                         ID
                       </th>
-                      <th scope="col" className="px-4 py-4 w-2/3">
+                      <th scope="col" className="p-4 w-2/3">
                         Denominación
                       </th>
-                      <th scope="col" className="px-4 py-4 w-1/6">
+                      <th scope="col" className="p-4 w-1/6">
                         ID Rubro Padre
                       </th>
-                      <th scope="col" className="px-4 py-4 w-1/6 text-center">
+                      <th scope="col" className="p-4 w-1/6 text-center">
                         Seleccionar
                       </th>
                     </tr>

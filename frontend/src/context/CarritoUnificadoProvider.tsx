@@ -61,7 +61,6 @@ export const useCartCompat = () => {
     carrito,
     agregarItem,
     removerItem,
-    actualizarCantidad,
     limpiarCarrito,
     totalItems,
     estaVacio,

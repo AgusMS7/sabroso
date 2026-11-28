@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+} from 'typeorm';
 import { ArticuloInsumo } from './articulo-insumo.entity';
 
 /**
@@ -44,10 +51,20 @@ export class NotificacionStock {
   createdAt: Date;
 
   // Columna requerida por trigger existente
-  @Column({ type: 'timestamp', name: 'fecha_notificacion', nullable: true, default: () => 'CURRENT_TIMESTAMP' })
+  @Column({
+    type: 'timestamp',
+    name: 'fecha_notificacion',
+    nullable: true,
+    default: () => 'CURRENT_TIMESTAMP',
+  })
   fechaNotificacion?: Date;
 
   // Tipo de notificación (ej: STOCK_MINIMO, DESCUENTO, ALERTA)
-  @Column({ type: 'varchar', name: 'tipo_notificacion', length: 40, nullable: true })
+  @Column({
+    type: 'varchar',
+    name: 'tipo_notificacion',
+    length: 40,
+    nullable: true,
+  })
   tipoNotificacion?: string;
 }

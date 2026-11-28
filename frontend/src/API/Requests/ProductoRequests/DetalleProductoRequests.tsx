@@ -2,6 +2,7 @@ import { AxiosError } from 'axios';
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
 import { notify } from '../../../components/Toast/ToastAlert';
 import { apiService } from '../../Services/ApiService';
+import { backend_url } from '../../../Utils/ConstUtils';
 
 interface DetalleProductoRequestProps {
   detalle?: DetalleProducto;
@@ -14,8 +15,7 @@ export const getDetalles = async ({ id }: DetalleProductoRequestProps) => {
       throw new Error('ID de artículo manufacturado es requerido');
     }
     
-    const url = `${backend_url}/detalles-articulos-manufacturados/by-articulo-manufacturado/${id}`;
-    console.log(`Obteniendo detalles para artículo manufacturado: ${id}`);
+        console.log(`Obteniendo detalles para artículo manufacturado: ${id}`);
     
     const response = await apiService.get(`detalles-articulos-manufacturados/by-articulo-manufacturado/${id}`);
     
@@ -64,8 +64,7 @@ export const createDetalle = async ({ detalle }: DetalleProductoRequestProps) =>
       throw new Error('El detalle es requerido');
     }
     
-    const url = `${backend_url}/detalles-articulos-manufacturados/simple`;
-    
+        
     // Asegurar que tenemos datos válidos
     const articuloInsumoId = detalle.articuloInsumo?.id || detalle.idArticuloInsumo;
     const articuloManufacturadoId = detalle.articuloManufacturado?.id || detalle.idArticuloManufacturado;
@@ -116,8 +115,7 @@ export const updateDetalle = async ({ detalle }: DetalleProductoRequestProps) =>
       throw new Error('El detalle con ID es requerido para actualizar');
     }
     
-    const url = `${backend_url}/detalles-articulos-manufacturados/${detalle.id}`;
-    
+        
     const articuloInsumoId = detalle.articuloInsumo?.id || detalle.idArticuloInsumo;
     const articuloManufacturadoId = detalle.articuloManufacturado?.id || detalle.idArticuloManufacturado;
     
@@ -156,8 +154,7 @@ export const deleteDetalle = async ({ id }: DetalleProductoRequestProps) => {
       throw new Error('El ID es requerido');
     }
     
-    const url = `${backend_url}/detalles-articulos-manufacturados/hard/${id}`;
-    console.log(`Eliminando detalle con ID: ${id}`);
+        console.log(`Eliminando detalle con ID: ${id}`);
     
     const response = await apiService.delete(`detalles-articulos-manufacturados/${id}`);
     console.log('Detalle eliminado:', response.data);
@@ -177,8 +174,7 @@ export const deleteAllDetalles = async ({ id }: DetalleProductoRequestProps) => 
       throw new Error('El ID del artículo manufacturado es requerido');
     }
     
-    const url = `${backend_url}/detalles-articulos-manufacturados/by-articulo-manufacturado/${id}`;
-    console.log(`Eliminando todos los detalles para artículo manufacturado: ${id}`);
+        console.log(`Eliminando todos los detalles para artículo manufacturado: ${id}`);
     
     // Primero verificamos si hay detalles para eliminar
     try {

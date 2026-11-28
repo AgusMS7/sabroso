@@ -9,7 +9,12 @@ import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturad
 
 @Module({
   imports: [
-  TypeOrmModule.forFeature([UnidadMedida, ArticuloInsumo, DetalleArticuloManufacturado, ArticuloManufacturado])
+    TypeOrmModule.forFeature([
+      UnidadMedida,
+      ArticuloInsumo,
+      DetalleArticuloManufacturado,
+      ArticuloManufacturado,
+    ]),
   ],
   controllers: [UnidadMedidaController],
   providers: [UnidadMedidaService],

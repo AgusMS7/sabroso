@@ -19,6 +19,22 @@ export interface PedidoCompleto extends Base {
   formaPago: string | null;
   domicilioEntrega?: Domicilio;
   cliente: Cliente;
+  sucursal?: {
+    id: string;
+    nombre: string;
+    horarioApertura?: string;
+    horarioCierre?: string;
+    empresa?: {
+      id?: string;
+      nombre?: string;
+    };
+    domicilio?: {
+      calle?: string;
+      numero?: number;
+      localidad?: string;
+      codigoPostal?: string;
+    };
+  };
   // Detalles del pedido incluidos en la misma respuesta
   detalles?: DetallePedidoComplete[];
 }

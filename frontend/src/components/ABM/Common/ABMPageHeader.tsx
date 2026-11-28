@@ -116,7 +116,7 @@ export const ABMPageHeader = ({
                   value={searchValue || ''}
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder="Buscar..."
-                  className="w-full sm:w-auto flex-1 min-w-[240px] pr-4 pl-4 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent"
+                  className="w-full sm:w-auto flex-1 min-w-[240px] px-4 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder:text-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent"
                 />
               )}
               {filtersContent && (

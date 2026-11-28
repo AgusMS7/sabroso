@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { Banner } from '../../components/Banner/Banner';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faFaceDizzy, faWarning, faCheckCircle, faTimesCircle, faHourglassHalf } from '@fortawesome/free-solid-svg-icons';
+import { faFaceDizzy, faWarning, faCheckCircle, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
 import { useEffect, useState } from 'react';
 import axios, { AxiosError } from 'axios';
 import { backend_url } from '../../Utils/ConstUtils';
-import { Factura, Pedido } from '../../Interfaces/ClientSide/Pedido';
+import { Pedido } from '../../Interfaces/ClientSide/Pedido';
 import CartConstants from '../../Utils/Constants/CartConstants';
 import { useCart } from '../../context/CarritoProvider';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
@@ -16,7 +16,7 @@ import { Button } from '../../components/Botones/Button';
 export const PostPagoView = () => {
   const navigate = useNavigate();
   const { resetCart } = useCart();
-  const [status, setStatus] = useState<boolean>(false);
+  const [, setStatus] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [timer, setTimer] = useState<number>(15);

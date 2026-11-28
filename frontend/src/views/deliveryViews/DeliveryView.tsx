@@ -19,8 +19,6 @@ import {
   faRoute,
   faFlag
 } from '@fortawesome/free-solid-svg-icons';
-import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
-import { useNavigate } from 'react-router-dom';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useUser } from '../../context/UserProvider';
 import { employeeRoles } from '../../Utils/Constants/UserRoles';
@@ -29,7 +27,6 @@ import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
 import { Button } from '../../components/Botones/Button';
 
 const DeliveryView: React.FC = () => {
-  const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
   const { userRole } = useUser();
   const devContext = useDevelopmentContext();
@@ -66,31 +63,7 @@ const DeliveryView: React.FC = () => {
     }
   };
 
-  const cargarDatosPublicos = async () => {
-    try {
-
-
-      // Cargar todos los deliveries desde endpoint público
-      const allDeliveries = await DeliveryService.getAllDeliveries();
-
-
-      if (allDeliveries.length > 0) {
-        // Si no es admin, usar el primer delivery como perfil del usuario
-        if (!isAdmin) {
-          setPerfilDelivery(allDeliveries[0]);
-
-        }
-      }
-
-      // Por ahora, lista de pedidos vacía hasta resolver autenticación
-      setPedidosAsignados([]);
-
-    } catch (error) {
-      console.error('Error al cargar datos públicos:', error);
-      notify('Error al cargar datos del panel delivery', 'error');
-    }
-  };
-
+  
   const cargarPerfilDelivery = async () => {
     try {
       let token;
@@ -263,7 +236,7 @@ const DeliveryView: React.FC = () => {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="flex items-center space-x-3">
-          <FontAwesomeIcon icon={faSync} className="h-6 w-6 animate-spin text-accent-cyan" />
+          <FontAwesomeIcon icon={faSync} className="size-6 animate-spin text-accent-cyan" />
           <span className="text-xl text-text-dark-primary">Cargando panel de delivery...</span>
         </div>
       </div>
@@ -356,7 +329,7 @@ const DeliveryView: React.FC = () => {
           className="text-center"
           accion={
             <div className="text-center w-full">
-              <FontAwesomeIcon icon={faBoxOpen} className="h-12 w-12 text-accent-cyan mx-auto" />
+              <FontAwesomeIcon icon={faBoxOpen} className="size-12 text-accent-cyan mx-auto" />
             </div>
           }
         />
@@ -368,7 +341,7 @@ const DeliveryView: React.FC = () => {
           className="text-center"
           accion={
             <div className="text-center w-full">
-              <FontAwesomeIcon icon={faFlag} className="h-12 w-12 text-accent-magenta mx-auto" />
+              <FontAwesomeIcon icon={faFlag} className="size-12 text-accent-magenta mx-auto" />
             </div>
           }
         />
@@ -382,7 +355,7 @@ const DeliveryView: React.FC = () => {
           className="text-center"
           accion={
             <div className="text-center w-full">
-              <FontAwesomeIcon icon={faDollarSign} className="h-12 w-12 text-accent-cyan mx-auto" />
+              <FontAwesomeIcon icon={faDollarSign} className="size-12 text-accent-cyan mx-auto" />
             </div>
           }
         />
@@ -401,7 +374,7 @@ const DeliveryView: React.FC = () => {
             className="text-center py-12"
             accion={
               <div className="text-center w-full">
-                <FontAwesomeIcon icon={faCheckCircle} className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+                <FontAwesomeIcon icon={faCheckCircle} className="size-16 text-gray-400 mx-auto mb-4" />
               </div>
             }
           />
@@ -491,7 +464,7 @@ const DeliveryView: React.FC = () => {
                             <img 
                               src={detalle.articuloManufacturado.urlImagen} 
                               alt={detalle.articuloManufacturado.denominacion}
-                              className="w-12 h-12 object-cover rounded-lg"
+                              className="size-12 object-cover rounded-lg"
                             />
                           )}
                           <div>
@@ -567,7 +540,7 @@ const DeliveryView: React.FC = () => {
       </div>      {/* Modal para completar entrega */}
       {modalCompletarEntrega.show && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-dark-primary/80 backdrop-blur-md flex items-center justify-center transition-opacity p-4">
-          <div className="relative w-full max-w-lg transform flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark transition-all">
+          <div className="relative w-full max-w-lg flex flex-col gap-6 overflow-hidden rounded-xl bg-dark-surface p-6 sm:p-8 text-left shadow-card-dark transition-all">
             <div className="flex justify-between items-center">
               <h3 className="text-xl font-semibold text-text-dark-primary">Completar Entrega</h3>
               <button

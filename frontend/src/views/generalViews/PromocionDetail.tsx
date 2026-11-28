@@ -23,7 +23,7 @@ export const PromocionDetailView = () => {
   const navigate = useNavigate();
   const [promocion, setPromocion] = useState<PromocionDto | null>(null);
   const { addToCart } = useCart();
-  const { user, isAuthenticated } = useAuth0();
+  const { isAuthenticated } = useAuth0();
   const [loading, setLoading] = useState(false);
   const [cantidad, setCantidad] = useState(1);
 
@@ -182,7 +182,7 @@ export const PromocionDetailView = () => {
           onClick={() => navigate(-1)}
           className="group mb-6 flex items-center gap-2 text-gray-300 transition-colors duration-300 hover:text-amber-400"
         >
-          <ArrowLeftIcon className="h-5 w-5 transition-transform group-hover:-translate-x-1" />
+          <ArrowLeftIcon className="size-5 transition-transform group-hover:-translate-x-1" />
           <span className="font-medium">Volver a productos</span>
         </button>
 
@@ -194,7 +194,7 @@ export const PromocionDetailView = () => {
                 <img
                   src={promocion.urlImagen || '/promocion-placeholder.jpg'}
                   alt={promocion.denominacion}
-                  className="h-full w-full object-cover"
+                  className="size-full object-cover"
                   onError={(e) => {
                     e.currentTarget.src = '/promocion-placeholder.jpg';
                   }}
@@ -204,7 +204,7 @@ export const PromocionDetailView = () => {
               {/* Badge de promoción */}
               <div className="absolute left-4 top-4">
                 <span className="inline-flex items-center rounded-full bg-gradient-to-r from-red-500 to-pink-500 px-3 py-1.5 text-sm font-medium text-white shadow-lg">
-                  <TagIcon className="mr-1 h-4 w-4" />
+                  <TagIcon className="mr-1 size-4" />
                   PROMOCIÓN
                 </span>
               </div>
@@ -214,7 +214,7 @@ export const PromocionDetailView = () => {
                 <span
                   className={`inline-flex items-center rounded-full bg-gray-800/80 px-3 py-1.5 text-sm font-medium backdrop-blur-sm ${estado.clase} border border-gray-600/50`}
                 >
-                  <IconoEstado className="mr-1 h-4 w-4" />
+                  <IconoEstado className="mr-1 size-4" />
                   {estado.texto}
                 </span>
               </div>
@@ -240,7 +240,7 @@ export const PromocionDetailView = () => {
                     {[...Array(5)].map((_, i) => (
                       <StarIcon
                         key={i}
-                        className={`h-5 w-5 ${i < 5 ? 'text-amber-400' : 'text-gray-300'}`}
+                        className={`size-5 ${i < 5 ? 'text-amber-400' : 'text-gray-300'}`}
                       />
                     ))}
                   </div>
@@ -260,7 +260,7 @@ export const PromocionDetailView = () => {
                 <div className="mb-8 grid grid-cols-1 gap-4">
                   <div className="rounded-xl bg-gray-700 p-4">
                     <div className="mb-2 flex items-center gap-2 text-gray-300">
-                      <CalendarDaysIcon className="h-4 w-4" />
+                      <CalendarDaysIcon className="size-4" />
                       <span className="text-sm font-medium">Período de vigencia</span>
                     </div>
                     <p className="text-lg font-semibold text-white">
@@ -276,14 +276,14 @@ export const PromocionDetailView = () => {
                   </div>
 
                   {/* Productos incluidos */}
-                  {promocion.promocionDetalles && promocion.promocionDetalles.length > 0 && (
+                  {promocion.detalles && promocion.detalles.length > 0 && (
                     <div className="rounded-xl bg-gray-700 p-4">
                       <div className="mb-2 flex items-center gap-2 text-gray-300">
-                        <TagIcon className="h-4 w-4" />
+                        <TagIcon className="size-4" />
                         <span className="text-sm font-medium">Productos incluidos</span>
                       </div>
                       <div className="space-y-2">
-                        {promocion.promocionDetalles.map((detalle, index) => (
+                        {promocion.detalles.map((detalle, index) => (
                           <div key={index} className="text-sm text-white">
                             {detalle.cantidad}x{' '}
                             {detalle.articuloManufacturado?.denominacion ||
@@ -324,7 +324,7 @@ export const PromocionDetailView = () => {
                       >
                         <span className="text-lg font-medium text-gray-300">−</span>
                       </button>
-                      <span className="min-w-[3rem] px-4 py-2 text-center text-lg font-medium text-white">
+                      <span className="min-w-12 px-4 py-2 text-center text-lg font-medium text-white">
                         {cantidad}
                       </span>
                       <button
@@ -343,11 +343,11 @@ export const PromocionDetailView = () => {
                   disabled={!isAuthenticated || !isActiveNow()}
                   className={`flex w-full items-center justify-center gap-3 rounded-xl px-6 py-4 text-lg font-semibold transition-all duration-300 ${
                     isAuthenticated && isActiveNow()
-                      ? 'transform bg-gradient-to-r from-red-500 to-pink-500 text-white shadow-lg hover:-translate-y-1 hover:from-red-600 hover:to-pink-600 hover:shadow-xl hover:shadow-red-200/50 active:scale-95'
+                      ? 'bg-gradient-to-r from-red-500 to-pink-500 text-white shadow-lg hover:-translate-y-1 hover:from-red-600 hover:to-pink-600 hover:shadow-xl hover:shadow-red-200/50 active:scale-95'
                       : 'cursor-not-allowed bg-gray-200 text-gray-500'
                   }`}
                 >
-                  <ShoppingCartIcon className="h-6 w-6" />
+                  <ShoppingCartIcon className="size-6" />
                   <span>
                     {!isAuthenticated
                       ? 'Inicia sesión para comprar'

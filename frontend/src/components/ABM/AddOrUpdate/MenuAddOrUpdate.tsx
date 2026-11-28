@@ -22,7 +22,7 @@ import { ToastAlert, notify } from '../../Toast/ToastAlert';
 import { DELAYED_REDIRECT_COMMON_TIME } from '../../../Utils/NavigationUtils';
 import { formatDateToInputTypeDate } from '../../../Utils/DateUtils'; // CAMBIO AQUÍ
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPlus, faEdit, faTrash, faTimes } from '@fortawesome/free-solid-svg-icons';
+import { faEdit, faTrash, faTimes } from '@fortawesome/free-solid-svg-icons';
 
 interface MenuFormData extends Omit<CreateMenuDto, 'sucursalId' | 'tipo' | 'estado' | 'diasSemana' | 'fechaInicio' | 'fechaFin'> {
   // Campos que en el form pueden ser diferentes o necesitar procesamiento
@@ -81,7 +81,7 @@ export const MenuAddOrUpdate = () => {
 
   const [menuFormData, setMenuFormData] = useState<MenuFormData>(initialMenuFormData);
   const [menuItems, setMenuItems] = useState<MenuItemDto[]>([]); // Para los items del menú
-  const [sucursales, setSucursales] = useState<SucursalDto[]>([]); // Para el selector de sucursales
+  const [sucursales, ] = useState<SucursalDto[]>([]); // Para el selector de sucursales
   const [articulos, setArticulos] = useState<ArticuloManufacturadoDto[]>([]); // Para el selector de artículos para menu items
   
   const [isLoadingPage, setIsLoadingPage] = useState(false);
@@ -571,7 +571,7 @@ export const MenuAddOrUpdate = () => {
                 id="menuItemDisponible"
                 checked={editingMenuItem.disponible}
                 onChange={handleMenuItemFormChange}
-                className="h-4 w-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan mr-2"
+                className="size-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan mr-2"
               />
               <label htmlFor="menuItemDisponible" className="text-sm font-medium text-text-dark-secondary">Disponible en el menú</label>
             </div>
@@ -752,7 +752,7 @@ export const MenuAddOrUpdate = () => {
                     type="checkbox" 
                     name="disponible" 
                     id="disponible"
-                    className="h-4 w-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan mr-2"
+                    className="size-4 rounded border-gray-300 text-accent-cyan focus:ring-accent-cyan mr-2"
                     checked={menuFormData.disponible === undefined ? true : menuFormData.disponible}
                     onChange={handleInputChange}
                 />
@@ -766,7 +766,7 @@ export const MenuAddOrUpdate = () => {
                     <img 
                         src={menuFormData.imagenUrl} 
                         alt="Vista previa" 
-                        className="w-40 h-40 object-cover rounded-lg border border-border-dark-subtle bg-dark-primary p-1 mb-2" 
+                        className="size-40 object-cover rounded-lg border border-border-dark-subtle bg-dark-primary p-1 mb-2" 
                         onError={(e) => { e.currentTarget.style.display = 'none';}} // Ocultar si la URL es inválida
                     />
                 )}

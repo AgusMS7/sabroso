@@ -1,5 +1,6 @@
 import { faGithubSquare, faTwitterSquare } from '@fortawesome/fontawesome-free-brands';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 
 export const TeamView = () => {
   return (
@@ -25,7 +26,7 @@ export const TeamView = () => {
                 src={'/usFranco.png'}
                 loading="lazy"
                 alt="Photo by Radu Florin"
-                className="h-full w-full object-cover object-center"
+                className="size-full object-cover object-center"
               />
             </div>
             <div>
@@ -39,16 +40,18 @@ export const TeamView = () => {
                   <a
                     href="https://github.com/FrancoMinati"
                     target="_blank"
+                    rel="noreferrer"
                     className="text-neutral-400 transition duration-100 hover:text-neutral-500 active:text-neutral-600 dark:text-zinc-300"
                   >
-                    <FontAwesomeIcon icon={faGithubSquare} size="xl" />
+                    <FontAwesomeIcon icon={faGithubSquare as IconProp} size="xl" />
                   </a>
                   <a
                     href="https://twitter.com/FrancoMinatii"
                     target="_blank"
+                    rel="noreferrer"
                     className="text-neutral-400 transition duration-100 hover:text-neutral-500 active:text-neutral-600 dark:text-zinc-300"
                   >
-                    <FontAwesomeIcon icon={faTwitterSquare} size="xl" />
+                    <FontAwesomeIcon icon={faTwitterSquare as IconProp} size="xl" />
                   </a>
                 </div>
               </div>
@@ -63,7 +66,7 @@ export const TeamView = () => {
                 src={'/usOcti.jpg'}
                 loading="lazy"
                 alt="Photo by christian ferrer"
-                className="h-full w-full object-cover object-center"
+                className="size-full object-cover object-center"
               />
             </div>
             <div>
@@ -77,16 +80,18 @@ export const TeamView = () => {
                   <a
                     href="https://github.com/octaviofarinia"
                     target="_blank"
+                    rel="noreferrer"
                     className="text-neutral-400 transition duration-100 hover:text-neutral-500 active:text-neutral-600 dark:text-zinc-300"
                   >
-                    <FontAwesomeIcon icon={faGithubSquare} size="xl" />
+                    <FontAwesomeIcon icon={faGithubSquare as IconProp} size="xl" />
                   </a>
                   <a
                     href="https://twitter.com/Octaviofaria1"
                     target="_blank"
+                    rel="noreferrer"
                     className="text-neutral-400 transition duration-100 hover:text-neutral-500 active:text-neutral-600 dark:text-zinc-300"
                   >
-                    <FontAwesomeIcon icon={faTwitterSquare} size="xl" />
+                    <FontAwesomeIcon icon={faTwitterSquare as IconProp} size="xl" />
                   </a>
                 </div>
               </div>

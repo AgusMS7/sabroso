@@ -4,7 +4,6 @@
  */
 
 import { ArticuloManufacturadoDto } from '../API/Types/articulo.types';
-import { PedidoService } from '../API/Services/PedidoService';
 import ApiService from '../API/Services/ApiService';
 
 export interface DeliveryTimeEstimate {
@@ -71,8 +70,7 @@ export interface DeliveryForecastResponse {
 
 export class DeliveryTimeCalculator {
   private static instance: DeliveryTimeCalculator;
-  private pedidoService: PedidoService;
-  private currentOrders: Map<string, Date> = new Map(); // Cache de pedidos en cola
+    // Cache de pedidos en cola
 
   // Configuración por defecto de la cocina
   private static readonly DEFAULT_KITCHEN_CONFIG: KitchenConfig = {
@@ -96,7 +94,6 @@ export class DeliveryTimeCalculator {
   ];
 
   private constructor() {
-    this.pedidoService = PedidoService.getInstance();
   }
 
   public static getInstance(): DeliveryTimeCalculator {
@@ -286,7 +283,7 @@ export class DeliveryTimeCalculator {
   /**
    * Calcula el tiempo adicional por cola de pedidos
    */
-  private async calculateQueueTime(config: KitchenConfig): Promise<number> {
+  private async calculateQueueTime(_config: KitchenConfig): Promise<number> {
     try {
       const stats = await ApiService.get<QueueStatsResponse>('pedidos/queue/stats');
 

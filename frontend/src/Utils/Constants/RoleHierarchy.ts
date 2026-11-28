@@ -26,7 +26,7 @@ export const ROLE_LEVELS = {
  * @param requiredRoles - Array de roles que pueden acceder
  * @returns true si el usuario tiene acceso
  */
-export const hasRoleAccess = (userRole: string, requiredRoles: string[]): boolean => {
+export const hasRoleAccess = (userRole: string, requiredRoles: readonly string[]): boolean => {
   if (!userRole || !requiredRoles || requiredRoles.length === 0) {
     return false;
   }

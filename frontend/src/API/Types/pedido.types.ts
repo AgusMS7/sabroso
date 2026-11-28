@@ -43,6 +43,7 @@ export interface PedidoDto {
   domicilioId: string;
   fechaAlta?: Date;
   fechaModificacion?: Date;
+  deletedAt?: Date | string;
   detalles?: DetallePedidoDto[];
   cliente?: any;
   domicilio?: any;
@@ -171,4 +172,21 @@ export interface PedidoCompleto {
       urlImagen?: string;
     };
   }[];
+  // Información de la sucursal asociada al pedido (relación del backend)
+  sucursal?: {
+    id: string;
+    nombre: string;
+    horarioApertura?: string;
+    horarioCierre?: string;
+    empresa?: {
+      id?: string;
+      nombre?: string;
+    };
+    domicilio?: {
+      calle?: string;
+      numero?: number;
+      localidad?: string;
+      codigoPostal?: string;
+    };
+  };
 }

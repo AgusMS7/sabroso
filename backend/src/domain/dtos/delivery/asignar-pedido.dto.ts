@@ -4,7 +4,7 @@ import { IsNotEmpty, IsUUID } from 'class-validator';
 export class AsignarPedidoDeliveryDto {
   @ApiProperty({
     description: 'ID del delivery al que se asignará el pedido',
-    example: 'uuid-delivery-id'
+    example: 'uuid-delivery-id',
   })
   @IsNotEmpty()
   @IsUUID()
@@ -12,9 +12,9 @@ export class AsignarPedidoDeliveryDto {
 
   @ApiProperty({
     description: 'ID del pedido a asignar',
-    example: 'uuid-pedido-id'
+    example: 'uuid-pedido-id',
   })
   @IsNotEmpty()
   @IsUUID()
   pedidoId: string;
-} 
+}

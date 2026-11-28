@@ -1,12 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import UsuarioService from '../../../API/Requests/UsuarioRequests/UsuarioService';
-import {
-  UsuarioDto,
-  CreateUsuarioDto,
-  UpdateUsuarioDto,
-  SystemRole,
-} from '../../../Interfaces/ABM/Usuario';
+import { CreateUsuarioDto, UpdateUsuarioDto, SystemRole } from '../../../Interfaces/ABM/Usuario';
 import { AxiosError } from 'axios';
 import { MoonLoader } from 'react-spinners';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
@@ -33,7 +28,7 @@ export const UsuarioAddOrUpdate = () => {
   const formRef = useRef<HTMLFormElement>(null);
 
   const [formData, setFormData] = useState<UsuarioFormData>(initialUsuarioFormData);
-  const [originalData, setOriginalData] = useState<UsuarioFormData>(initialUsuarioFormData);
+  const [, setOriginalData] = useState<UsuarioFormData>(initialUsuarioFormData);
   const [isLoadingPage, setIsLoadingPage] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +50,7 @@ export const UsuarioAddOrUpdate = () => {
           setOriginalData(userData);
         } catch (err) {
           const axiosError = err as AxiosError;
-          const errorMsg = axiosError.response?.data?.message || axiosError.message || 'Error al cargar datos del usuario.';
+          const errorMsg = (axiosError.response?.data as { message?: string })?.message || axiosError.message || 'Error al cargar datos del usuario.';
           setError(errorMsg);
           notify(errorMsg, 'error');
           setTimeout(() => navigate('/employee/ABM/Usuarios'), DELAYED_REDIRECT_COMMON_TIME);
@@ -104,7 +99,7 @@ export const UsuarioAddOrUpdate = () => {
 
     } catch (err) {
       const axiosError = err as AxiosError;
-      const errorMsg = axiosError.response?.data?.message || axiosError.message || 'Error al guardar el usuario.';
+      const errorMsg = (axiosError.response?.data as { message?: string })?.message || axiosError.message || 'Error al guardar el usuario.';
       setError(errorMsg);
       notify(errorMsg, 'error');
     } finally {
@@ -112,9 +107,7 @@ export const UsuarioAddOrUpdate = () => {
     }
   };
 
-  const hasChanges = isEditing && formData.role !== originalData.role;
-  const canSubmit = isEditing ? hasChanges : (formData.auth0Id && formData.username && formData.role);
-
+    
   if (isLoadingPage) {
     return (
       <div className="flex flex-col justify-center items-center min-h-screen bg-dark-primary">
@@ -229,7 +222,7 @@ export const UsuarioAddOrUpdate = () => {
       </div>
       <ToastAlert />
       
-      <style jsx>{`
+      <style>{`
         .input-form-style {
           @apply w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-4 py-2.5 text-sm text-text-dark-primary placeholder:text-text-dark-secondary/60 outline-none focus:ring-2 focus:ring-accent-cyan focus:border-accent-cyan transition-all;
         }

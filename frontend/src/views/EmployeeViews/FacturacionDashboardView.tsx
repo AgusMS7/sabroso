@@ -1,19 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faMoneyBillWave, 
-  faFileInvoiceDollar, 
-  faChartLine, 
-  faTrophy,
-  faUsers,
-  faCalendarAlt,
-  faDownload,
-  faFilter,
-  faArrowUp,
-  faArrowDown,
-  faMinus,
-  faSpinner
-} from '@fortawesome/free-solid-svg-icons';
+import { faMoneyBillWave, faFileInvoiceDollar, faChartLine, faTrophy, faUsers, faDownload, faFilter, faArrowUp, faArrowDown, faMinus } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -28,17 +15,10 @@ import {
   Legend,
   ArcElement,
 } from 'chart.js';
-import { Line, Bar, Pie } from 'react-chartjs-2';
+import { Line, Bar } from 'react-chartjs-2';
 
-import { facturaService } from '../../services/FacturaService';
-import { 
-  DashboardFacturacion, 
-  EstadisticasFacturacion,
-  FiltrosFecha,
-  RankingProductoFacturado,
-  TopCliente,
-  MetricaPeriodo
-} from '../../API/Types/factura.types';
+import { facturaService } from '../../Services/FacturaService';
+import { DashboardFacturacion, FiltrosFecha } from '../../API/Types/factura.types';
 import { Loader } from '../../components/Loader/Loader';
 import { ToastAlert, notify } from '../../components/Toast/ToastAlert';
 import { Button } from '../../components/Botones/Button';
@@ -62,7 +42,7 @@ interface EstadoCarga {
 }
 
 const FacturacionDashboardView: React.FC = () => {
-  const { isAuthenticated, user } = useAuth0();
+  const { isAuthenticated } = useAuth0();
   const navigate = useNavigate();
   // facturaService ya está importado
 
@@ -80,7 +60,7 @@ const FacturacionDashboardView: React.FC = () => {
   });
 
   // Estados de vista
-  const [vistaActiva, setVistaActiva] = useState<'resumen' | 'productos' | 'clientes' | 'tendencias'>('resumen');
+  const [, ] = useState<'resumen' | 'productos' | 'clientes' | 'tendencias'>('resumen');
 
   // Verificar autenticación
   useEffect(() => {
@@ -348,7 +328,7 @@ const FacturacionDashboardView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {dashboardData.topClientes.map((cliente, index) => (
+              {dashboardData.topClientes.map((cliente, _index) => (
                 <tr key={cliente.clienteId} className="hover:bg-gray-50">
                   <td className="px-4 py-3">
                     <span className="font-semibold text-gray-700">#{cliente.posicion}</span>

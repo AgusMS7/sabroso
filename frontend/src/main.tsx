@@ -16,7 +16,6 @@ import { initializeDevMode } from './Utils/devModeInit';
 initializeDevMode();
 
 // Configurar el modo de desarrollo o producción
-const isDevelopment = process.env.NODE_ENV === 'development';
 // Cambiado a false para que las peticiones vayan directamente al backend real
 const useMockBackend = false; 
 

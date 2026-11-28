@@ -5,7 +5,7 @@ import {
   OneToMany,
   JoinColumn,
   ManyToMany,
-  JoinTable
+  JoinTable,
 } from 'typeorm';
 import { User } from './user.entity';
 import { Base } from '../../common/bases/base.entity';
@@ -33,14 +33,14 @@ export class Cliente extends Base {
   @JoinColumn({ name: 'id_usuario' })
   usuario: User;
 
-  @OneToMany(() => Pedido, pedido => pedido.cliente)
+  @OneToMany(() => Pedido, (pedido) => pedido.cliente)
   pedidos: Pedido[];
 
   @ManyToMany(() => ArticuloManufacturado)
   @JoinTable({
     name: 'cliente_favoritos',
     joinColumn: { name: 'cliente_id', referencedColumnName: 'id' },
-    inverseJoinColumn: { name: 'articulo_id', referencedColumnName: 'id' }
+    inverseJoinColumn: { name: 'articulo_id', referencedColumnName: 'id' },
   })
   productosFavoritos: ArticuloManufacturado[];
 }

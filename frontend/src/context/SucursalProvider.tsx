@@ -11,14 +11,14 @@ interface Sucursal {
   empresa?: {
     id: string;
     nombre: string;
-  };
+  } | null;
   domicilio?: {
-    id: string;
-    calle: string;
-    numero: string;
-    localidad: string;
-    codigoPostal: string;
-  };
+    id?: string;
+    calle?: string;
+    numero?: string;
+    localidad?: string;
+    codigoPostal?: string;
+  } | null;
 }
 
 interface SucursalContextType {

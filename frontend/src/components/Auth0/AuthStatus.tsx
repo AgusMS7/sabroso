@@ -92,7 +92,7 @@ export const AuthStatus: React.FC = () => {
         <div className="flex items-start gap-3">
           <FontAwesomeIcon 
             icon={status.icon} 
-            className={`${status.color} w-5 h-5 mt-0.5 ${status.icon === faSpinner ? 'animate-spin' : ''}`}
+            className={`${status.color} size-5 mt-0.5 ${status.icon === faSpinner ? 'animate-spin' : ''}`}
           />
           <div className="flex-1 min-w-0">
             <h4 className="font-semibold text-text-dark-primary text-sm">

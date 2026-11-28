@@ -6,29 +6,16 @@ import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faBuilding,
-  faEdit,
-  faPlus,
-  faFilter,
-  faRedo,
-  faTimesCircle,
-  faCheckCircle,
-  faEnvelope,
-  faPhone,
-  faGlobe,
-  faIdCard,
-  faTrash,
-  faEye,
-  faStore,
-} from '@fortawesome/free-solid-svg-icons';
+import { faBuilding, faEdit, faPlus, faFilter, faRedo, faTimesCircle, faEnvelope, faPhone, faGlobe, faIdCard, faTrash, faEye, faStore } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
 
 const ITEMS_PER_PAGE_EMPRESAS = 10;
 
-interface EmpresaFiltersState extends Omit<GetEmpresasQueryDto, 'page' | 'limit'> {
+interface EmpresaFiltersState {
   id?: string;
+  nombre?: string;
+  cuil?: string;
 }
 
 const initialEmpresaFilters: EmpresaFiltersState = {
@@ -306,7 +293,7 @@ const ABMEmpresas = () => {
             <img
               src="/no-results.svg"
               alt="No hay empresas"
-              className="mx-auto mb-6 h-32 w-32 opacity-60"
+              className="mx-auto mb-6 size-32 opacity-60"
             />
             <h3 className="mb-2 font-display text-xl text-text-dark-primary">
               No se encontraron Empresas
@@ -357,7 +344,7 @@ const ABMEmpresas = () => {
                               <img
                                 src={empresa.logoUrl}
                                 alt={`Logo ${empresa.nombre}`}
-                                className="mr-3 h-8 w-8 rounded object-cover"
+                                className="mr-3 size-8 rounded object-cover"
                                 onError={(e) => {
                                   (e.target as HTMLImageElement).style.display = 'none';
                                 }}

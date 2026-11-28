@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import MenuService from '../../../API/Requests/MenuRequests/MenuService';
-import { MenuDto, MenuItemDto, EstadoMenu } from '../../../Interfaces/ABM/Menu';
+import { MenuDto, EstadoMenu } from '../../../Interfaces/ABM/Menu';
 import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';

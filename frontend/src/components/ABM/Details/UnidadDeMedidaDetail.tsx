@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -26,7 +26,7 @@ export const UnidadDeMedidaDetail = () => {
   
   const [unidadMedida, setUnidadMedida] = useState<UnidadDeMedida | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isUpdating, setIsUpdating] = useState(false);
+  const [, ] = useState(false);
 
   useEffect(() => {
     if (id) {

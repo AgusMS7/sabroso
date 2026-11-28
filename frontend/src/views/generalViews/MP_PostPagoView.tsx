@@ -1,9 +1,9 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Banner } from '../../components/Banner/Banner';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faClock, faFaceDizzy, faXmark, faCog, faCheckCircle, faExclamationTriangle, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
+import { faCog, faCheckCircle, faExclamationTriangle, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
 import { useEffect, useState } from 'react';
-import axios, { AxiosError } from 'axios';
+import axios from 'axios';
 import { backend_url } from '../../Utils/ConstUtils';
 import { Factura, Pedido } from '../../Interfaces/ClientSide/Pedido';
 import CartConstants from '../../Utils/Constants/CartConstants';
@@ -21,8 +21,8 @@ export const MP_PostPagoView = () => {
   const { resetCart } = useCart();
   const [timer, setTimer] = useState<number>(15);
   const { getAccessTokenSilently } = useAuth0();
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, ] = useState<boolean>(true);
+  const [error, ] = useState<string | null>(null);
 
   const getBanner = () => {
     return (

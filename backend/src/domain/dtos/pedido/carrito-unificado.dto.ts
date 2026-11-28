@@ -1,5 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsString, IsNotEmpty, IsOptional, IsUUID, Min, IsPositive, IsEnum, ValidateNested, IsArray } from 'class-validator';
+import {
+  IsNumber,
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsUUID,
+  Min,
+  IsPositive,
+  IsEnum,
+  ValidateNested,
+  IsArray,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { TipoEnvio } from '../../enums/tipo-envio.enum';
 import { AltaPedidoFacturaDto } from '../../../modules/factura/factura.service';
@@ -9,8 +20,8 @@ import { AltaPedidoFacturaDto } from '../../../modules/factura/factura.service';
  */
 export enum TipoItemCarrito {
   ARTICULO_MANUFACTURADO = 'ARTICULO_MANUFACTURADO',
-  ARTICULO_INSUMO = 'ARTICULO_INSUMO', 
-  PROMOCION = 'PROMOCION'
+  ARTICULO_INSUMO = 'ARTICULO_INSUMO',
+  PROMOCION = 'PROMOCION',
 }
 
 /**
@@ -18,46 +29,47 @@ export enum TipoItemCarrito {
  * Puede ser un artículo manufacturado, insumo o promoción
  */
 export class ItemCarritoDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Tipo de ítem en el carrito',
     enum: TipoItemCarrito,
-    example: TipoItemCarrito.ARTICULO_MANUFACTURADO
+    example: TipoItemCarrito.ARTICULO_MANUFACTURADO,
   })
   @IsEnum(TipoItemCarrito)
   @IsNotEmpty()
   tipo: TipoItemCarrito;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'ID del producto (manufacturado, insumo o promoción)',
-    example: 'uuid-del-producto'
+    example: 'uuid-del-producto',
   })
   @IsString()
   @IsUUID('4')
   @IsNotEmpty()
   idProducto: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Cantidad del ítem',
     example: 2,
-    minimum: 1
+    minimum: 1,
   })
   @IsNumber()
   @IsPositive()
   @IsNotEmpty()
   cantidad: number;
 
-  @ApiPropertyOptional({ 
-    description: 'Precio unitario (se calculará automáticamente si no se proporciona)',
-    example: 15.50
+  @ApiPropertyOptional({
+    description:
+      'Precio unitario (se calculará automáticamente si no se proporciona)',
+    example: 15.5,
   })
   @IsOptional()
   @IsNumber()
   @Min(0)
   precioUnitario?: number;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Observaciones especiales para este ítem',
-    example: 'Sin cebolla'
+    example: 'Sin cebolla',
   })
   @IsOptional()
   @IsString()
@@ -68,18 +80,18 @@ export class ItemCarritoDto {
  * DTO para el carrito completo
  */
 export class CarritoUnificadoDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Lista de ítems en el carrito',
-    type: [ItemCarritoDto]
+    type: [ItemCarritoDto],
   })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ItemCarritoDto)
   items: ItemCarritoDto[];
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Observaciones generales del pedido',
-    example: 'Entregar en horario de almuerzo'
+    example: 'Entregar en horario de almuerzo',
   })
   @IsOptional()
   @IsString()
@@ -143,10 +155,16 @@ export class ItemCarritoDetalleDto {
   @ApiProperty({ description: 'Observaciones del ítem' })
   observaciones?: string;
 
-  @ApiProperty({ description: 'Errores específicos de este ítem', type: [String] })
+  @ApiProperty({
+    description: 'Errores específicos de este ítem',
+    type: [String],
+  })
   errores: string[];
 
-  @ApiProperty({ description: 'Advertencias específicas de este ítem', type: [String] })
+  @ApiProperty({
+    description: 'Advertencias específicas de este ítem',
+    type: [String],
+  })
   advertencias: string[];
 }
 
@@ -154,33 +172,52 @@ export class ItemCarritoDetalleDto {
  * DTO para crear pedido desde carrito unificado
  */
 export class AltaPedidoDesdeCarritoDto {
-  @ApiProperty({ description: 'ID de Auth0 del cliente', example: 'auth0|usuario123' })
+  @ApiProperty({
+    description: 'ID de Auth0 del cliente',
+    example: 'auth0|usuario123',
+  })
   @IsString()
   @IsNotEmpty()
   auth0Id: string;
 
-  @ApiProperty({ description: 'Tipo de envío', enum: TipoEnvio, example: TipoEnvio.DELIVERY })
+  @ApiProperty({
+    description: 'Tipo de envío',
+    enum: TipoEnvio,
+    example: TipoEnvio.DELIVERY,
+  })
   @IsEnum(TipoEnvio)
   @IsNotEmpty()
   tipoEnvio: TipoEnvio;
 
-  @ApiPropertyOptional({ description: 'ID del domicilio de entrega (requerido para delivery)', example: 'uuid-domicilio' })
+  @ApiPropertyOptional({
+    description: 'ID del domicilio de entrega (requerido para delivery)',
+    example: 'uuid-domicilio',
+  })
   @IsOptional()
   @IsString()
   idDomicilioEntrega?: string;
 
-  @ApiProperty({ description: 'Tiempo estimado de finalización en minutos', example: 30 })
+  @ApiProperty({
+    description: 'Tiempo estimado de finalización en minutos',
+    example: 30,
+  })
   @IsNumber()
   @IsNotEmpty()
   tiempoEstimadoFinalizacion: number;
 
-  @ApiProperty({ description: 'Datos de facturación', type: () => AltaPedidoFacturaDto })
+  @ApiProperty({
+    description: 'Datos de facturación',
+    type: () => AltaPedidoFacturaDto,
+  })
   @ValidateNested()
   @Type(() => AltaPedidoFacturaDto)
   @IsNotEmpty()
   factura: AltaPedidoFacturaDto;
 
-  @ApiProperty({ description: 'Carrito con todos los productos', type: CarritoUnificadoDto })
+  @ApiProperty({
+    description: 'Carrito con todos los productos',
+    type: CarritoUnificadoDto,
+  })
   @ValidateNested()
   @Type(() => CarritoUnificadoDto)
   @IsNotEmpty()

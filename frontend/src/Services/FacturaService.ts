@@ -5,6 +5,7 @@
 
 import axios, { AxiosResponse } from 'axios';
 import { API_URL } from '../Utils/Config';
+import { DashboardFacturacion } from '../API/Types/factura.types';
 
 // ================================
 // TIPOS E INTERFACES
@@ -51,6 +52,22 @@ export interface FacturaDto {
     tipoEnvio: string;
     horaEstimadaFinalizacion?: string;
     tiempoEstimadoFinalizacion?: number;
+    sucursal?: {
+      id: string;
+      nombre: string;
+      horarioApertura?: string;
+      horarioCierre?: string;
+      empresa?: {
+        id?: string;
+        nombre?: string;
+      };
+      domicilio?: {
+        calle?: string;
+        numero?: number;
+        localidad?: string;
+        codigoPostal?: string;
+      };
+    };
     cliente?: {
       id: string;
       nombre: string;
@@ -378,8 +395,49 @@ class FacturaService {
   // ================================
 
   /**
-   * Formatear moneda
+   * Obtener los datos completos del dashboard de facturación
    */
+  async getDashboardFacturacion(filtros?: {
+    fechaDesde?: string;
+    fechaHasta?: string;
+  }): Promise<DashboardFacturacion> {
+    const response: AxiosResponse<DashboardFacturacion> = await axios.get(
+      `${this.baseURL}${this.endpoint}/dashboard`,
+      { params: filtros }
+    );
+    return response.data;
+  }
+
+  /**
+   * Exportar una matriz de datos a CSV
+   */
+  exportToCSV(
+    datos: Array<Array<string | number>>,
+    filename: string,
+    headers: string[] = []
+  ): void {
+    const escape = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+    const lines: string[] = [];
+    if (headers.length > 0) lines.push(headers.map(escape).join(','));
+    for (const fila of datos) lines.push(fila.map(escape).join(','));
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  /**
+   * Obtener la clase de color según el signo de un porcentaje
+   */
+  getColorPorcentaje(cambio: number): string {
+    if (cambio > 0) return 'text-green-400';
+    if (cambio < 0) return 'text-red-400';
+    return 'text-text-dark-secondary';
+  }
+
   formatCurrency(amount: number): string {
     return new Intl.NumberFormat('es-AR', {
       style: 'currency',

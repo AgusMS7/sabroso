@@ -7,7 +7,6 @@ import {
   IsInt,
   IsArray,
   IsUUID,
-  ValidateNested,
 } from 'class-validator';
 import { Type, Expose } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';

@@ -1,14 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faEye,
-  faPenToSquare,
-  faTrashCan,
-  faSearch,
-  faTags,
-  faSort,
-  faSortUp,
-  faSortDown,
-} from '@fortawesome/free-solid-svg-icons';
+import { faEye, faPenToSquare, faTrashCan, faTags, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
 import { Link } from 'react-router-dom';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';
@@ -172,7 +163,7 @@ export const ABMRubroArticulos = () => {
                 <input
                   type="checkbox"
                   id="mostrarEliminados"
-                  className="w-4 h-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
+                  className="size-4 text-accent-magenta bg-dark-primary border-border-dark-subtle rounded focus:ring-accent-magenta focus:ring-2"
                   checked={mostrarEliminados}
                   onChange={(e) => { setMostrarEliminados(e.target.checked); setCurrentPage(1); getRubros(1, searchTerm, false); }}
                 />
@@ -347,7 +338,7 @@ export const ABMRubroArticulos = () => {
                   <>
                     <h3 className="text-xl font-display text-text-dark-primary mb-2">No se encontraron rubros</h3>
                     <p className="text-text-dark-secondary max-w-md mx-auto mb-6">
-                      No hay rubros que coincidan con "{searchTerm}". Intenta con otro término de búsqueda.
+                      No hay rubros que coincidan con &quot;{searchTerm}&quot;. Intenta con otro término de búsqueda.
                     </p>
                     <Button
                       content="Limpiar búsqueda"

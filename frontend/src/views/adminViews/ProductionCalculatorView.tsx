@@ -1,21 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { 
-  faIndustry, 
-  faWarehouse, 
-  faChartLine, 
-  faExclamationTriangle, 
-  faCheckCircle, 
-  faTimesCircle, 
-  faCog, 
-  faCalculator,
-  faSpinner,
-  faSearch,
-  faDownload,
-  faRefresh,
-  faArrowLeft
-} from '@fortawesome/free-solid-svg-icons';
-import { useNavigate } from 'react-router-dom';
+import { faWarehouse, faChartLine, faExclamationTriangle, faCheckCircle, faTimesCircle, faCog, faCalculator, faSpinner, faSearch, faDownload, faRefresh } from '@fortawesome/free-solid-svg-icons';
 import { ABMFormHeader } from '../../components/ABM/Common/ABMFormHeader';
 import { Button } from '../../components/Botones/Button';
 import { productionCalculatorService } from '../../API/Services/ProductionCalculatorService';
@@ -53,7 +38,6 @@ interface ProductionCapacityData {
 // ProductionSummary reemplazado por ProductionSummaryResponse
 
 export const ProductionCalculatorView: React.FC = () => {
-  const navigate = useNavigate();
   const { sucursalActiva } = useSucursal();
   const [productionData, setProductionData] = useState<ProductionCapacityData[]>([]); // manufacturados para simulación
   const [filteredData, setFilteredData] = useState<ProductionCapacityData[]>([]);
@@ -599,7 +583,7 @@ export const ProductionCalculatorView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-4">
               {/* Búsqueda */}
               <div className="relative">
-                <FontAwesomeIcon icon={faSearch} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-dark-secondary" />
+                <FontAwesomeIcon icon={faSearch} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-dark-secondary" />
                 <input
                   type="text"
                   placeholder="Buscar productos..."
@@ -780,7 +764,7 @@ export const ProductionCalculatorView: React.FC = () => {
                   type="checkbox"
                   checked={selectedProducts.has(product.articuloManufacturadoId)}
                   onChange={() => toggleProductSelection(product.articuloManufacturadoId)}
-                  className="w-5 h-5 text-accent-cyan"
+                  className="size-5 text-accent-cyan"
                 />
               </div>
 

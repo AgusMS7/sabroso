@@ -1,17 +1,6 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faTag,
-  faClock,
-  faCalendarAlt,
-  faDollarSign,
-  faUtensils,
-  faImage,
-  faStar,
-  faShoppingCart,
-  faExclamationTriangle,
-  faPercent,
-} from '@fortawesome/free-solid-svg-icons';
+import { faTag, faClock, faCalendarAlt, faDollarSign, faUtensils, faShoppingCart, faExclamationTriangle, faPercent } from '@fortawesome/free-solid-svg-icons';
 import { PromocionProductoDto } from '../../Interfaces/ABM/Promocion';
 import { formatearSoloFecha, formatearHoraSimple } from '../../Utils/DateUtils';
 import { formatearPrecio } from '../../Utils/CalculosUtils';
@@ -47,7 +36,7 @@ export const TarjetaPromocion: React.FC<TarjetaPromocionProps> = ({
         <img
           src={promocion.urlImagen || '/promocion-placeholder.jpg'}
           alt={promocion.denominacion}
-          className="h-full w-full object-cover"
+          className="size-full object-cover"
           onError={(e) => {
             const target = e.target as HTMLImageElement;
             target.onerror = null;

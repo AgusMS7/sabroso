@@ -36,14 +36,6 @@ import { formatearSoloFecha } from '../../../Utils/DateUtils';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 
 // Funciones auxiliares para estilos
-const getEstadoFacturaClassDetail = (estado: EstadoFactura) => {
-  switch (estado) {
-    case EstadoFactura.PAGADA: return 'bg-green-100 text-green-700 border-green-300';
-    case EstadoFactura.PENDIENTE: return 'bg-yellow-100 text-yellow-700 border-yellow-300';
-    case EstadoFactura.ANULADA: return 'bg-red-100 text-red-700 border-red-300';
-    default: return 'bg-gray-100 text-gray-700 border-gray-300';
-  }
-};
 
 const getEstadoFacturaIconDetail = (estado: EstadoFactura) => {
   switch (estado) {
@@ -180,7 +172,7 @@ export const FacturaDetail = () => {
     valueClass?: string
   }> = ({icon, label, value, children, valueClass}) => (
     <div className="flex items-start py-3">
-      <FontAwesomeIcon icon={icon} className="text-accent-cyan mr-3 mt-1 w-5 text-center flex-shrink-0" />
+      <FontAwesomeIcon icon={icon} className="text-accent-cyan mr-3 mt-1 w-5 text-center shrink-0" />
       <div className="flex-1">
         <span className="text-sm text-text-dark-secondary font-medium">{label}:</span>
         {value !== undefined && (
@@ -359,7 +351,7 @@ export const FacturaDetail = () => {
                 />
                 
                 <div className="flex items-start py-3">
-                  <FontAwesomeIcon icon={faInfo} className="text-accent-cyan mr-3 mt-1 w-5 text-center flex-shrink-0" />
+                  <FontAwesomeIcon icon={faInfo} className="text-accent-cyan mr-3 mt-1 w-5 text-center shrink-0" />
                   <div className="flex-1">
                     <span className="text-sm text-text-dark-secondary font-medium">Estado del Pedido:</span>
                     <div className={`inline-block px-3 py-1 rounded-lg border-l-4 text-sm font-medium mt-1 ${getEstadoPedidoClass(pedido.estado)}`}>
@@ -463,10 +455,10 @@ export const FacturaDetail = () => {
                   </tbody>
                   <tfoot className="border-t-2 border-accent-cyan bg-dark-primary/30">
                     <tr>
-                      <td colSpan={3} className="px-4 py-4 text-right font-bold text-text-dark-primary text-lg">
+                      <td colSpan={3} className="p-4 text-right font-bold text-text-dark-primary text-lg">
                         TOTAL FACTURADO:
                       </td>
-                      <td className="px-4 py-4 text-right font-bold text-accent-cyan text-xl">
+                      <td className="p-4 text-right font-bold text-accent-cyan text-xl">
                         {formatCurrency(factura.totalVenta)}
                       </td>
                     </tr>

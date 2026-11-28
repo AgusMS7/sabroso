@@ -248,15 +248,15 @@ export const PerfilView: React.FC = () => {
         {/* Cabecera del perfil */} 
         <header className="bg-dark-surface rounded-xl shadow-card-dark p-6 md:p-8 mb-10">
           <div className="flex flex-col md:flex-row items-center gap-6">
-            <div className="relative flex-shrink-0">
+            <div className="relative shrink-0">
               {user?.picture ? (
                 <img
                   src={user.picture}
                   alt="Avatar"
-                  className="h-28 w-28 rounded-full object-cover border-4 border-accent-cyan shadow-lg"
+                  className="size-28 rounded-full object-cover border-4 border-accent-cyan shadow-lg"
                 />
               ) : (
-                <div className="h-28 w-28 rounded-full bg-gradient-to-br from-accent-cyan to-accent-magenta flex items-center justify-center text-dark-primary text-5xl font-bold shadow-lg">
+                <div className="size-28 rounded-full bg-gradient-to-br from-accent-cyan to-accent-magenta flex items-center justify-center text-dark-primary text-5xl font-bold shadow-lg">
                   <FontAwesomeIcon icon={faUserCircle} /> 
                 </div>
               )}
@@ -274,7 +274,7 @@ export const PerfilView: React.FC = () => {
               <p className="text-text-dark-secondary text-base mb-3">{emailUsuario}</p>
               <Link 
                 to={clienteInfo ? '/perfil/actualizar' : '/registro'}
-                className="inline-flex items-center bg-accent-magenta hover:bg-accent-magenta-hover text-white font-semibold py-2 px-5 rounded-lg shadow-md hover:shadow-lg transition-all text-sm duration-300 ease-in-out transform hover:scale-105"
+                className="inline-flex items-center bg-accent-magenta hover:bg-accent-magenta-hover text-white font-semibold py-2 px-5 rounded-lg shadow-md hover:shadow-lg transition-all text-sm duration-300 ease-in-out hover:scale-105"
               >
                 <FontAwesomeIcon icon={clienteInfo ? faEdit : faPlusCircle} className="mr-2" />
                 {clienteInfo ? 'Actualizar Perfil' : 'Completar Registro'}

@@ -13,4 +13,4 @@ import { PedidoModule } from '../pedido/pedido.module';
   providers: [MercadoPagoService],
   exports: [MercadoPagoService],
 })
-export class MercadoPagoModule {} 
+export class MercadoPagoModule {}

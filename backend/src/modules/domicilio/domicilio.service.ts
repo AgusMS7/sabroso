@@ -1,37 +1,52 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, In } from 'typeorm';
 import { Domicilio } from 'src/domain/entities/domicilio.entity';
-import { CreateDomicilioDto, CreateDomicilioWithAuth0IdDto, UpdateDomicilioDto } from 'src/domain/dtos/domicilio/domicilio.dto';
+import {
+  CreateDomicilioDto,
+  CreateDomicilioWithAuth0IdDto,
+  UpdateDomicilioDto,
+} from 'src/domain/dtos/domicilio/domicilio.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { ClienteService } from '../cliente/cliente.service';
 import { SerializerDomicilioDto } from 'src/domain/dtos/domicilio/serializer-domicilio.dto';
-import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 
 @Injectable()
-export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto, UpdateDomicilioDto> {
+export class DomicilioService extends BaseService<
+  Domicilio,
+  CreateDomicilioDto,
+  UpdateDomicilioDto
+> {
   constructor(
     @InjectRepository(Domicilio)
     private readonly domicilioRepository: Repository<Domicilio>,
-    private readonly clienteService: ClienteService
+    private readonly clienteService: ClienteService,
   ) {
     super(domicilioRepository);
   }
-
- 
 
   /**
    * Crea un nuevo domicilio asociado a un cliente identificado por su clienteId
    * @param createDomicilioDto DTO con los datos para crear el domicilio
    * @returns DTO del domicilio creado
    */
-  async createWithClienteId(createDomicilioDto: CreateDomicilioDto & { clienteId: string }): Promise<SerializerDomicilioDto> {
+  async createWithClienteId(
+    createDomicilioDto: CreateDomicilioDto & { clienteId: string },
+  ): Promise<SerializerDomicilioDto> {
     try {
       // Verificar que el cliente existe
-      const cliente = await this.clienteService.findOne(createDomicilioDto.clienteId);
+      const cliente = await this.clienteService.findOne(
+        createDomicilioDto.clienteId,
+      );
       if (!cliente) {
-        throw new NotFoundException(`No se encontró un cliente con el ID: ${createDomicilioDto.clienteId}`);
+        throw new NotFoundException(
+          `No se encontró un cliente con el ID: ${createDomicilioDto.clienteId}`,
+        );
       }
 
       // Crear el domicilio
@@ -42,7 +57,7 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
         localidad: createDomicilioDto.localidad,
         numeroDpto: createDomicilioDto.numeroDpto,
         pisoDpto: createDomicilioDto.pisoDpto,
-        cliente: cliente
+        cliente: cliente,
       });
 
       // Guardar el domicilio
@@ -51,19 +66,20 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
       // Cargar el domicilio con sus relaciones completas
       const domicilioWithRelations = await this.domicilioRepository.findOne({
         where: { id: savedDomicilio.id },
-        relations: ['cliente']
+        relations: ['cliente'],
       });
 
       if (!domicilioWithRelations) {
-        throw new NotFoundException(`No se pudo cargar el domicilio recién creado con ID: ${savedDomicilio.id}`);
+        throw new NotFoundException(
+          `No se pudo cargar el domicilio recién creado con ID: ${savedDomicilio.id}`,
+        );
       }
 
-      
       // Asegurarnos que el cliente esté cargado
       if (!domicilioWithRelations.cliente) {
         domicilioWithRelations.cliente = cliente;
       }
-      
+
       // Retornar el DTO con los datos del domicilio creado
       const result = this.mapToSerializerDto(domicilioWithRelations);
       return result;
@@ -79,27 +95,38 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    * @param updateDomicilioDto DTO con los datos para actualizar
    * @returns DTO del domicilio actualizado
    */
-  async updateWithClienteId(id: string, updateDomicilioDto: UpdateDomicilioDto & { clienteId: string }): Promise<SerializerDomicilioDto> {
+  async updateWithClienteId(
+    id: string,
+    updateDomicilioDto: UpdateDomicilioDto & { clienteId: string },
+  ): Promise<SerializerDomicilioDto> {
     try {
       // Verificar que el domicilio existe
       const domicilio = await this.domicilioRepository.findOne({
         where: { id, deletedAt: IsNull() },
-        relations: ['cliente']
+        relations: ['cliente'],
       });
-      
+
       if (!domicilio) {
-        throw new NotFoundException(`No se encontró un domicilio con el ID: ${id}`);
+        throw new NotFoundException(
+          `No se encontró un domicilio con el ID: ${id}`,
+        );
       }
-      
+
       // Verificar que el cliente existe
-      const cliente = await this.clienteService.findOne(updateDomicilioDto.clienteId);
+      const cliente = await this.clienteService.findOne(
+        updateDomicilioDto.clienteId,
+      );
       if (!cliente) {
-        throw new NotFoundException(`No se encontró un cliente con el ID: ${updateDomicilioDto.clienteId}`);
+        throw new NotFoundException(
+          `No se encontró un cliente con el ID: ${updateDomicilioDto.clienteId}`,
+        );
       }
-      
+
       // Verificar que el domicilio pertenece al cliente
       if (domicilio.cliente.id !== cliente.id) {
-        throw new BadRequestException('No tiene permisos para actualizar este domicilio');
+        throw new BadRequestException(
+          'No tiene permisos para actualizar este domicilio',
+        );
       }
 
       // Actualizar los campos del domicilio
@@ -109,7 +136,7 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
         codigoPostal: updateDomicilioDto.codigoPostal,
         localidad: updateDomicilioDto.localidad,
         numeroDpto: updateDomicilioDto.numeroDpto,
-        pisoDpto: updateDomicilioDto.pisoDpto
+        pisoDpto: updateDomicilioDto.pisoDpto,
       });
 
       // Guardar los cambios
@@ -132,22 +159,28 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
       // Verificar que el domicilio existe
       const domicilio = await this.domicilioRepository.findOne({
         where: { id, deletedAt: IsNull() },
-        relations: ['cliente']
+        relations: ['cliente'],
       });
-      
+
       if (!domicilio) {
-        throw new NotFoundException(`No se encontró un domicilio con el ID: ${id}`);
+        throw new NotFoundException(
+          `No se encontró un domicilio con el ID: ${id}`,
+        );
       }
-      
+
       // Verificar que el cliente existe
       const cliente = await this.clienteService.findOne(clienteId);
       if (!cliente) {
-        throw new NotFoundException(`No se encontró un cliente con el ID: ${clienteId}`);
+        throw new NotFoundException(
+          `No se encontró un cliente con el ID: ${clienteId}`,
+        );
       }
-      
+
       // Verificar que el domicilio pertenece al cliente
       if (domicilio.cliente.id !== cliente.id) {
-        throw new BadRequestException('No tiene permisos para eliminar este domicilio');
+        throw new BadRequestException(
+          'No tiene permisos para eliminar este domicilio',
+        );
       }
 
       // Aplicar borrado suave
@@ -167,21 +200,23 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
       // Verificar que el cliente existe
       const cliente = await this.clienteService.findOne(clienteId);
       if (!cliente) {
-        throw new NotFoundException(`No se encontró un cliente con el ID: ${clienteId}`);
+        throw new NotFoundException(
+          `No se encontró un cliente con el ID: ${clienteId}`,
+        );
       }
 
       // Obtener domicilios del cliente
       const domicilios = await this.domicilioRepository.find({
-        where: { 
+        where: {
           cliente: { id: cliente.id },
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
         relations: ['cliente'],
-        order: { createdAt: 'DESC' }
+        order: { createdAt: 'DESC' },
       });
 
       // Transformar a DTOs
-      return domicilios.map(domicilio => this.mapToSerializerDto(domicilio));
+      return domicilios.map((domicilio) => this.mapToSerializerDto(domicilio));
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -193,14 +228,17 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    * @param clienteId ID del cliente
    * @returns true si el domicilio pertenece al cliente, false en caso contrario
    */
-  async belongsToClienteById(domicilioId: string, clienteId: string): Promise<boolean> {
+  async belongsToClienteById(
+    domicilioId: string,
+    clienteId: string,
+  ): Promise<boolean> {
     try {
       const count = await this.domicilioRepository.count({
         where: {
           id: domicilioId,
           cliente: { id: clienteId },
-          deletedAt: IsNull()
-        }
+          deletedAt: IsNull(),
+        },
       });
 
       return count > 0;
@@ -221,16 +259,16 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
       }
 
       const domicilios = await this.domicilioRepository.find({
-        where: { 
+        where: {
           id: In(ids),
-          deletedAt: IsNull()
+          deletedAt: IsNull(),
         },
-        relations: ['cliente']
+        relations: ['cliente'],
       });
 
       // Crear mapa de resultados
       const result = new Map<string, SerializerDomicilioDto>();
-      
+
       for (const domicilio of domicilios) {
         result.set(domicilio.id, this.mapToSerializerDto(domicilio));
       }
@@ -249,16 +287,18 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
   async getFormattedAddress(id: string): Promise<{ formattedAddress: string }> {
     try {
       const domicilio = await this.domicilioRepository.findOne({
-        where: { id, deletedAt: IsNull() }
+        where: { id, deletedAt: IsNull() },
       });
-      
+
       if (!domicilio) {
-        throw new NotFoundException(`No se encontró un domicilio con el ID: ${id}`);
+        throw new NotFoundException(
+          `No se encontró un domicilio con el ID: ${id}`,
+        );
       }
-      
+
       // Formatear dirección
       let formattedAddress = `${domicilio.calle} ${domicilio.numero}`;
-      
+
       if (domicilio.pisoDpto && domicilio.numeroDpto) {
         formattedAddress += `, Piso ${domicilio.pisoDpto}, Dpto ${domicilio.numeroDpto}`;
       } else if (domicilio.pisoDpto) {
@@ -266,9 +306,9 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
       } else if (domicilio.numeroDpto) {
         formattedAddress += `, Dpto ${domicilio.numeroDpto}`;
       }
-      
+
       formattedAddress += `, ${domicilio.localidad} (CP: ${domicilio.codigoPostal})`;
-      
+
       return { formattedAddress };
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -285,7 +325,7 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
       // Crear domicilio normal si se proporciona clienteId
       if (createDto.clienteId) {
         // El método del BaseService ya manejará esto
-        return super.create(createDto as any);
+        return super.create(createDto);
       } else {
         throw new BadRequestException('Se requiere el ID del cliente');
       }
@@ -300,19 +340,17 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    * @returns DTO serializado
    */
   private mapToSerializerDto(domicilio: Domicilio): SerializerDomicilioDto {
-    
     // Verificar que cliente exista y tenga datos
-    let clienteData;
+    let clienteData: { id: string; nombre: string };
     if (domicilio.cliente) {
       clienteData = {
         id: domicilio.cliente.id,
-        nombre: domicilio.cliente.nombre || 'Cliente'
+        nombre: domicilio.cliente.nombre || 'Cliente',
       };
     } else {
       // Si no hay cliente, establecer valores por defecto
-      clienteData = { id: "", nombre: "Cliente" };
+      clienteData = { id: '', nombre: 'Cliente' };
     }
-    
 
     // En lugar de usar toDto, creamos manualmente el objeto SerializerDomicilioDto
     const dto = new SerializerDomicilioDto();
@@ -324,17 +362,17 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
     dto.numeroDpto = domicilio.numeroDpto;
     dto.pisoDpto = domicilio.pisoDpto;
     dto.cliente = clienteData;
-    
+
     // Asegurarnos que createdAt sea un objeto Date
     try {
       dto.createdAt = new Date(domicilio.createdAt);
-    } catch (error) {
+    } catch {
       // Si hay error al convertir, usar la fecha actual
       dto.createdAt = new Date();
     }
-      
+
     dto.updatedAt = new Date();
-    
+
     return dto;
   }
 
@@ -343,15 +381,19 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    * @param createDomicilioDto DTO con los datos para crear el domicilio
    * @returns DTO del domicilio creado
    */
-  async createWithAuth0Id(createDomicilioDto: CreateDomicilioWithAuth0IdDto & { auth0Id: string }): Promise<SerializerDomicilioDto> {
+  async createWithAuth0Id(
+    createDomicilioDto: CreateDomicilioWithAuth0IdDto & { auth0Id: string },
+  ): Promise<SerializerDomicilioDto> {
     try {
       // Verificar que el cliente existe o crearlo automáticamente
-      const cliente = await this.clienteService.findOrCreateByAuth0Id(createDomicilioDto.auth0Id);
+      const cliente = await this.clienteService.findOrCreateByAuth0Id(
+        createDomicilioDto.auth0Id,
+      );
 
       // Crear el domicilio con el clienteId obtenido
       return this.createWithClienteId({
         ...createDomicilioDto,
-        clienteId: cliente.id
+        clienteId: cliente.id,
       });
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -364,15 +406,20 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    * @param updateDomicilioDto DTO con los datos para actualizar
    * @returns DTO del domicilio actualizado
    */
-  async updateWithAuth0Id(id: string, updateDomicilioDto: UpdateDomicilioDto & { auth0Id: string }): Promise<SerializerDomicilioDto> {
+  async updateWithAuth0Id(
+    id: string,
+    updateDomicilioDto: UpdateDomicilioDto & { auth0Id: string },
+  ): Promise<SerializerDomicilioDto> {
     try {
       // Verificar que el cliente existe o crearlo automáticamente
-      const cliente = await this.clienteService.findOrCreateByAuth0Id(updateDomicilioDto.auth0Id);
+      const cliente = await this.clienteService.findOrCreateByAuth0Id(
+        updateDomicilioDto.auth0Id,
+      );
 
       // Actualizar el domicilio con el clienteId obtenido
       return this.updateWithClienteId(id, {
         ...updateDomicilioDto,
-        clienteId: cliente.id
+        clienteId: cliente.id,
       });
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -419,12 +466,15 @@ export class DomicilioService extends BaseService<Domicilio, CreateDomicilioDto,
    * @param auth0Id Auth0ID del cliente
    * @returns true si el domicilio pertenece al cliente, false en caso contrario
    */
-  async belongsToCliente(domicilioId: string, auth0Id: string): Promise<boolean> {
+  async belongsToCliente(
+    domicilioId: string,
+    auth0Id: string,
+  ): Promise<boolean> {
     try {
       const cliente = await this.clienteService.findOrCreateByAuth0Id(auth0Id);
 
       return this.belongsToClienteById(domicilioId, cliente.id);
-    } catch (error) {
+    } catch {
       // Si no se puede crear/encontrar el cliente, retornar false
       return false;
     }

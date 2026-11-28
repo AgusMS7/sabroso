@@ -1,34 +1,42 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsNumber, IsPositive, ValidateIf } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsNumber,
+  IsPositive,
+  ValidateIf,
+} from 'class-validator';
 import { Transform, Expose, Type } from 'class-transformer';
 
 export class CreatePromocionDetalleDto {
-  @ApiPropertyOptional({ 
-    description: 'ID del artículo manufacturado (mutuamente excluyente con articuloInsumoId)',
-    example: 'uuid-articulo-manufacturado'
+  @ApiPropertyOptional({
+    description:
+      'ID del artículo manufacturado (mutuamente excluyente con articuloInsumoId)',
+    example: 'uuid-articulo-manufacturado',
   })
-  @ValidateIf(o => !o.articuloInsumoId)
+  @ValidateIf((o: CreatePromocionDetalleDto) => !o.articuloInsumoId)
   @IsString()
   @IsNotEmpty()
   articuloManufacturadoId?: string;
 
-  @ApiPropertyOptional({ 
-    description: 'ID del artículo insumo vendible (mutuamente excluyente con articuloManufacturadoId)',
-    example: 'uuid-articulo-insumo'
+  @ApiPropertyOptional({
+    description:
+      'ID del artículo insumo vendible (mutuamente excluyente con articuloManufacturadoId)',
+    example: 'uuid-articulo-insumo',
   })
-  @ValidateIf(o => !o.articuloManufacturadoId)
+  @ValidateIf((o: CreatePromocionDetalleDto) => !o.articuloManufacturadoId)
   @IsString()
   @IsNotEmpty()
   articuloInsumoId?: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Cantidad del artículo en la promoción',
     example: 2,
-    minimum: 1
+    minimum: 1,
   })
   @IsNumber()
   @IsPositive()
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }): unknown => {
     if (typeof value === 'string') {
       return parseInt(value, 10);
     }
@@ -73,19 +81,19 @@ export class SerializerPromocionDetalleDto {
   @Expose()
   cantidad: number;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Información del artículo manufacturado',
-    type: ArticuloManufacturadoEnDetalleDto
+    type: ArticuloManufacturadoEnDetalleDto,
   })
   @Expose()
   @Type(() => ArticuloManufacturadoEnDetalleDto)
   articuloManufacturado?: ArticuloManufacturadoEnDetalleDto;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Información del artículo insumo vendible',
-    type: ArticuloInsumoEnDetalleDto
+    type: ArticuloInsumoEnDetalleDto,
   })
   @Expose()
   @Type(() => ArticuloInsumoEnDetalleDto)
   articuloInsumo?: ArticuloInsumoEnDetalleDto;
-} 
+}

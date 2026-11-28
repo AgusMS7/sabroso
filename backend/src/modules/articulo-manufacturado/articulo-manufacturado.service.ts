@@ -11,7 +11,7 @@ import {
 } from 'src/domain/dtos/articulo-manufacturado/articulo-manufacturado.dto';
 import { ArticuloManufacturado } from 'src/domain/entities';
 import { Categoria } from 'src/domain/entities/categoria.entity';
-import { Repository, IsNull, Like, In } from 'typeorm';
+import { Repository, IsNull, Like, FindOptionsWhere } from 'typeorm';
 import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { SerializerArticuloManufacturadoDto } from 'src/domain/dtos/articulo-manufacturado/serializer-articulo-manufacturado.dto';
@@ -71,6 +71,51 @@ export interface SimulacionProduccion {
   productosProducidos: number;
 }
 
+interface InsumoItem {
+  insumoId: string;
+  cantidad: number;
+}
+
+interface RankingRowRaw {
+  id: string;
+  denominacion: string;
+  precioVenta: string | number | null;
+  costo: string | number | null;
+  cantidadVendida: string | number | null;
+  ventaTotal: string | number | null;
+  costoTotal: string | number | null;
+  utilidadTotal: string | number | null;
+}
+
+interface ProductoSucursalRaw {
+  id: string;
+  denominacion: string;
+  precioVenta: string | number | null;
+  costo: string | number | null;
+}
+
+interface VentaProductoRaw {
+  id: string;
+  denominacion: string;
+  cantidadVendida: string | number | null;
+  ventaTotal: string | number | null;
+  costoTotal: string | number | null;
+}
+
+interface VentaResumen {
+  cantidadVendida: number;
+  ventaTotal: number;
+  costoTotal: number;
+  utilidadTotal: number;
+}
+
+export interface PromocionResumen {
+  id: string;
+  denominacion: string;
+  activa: boolean;
+  deletedAt: string | null;
+}
+
 @Injectable()
 export class ArticuloManufacturadoService extends BaseService<
   ArticuloManufacturado,
@@ -92,11 +137,11 @@ export class ArticuloManufacturadoService extends BaseService<
     @InjectRepository(ArticuloInsumo) // Inyectar ArticuloInsumoRepository
     private readonly articuloInsumoRepository: Repository<ArticuloInsumo>,
 
-  @InjectRepository(Promocion)
-  private readonly promocionRepository: Repository<Promocion>,
+    @InjectRepository(Promocion)
+    private readonly promocionRepository: Repository<Promocion>,
 
-  @InjectRepository(PromocionDetalle)
-  private readonly promocionDetalleRepository: Repository<PromocionDetalle>,
+    @InjectRepository(PromocionDetalle)
+    private readonly promocionDetalleRepository: Repository<PromocionDetalle>,
 
     private readonly imagenService: ImagenService,
     private readonly detalleArticuloManufacturadoService: DetalleArticuloManufacturadoService,
@@ -122,7 +167,9 @@ export class ArticuloManufacturadoService extends BaseService<
     try {
       const { page = 1, limit = 10 } = paginationDto || {};
       const skip = (page - 1) * limit;
-      const where: any = { deletedAt: IsNull() };
+      const where: FindOptionsWhere<ArticuloManufacturado> = {
+        deletedAt: IsNull(),
+      };
       if (nombre) {
         where.denominacion = Like(`%${nombre}%`);
       }
@@ -212,7 +259,7 @@ export class ArticuloManufacturadoService extends BaseService<
   // Método helper privado para manejar insumos
   private async handleInsumos(
     articuloManufacturado: ArticuloManufacturado,
-    insumos?: any[],
+    insumos?: InsumoItem[],
   ): Promise<void> {
     if (insumos && insumos.length >= 0) {
       // Eliminar relaciones existentes
@@ -253,7 +300,10 @@ export class ArticuloManufacturadoService extends BaseService<
       const categoria = await this.validateAndGetCategoria(dto.categoriaId);
       // Crear el artículo manufacturado
       console.log('🔍 [ArticuloService] createCompleto - DTO recibido:', dto);
-      console.log('🔍 [ArticuloService] createCompleto - sucursalId del DTO:', (dto as any).sucursalId);
+      console.log(
+        '🔍 [ArticuloService] createCompleto - sucursalId del DTO:',
+        dto.sucursalId,
+      );
 
       const articuloManufacturado = this.articuloManufacturadoRepository.create(
         {
@@ -264,11 +314,14 @@ export class ArticuloManufacturadoService extends BaseService<
           precioVenta: dto.precioVenta,
           categoria,
           urlImagen: null,
-          idSucursal: (dto as any).sucursalId, // ✅ CORREGIDO: usar idSucursal (campo de la entidad)
+          idSucursal: dto.sucursalId, // ✅ CORREGIDO: usar idSucursal (campo de la entidad)
         },
       );
 
-      console.log('🔍 [ArticuloService] createCompleto - Entidad a guardar:', articuloManufacturado);
+      console.log(
+        '🔍 [ArticuloService] createCompleto - Entidad a guardar:',
+        articuloManufacturado,
+      );
       let savedEntity = await this.articuloManufacturadoRepository.save(
         articuloManufacturado,
       );
@@ -337,21 +390,22 @@ export class ArticuloManufacturadoService extends BaseService<
     console.log('dto.insumos valor:', dto.insumos);
 
     // Asegurar que insumos sea un array válido aunque llegue como string
-    let insumos: any[] = [];
-    if (dto.insumos) {
-      if (typeof dto.insumos === 'string') {
+    let insumos: InsumoItem[] = [];
+    const rawInsumos: unknown = dto.insumos;
+    if (rawInsumos) {
+      if (typeof rawInsumos === 'string') {
         try {
-          const parsed = JSON.parse(dto.insumos);
+          const parsed: unknown = JSON.parse(rawInsumos);
           if (Array.isArray(parsed)) {
-            insumos = parsed;
+            insumos = parsed as InsumoItem[];
             console.log('Insumos parseados desde string:', insumos);
           }
         } catch (error) {
           console.log('Error al parsear insumos desde string:', error);
           insumos = [];
         }
-      } else if (Array.isArray(dto.insumos)) {
-        insumos = dto.insumos;
+      } else if (Array.isArray(rawInsumos)) {
+        insumos = rawInsumos as InsumoItem[];
         console.log('Insumos ya eran array:', insumos);
       }
     }
@@ -375,12 +429,16 @@ export class ArticuloManufacturadoService extends BaseService<
           'Enviando a updateCompleto con insumos válidos:',
           insumosValidos,
         );
-        return this.updateCompleto(
-          id,
-          { ...dto, insumos: insumosValidos } as any,
-          imagen,
-          imageUrl,
-        );
+        const dtoCompleto: UpdateArticuloManufacturadoCompletoDto = {
+          denominacion: dto.denominacion,
+          descripcion: dto.descripcion,
+          tiempoEstimadoCocina: dto.tiempoEstimadoCocina,
+          precioVenta: dto.precioVenta,
+          costo: dto.costo,
+          categoriaId: dto.categoriaId,
+          insumos: insumosValidos,
+        };
+        return this.updateCompleto(id, dtoCompleto, imagen, imageUrl);
       } else {
         console.log(
           'No hay insumos válidos, continuando con actualización simple',
@@ -447,7 +505,7 @@ export class ArticuloManufacturadoService extends BaseService<
         error instanceof NotFoundException ||
         error instanceof BadRequestException
       ) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError(
         `Error al actualizar artículo manufacturado: ${(error as Error).message}`,
@@ -462,25 +520,40 @@ export class ArticuloManufacturadoService extends BaseService<
     imageUrl?: string,
   ): Promise<SerializerArticuloManufacturadoDto> {
     // Asegurar que insumos sea un array válido aunque llegue como string
-    let insumos: any[] = [];
-    if (dto.insumos) {
-      if (typeof dto.insumos === 'string') {
+    let insumos: InsumoItem[] = [];
+    const rawInsumos: unknown = dto.insumos;
+    if (rawInsumos) {
+      if (typeof rawInsumos === 'string') {
         try {
-          insumos = JSON.parse(dto.insumos);
+          const parsed: unknown = JSON.parse(rawInsumos);
+          insumos = Array.isArray(parsed) ? (parsed as InsumoItem[]) : [];
         } catch {
           insumos = [];
         }
-      } else if (Array.isArray(dto.insumos)) {
-        insumos = dto.insumos;
+      } else if (Array.isArray(rawInsumos)) {
+        insumos = rawInsumos as InsumoItem[];
       }
     }
     if (insumos.length > 0) {
       // Llama a createCompleto con insumos bien formateados
-      return this.createCompleto({ ...dto, insumos } as any, imagen, imageUrl);
+      const dtoCompleto: CreateArticuloManufacturadoCompletoDto = {
+        denominacion: dto.denominacion,
+        descripcion: dto.descripcion,
+        tiempoEstimadoCocina: dto.tiempoEstimadoCocina,
+        precioVenta: dto.precioVenta as number,
+        costo: dto.costo,
+        categoriaId: dto.categoriaId,
+        sucursalId: dto.sucursalId,
+        insumos,
+      };
+      return this.createCompleto(dtoCompleto, imagen, imageUrl);
     }
     try {
       console.log('🔍 [ArticuloService] createUnificado - DTO recibido:', dto);
-      console.log('🔍 [ArticuloService] createUnificado - sucursalId del DTO:', dto.sucursalId);
+      console.log(
+        '🔍 [ArticuloService] createUnificado - sucursalId del DTO:',
+        dto.sucursalId,
+      );
 
       const categoria = await this.validateAndGetCategoria(dto.categoriaId);
       const articuloManufacturado = this.articuloManufacturadoRepository.create(
@@ -496,7 +569,10 @@ export class ArticuloManufacturadoService extends BaseService<
         },
       );
 
-      console.log('🔍 [ArticuloService] createUnificado - Entidad a guardar:', articuloManufacturado);
+      console.log(
+        '🔍 [ArticuloService] createUnificado - Entidad a guardar:',
+        articuloManufacturado,
+      );
       let savedEntity = await this.articuloManufacturadoRepository.save(
         articuloManufacturado,
       );
@@ -656,7 +732,7 @@ export class ArticuloManufacturadoService extends BaseService<
         error instanceof NotFoundException ||
         error instanceof BadRequestException
       ) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError(
         `Error al actualizar artículo manufacturado: ${(error as Error).message}`,
@@ -677,7 +753,8 @@ export class ArticuloManufacturadoService extends BaseService<
         new Set(
           detalles
             .filter((d) => d.promocion)
-            .map((d) => (d.promocion as any).id),
+            .map((d) => d.promocion?.id)
+            .filter((promoId): promoId is string => Boolean(promoId)),
         ),
       );
 
@@ -702,49 +779,61 @@ export class ArticuloManufacturadoService extends BaseService<
       where: { id },
       withDeleted: true,
     });
-    if (!entity) throw new NotFoundException('Artículo manufacturado no encontrado');
+    if (!entity)
+      throw new NotFoundException('Artículo manufacturado no encontrado');
     // Validar insumos antes de restaurar
     // Obtener detalles con insumos asociados
     const detalles = await this.detalleArticuloManufacturadoRepository.find({
       where: { articuloManufacturado: { id } },
       relations: ['articuloInsumo'],
-      withDeleted: true as any,
+      withDeleted: true,
     });
     const insumosInactivos: string[] = [];
     for (const det of detalles) {
-      if ((det as any).articuloInsumo) {
-        const insumoRel = (det as any).articuloInsumo as ArticuloInsumo;
-        const insumo = await this.articuloInsumoRepository.findOne({ where: { id: insumoRel.id }, withDeleted: true });
-        if (!insumo || (insumo as any).deletedAt) {
-          insumosInactivos.push(insumoRel.denominacion || `Insumo ${insumoRel.id}`);
+      if (det.articuloInsumo) {
+        const insumoRel = det.articuloInsumo;
+        const insumo = await this.articuloInsumoRepository.findOne({
+          where: { id: insumoRel.id },
+          withDeleted: true,
+        });
+        if (!insumo || insumo.deletedAt) {
+          insumosInactivos.push(
+            insumoRel.denominacion || `Insumo ${insumoRel.id}`,
+          );
         }
       }
     }
     if (insumosInactivos.length > 0) {
       throw new BadRequestException(
-        'No se puede restaurar el artículo manufacturado. Contiene insumos eliminados: ' + insumosInactivos.join(', '),
+        'No se puede restaurar el artículo manufacturado. Contiene insumos eliminados: ' +
+          insumosInactivos.join(', '),
       );
     }
 
-    if ((entity as any).deletedAt) {
+    if (entity.deletedAt) {
       await this.articuloManufacturadoRepository.restore(id);
     }
     // Refrescar entidad restaurada
-    const refreshed = await this.articuloManufacturadoRepository.findOne({ where: { id } });
-    if (!refreshed) throw new NotFoundException('Artículo manufacturado no encontrado tras restaurar');
+    const refreshed = await this.articuloManufacturadoRepository.findOne({
+      where: { id },
+    });
+    if (!refreshed)
+      throw new NotFoundException(
+        'Artículo manufacturado no encontrado tras restaurar',
+      );
 
     // Buscar promociones (incluyendo soft-deleted) que dependan de este manufacturado
     const detallesPromo = await this.promocionDetalleRepository.find({
       where: { articuloManufacturado: { id } },
       relations: ['promocion'],
-      withDeleted: true as any, // for safety (TS cast) aunque TypeORM ignora en relaciones
+      withDeleted: true, // for safety aunque TypeORM ignora en relaciones
     });
 
     const promoIds = Array.from(
       new Set(
         detallesPromo
-          .map(d => (d.promocion as any)?.id)
-          .filter(Boolean),
+          .map((d) => d.promocion?.id)
+          .filter((promoId): promoId is string => Boolean(promoId)),
       ),
     );
 
@@ -754,31 +843,51 @@ export class ArticuloManufacturadoService extends BaseService<
         let promo = await this.promocionRepository.findOne({
           where: { id: promoId },
           withDeleted: true,
-          relations: ['detalles','detalles.articuloManufacturado','detalles.articuloInsumo'],
+          relations: [
+            'detalles',
+            'detalles.articuloManufacturado',
+            'detalles.articuloInsumo',
+          ],
         });
         if (!promo) continue;
 
         // Si la promo estaba soft-deleted por la cascada, restaurarla
-        if ((promo as any).deletedAt) {
+        if (promo.deletedAt) {
           await this.promocionRepository.restore(promoId);
           promo = await this.promocionRepository.findOne({
             where: { id: promoId },
             withDeleted: true,
-            relations: ['detalles','detalles.articuloManufacturado','detalles.articuloInsumo'],
+            relations: [
+              'detalles',
+              'detalles.articuloManufacturado',
+              'detalles.articuloInsumo',
+            ],
           });
           if (!promo) continue;
         }
 
         // Validar dependencias (todas deben estar activas / no soft-deleted)
-        let allDepsActive = true;
+        let _allDepsActive = true;
         if (promo.detalles && promo.detalles.length) {
           for (const det of promo.detalles) {
             if (det.articuloManufacturado) {
-              const m = await this.articuloManufacturadoRepository.findOne({ where: { id: det.articuloManufacturado.id }, withDeleted: true });
-              if (!m || (m as any).deletedAt) { allDepsActive = false; break; }
-            } else if ((det as any).articuloInsumo) {
-              const insumo = await this.articuloInsumoRepository.findOne({ where: { id: (det as any).articuloInsumo.id }, withDeleted: true });
-              if (!insumo || (insumo as any).deletedAt) { allDepsActive = false; break; }
+              const m = await this.articuloManufacturadoRepository.findOne({
+                where: { id: det.articuloManufacturado.id },
+                withDeleted: true,
+              });
+              if (!m || m.deletedAt) {
+                _allDepsActive = false;
+                break;
+              }
+            } else if (det.articuloInsumo) {
+              const insumo = await this.articuloInsumoRepository.findOne({
+                where: { id: det.articuloInsumo.id },
+                withDeleted: true,
+              });
+              if (!insumo || insumo.deletedAt) {
+                _allDepsActive = false;
+                break;
+              }
             }
           }
         }
@@ -786,12 +895,16 @@ export class ArticuloManufacturadoService extends BaseService<
         // Nueva política solicitada: activar siempre al restaurar
         // (Se mantiene validación previa por si se quiere usar en el futuro)
         if (!promo.activa) {
-          (promo as any).activa = true;
+          promo.activa = true;
           await this.promocionRepository.save(promo);
         }
       } catch (e) {
         // Loguear pero no impedir la restauración del manufacturado
-        console.warn('[RestoreManufacturado] Error procesando promoción dependiente', promoId, e);
+        console.warn(
+          '[RestoreManufacturado] Error procesando promoción dependiente',
+          promoId,
+          e,
+        );
       }
     }
 
@@ -809,7 +922,8 @@ export class ArticuloManufacturadoService extends BaseService<
     onlyDeleted?: boolean,
     sucursalId?: string,
   ) {
-    const qb = this.articuloManufacturadoRepository.createQueryBuilder('am')
+    const qb = this.articuloManufacturadoRepository
+      .createQueryBuilder('am')
       .leftJoinAndSelect('am.categoria', 'categoria');
 
     if (includeDeleted || onlyDeleted) qb.withDeleted();
@@ -821,51 +935,68 @@ export class ArticuloManufacturadoService extends BaseService<
     }
 
     if (search && search.trim() !== '') {
-      qb.andWhere('LOWER(am.denominacion) LIKE LOWER(:s)', { s: `%${search.trim()}%` });
+      qb.andWhere('LOWER(am.denominacion) LIKE LOWER(:s)', {
+        s: `%${search.trim()}%`,
+      });
     }
 
-    qb.orderBy('am.denominacion', 'ASC').skip((page - 1) * limit).take(limit);
+    qb.orderBy('am.denominacion', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit);
     const [items, total] = await qb.getManyAndCount();
 
     const data = await Promise.all(
-      items.map(async (item: any) => {
+      items.map(async (item) => {
         // Si está soft deleted, no intentamos validar existencia en servicio de detalles
         if (item.deletedAt) {
           return this.mapEntityToDto(item, []);
         }
         try {
-          const detalles = await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(item.id);
+          const detalles =
+            await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(
+              item.id,
+            );
           return this.mapEntityToDto(item, detalles);
-        } catch (e) {
+        } catch {
           // En caso de error (raro), devolver sin detalles para no romper listado
           return this.mapEntityToDto(item, []);
         }
       }),
     );
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) || 1 };
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    };
   }
 
   /**
    * Dependencias: promociones que incluyen este manufacturado.
    */
   async getDependencies(id: string) {
-    const articulo = await this.articuloManufacturadoRepository.findOne({ where: { id }, withDeleted: true });
-    if (!articulo) throw new NotFoundException('Artículo manufacturado no encontrado');
+    const articulo = await this.articuloManufacturadoRepository.findOne({
+      where: { id },
+      withDeleted: true,
+    });
+    if (!articulo)
+      throw new NotFoundException('Artículo manufacturado no encontrado');
 
     const detalles = await this.promocionDetalleRepository.find({
       where: { articuloManufacturado: { id } },
       relations: ['promocion'],
       withDeleted: true,
     });
-    const promocionesMap = new Map<string, any>();
+    const promocionesMap = new Map<string, PromocionResumen>();
     detalles.forEach((d) => {
       if (d.promocion) {
-        const p: any = d.promocion;
+        const p = d.promocion;
         promocionesMap.set(p.id, {
           id: p.id,
           denominacion: p.denominacion,
           activa: p.activa,
-          deletedAt: (p as any).deletedAt || null,
+          deletedAt: p.deletedAt || null,
         });
       }
     });
@@ -918,7 +1049,7 @@ export class ArticuloManufacturadoService extends BaseService<
         .andWhere('p.deleted_at IS NULL') // Solo pedidos no eliminados
         .groupBy('am.id, am.denominacion, am.precioVenta, am.costo')
         .orderBy('"cantidadVendida"', 'DESC') // Usar comillas para case-sensitive
-        .getRawMany();
+        .getRawMany<RankingRowRaw>();
 
       // Si no hay datos reales, generar datos de demostración
       if (result.length === 0) {
@@ -934,7 +1065,7 @@ export class ArticuloManufacturadoService extends BaseService<
           });
 
         return articulosManufacturados
-          .map((articulo, index) => {
+          .map((articulo) => {
             const cantidadDemo = Math.floor(Math.random() * 20) + 5; // Entre 5 y 25 unidades
             const ventaTotal = cantidadDemo * (articulo.precioVenta || 25);
             const costoTotal = cantidadDemo * (articulo.costo || 10);
@@ -1323,7 +1454,9 @@ export class ArticuloManufacturadoService extends BaseService<
       hastaFin.setHours(23, 59, 59, 999);
 
       console.log(`[Ranking] Buscando productos para sucursal: ${sucursalId}`);
-      console.log(`[Ranking] Período: ${desdeInicio.toISOString()} - ${hastaFin.toISOString()}`);
+      console.log(
+        `[Ranking] Período: ${desdeInicio.toISOString()} - ${hastaFin.toISOString()}`,
+      );
 
       // CONSULTA DIRECTA: Obtener TODOS los productos manufacturados de la sucursal
       const todosLosProductos = await this.articuloManufacturadoRepository
@@ -1336,17 +1469,24 @@ export class ArticuloManufacturadoService extends BaseService<
         .andWhere('am.id_sucursal = :sucursalId', { sucursalId })
         .orderBy('am.denominacion', 'ASC')
         .setParameters({ sucursalId })
-        .getRawMany();
+        .getRawMany<ProductoSucursalRaw>();
 
-      console.log(`[Ranking] Productos manufacturados encontrados:`, todosLosProductos.length);
+      console.log(
+        `[Ranking] Productos manufacturados encontrados:`,
+        todosLosProductos.length,
+      );
 
       // Mostrar detalles de los productos encontrados
       todosLosProductos.forEach((producto, index) => {
-        console.log(`[Ranking] Producto ${index + 1}: ${producto.denominacion} (ID: ${producto.id})`);
+        console.log(
+          `[Ranking] Producto ${index + 1}: ${producto.denominacion} (ID: ${producto.id})`,
+        );
       });
 
       if (todosLosProductos.length === 0) {
-        console.log(`[Ranking] ⚠️ No se encontraron productos manufacturados para la sucursal ${sucursalId}`);
+        console.log(
+          `[Ranking] ⚠️ No se encontraron productos manufacturados para la sucursal ${sucursalId}`,
+        );
         return [];
       }
 
@@ -1358,7 +1498,11 @@ export class ArticuloManufacturadoService extends BaseService<
         .addSelect('COALESCE(SUM(dp.cantidad), 0)', 'cantidadVendida')
         .addSelect('COALESCE(SUM(dp.subtotal), 0)', 'ventaTotal')
         .addSelect('COALESCE(SUM(dp.subtotalCosto), 0)', 'costoTotal')
-        .leftJoin('detalle_pedido', 'dp', 'dp.id_articulo_manufacturado = am.id')
+        .leftJoin(
+          'detalle_pedido',
+          'dp',
+          'dp.id_articulo_manufacturado = am.id',
+        )
         .leftJoin('pedido', 'p', 'p.id = dp.id_pedido')
         .where('am.deleted_at IS NULL')
         .andWhere('am.id_sucursal = :sucursalId', { sucursalId })
@@ -1368,23 +1512,27 @@ export class ArticuloManufacturadoService extends BaseService<
         .andWhere('p.id_sucursal = :sucursalId')
         .groupBy('am.id, am.denominacion')
         .setParameters({ desde: desdeInicio, hasta: hastaFin, sucursalId })
-        .getRawMany();
+        .getRawMany<VentaProductoRaw>();
 
-      console.log(`[Ranking] Estadísticas de ventas encontradas:`, ventasPorProducto.length);
+      console.log(
+        `[Ranking] Estadísticas de ventas encontradas:`,
+        ventasPorProducto.length,
+      );
 
       // Crear mapa de ventas
-      const ventasMap = new Map<string, any>();
-      ventasPorProducto.forEach(item => {
+      const ventasMap = new Map<string, VentaResumen>();
+      ventasPorProducto.forEach((item) => {
         ventasMap.set(item.id, {
           cantidadVendida: Number(item.cantidadVendida || 0),
           ventaTotal: Number(item.ventaTotal || 0),
           costoTotal: Number(item.costoTotal || 0),
-          utilidadTotal: Number(item.ventaTotal || 0) - Number(item.costoTotal || 0),
+          utilidadTotal:
+            Number(item.ventaTotal || 0) - Number(item.costoTotal || 0),
         });
       });
 
       // Crear resultado final
-      const resultadoCompleto = todosLosProductos.map(articulo => {
+      const resultadoCompleto = todosLosProductos.map((articulo) => {
         const ventas = ventasMap.get(articulo.id);
 
         return {
@@ -1399,9 +1547,15 @@ export class ArticuloManufacturadoService extends BaseService<
         };
       });
 
-      console.log(`[Ranking] Resultado final: ${resultadoCompleto.length} productos`);
-      console.log(`[Ranking] Productos con ventas: ${resultadoCompleto.filter(p => p.cantidadVendida > 0).length}`);
-      console.log(`[Ranking] Productos sin ventas: ${resultadoCompleto.filter(p => p.cantidadVendida === 0).length}`);
+      console.log(
+        `[Ranking] Resultado final: ${resultadoCompleto.length} productos`,
+      );
+      console.log(
+        `[Ranking] Productos con ventas: ${resultadoCompleto.filter((p) => p.cantidadVendida > 0).length}`,
+      );
+      console.log(
+        `[Ranking] Productos sin ventas: ${resultadoCompleto.filter((p) => p.cantidadVendida === 0).length}`,
+      );
 
       // Ordenar por cantidad vendida (descendente), luego por nombre
       return resultadoCompleto.sort((a, b) => {
@@ -1410,7 +1564,6 @@ export class ArticuloManufacturadoService extends BaseService<
         }
         return a.denominacion.localeCompare(b.denominacion);
       });
-
     } catch (error) {
       console.error('[Ranking] Error:', error);
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -1424,17 +1577,18 @@ export class ArticuloManufacturadoService extends BaseService<
       const articulos = await this.articuloManufacturadoRepository.find({
         where: {
           deletedAt: IsNull(),
-          sucursal: { id: sucursalId }
+          sucursal: { id: sucursalId },
         },
         relations: ['categoria'],
       });
 
       const result: any[] = [];
       for (const articulo of articulos) {
-        const capacidadProduccion = await this.calculateProductionCapacityBySucursal(
-          sucursalId,
-          articulo.id,
-        );
+        const capacidadProduccion =
+          await this.calculateProductionCapacityBySucursal(
+            sucursalId,
+            articulo.id,
+          );
         result.push({ ...articulo, capacidadProduccion });
       }
 
@@ -1458,19 +1612,26 @@ export class ArticuloManufacturadoService extends BaseService<
           const articulo = await this.articuloManufacturadoRepository.findOne({
             where: {
               id,
-              sucursal: { id: sucursalId }
+              sucursal: { id: sucursalId },
             },
           });
 
           if (!articulo) {
-            errores.push(`Artículo ${id} no encontrado en la sucursal ${sucursalId}`);
+            errores.push(
+              `Artículo ${id} no encontrado en la sucursal ${sucursalId}`,
+            );
             continue;
           }
 
-          const capacidad = await this.calculateProductionCapacityBySucursal(sucursalId, id);
+          const capacidad = await this.calculateProductionCapacityBySucursal(
+            sucursalId,
+            id,
+          );
           productos.push(capacidad);
         } catch (error) {
-          errores.push(`Error calculando capacidad para ${id}: ${(error as Error).message}`);
+          errores.push(
+            `Error calculando capacidad para ${id}: ${(error as Error).message}`,
+          );
         }
       }
 
@@ -1497,13 +1658,16 @@ export class ArticuloManufacturadoService extends BaseService<
       const items: any[] = [];
       let fabricables = 0;
       for (const art of articulos) {
-        const cap = await this.calculateProductionCapacityBySucursal(sucursalId, art.id);
+        const cap = await this.calculateProductionCapacityBySucursal(
+          sucursalId,
+          art.id,
+        );
         items.push({
           id: art.id,
-            denominacion: art.denominacion,
-            maxProduccion: cap.maxProduccion,
-            puedeSerFabricado: cap.puedeSerFabricado,
-            mensaje: cap.mensaje,
+          denominacion: art.denominacion,
+          maxProduccion: cap.maxProduccion,
+          puedeSerFabricado: cap.puedeSerFabricado,
+          mensaje: cap.mensaje,
         });
         if (cap.puedeSerFabricado) fabricables++;
       }
@@ -1512,7 +1676,8 @@ export class ArticuloManufacturadoService extends BaseService<
         total,
         fabricables,
         noFabricables: total - fabricables,
-        porcentajeFabricable: total > 0 ? Number(((fabricables / total) * 100).toFixed(2)) : 0,
+        porcentajeFabricable:
+          total > 0 ? Number(((fabricables / total) * 100).toFixed(2)) : 0,
         items,
       };
     } catch (error) {
@@ -1541,24 +1706,26 @@ export class ArticuloManufacturadoService extends BaseService<
         const articulo = await this.articuloManufacturadoRepository.findOne({
           where: {
             id: plan.articuloManufacturadoId,
-            sucursal: { id: sucursalId }
+            sucursal: { id: sucursalId },
           },
         });
 
         if (!articulo) {
           simulationResult.conflictos.push(
-            `Artículo ${plan.articuloManufacturadoId} no encontrado en la sucursal ${sucursalId}`
+            `Artículo ${plan.articuloManufacturadoId} no encontrado en la sucursal ${sucursalId}`,
           );
           simulationResult.viable = false;
           continue;
         }
 
-        const detalles = await this.detalleArticuloManufacturadoRepository.find({
-          where: {
-            articuloManufacturado: { id: plan.articuloManufacturadoId },
+        const detalles = await this.detalleArticuloManufacturadoRepository.find(
+          {
+            where: {
+              articuloManufacturado: { id: plan.articuloManufacturadoId },
+            },
+            relations: ['articuloInsumo'],
           },
-          relations: ['articuloInsumo'],
-        });
+        );
 
         for (const detalle of detalles) {
           const insumoId = detalle.articuloInsumo.id;
@@ -1580,13 +1747,13 @@ export class ArticuloManufacturadoService extends BaseService<
         const insumo = await this.articuloInsumoRepository.findOne({
           where: {
             id: insumoId,
-            sucursal: { id: sucursalId }
+            sucursal: { id: sucursalId },
           },
         });
 
         if (!insumo) {
           simulationResult.conflictos.push(
-            `Insumo ${insumoId} no encontrado en la sucursal ${sucursalId}`
+            `Insumo ${insumoId} no encontrado en la sucursal ${sucursalId}`,
           );
           simulationResult.viable = false;
           continue;
@@ -1674,7 +1841,7 @@ export class ArticuloManufacturadoService extends BaseService<
       const articulo = await this.articuloManufacturadoRepository.findOne({
         where: {
           id: articuloManufacturadoId,
-          sucursal: { id: sucursalId }
+          sucursal: { id: sucursalId },
         },
         relations: ['categoria'],
       });
@@ -1714,7 +1881,7 @@ export class ArticuloManufacturadoService extends BaseService<
         const insumo = await this.articuloInsumoRepository.findOne({
           where: {
             id: detalle.articuloInsumo.id,
-            sucursal: { id: sucursalId }
+            sucursal: { id: sucursalId },
           },
           relations: ['unidadMedida'],
         });
@@ -1726,7 +1893,8 @@ export class ArticuloManufacturadoService extends BaseService<
             nombre: detalle.articuloInsumo.denominacion,
             cantidadRequerida: detalle.cantidad,
             cantidadDisponible: 0,
-            unidadMedida: detalle.articuloInsumo.unidadMedida?.denominacion || 'u',
+            unidadMedida:
+              detalle.articuloInsumo.unidadMedida?.denominacion || 'u',
             maxProduccionPorInsumo: 0,
             esLimitante: true,
           });
@@ -1736,7 +1904,9 @@ export class ArticuloManufacturadoService extends BaseService<
         const stockDisponible = insumo.stockActual || 0;
         const cantidadRequerida = detalle.cantidad;
         const maxProduccionPorInsumo =
-          cantidadRequerida > 0 ? Math.floor(stockDisponible / cantidadRequerida) : 0;
+          cantidadRequerida > 0
+            ? Math.floor(stockDisponible / cantidadRequerida)
+            : 0;
 
         if (maxProduccionPorInsumo < maxProduccionGlobal) {
           maxProduccionGlobal = maxProduccionPorInsumo;
@@ -1757,8 +1927,9 @@ export class ArticuloManufacturadoService extends BaseService<
         });
       }
 
-      const insumosLimitantes = insumosProduccion.filter(i => i.esLimitante);
-      const maxProduccion = maxProduccionGlobal === Infinity ? 0 : maxProduccionGlobal;
+      const insumosLimitantes = insumosProduccion.filter((i) => i.esLimitante);
+      const maxProduccion =
+        maxProduccionGlobal === Infinity ? 0 : maxProduccionGlobal;
 
       return {
         articuloManufacturadoId,
@@ -1767,7 +1938,11 @@ export class ArticuloManufacturadoService extends BaseService<
         puedeSerFabricado: puedeSerFabricado && maxProduccion > 0,
         insumos: insumosProduccion,
         insumosLimitantes,
-        mensaje: this.generateCapacityMessage(maxProduccion, puedeSerFabricado, insumosLimitantes),
+        mensaje: this.generateCapacityMessage(
+          maxProduccion,
+          puedeSerFabricado,
+          insumosLimitantes,
+        ),
       };
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -1783,7 +1958,7 @@ export class ArticuloManufacturadoService extends BaseService<
       const articulo = await this.articuloManufacturadoRepository.findOne({
         where: {
           id,
-          sucursal: { id: sucursalId }
+          sucursal: { id: sucursalId },
         },
         relations: ['categoria'],
       });
@@ -1795,8 +1970,10 @@ export class ArticuloManufacturadoService extends BaseService<
       }
 
       // Obtener detalles de insumos
-      const detalles = await this.detalleArticuloManufacturadoService
-        .getByIdArticuloManufacturado(id);
+      const detalles =
+        await this.detalleArticuloManufacturadoService.getByIdArticuloManufacturado(
+          id,
+        );
 
       return { ...this.mapEntityToDto(articulo), detalles };
     } catch (error) {
@@ -1819,7 +1996,9 @@ export class ArticuloManufacturadoService extends BaseService<
     }
 
     if (insumosLimitantes.length > 0) {
-      const limitanteNombres = insumosLimitantes.map(i => i.nombre).join(', ');
+      const limitanteNombres = insumosLimitantes
+        .map((i) => i.nombre)
+        .join(', ');
       return `Máximo ${maxProduccion} unidades. Limitado por: ${limitanteNombres}`;
     }
 

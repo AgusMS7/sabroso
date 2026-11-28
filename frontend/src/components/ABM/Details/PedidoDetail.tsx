@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { EstadoPedido } from '../../../Interfaces/ABM/Pedido';
 import { PedidoCompletoDto } from '../../../Interfaces/ClientSide/PedidoCompletoDto';
-import { backend_url } from '../../../Utils/ConstUtils';
 import { apiService } from '../../../API/Services/ApiService';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
@@ -153,7 +151,7 @@ export const PedidoDetail = () => {
     const promocion = detalle.promocion;
 
     // Calcular precio original a partir de los artículos incluidos en la promoción
-    const precioOriginal = promocion.detalles?.reduce((total, detalle) => {
+    const precioOriginal = promocion.detalles?.reduce((total: number, detalle: { articuloManufacturado?: { precioVenta?: number } | null; cantidad: number }) => {
       return total + (detalle.articuloManufacturado?.precioVenta || 0) * detalle.cantidad;
     }, 0) || 0;
 
@@ -351,19 +349,19 @@ export const PedidoDetail = () => {
                         <td className="px-6 py-5">
                           <div className="flex items-center space-x-4">
                             {/* Imagen o icono del producto */}
-                            <div className="flex-shrink-0">
+                            <div className="shrink-0">
                               {itemImage ? (
                                 <img
                                   src={itemImage}
                                   alt={itemName}
-                                  className="w-14 h-14 rounded-lg object-cover border border-border-dark-subtle shadow-sm"
+                                  className="size-14 rounded-lg object-cover border border-border-dark-subtle shadow-sm"
                                   onError={(e) => {
                                     e.currentTarget.style.display = 'none';
                                     e.currentTarget.nextElementSibling?.classList.remove('hidden');
                                   }}
                                 />
                               ) : null}
-                              <div className={`w-14 h-14 rounded-lg bg-dark-primary flex items-center justify-center border border-border-dark-subtle ${itemImage ? 'hidden' : ''}`}>
+                              <div className={`size-14 rounded-lg bg-dark-primary flex items-center justify-center border border-border-dark-subtle ${itemImage ? 'hidden' : ''}`}>
                                 <FontAwesomeIcon icon={itemIcon} className="text-accent-cyan text-lg" />
                               </div>
                             </div>
@@ -389,7 +387,7 @@ export const PedidoDetail = () => {
                           </div>
                         </td>
                         <td className="px-6 py-5 text-center">
-                          <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-dark-primary border border-border-dark-subtle text-lg font-bold text-accent-cyan">
+                          <span className="inline-flex items-center justify-center size-10 rounded-full bg-dark-primary border border-border-dark-subtle text-lg font-bold text-accent-cyan">
                             {detalle.cantidad}
                           </span>
                         </td>

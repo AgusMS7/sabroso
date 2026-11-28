@@ -6,24 +6,7 @@ import { AxiosError } from 'axios';
 import { Button } from '../../Botones/Button';
 import { MoonLoader } from 'react-spinners';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faBuilding,
-  faEdit,
-  faToggleOn,
-  faToggleOff,
-  faPlus,
-  faFilter,
-  faRedo,
-  faTimesCircle,
-  faClock,
-  faMapMarkerAlt,
-  faTrash,
-  faEye,
-  faSortUp,
-  faSortDown,
-  faSync,
-  faArrowLeft,
-} from '@fortawesome/free-solid-svg-icons';
+import { faBuilding, faEdit, faToggleOn, faToggleOff, faPlus, faFilter, faRedo, faTimesCircle, faClock, faMapMarkerAlt, faTrash, faEye, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
 import { notify, ToastAlert } from '../../Toast/ToastAlert';
 import { PaginationControls } from '../../Pagination/PaginationControls';
 import { ConfirmationModal } from '../../Modal/ConfirmationModal';
@@ -31,7 +14,9 @@ import { ABMPageHeader } from '../Common/ABMPageHeader';
 
 const ITEMS_PER_PAGE_SUCURSALES = 10;
 
-interface SucursalFiltersState extends Omit<GetSucursalesQueryDto, 'page' | 'limit' | 'activa'> {
+interface SucursalFiltersState {
+  nombre?: string;
+  localidad?: string;
   activa?: string;
   id?: string;
 }
@@ -126,11 +111,7 @@ const ABMSucursales = () => {
     }
   }, [location.state, activeFilters, currentPage, fetchSucursales]);
 
-  const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setFilters((prev) => ({ ...prev, [name]: value === '' ? undefined : value }));
-  };
-
+  
   const handleApplyFilters = () => {
   const applied: GetSucursalesQueryDto = {};
   if (filters.nombre) applied.nombre = filters.nombre;
@@ -185,11 +166,7 @@ const ABMSucursales = () => {
   const handleEditSucursal = (id: string) => navigate(`/employee/ABM/Sucursales/edit/${id}`);
   const handleViewSucursal = (id: string) => navigate(`/employee/ABM/Sucursales/detail/${id}`);
   const handleAddSucursal = () => navigate('/employee/ABM/Sucursales/newRegister');
-  const handleRefresh = () => {
-    console.log('🔄 Refresh manual de sucursales');
-    fetchSucursales(activeFilters, currentPage);
-  };
-
+  
   const handleDeleteSucursal = async (sucursal: SucursalDto) => {
     // Business rule: debe quedar al menos 1 sucursal en total
     if (totalItems <= 1 || sucursales.length <= 1) {
@@ -219,90 +196,7 @@ const ABMSucursales = () => {
     }
   };
 
-  const renderFilters = () => (
-    <div className="mb-6 rounded-lg bg-dark-surface p-4 shadow-card-dark">
-      <h3 className="mb-4 flex items-center text-lg font-semibold text-text-dark-primary">
-        <FontAwesomeIcon icon={faFilter} className="mr-2 text-accent-cyan" /> Filtros
-      </h3>
-      <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        <div>
-          <label htmlFor="id" className="mb-1 block text-sm font-medium text-text-dark-secondary">
-            ID
-          </label>
-          <input
-            type="text"
-            name="id"
-            id="id"
-            value={filters.id || ''}
-            onChange={handleFilterChange}
-            placeholder="Buscar por ID..."
-            className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/70 focus:ring-2 focus:ring-accent-cyan"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="nombre"
-            className="mb-1 block text-sm font-medium text-text-dark-secondary"
-          >
-            Nombre
-          </label>
-          <input
-            type="text"
-            name="nombre"
-            id="nombre"
-            value={filters.nombre || ''}
-            onChange={handleFilterChange}
-            placeholder="Buscar por nombre..."
-            className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/70 focus:ring-2 focus:ring-accent-cyan"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="activa"
-            className="mb-1 block text-sm font-medium text-text-dark-secondary"
-          >
-            Estado
-          </label>
-          <select
-            name="activa"
-            id="activa"
-            value={filters.activa || ''}
-            onChange={handleFilterChange}
-            className="w-full rounded-lg border border-border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-text-dark-primary outline-none transition-all placeholder:text-text-dark-secondary/70 focus:ring-2 focus:ring-accent-cyan"
-          >
-            <option value="">Todas</option>
-            <option value="true">Activa</option>
-            <option value="false">Inactiva</option>
-          </select>
-        </div>
-        <div className="flex flex-col items-end justify-end gap-3 sm:col-span-full sm:flex-row md:col-span-1">
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faFilter} className="mr-2" />
-                Aplicar
-              </>
-            }
-            callback={handleApplyFilters}
-            className="w-full justify-center bg-accent-cyan px-4 py-2 text-sm font-medium text-dark-primary hover:bg-accent-cyan-hover sm:w-auto"
-          />
-          <Button
-            type="button"
-            content={
-              <>
-                <FontAwesomeIcon icon={faRedo} className="mr-2" />
-                Limpiar
-              </>
-            }
-            callback={handleClearFilters}
-            className="bg-dark-hover hover:bg-dark-hover-strong w-full justify-center px-4 py-2 text-sm font-medium text-text-dark-secondary sm:w-auto"
-          />
-        </div>
-      </div>
-    </div>
-  );
-
+  
   if (isLoading && sucursales.length === 0) {
     return (
       <div className="flex h-96 flex-col items-center justify-center rounded-xl bg-dark-surface p-8 shadow-card-dark">
@@ -412,7 +306,7 @@ const ABMSucursales = () => {
             <img
               src="/no-results.svg"
               alt="No hay sucursales"
-              className="mx-auto mb-6 h-32 w-32 opacity-60"
+              className="mx-auto mb-6 size-32 opacity-60"
             />
             <h3 className="mb-2 font-display text-xl text-text-dark-primary">
               No se encontraron Sucursales
@@ -507,7 +401,7 @@ const ABMSucursales = () => {
                         <div className="flex items-start">
                           <FontAwesomeIcon
                             icon={faMapMarkerAlt}
-                            className="mr-2 mt-0.5 flex-shrink-0 text-accent-cyan"
+                            className="mr-2 mt-0.5 shrink-0 text-accent-cyan"
                           />
                           <div>
                             {sucursal.domicilio ? (

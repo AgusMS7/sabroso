@@ -31,7 +31,9 @@ export class CargaStockInsumo extends Base {
   @Column({ name: 'id_sucursal', nullable: true })
   idSucursal: string;
 
-  @ManyToOne(() => Sucursal, (sucursal) => sucursal.cargasStock, { nullable: true })
+  @ManyToOne(() => Sucursal, (sucursal) => sucursal.cargasStock, {
+    nullable: true,
+  })
   @JoinColumn({ name: 'id_sucursal' })
   sucursal: Sucursal;
 }

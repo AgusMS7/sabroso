@@ -128,7 +128,7 @@ export const RubroArticuloDetail = () => {
           {categoria.subRubros && categoria.subRubros.length > 0 && (
             <div className="pt-2">
               <h2 className="text-xl font-display font-semibold text-text-dark-primary mb-4 flex items-center">
-                <FontAwesomeIcon icon={faSitemap} className="mr-3 text-accent-magenta transform rotate-90" />
+                <FontAwesomeIcon icon={faSitemap} className="mr-3 text-accent-magenta rotate-90" />
                 Sub-Rubros
               </h2>
               <ul className="space-y-2 pl-0">

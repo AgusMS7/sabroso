@@ -148,7 +148,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
       className="p-2 rounded-full text-text-dark-secondary hover:text-accent-cyan hover:bg-dark-primary/70 transition-colors"
       aria-label="Cerrar modal"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-6">
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
       </svg>
     </button>
@@ -169,8 +169,8 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
       >
         <div className="flex min-h-screen items-center justify-center px-4 py-6 text-center sm:p-0">
           <div
-            className="inline-block transform overflow-hidden rounded-xl bg-dark-surface border border-border-dark-subtle p-6 text-left align-bottom shadow-2xl transition-all 
-                    sm:my-8 sm:w-full sm:max-w-3xl lg:max-w-4xl sm:align-middle"
+            className="inline-block overflow-hidden rounded-xl bg-dark-surface border border-border-dark-subtle p-6 text-left align-bottom shadow-2xl transition-all sm:my-8 
+                    sm:w-full sm:max-w-3xl lg:max-w-4xl sm:align-middle"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-headline"
@@ -194,7 +194,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                     placeholder="Buscar ingrediente por denominación..."
                     value={searchTerm}
                     onChange={(e) => handleSearch(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors text-sm"
+                    className="w-full pl-10 pr-4 py-2 bg-dark-primary border border-border-dark-subtle rounded-lg text-text-dark-primary placeholder:text-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-colors text-sm"
                   />
                 </div>
                 {searchTerm && (
@@ -243,7 +243,7 @@ export const IngredienteModal = ({ setInsumo: setInsumo }: IngredienteModalProps
                               {searchTerm ? (
                                 <>
                                   <p className="text-lg font-medium mb-2">No se encontraron ingredientes</p>
-                                  <p className="text-sm mb-4">No hay ingredientes que coincidan con "{searchTerm}".</p>
+                                  <p className="text-sm mb-4">No hay ingredientes que coincidan con &quot;{searchTerm}&quot;.</p>
                                   <Button type="button" content="Limpiar búsqueda" callback={() => handleSearch('')} className="bg-accent-cyan text-dark-primary hover:bg-accent-cyan-hover px-4 py-2 rounded-lg text-sm font-medium" />
                                 </>
                               ) : (

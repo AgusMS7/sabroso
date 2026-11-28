@@ -15,7 +15,10 @@ export class SerializerDetallePedidoDto {
 
   @ApiPropertyOptional({
     description: 'Información básica del Artículo Insumo asociado.',
-    example: { id: 'uuid-articulo-insumo', denominacion: 'Artículo Insumo Ejemplo' },
+    example: {
+      id: 'uuid-articulo-insumo',
+      denominacion: 'Artículo Insumo Ejemplo',
+    },
   })
   articuloInsumo?: {
     id: string;
@@ -24,7 +27,10 @@ export class SerializerDetallePedidoDto {
 
   @ApiPropertyOptional({
     description: 'Información básica del Artículo Manufacturado asociado.',
-    example: { id: 'uuid-articulo-manufacturado', denominacion: 'Artículo Manufacturado Ejemplo' },
+    example: {
+      id: 'uuid-articulo-manufacturado',
+      denominacion: 'Artículo Manufacturado Ejemplo',
+    },
   })
   articuloManufacturado?: {
     id: string;
@@ -43,6 +49,8 @@ export class SerializerDetallePedidoDto {
   @ApiProperty({ description: 'Fecha de creación del detalle del pedido.' })
   createdAt: Date;
 
-  @ApiProperty({ description: 'Fecha de última actualización del detalle del pedido.' })
+  @ApiProperty({
+    description: 'Fecha de última actualización del detalle del pedido.',
+  })
   updatedAt: Date;
 }

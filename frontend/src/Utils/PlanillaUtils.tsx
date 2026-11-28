@@ -1,12 +1,6 @@
 import { PedidoPlanilla } from '../Interfaces/ABM/PedidoPlanilla';
-import { ChangeEvent, useEffect } from 'react';
-import { useUser } from '../context/UserProvider';
-import { employeeRoles } from './Constants/UserRoles';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faClock, faCreditCard, faKitchenSet, faBoxOpen, 
-  faTruckFast, faCheckCircle, faTimesCircle, faFileInvoiceDollar, faSpinner, faQuestionCircle
-} from '@fortawesome/free-solid-svg-icons';
+import { ChangeEvent } from 'react';
+import { faClock, faCreditCard, faKitchenSet, faBoxOpen, faTruckFast, faCheckCircle, faTimesCircle, faFileInvoiceDollar, faQuestionCircle } from '@fortawesome/free-solid-svg-icons';
 
 export enum PedidoStatus {
   PENDIENTE_PAGO = 'PENDIENTE_PAGO',

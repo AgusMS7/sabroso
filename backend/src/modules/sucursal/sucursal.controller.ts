@@ -6,21 +6,16 @@ import {
   Param,
   Put,
   Delete,
-  UseGuards,
   Query,
   BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
-import { Sucursal } from 'src/domain/entities/sucursal.entity';
 import {
   CreateSucursalDto,
   UpdateSucursalDto,
 } from 'src/domain/dtos/sucursal/sucursal.dto';
 import { SucursalService } from './sucursal.service';
 import { SerializerSucursalDto } from 'src/domain/dtos/sucursal/serializer-sucursal.dto';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/decorator/roles.guard';
-import { Roles } from '../auth/decorator/roles.decorator';
 
 @ApiTags('Sucursal')
 @Controller('sucursales')
@@ -72,11 +67,11 @@ export class SucursalController {
       return result;
     } catch (error) {
       console.error('[CONTROLLER] Error en update:');
-      console.error('  - Tipo:', error.constructor.name);
-      console.error('  - Mensaje:', error.message);
+      console.error('  - Tipo:', (error as Error).constructor.name);
+      console.error('  - Mensaje:', (error as Error).message);
       console.error('  - ID:', id);
       console.error('  - DTO:', JSON.stringify(updateDto, null, 2));
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 

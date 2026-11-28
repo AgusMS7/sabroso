@@ -65,12 +65,11 @@ export const calcularCostoEstimado = (detallesProducto: DetalleProducto[]) => {
     return 0;
   }
 
-  detallesProducto.forEach((detalle, index) => {
+  detallesProducto.forEach((detalle, _index) => {
     const precio = detalle.articuloInsumo?.precioCompra;
     const cantidad = detalle.cantidad;
 
-    const subtotalActual = precio && cantidad ? precio * cantidad : 0;
-
+    
     if (precio && cantidad) {
       const costoDetalle = precio * cantidad;
       subtotal += costoDetalle;

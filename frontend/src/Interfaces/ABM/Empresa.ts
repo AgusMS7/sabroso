@@ -43,10 +43,12 @@ export interface UpdateEmpresaDto {
 }
 
 export interface GetEmpresasQueryDto {
+  id?: string;
   nombre?: string;
   cuil?: string;
   page?: number;
   limit?: number;
+  [key: string]: string | number | boolean | undefined;
 }
 
 export interface PaginatedEmpresasResponse {

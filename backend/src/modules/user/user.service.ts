@@ -1,7 +1,7 @@
 // user.service.ts
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Repository, FindOptionsWhere } from 'typeorm';
 import { BaseService } from '../../common/bases/base.service';
 import { User } from '../../domain/entities/user.entity';
 import { plainToInstance } from 'class-transformer';
@@ -50,15 +50,21 @@ export class UserService extends BaseService<
     }
   }
 
-  async getAll(page: number = 1, limit: number = 10, filters?: { auth0Id?: string; email?: string; role?: string }): Promise<{ 
-    users: User[]; 
-    total: number; 
-    page: number; 
+  async getAll(
+    page: number = 1,
+    limit: number = 10,
+    filters?: { auth0Id?: string; email?: string; role?: string },
+  ): Promise<{
+    users: User[];
+    total: number;
+    page: number;
     limit: number;
   }> {
     try {
-      const where: any = { deletedAt: IsNull() };
-      
+      const where: FindOptionsWhere<User> & { email?: string } = {
+        deletedAt: IsNull(),
+      };
+
       if (filters?.auth0Id) {
         where.auth0Id = filters.auth0Id;
       }
@@ -66,26 +72,26 @@ export class UserService extends BaseService<
         where.email = filters.email;
       }
       if (filters?.role) {
-        where.role = filters.role;
+        where.role = filters.role as User['role'];
       }
-      
+
       const [data, total] = await this.userRepository.findAndCount({
         where,
         skip: (page - 1) * limit,
         take: limit,
       });
 
-      return { 
-        users: data, 
-        total, 
-        page, 
+      return {
+        users: data,
+        total,
+        page,
         limit,
       };
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
-  
+
   async getOne(id: string): Promise<User> {
     try {
       const user = await this.userRepository.findOne({
@@ -134,7 +140,9 @@ export class UserService extends BaseService<
       });
 
       if (!user || !user.deletedAt) {
-        throw new NotFoundException(`Usuario con ID ${id} no encontrado o no eliminado`);
+        throw new NotFoundException(
+          `Usuario con ID ${id} no encontrado o no eliminado`,
+        );
       }
 
       await this.userRepository.recover(user);
@@ -148,13 +156,15 @@ export class UserService extends BaseService<
   async findByAuth0Id(auth0Id: string) {
     try {
       const user = await this.userRepository.findOne({
-        where: { auth0Id }
+        where: { auth0Id },
       });
-      
+
       if (!user) {
-        throw new NotFoundException(`Usuario con Auth0 ID ${auth0Id} no encontrado`);
+        throw new NotFoundException(
+          `Usuario con Auth0 ID ${auth0Id} no encontrado`,
+        );
       }
-      
+
       return plainToInstance(SerializerUserDto, user);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);

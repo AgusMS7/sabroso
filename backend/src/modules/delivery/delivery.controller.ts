@@ -19,9 +19,22 @@ import {
   DeliveryResponseDto,
   AsignarPedidoDeliveryDto,
 } from '../../domain/dtos/delivery';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { AuthGuard } from '@nestjs/passport';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { FlexibleAuthGuard } from '../auth/flexible-auth.guard';
+
+interface AuthenticatedUser {
+  sub?: string;
+  [key: string]: unknown;
+}
+
+interface AuthenticatedRequest {
+  user?: AuthenticatedUser;
+}
 
 @ApiTags('delivery')
 @Controller('delivery')
@@ -37,7 +50,9 @@ export class DeliveryController {
   })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
   @ApiResponse({ status: 409, description: 'DNI o email ya existe' })
-  async create(@Body() createDeliveryDto: CreateDeliveryDto): Promise<DeliveryResponseDto> {
+  async create(
+    @Body() createDeliveryDto: CreateDeliveryDto,
+  ): Promise<DeliveryResponseDto> {
     return this.deliveryService.create(createDeliveryDto);
   }
 
@@ -64,7 +79,9 @@ export class DeliveryController {
   }
 
   @Get('debug-info')
-  @ApiOperation({ summary: 'Obtener información de debugging de todos los deliveries' })
+  @ApiOperation({
+    summary: 'Obtener información de debugging de todos los deliveries',
+  })
   @ApiResponse({
     status: 200,
     description: 'Lista completa de deliveries con información de usuario',
@@ -76,7 +93,10 @@ export class DeliveryController {
   @Post('verificar-o-crear')
   @UseGuards(FlexibleAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Verificar delivery del usuario autenticado, creándolo si no existe' })
+  @ApiOperation({
+    summary:
+      'Verificar delivery del usuario autenticado, creándolo si no existe',
+  })
   @ApiResponse({
     status: 200,
     description: 'Delivery verificado/encontrado',
@@ -87,8 +107,13 @@ export class DeliveryController {
     description: 'Delivery creado exitosamente',
     type: DeliveryResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Datos insuficientes para crear delivery' })
-  async verificarOCrearDelivery(@Request() req): Promise<DeliveryResponseDto> {
+  @ApiResponse({
+    status: 400,
+    description: 'Datos insuficientes para crear delivery',
+  })
+  async verificarOCrearDelivery(
+    @Request() req: AuthenticatedRequest,
+  ): Promise<DeliveryResponseDto> {
     console.log('Usuario en verificarOCrearDelivery:', req.user);
     const auth0Id = req.user?.sub;
     if (!auth0Id) {
@@ -100,11 +125,14 @@ export class DeliveryController {
   @Get('test-auth')
   @ApiOperation({ summary: 'Probar autenticación JWT' })
   @ApiResponse({ status: 200, description: 'Token válido' })
-  async testAuth(@Request() req): Promise<{ message: string; user: any }> {
+  testAuth(@Request() req: AuthenticatedRequest): {
+    message: string;
+    user: AuthenticatedUser | undefined;
+  } {
     console.log('Usuario autenticado:', req.user);
     return {
       message: 'Autenticación exitosa',
-      user: req.user
+      user: req.user,
     };
   }
 
@@ -118,7 +146,9 @@ export class DeliveryController {
     type: DeliveryResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Delivery no encontrado' })
-  async getProfile(@Request() req): Promise<DeliveryResponseDto> {
+  async getProfile(
+    @Request() req: AuthenticatedRequest,
+  ): Promise<DeliveryResponseDto> {
     console.log('Usuario en getProfile:', req.user);
     const auth0Id = req.user?.sub;
     if (!auth0Id) {
@@ -130,13 +160,15 @@ export class DeliveryController {
   @Get('mis-pedidos')
   @UseGuards(FlexibleAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Obtener pedidos asignados al delivery autenticado' })
+  @ApiOperation({
+    summary: 'Obtener pedidos asignados al delivery autenticado',
+  })
   @ApiResponse({
     status: 200,
     description: 'Lista de pedidos asignados',
   })
   @ApiResponse({ status: 404, description: 'Delivery no encontrado' })
-  async getMisPedidos(@Request() req): Promise<any[]> {
+  async getMisPedidos(@Request() req: AuthenticatedRequest): Promise<any[]> {
     console.log('Usuario en getMisPedidos:', req.user);
     const auth0Id = req.user?.sub;
     if (!auth0Id) {
@@ -154,7 +186,9 @@ export class DeliveryController {
   })
   @ApiResponse({ status: 400, description: 'Error en la asignación' })
   @ApiResponse({ status: 404, description: 'Delivery o pedido no encontrado' })
-  async asignarPedido(@Body() asignarPedidoDto: AsignarPedidoDeliveryDto): Promise<DeliveryResponseDto> {
+  async asignarPedido(
+    @Body() asignarPedidoDto: AsignarPedidoDeliveryDto,
+  ): Promise<DeliveryResponseDto> {
     return this.deliveryService.asignarPedido(asignarPedidoDto);
   }
 
@@ -169,7 +203,10 @@ export class DeliveryController {
   })
   @ApiResponse({ status: 400, description: 'Error al completar la entrega' })
   @ApiResponse({ status: 404, description: 'Pedido no encontrado' })
-  async completarEntrega(@Param('pedidoId') pedidoId: string, @Request() req): Promise<{ message: string }> {
+  async completarEntrega(
+    @Param('pedidoId') pedidoId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<{ message: string }> {
     if (!req.user || !req.user.sub) {
       throw new NotFoundException('Usuario no autenticado correctamente');
     }
@@ -186,7 +223,9 @@ export class DeliveryController {
     type: DeliveryResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Delivery no encontrado' })
-  async findByUsuarioId(@Param('usuarioId') usuarioId: string): Promise<DeliveryResponseDto> {
+  async findByUsuarioId(
+    @Param('usuarioId') usuarioId: string,
+  ): Promise<DeliveryResponseDto> {
     return this.deliveryService.findByUsuarioId(usuarioId);
   }
 

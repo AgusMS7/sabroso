@@ -33,7 +33,7 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
   const modalContent = (
     <div className="fixed inset-0 z-[99999] overflow-y-auto">
       {/* Backdrop - no clickeable */}
-      <div className="fixed inset-0 bg-dark-primary bg-opacity-80 backdrop-blur-sm transition-opacity" />
+      <div className="fixed inset-0 bg-dark-primary/80 backdrop-blur-sm transition-opacity" />
 
       {/* Modal Container */}
       <div className="flex min-h-screen items-center justify-center p-4 pt-20">
@@ -42,7 +42,7 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
           {/* Header */}
           <div className="bg-dark-primary px-6 py-4 border-b border-border-dark-subtle">
             <div className="flex items-center gap-3">
-              <BuildingStorefrontIcon className="h-8 w-8 text-accent-cyan" />
+              <BuildingStorefrontIcon className="size-8 text-accent-cyan" />
               <div>
                 <h2 className="text-xl font-display font-semibold text-text-dark-primary">
                   Selecciona una Sucursal
@@ -60,7 +60,7 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
             {/* Loading State */}
             {isLoading && (
               <div className="flex flex-col items-center justify-center py-8">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent-cyan mb-4"></div>
+                <div className="animate-spin rounded-full size-12 border-b-2 border-accent-cyan mb-4"></div>
                 <p className="text-text-dark-secondary">Cargando sucursales disponibles...</p>
               </div>
             )}
@@ -70,8 +70,8 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
               <div className="flex flex-col items-center justify-center py-8">
                 <div className="bg-accent-magenta/10 border border-accent-magenta/30 rounded-lg p-4 mb-4 w-full">
                   <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                      <svg className="h-5 w-5 text-accent-magenta" viewBox="0 0 20 20" fill="currentColor">
+                    <div className="shrink-0">
+                      <svg className="size-5 text-accent-magenta" viewBox="0 0 20 20" fill="currentColor">
                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                       </svg>
                     </div>
@@ -97,7 +97,7 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
             {/* No Sucursales */}
             {!isLoading && !error && sucursales.length === 0 && (
               <div className="flex flex-col items-center justify-center py-8">
-                <BuildingStorefrontIcon className="h-16 w-16 text-text-dark-secondary mb-4" />
+                <BuildingStorefrontIcon className="size-16 text-text-dark-secondary mb-4" />
                 <h3 className="text-lg font-medium text-text-dark-primary mb-2">
                   No hay sucursales disponibles
                 </h3>
@@ -130,9 +130,9 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
                       <div className="flex items-start gap-4">
 
                         {/* Icon */}
-                        <div className="flex-shrink-0">
-                          <div className="w-12 h-12 bg-accent-cyan/10 rounded-lg flex items-center justify-center group-hover:bg-accent-cyan/20 transition-colors">
-                            <BuildingStorefrontIcon className="h-6 w-6 text-accent-cyan" />
+                        <div className="shrink-0">
+                          <div className="size-12 bg-accent-cyan/10 rounded-lg flex items-center justify-center group-hover:bg-accent-cyan/20 transition-colors">
+                            <BuildingStorefrontIcon className="size-6 text-accent-cyan" />
                           </div>
                         </div>
 
@@ -153,7 +153,7 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
                           {/* Dirección */}
                           {sucursal.domicilio && (
                             <div className="flex items-center gap-1 text-sm text-text-dark-secondary mb-2">
-                              <MapPinIcon className="h-4 w-4" />
+                              <MapPinIcon className="size-4" />
                               <span>
                                 {sucursal.domicilio.calle} {sucursal.domicilio.numero}, {sucursal.domicilio.localidad}
                                 {sucursal.domicilio.codigoPostal && ` (${sucursal.domicilio.codigoPostal})`}
@@ -163,7 +163,7 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
 
                           {/* Horarios */}
                           <div className="flex items-center gap-1 text-sm text-text-dark-secondary">
-                            <ClockIcon className="h-4 w-4" />
+                            <ClockIcon className="size-4" />
                             <span>
                               {sucursal.horarioApertura} - {sucursal.horarioCierre}
                             </span>
@@ -171,9 +171,9 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
                         </div>
 
                         {/* Arrow */}
-                        <div className="flex-shrink-0">
+                        <div className="shrink-0">
                           <svg
-                            className="h-5 w-5 text-text-dark-secondary group-hover:text-accent-cyan transition-colors"
+                            className="size-5 text-text-dark-secondary group-hover:text-accent-cyan transition-colors"
                             fill="none"
                             viewBox="0 0 24 24"
                             stroke="currentColor"
@@ -193,7 +193,7 @@ export const SucursalSelectionModal: React.FC<SucursalSelectionModalProps> = ({ 
           {!isLoading && !error && sucursales.length > 0 && (
             <div className="bg-dark-primary px-6 py-4 border-t border-border-dark-subtle">
               <div className="flex items-center gap-2 text-sm text-text-dark-secondary">
-                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                <svg className="size-4" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
                 </svg>
                 <span>

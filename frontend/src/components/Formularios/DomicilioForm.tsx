@@ -1,7 +1,7 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { throttle } from 'lodash';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faHome, faInfoCircle, faUser, faSpinner, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
+import { faHome, faUser, faSpinner, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 import { Domicilio } from '../../Interfaces/ClientSide/Domicilio';
 import { base_domicilio } from '../../Interfaces/ABM/InterfaceDelivery';
 import { handleChange, handleCheckboxChange } from '../../Utils/FormUtils';
@@ -441,7 +441,7 @@ export const DomicilioForm = ({
                 name="esDepartamento"
                 checked={domicilio.esDepartamento || false}
                 onChange={(e) => handleCheckboxChange(e, domicilio, setDomicilio)}
-                className="h-4 w-4 rounded border-border-dark-text-input bg-dark-input text-accent-cyan focus:ring-accent-cyan focus:ring-offset-dark-surface transition-colors duration-300"
+                className="size-4 rounded border-border-dark-text-input bg-dark-input text-accent-cyan focus:ring-accent-cyan focus:ring-offset-dark-surface transition-colors duration-300"
               />
               <label htmlFor="esDepartamento-dom" className="ml-2 text-sm font-semibold text-text-dark-secondary">
                 Es departamento / Unidad funcional

@@ -11,7 +11,7 @@ import { SucursalModule } from '../sucursal/sucursal.module';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Menu, MenuItem, Sucursal]),
-    forwardRef(() => SucursalModule)
+    forwardRef(() => SucursalModule),
   ],
   controllers: [MenuController],
   providers: [MenuService, SucursalGuard],

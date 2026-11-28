@@ -23,11 +23,10 @@ import {
   generateVerticalBarChart,
 } from '../../Utils/ChartUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faChartBar, faDownload, faFaceSadCry, faSearch, faTrophy } from '@fortawesome/free-solid-svg-icons';
+import { faChartBar, faDownload, faFaceSadCry, faSearch, faTrophy } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '../../components/Botones/Button';
 import { parseDate } from '../../Utils/StringUtils';
 import { Pie, PolarArea, Line, Bar } from 'react-chartjs-2';
-import { useNavigate } from 'react-router-dom';
 import { RankingTable } from '../../components/Ranking/RankingTable';
 import { DateRangeSelector } from '../../components/Ranking/DateRangeSelector';
 import { ABMFormHeader } from '../../components/ABM/Common/ABMFormHeader';
@@ -52,7 +51,6 @@ ChartJS.register(
 );
 
 export const RankingView = () => {
-  const navigate = useNavigate();
   const { sucursalActiva } = useSucursal();
   const [activeTab, setActiveTab] = useState<RankingTab>('manufacturados');
   const [gananciasDias, setGananciasDias] = useState<any[] | null>(null);
@@ -474,7 +472,7 @@ export const RankingView = () => {
           <div className="bg-dark-surface rounded-xl shadow-card-dark p-8 text-center">
             <FontAwesomeIcon icon={faChartBar} className="text-5xl text-text-dark-secondary mb-4" />
             <h2 className="text-2xl font-display text-text-dark-primary mb-2">Consultar Ranking</h2>
-            <p className="text-text-dark-secondary">Seleccione una sucursal, un rango de fechas y presione "Consultar" para ver las estadísticas.</p>
+            <p className="text-text-dark-secondary">Seleccione una sucursal, un rango de fechas y presione &quot;Consultar&quot; para ver las estadísticas.</p>
           </div>
         )}
 

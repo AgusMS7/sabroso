@@ -96,7 +96,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
           className="flex items-center justify-between rounded-lg border border-red-200 bg-gradient-to-r from-red-50 to-pink-50 p-3"
         >
           <div className="flex items-center space-x-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-pink-500">
+            <div className="flex size-8 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-pink-500">
               <FontAwesomeIcon icon={faGift} className="text-xs text-white" />
             </div>
             <div>
@@ -123,7 +123,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
       return (
         <div key={index} className="flex items-center justify-between rounded-lg bg-blue-50 border border-blue-200 p-3">
           <div className="flex items-center space-x-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500">
+            <div className="flex size-8 items-center justify-center rounded-full bg-blue-500">
               <span className="text-sm font-bold text-white">{detalle.cantidad}</span>
             </div>
             <div>
@@ -148,7 +148,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
       return (
         <div key={index} className="flex items-center justify-between rounded-lg bg-dark-primary p-3">
           <div className="flex items-center space-x-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-cyan">
+            <div className="flex size-8 items-center justify-center rounded-full bg-accent-cyan">
               <span className="text-sm font-bold text-dark-primary">{detalle.cantidad}</span>
             </div>
             <div>
@@ -171,7 +171,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
     return (
       <div key={index} className="flex items-center justify-between rounded-lg bg-gray-100 border border-gray-200 p-3">
         <div className="flex items-center space-x-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-400">
+          <div className="flex size-8 items-center justify-center rounded-full bg-gray-400">
             <span className="text-sm font-bold text-white">{detalle.cantidad}</span>
           </div>
           <div>

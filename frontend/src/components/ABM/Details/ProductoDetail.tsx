@@ -5,7 +5,6 @@ import { base_product } from '../../../Interfaces/ABM/InterfaceDelivery';
 import { ArticuloManufacturado } from '../../../Interfaces/ABM/ArticuloManufacturado';
 import { DetalleProducto } from '../../../Interfaces/ABM/DetalleProducto';
 import { getDetalles } from '../../../API/Requests/ProductoRequests/DetalleProductoRequests';
-import { ArticulosManufacturadosService } from '../../../API/Requests/ProductoRequests/ArticulosManufacturadosService';
 import { articuloManufacturadoService } from '../../../API/Services/ArticuloManufacturadoService';
 import { AxiosError } from 'axios';
 import { ToastAlert, notify } from '../../Toast/ToastAlert';

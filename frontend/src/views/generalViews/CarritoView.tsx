@@ -1451,11 +1451,11 @@ export const CarritoView = () => {
                           : 'bg-dark-surface'
                     }`}
                   >
-                    <div className={`relative mr-4 h-24 w-24 md:h-28 md:w-28`}>
+                    <div className={`relative mr-4 size-24 md:size-28`}>
                       <img
                         src={item.urlImagen || '/burga.jpg'}
                         alt={item.denominacion || (isPromocion ? 'Promoción' : 'Imagen de producto')}
-                        className={`h-full w-full rounded-lg object-cover ${
+                        className={`size-full rounded-lg object-cover ${
                           isPromocion
                             ? 'border-2 border-green-500/50'
                             : 'border-2 border-accent-cyan/50'
@@ -1483,7 +1483,7 @@ export const CarritoView = () => {
                         </div>
                       )}
                     </div>
-                    <div className="flex-grow">
+                    <div className="grow">
                       <h3 className={`mb-1 text-lg font-semibold md:text-xl ${
                         isPromocion ? 'text-text-dark-primary flex items-center' : 'text-text-dark-primary'
                       }`}>

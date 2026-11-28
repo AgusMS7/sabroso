@@ -6,7 +6,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThanOrEqual, MoreThanOrEqual, IsNull } from 'typeorm';
+import { Repository, IsNull, DeepPartial } from 'typeorm';
 import { Promocion } from 'src/domain/entities/promocion.entity';
 import { PromocionDetalle } from 'src/domain/entities/promocion-detalle.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
@@ -18,11 +18,42 @@ import {
 } from 'src/domain/dtos/promocion/promocion.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { SerializerPromocionDto } from 'src/domain/dtos/promocion/serializer-promocion.dto';
-import { PromocionProductoDto, TipoProducto } from 'src/domain/dtos/promocion/promocion-producto.dto';
+import {
+  PromocionProductoDto,
+  TipoProducto,
+} from 'src/domain/dtos/promocion/promocion-producto.dto';
+import { TipoPromocion } from 'src/domain/enums/tipo-promocion.enum';
 import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 import { SucursalService } from '../sucursal/sucursal.service';
-import { ArticuloManufacturadoService } from '../articulo-manufacturado/articulo-manufacturado.service';
+import {
+  ArticuloManufacturadoService,
+  CapacidadProduccion,
+} from '../articulo-manufacturado/articulo-manufacturado.service';
 import { ImagenService } from 'src/common/services/imagen.service';
+
+interface RankingPromocionRaw {
+  id: string;
+  denominacion: string;
+  cantidadVendida: string | number;
+  ventaTotal: string | number;
+}
+
+interface CheckMultipleRaw {
+  articuloManufacturado_id?: string;
+  articuloInsumo_id?: string;
+}
+
+export interface PromocionFilters {
+  sucursalId?: string;
+  denominacion?: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  activa?: boolean;
+  includeDeleted?: boolean;
+  onlyDeleted?: boolean;
+}
+
+type PromocionConSucursalId = Promocion & { id_sucursal: string | null };
 
 @Injectable()
 export class PromocionService extends BaseService<
@@ -37,8 +68,8 @@ export class PromocionService extends BaseService<
     private readonly promocionRepository: Repository<Promocion>,
     @InjectRepository(PromocionDetalle)
     private readonly promocionDetalleRepository: Repository<PromocionDetalle>,
-  @InjectRepository(ArticuloManufacturado)
-  private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
+    @InjectRepository(ArticuloManufacturado)
+    private readonly articuloManufacturadoRepository: Repository<ArticuloManufacturado>,
     @Inject(forwardRef(() => SucursalService))
     private readonly sucursalService: SucursalService,
     @Inject(forwardRef(() => ArticuloManufacturadoService))
@@ -56,8 +87,11 @@ export class PromocionService extends BaseService<
   private toNumber(value: unknown): number {
     if (value === null || value === undefined) return 0;
     if (typeof value === 'number') return isNaN(value) ? 0 : value;
-    const parsed = parseFloat(String(value));
-    return isNaN(parsed) ? 0 : parsed;
+    if (typeof value === 'string') {
+      const parsed = parseFloat(value);
+      return isNaN(parsed) ? 0 : parsed;
+    }
+    return 0;
   }
 
   // Ranking de promociones por cantidad vendida en pedidos
@@ -67,28 +101,32 @@ export class PromocionService extends BaseService<
     hasta?: Date,
   ) {
     try {
-      const desdeDate = (desde ? new Date(desde) : new Date(0));
-      desdeDate.setHours(0,0,0,0);
-      const hastaDate = (hasta ? new Date(hasta) : new Date());
-      hastaDate.setHours(23,59,59,999);
+      const desdeDate = desde ? new Date(desde) : new Date(0);
+      desdeDate.setHours(0, 0, 0, 0);
+      const hastaDate = hasta ? new Date(hasta) : new Date();
+      hastaDate.setHours(23, 59, 59, 999);
 
       // Nota: contamos ventas de promociones según sucursal del pedido, NO según sucursal asignada a la promoción (puede ser compartida)
-      const query = this.promocionRepository.createQueryBuilder('pr')
-  .select('pr.id', 'id')
-  .addSelect('pr.denominacion', 'denominacion')
+      const query = this.promocionRepository
+        .createQueryBuilder('pr')
+        .select('pr.id', 'id')
+        .addSelect('pr.denominacion', 'denominacion')
         .addSelect('COALESCE(SUM(dp.cantidad),0)', 'cantidadVendida')
         .addSelect('COALESCE(SUM(dp.subtotal),0)', 'ventaTotal')
         .leftJoin('detalle_pedido', 'dp', 'dp.id_promocion = pr.id')
         .leftJoin('pedido', 'p', 'p.id = dp.id_pedido')
         .where('pr.deleted_at IS NULL')
         .andWhere('p.id_sucursal = :sucursalId', { sucursalId })
-        .andWhere('p.created_at BETWEEN :desde AND :hasta', { desde: desdeDate, hasta: hastaDate })
-  .groupBy('pr.id, pr.denominacion')
-  .orderBy('"cantidadVendida"', 'DESC');
+        .andWhere('p.created_at BETWEEN :desde AND :hasta', {
+          desde: desdeDate,
+          hasta: hastaDate,
+        })
+        .groupBy('pr.id, pr.denominacion')
+        .orderBy('"cantidadVendida"', 'DESC');
 
-  const rows = await query.getRawMany();
+      const rows = await query.getRawMany<RankingPromocionRaw>();
       console.log('[RankingPromociones] rows crudos:', rows);
-      return rows.map(r => ({
+      return rows.map((r) => ({
         id: r.id,
         nombre: r.denominacion,
         cantidadVendida: Number(r.cantidadVendida) || 0,
@@ -117,7 +155,11 @@ export class PromocionService extends BaseService<
       // Obtener la promoción con sus detalles
       const promocion = await this.promocionRepository.findOne({
         where: { id },
-  relations: ['detalles', 'detalles.articuloManufacturado', 'detalles.articuloInsumo'],
+        relations: [
+          'detalles',
+          'detalles.articuloManufacturado',
+          'detalles.articuloInsumo',
+        ],
       });
 
       if (!promocion) {
@@ -134,8 +176,8 @@ export class PromocionService extends BaseService<
 
       // Obtener IDs de artículos y cantidades requeridas
       const articulosIds = promocion.detalles
-        .filter(d => !!d.articuloManufacturado)
-        .map(d => d.articuloManufacturado!.id);
+        .filter((d) => !!d.articuloManufacturado)
+        .map((d) => d.articuloManufacturado!.id);
 
       // Llamar al servicio de artículos manufacturados para verificar capacidad de producción
       const capacidadProduccion =
@@ -160,7 +202,8 @@ export class PromocionService extends BaseService<
           continue;
         }
         const capacidadArticulo = capacidadProduccion.productos.find(
-          (p) => p.articuloManufacturadoId === detalle.articuloManufacturado!.id,
+          (p) =>
+            p.articuloManufacturadoId === detalle.articuloManufacturado!.id,
         );
 
         const cantidadRequerida = detalle.cantidad;
@@ -225,7 +268,10 @@ export class PromocionService extends BaseService<
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+            ?.map(
+              (detalle) =>
+                detalle.articuloManufacturado || detalle.articuloInsumo,
+            )
             .filter(Boolean) || [];
 
         return {
@@ -237,7 +283,7 @@ export class PromocionService extends BaseService<
       return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
       throw new BadRequestException(
-        `Error al obtener promociones activas: ${error.message}`,
+        `Error al obtener promociones activas: ${(error as Error).message}`,
       );
     }
   }
@@ -251,22 +297,35 @@ export class PromocionService extends BaseService<
     // Obtener promociones con detalles y productos
     const promociones = await this.promocionRepository.find({
       where: { sucursal: { id: sucursalId }, deletedAt: IsNull() },
-      relations: ['detalles', 'detalles.articuloManufacturado', 'detalles.articuloInsumo'],
+      relations: [
+        'detalles',
+        'detalles.articuloManufacturado',
+        'detalles.articuloInsumo',
+      ],
     });
 
     // Pre-colectar IDs de manufacturados utilizados
     const manufacturadoIds = new Set<string>();
-    promociones.forEach(p => p.detalles?.forEach(d => { if (d.articuloManufacturado) manufacturadoIds.add(d.articuloManufacturado.id); }));
+    promociones.forEach((p) =>
+      p.detalles?.forEach((d) => {
+        if (d.articuloManufacturado)
+          manufacturadoIds.add(d.articuloManufacturado.id);
+      }),
+    );
 
     // Obtener capacidades de manufacturados (si hay)
-    let capacidadesManufacturados: Record<string, { maxProduccion: number; puedeSerFabricado: boolean; } > = {};
+    const capacidadesManufacturados: Record<
+      string,
+      { maxProduccion: number; puedeSerFabricado: boolean }
+    > = {};
     if (manufacturadoIds.size > 0) {
       // Usamos método batch del servicio de manufacturados (sucursal-aware)
-      const batch = await this.articuloManufacturadoService.calculateBatchProductionCapacityBySucursal(
-        sucursalId,
-        Array.from(manufacturadoIds),
-      );
-      batch.productos.forEach(p => {
+      const batch =
+        await this.articuloManufacturadoService.calculateBatchProductionCapacityBySucursal(
+          sucursalId,
+          Array.from(manufacturadoIds),
+        );
+      batch.productos.forEach((p) => {
         capacidadesManufacturados[p.articuloManufacturadoId] = {
           maxProduccion: p.maxProduccion,
           puedeSerFabricado: p.puedeSerFabricado,
@@ -274,21 +333,21 @@ export class PromocionService extends BaseService<
       });
     }
 
-    const resultado = promociones.map(promo => {
+    const resultado = promociones.map((promo) => {
       if (!promo.detalles || promo.detalles.length === 0) {
         return {
           promocionId: promo.id,
-            nombre: promo.denominacion,
-            maxPromociones: 0,
-            puedeFabricarse: false,
-            detalles: [],
-            limitantes: [],
-            mensaje: 'La promoción no tiene productos definidos',
+          nombre: promo.denominacion,
+          maxPromociones: 0,
+          puedeFabricarse: false,
+          detalles: [],
+          limitantes: [],
+          mensaje: 'La promoción no tiene productos definidos',
         };
       }
 
       let maxGlobal = Infinity;
-      const detallesCap = promo.detalles.map(det => {
+      const detallesCap = promo.detalles.map((det) => {
         let capacidadDisponible = 0;
         let maxPorDetalle = 0;
         let tipo: 'MANUFACTURADO' | 'INSUMO';
@@ -297,12 +356,18 @@ export class PromocionService extends BaseService<
           tipo = 'MANUFACTURADO';
           const cap = capacidadesManufacturados[det.articuloManufacturado.id];
           capacidadDisponible = cap?.maxProduccion ?? 0;
-          maxPorDetalle = det.cantidad > 0 ? Math.floor(capacidadDisponible / det.cantidad) : 0;
-        } else if ((det as any).articuloInsumo) {
+          maxPorDetalle =
+            det.cantidad > 0
+              ? Math.floor(capacidadDisponible / det.cantidad)
+              : 0;
+        } else if (det.articuloInsumo) {
           tipo = 'INSUMO';
-          const insumo = (det as any).articuloInsumo as ArticuloInsumo;
+          const insumo = det.articuloInsumo;
           capacidadDisponible = Number(insumo.stockActual) || 0;
-          maxPorDetalle = det.cantidad > 0 ? Math.floor(capacidadDisponible / det.cantidad) : 0;
+          maxPorDetalle =
+            det.cantidad > 0
+              ? Math.floor(capacidadDisponible / det.cantidad)
+              : 0;
         } else {
           tipo = 'INSUMO';
         }
@@ -311,8 +376,11 @@ export class PromocionService extends BaseService<
 
         return {
           tipo,
-          idProducto: det.articuloManufacturado?.id || (det as any).articuloInsumo?.id,
-          nombreProducto: det.articuloManufacturado?.denominacion || (det as any).articuloInsumo?.denominacion || 'N/D',
+          idProducto: det.articuloManufacturado?.id || det.articuloInsumo?.id,
+          nombreProducto:
+            det.articuloManufacturado?.denominacion ||
+            det.articuloInsumo?.denominacion ||
+            'N/D',
           cantidadPorPromocion: det.cantidad,
           capacidadDisponible,
           maxPromocionesPorEsteDetalle: maxPorDetalle,
@@ -323,8 +391,12 @@ export class PromocionService extends BaseService<
       const maxPromociones = maxGlobal === Infinity ? 0 : maxGlobal;
       const puedeFabricarse = maxPromociones > 0;
       // Marcar limitantes
-      detallesCap.forEach(d => { d.esLimitante = d.maxPromocionesPorEsteDetalle === maxPromociones; });
-      const limitantes = detallesCap.filter(d => d.esLimitante).map(d => d.nombreProducto);
+      detallesCap.forEach((d) => {
+        d.esLimitante = d.maxPromocionesPorEsteDetalle === maxPromociones;
+      });
+      const limitantes = detallesCap
+        .filter((d) => d.esLimitante)
+        .map((d) => d.nombreProducto);
       const mensaje = puedeFabricarse
         ? `Se pueden producir hasta ${maxPromociones} promociones. Limitado por: ${limitantes.join(', ')}`
         : 'No se puede producir ninguna promoción';
@@ -344,14 +416,16 @@ export class PromocionService extends BaseService<
   }
 
   async resumenCapacidadPromociones(sucursalId: string) {
-    const items = await this.calcularCapacidadPromocionesPorSucursal(sucursalId);
+    const items =
+      await this.calcularCapacidadPromocionesPorSucursal(sucursalId);
     const total = items.length;
-    const fabricables = items.filter(i => i.puedeFabricarse).length;
+    const fabricables = items.filter((i) => i.puedeFabricarse).length;
     return {
       total,
       fabricables,
       noFabricables: total - fabricables,
-      porcentajeFabricable: total > 0 ? Number(((fabricables / total) * 100).toFixed(2)) : 0,
+      porcentajeFabricable:
+        total > 0 ? Number(((fabricables / total) * 100).toFixed(2)) : 0,
       items,
     };
   }
@@ -368,7 +442,10 @@ export class PromocionService extends BaseService<
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+            ?.map(
+              (detalle) =>
+                detalle.articuloManufacturado || detalle.articuloInsumo,
+            )
             .filter(Boolean) || [];
 
         return {
@@ -380,7 +457,7 @@ export class PromocionService extends BaseService<
       return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
       throw new BadRequestException(
-        `Error al obtener promociones por sucursal: ${error.message}`,
+        `Error al obtener promociones por sucursal: ${(error as Error).message}`,
       );
     }
   }
@@ -414,7 +491,12 @@ export class PromocionService extends BaseService<
     const promo = await this.promocionRepository.findOne({
       where: { id },
       withDeleted: true,
-      relations: ['detalles','detalles.articuloManufacturado','detalles.articuloInsumo','sucursal'],
+      relations: [
+        'detalles',
+        'detalles.articuloManufacturado',
+        'detalles.articuloInsumo',
+        'sucursal',
+      ],
     });
     if (!promo) throw new NotFoundException('Promoción no encontrada');
 
@@ -422,35 +504,54 @@ export class PromocionService extends BaseService<
     const productosEliminados: string[] = [];
     for (const det of promo.detalles || []) {
       if (det.articuloManufacturado) {
-        const m = await this.articuloManufacturadoRepository.findOne({ where: { id: det.articuloManufacturado.id }, withDeleted: true });
-        if (!m || (m as any).deletedAt) {
-          productosEliminados.push(det.articuloManufacturado.denominacion || `Manufacturado ${det.articuloManufacturado.id}`);
+        const m = await this.articuloManufacturadoRepository.findOne({
+          where: { id: det.articuloManufacturado.id },
+          withDeleted: true,
+        });
+        if (!m || m.deletedAt) {
+          productosEliminados.push(
+            det.articuloManufacturado.denominacion ||
+              `Manufacturado ${det.articuloManufacturado.id}`,
+          );
         }
-      } else if ((det as any).articuloInsumo) {
-        const insumoRel = (det as any).articuloInsumo as ArticuloInsumo;
-        const insumo = await this.articuloInsumoRepository.findOne({ where: { id: insumoRel.id }, withDeleted: true });
-        if (!insumo || (insumo as any).deletedAt) {
-          productosEliminados.push(insumoRel.denominacion || `Insumo ${insumoRel.id}`);
+      } else if (det.articuloInsumo) {
+        const insumoRel = det.articuloInsumo;
+        const insumo = await this.articuloInsumoRepository.findOne({
+          where: { id: insumoRel.id },
+          withDeleted: true,
+        });
+        if (!insumo || insumo.deletedAt) {
+          productosEliminados.push(
+            insumoRel.denominacion || `Insumo ${insumoRel.id}`,
+          );
         }
       }
     }
 
     if (productosEliminados.length > 0) {
       throw new BadRequestException(
-        'No se puede restaurar la promoción. Contiene productos eliminados: ' + productosEliminados.join(', '),
+        'No se puede restaurar la promoción. Contiene productos eliminados: ' +
+          productosEliminados.join(', '),
       );
     }
 
     // Si la promoción aún está soft-deleted, restaurar
-    if ((promo as any).deletedAt) {
+    if (promo.deletedAt) {
       await this.promocionRepository.restore(id);
     }
 
     // Activar automáticamente tras restaurar (todas las dependencias están activas)
     promo.activa = true;
     const saved = await this.promocionRepository.save(promo);
-    const articulosArray = saved.detalles?.map(d => d.articuloManufacturado || (d as any).articuloInsumo).filter(Boolean) || [];
-    const dtoObj: any = { ...saved, articulos: articulosArray, eliminado: false };
+    const articulosArray =
+      saved.detalles
+        ?.map((d) => d.articuloManufacturado || d.articuloInsumo)
+        .filter(Boolean) || [];
+    const dtoObj: any = {
+      ...saved,
+      articulos: articulosArray,
+      eliminado: false,
+    };
     return toDto(SerializerPromocionDto, dtoObj);
   }
 
@@ -468,14 +569,11 @@ export class PromocionService extends BaseService<
     });
 
     // Asignar sucursal utilizando la columna directamente después de crear
-    if (
-      sucursalId &&
-      sucursalId.trim() !== '' &&
-      sucursalId !== 'null'
-    ) {
-      (promocion as any).id_sucursal = sucursalId;
+    const promocionConSucursal = promocion as PromocionConSucursalId;
+    if (sucursalId && sucursalId.trim() !== '' && sucursalId !== 'null') {
+      promocionConSucursal.id_sucursal = sucursalId;
     } else {
-      (promocion as any).id_sucursal = null;
+      promocionConSucursal.id_sucursal = null;
     }
 
     // Guardar promoción
@@ -518,18 +616,16 @@ export class PromocionService extends BaseService<
 
     // Actualizar - usar columna directa para sucursal
     const { sucursalId, ...updateDtoWithoutSucursal } = updateDto;
-    const updateData: any = {
+    const updateData: DeepPartial<Promocion> & {
+      id_sucursal?: string | null;
+    } = {
       ...promocionFound,
       ...updateDtoWithoutSucursal,
     };
 
     // Manejar sucursal utilizando la columna directamente
     if (sucursalId !== undefined) {
-      if (
-        sucursalId &&
-        sucursalId.trim() !== '' &&
-        sucursalId !== 'null'
-      ) {
+      if (sucursalId && sucursalId.trim() !== '' && sucursalId !== 'null') {
         updateData.id_sucursal = sucursalId;
       } else {
         updateData.id_sucursal = null;
@@ -608,12 +704,21 @@ export class PromocionService extends BaseService<
     if (dto.detalles?.length) {
       for (const detalle of dto.detalles) {
         if (detalle.articuloManufacturadoId) {
-          await this.articuloManufacturadoService.findOne(detalle.articuloManufacturadoId);
+          await this.articuloManufacturadoService.findOne(
+            detalle.articuloManufacturadoId,
+          );
         } else if (detalle.articuloInsumoId) {
-          const exists = await this.articuloInsumoRepository.findOne({ where: { id: detalle.articuloInsumoId } });
-          if (!exists) throw new BadRequestException(`Insumo con ID ${detalle.articuloInsumoId} no existe`);
+          const exists = await this.articuloInsumoRepository.findOne({
+            where: { id: detalle.articuloInsumoId },
+          });
+          if (!exists)
+            throw new BadRequestException(
+              `Insumo con ID ${detalle.articuloInsumoId} no existe`,
+            );
         } else {
-          throw new BadRequestException('Cada detalle debe incluir articuloManufacturadoId o articuloInsumoId');
+          throw new BadRequestException(
+            'Cada detalle debe incluir articuloManufacturadoId o articuloInsumoId',
+          );
         }
       }
     } else if (dto.articulosIds?.length) {
@@ -635,8 +740,6 @@ export class PromocionService extends BaseService<
         'La fecha desde debe ser anterior a la fecha hasta',
       );
     }
-
-
   }
 
   private validateHoras(dto: {
@@ -687,7 +790,10 @@ export class PromocionService extends BaseService<
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+            ?.map(
+              (detalle) =>
+                detalle.articuloManufacturado || detalle.articuloInsumo,
+            )
             .filter(Boolean) || [];
 
         return {
@@ -699,7 +805,7 @@ export class PromocionService extends BaseService<
       return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
       throw new BadRequestException(
-        `Error al obtener promociones vigentes: ${error.message}`,
+        `Error al obtener promociones vigentes: ${(error as Error).message}`,
       );
     }
   }
@@ -720,7 +826,10 @@ export class PromocionService extends BaseService<
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+            ?.map(
+              (detalle) =>
+                detalle.articuloManufacturado || detalle.articuloInsumo,
+            )
             .filter(Boolean) || [];
 
         return {
@@ -732,7 +841,7 @@ export class PromocionService extends BaseService<
       return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
       throw new BadRequestException(
-        `Error al obtener promociones activas por sucursal: ${error.message}`,
+        `Error al obtener promociones activas por sucursal: ${(error as Error).message}`,
       );
     }
   }
@@ -758,7 +867,10 @@ export class PromocionService extends BaseService<
       const promocionesConArticulos = promociones.map((promocion) => {
         const articulosArray =
           promocion.detalles
-            ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+            ?.map(
+              (detalle) =>
+                detalle.articuloManufacturado || detalle.articuloInsumo,
+            )
             .filter(Boolean) || [];
 
         return {
@@ -770,7 +882,7 @@ export class PromocionService extends BaseService<
       return toDtoList(SerializerPromocionDto, promocionesConArticulos);
     } catch (error) {
       throw new BadRequestException(
-        `Error al obtener promociones vigentes por sucursal: ${error.message}`,
+        `Error al obtener promociones vigentes por sucursal: ${(error as Error).message}`,
       );
     }
   }
@@ -790,7 +902,10 @@ export class PromocionService extends BaseService<
         .orderBy('promocion.createdAt', 'DESC')
         .getMany();
 
-      console.log('🔍 [DEBUG] Promociones activas encontradas para sucursal:', todasLasPromociones.length);
+      console.log(
+        '🔍 [DEBUG] Promociones activas encontradas para sucursal:',
+        todasLasPromociones.length,
+      );
       console.log('🔍 [DEBUG] Sucursal ID:', sucursalId);
 
       if (todasLasPromociones.length > 0) {
@@ -802,7 +917,7 @@ export class PromocionService extends BaseService<
           horaDesde: todasLasPromociones[0].horaDesde,
           horaHasta: todasLasPromociones[0].horaHasta,
           activa: todasLasPromociones[0].activa,
-          detallesCount: todasLasPromociones[0].detalles?.length || 0
+          detallesCount: todasLasPromociones[0].detalles?.length || 0,
         });
       }
 
@@ -810,157 +925,205 @@ export class PromocionService extends BaseService<
       const promociones = todasLasPromociones;
 
       // Pre-calcular capacidad de producción para todos los manufacturados involucrados
-      const todosManufacturadosIds = Array.from(new Set(
-        promociones.flatMap(p => p.detalles?.map(d => d.articuloManufacturado?.id).filter(Boolean) as string[])
-      ));
+      const todosManufacturadosIds = Array.from(
+        new Set(
+          promociones.flatMap(
+            (p) =>
+              p.detalles
+                ?.map((d) => d.articuloManufacturado?.id)
+                .filter(Boolean) as string[],
+          ),
+        ),
+      );
 
-      let capacidadBatch: any = null;
+      let capacidadBatch: { productos: CapacidadProduccion[] } | null = null;
       if (todosManufacturadosIds.length > 0) {
         try {
-          capacidadBatch = await this.articuloManufacturadoService.calculateBatchProductionCapacity(todosManufacturadosIds);
+          capacidadBatch =
+            await this.articuloManufacturadoService.calculateBatchProductionCapacity(
+              todosManufacturadosIds,
+            );
         } catch (e) {
-          console.warn('⚠️ No se pudo calcular capacidad de producción batch:', (e as Error).message);
+          console.warn(
+            '⚠️ No se pudo calcular capacidad de producción batch:',
+            (e as Error).message,
+          );
         }
       }
 
-      const capacidadMap = new Map<string, { maxProduccion: number; puedeSerFabricado: boolean }>();
+      const capacidadMap = new Map<
+        string,
+        { maxProduccion: number; puedeSerFabricado: boolean }
+      >();
       if (capacidadBatch?.productos) {
         for (const prod of capacidadBatch.productos) {
-          capacidadMap.set(prod.articuloManufacturadoId, { maxProduccion: prod.maxProduccion, puedeSerFabricado: prod.puedeSerFabricado });
+          capacidadMap.set(prod.articuloManufacturadoId, {
+            maxProduccion: prod.maxProduccion,
+            puedeSerFabricado: prod.puedeSerFabricado,
+          });
         }
       }
 
       // Mapear promociones al formato PromocionProductoDto
-      const promocionesComoProductos: PromocionProductoDto[] = promociones.map((promocion) => {
-        // Calcular precio original sumando todos los artículos (manufacturados e insumos)
-        const precioOriginal = promocion.detalles?.reduce((total, detalle) => {
-          const precio = detalle.articuloManufacturado?.precioVenta || detalle.articuloInsumo?.precioVenta || 0;
-          return total + precio * detalle.cantidad;
-        }, 0) || 0;
+      const promocionesComoProductos: PromocionProductoDto[] = promociones.map(
+        (promocion) => {
+          // Calcular precio original sumando todos los artículos (manufacturados e insumos)
+          const precioOriginal =
+            promocion.detalles?.reduce((total, detalle) => {
+              const precio =
+                detalle.articuloManufacturado?.precioVenta ||
+                detalle.articuloInsumo?.precioVenta ||
+                0;
+              return total + precio * detalle.cantidad;
+            }, 0) || 0;
 
-        // Calcular precio final y ahorro según el tipo de promoción
-        let precioFinal = precioOriginal;
-        let ahorro = 0;
-        let porcentajeDescuento = 0;
+          // Calcular precio final y ahorro según el tipo de promoción
+          let precioFinal = precioOriginal;
+          let ahorro = 0;
+          let porcentajeDescuento = 0;
 
-        const valorPromocion = Number(promocion.precioPromocional) || 0;
+          const valorPromocion = Number(promocion.precioPromocional) || 0;
 
-        if (promocion.tipoPromocion === 'PRECIO_FIJO') {
-          // Para precio fijo, usar el valor como precio final
-          precioFinal = valorPromocion > 0 ? valorPromocion : precioOriginal;
-          ahorro = Math.max(0, precioOriginal - precioFinal);
-          porcentajeDescuento = precioOriginal > 0 ? Math.round((ahorro / precioOriginal) * 100) : 0;
-        } else if (promocion.tipoPromocion === 'DESCUENTO') {
-          // Para descuento, el valor es un porcentaje
-          porcentajeDescuento = Math.min(100, Math.max(0, valorPromocion));
-          ahorro = precioOriginal * (porcentajeDescuento / 100);
-          precioFinal = Math.max(0, precioOriginal - ahorro);
-        } else {
-          // Fallback para promociones sin tipo definido
-          precioFinal = valorPromocion > 0 ? valorPromocion : precioOriginal;
-          ahorro = Math.max(0, precioOriginal - precioFinal);
-          porcentajeDescuento = precioOriginal > 0 ? Math.round((ahorro / precioOriginal) * 100) : 0;
-        }
+          if (promocion.tipoPromocion === TipoPromocion.PRECIO_FIJO) {
+            // Para precio fijo, usar el valor como precio final
+            precioFinal = valorPromocion > 0 ? valorPromocion : precioOriginal;
+            ahorro = Math.max(0, precioOriginal - precioFinal);
+            porcentajeDescuento =
+              precioOriginal > 0
+                ? Math.round((ahorro / precioOriginal) * 100)
+                : 0;
+          } else if (promocion.tipoPromocion === TipoPromocion.DESCUENTO) {
+            // Para descuento, el valor es un porcentaje
+            porcentajeDescuento = Math.min(100, Math.max(0, valorPromocion));
+            ahorro = precioOriginal * (porcentajeDescuento / 100);
+            precioFinal = Math.max(0, precioOriginal - ahorro);
+          } else {
+            // Fallback para promociones sin tipo definido
+            precioFinal = valorPromocion > 0 ? valorPromocion : precioOriginal;
+            ahorro = Math.max(0, precioOriginal - precioFinal);
+            porcentajeDescuento =
+              precioOriginal > 0
+                ? Math.round((ahorro / precioOriginal) * 100)
+                : 0;
+          }
 
-        // Calcular tiempo estimado (máximo de todos los artículos, manufacturados tienen tiempo estimado)
-        const tiempoEstimado = promocion.detalles?.reduce((maxTiempo, detalle) => {
-          const tiempoArticulo = detalle.articuloManufacturado?.tiempoEstimadoCocina || 0;
-          return Math.max(maxTiempo, tiempoArticulo);
-        }, 0) || 15; // Default 15 minutos
+          // Calcular tiempo estimado (máximo de todos los artículos, manufacturados tienen tiempo estimado)
+          const tiempoEstimado =
+            promocion.detalles?.reduce((maxTiempo, detalle) => {
+              const tiempoArticulo =
+                detalle.articuloManufacturado?.tiempoEstimadoCocina || 0;
+              return Math.max(maxTiempo, tiempoArticulo);
+            }, 0) || 15; // Default 15 minutos
 
-        // Mapear detalles (incluir tanto manufacturados como insumos)
-        const detalles = promocion.detalles?.map(detalle => {
-          const esManufacturado = !!detalle.articuloManufacturado;
-          const articulo = esManufacturado 
-            ? detalle.articuloManufacturado 
-            : detalle.articuloInsumo;
+          // Mapear detalles (incluir tanto manufacturados como insumos)
+          const detalles =
+            promocion.detalles?.map((detalle) => {
+              const esManufacturado = !!detalle.articuloManufacturado;
+              const articulo = esManufacturado
+                ? detalle.articuloManufacturado
+                : detalle.articuloInsumo;
 
-          return {
-            articulo: articulo?.denominacion || 'Artículo sin nombre',
-            articuloId: articulo?.id || '',
-            cantidad: detalle.cantidad,
-            precioUnitario: articulo?.precioVenta || 0,
-            subtotal: (articulo?.precioVenta || 0) * detalle.cantidad,
-          };
-        }) || [];
+              return {
+                articulo: articulo?.denominacion || 'Artículo sin nombre',
+                articuloId: articulo?.id || '',
+                cantidad: detalle.cantidad,
+                precioUnitario: articulo?.precioVenta || 0,
+                subtotal: (articulo?.precioVenta || 0) * detalle.cantidad,
+              };
+            }) || [];
 
-        // Calcular vigencia
-        const fechaDesde = new Date(promocion.fechaDesde);
-        const fechaHasta = new Date(promocion.fechaHasta);
-        const hoy = new Date(); // Usar fecha actual
-        const diasRestantes = Math.ceil((fechaHasta.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
+          // Calcular vigencia
+          const fechaHasta = new Date(promocion.fechaHasta);
+          const hoy = new Date(); // Usar fecha actual
+          const diasRestantes = Math.ceil(
+            (fechaHasta.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24),
+          );
 
-        // Calcular stock disponible para la promoción:
-        // Para manufacturados: mínimo entre capacidad de cada manufacturado dividido por cantidad requerida en la promo.
-        // Para insumos directos: asumir que el campo articuloInsumo.stockActual existe (si no, fallback a cantidad grande) – se puede ajustar si la entidad difiere.
-        let stockEstimado = Infinity;
-        const articulosSinStock: string[] = [];
-        promocion.detalles?.forEach(det => {
-          if (det.articuloManufacturado) {
-            const cap = capacidadMap.get(det.articuloManufacturado.id);
-            if (cap) {
-              const posible = Math.floor(cap.maxProduccion / det.cantidad);
-              if (!cap.puedeSerFabricado || posible <= 0) {
-                articulosSinStock.push(det.articuloManufacturado.denominacion);
+          // Calcular stock disponible para la promoción:
+          // Para manufacturados: mínimo entre capacidad de cada manufacturado dividido por cantidad requerida en la promo.
+          // Para insumos directos: asumir que el campo articuloInsumo.stockActual existe (si no, fallback a cantidad grande) – se puede ajustar si la entidad difiere.
+          let stockEstimado = Infinity;
+          const articulosSinStock: string[] = [];
+          promocion.detalles?.forEach((det) => {
+            if (det.articuloManufacturado) {
+              const cap = capacidadMap.get(det.articuloManufacturado.id);
+              if (cap) {
+                const posible = Math.floor(cap.maxProduccion / det.cantidad);
+                if (!cap.puedeSerFabricado || posible <= 0) {
+                  articulosSinStock.push(
+                    det.articuloManufacturado.denominacion,
+                  );
+                  stockEstimado = 0;
+                } else {
+                  stockEstimado = Math.min(stockEstimado, posible);
+                }
+              }
+            } else if (det.articuloInsumo) {
+              const insumoStock = det.articuloInsumo as ArticuloInsumo & {
+                stock?: number;
+              };
+              const stockInsumo: number =
+                insumoStock.stockActual ?? insumoStock.stock ?? 0;
+              const posible = Math.floor(stockInsumo / det.cantidad);
+              if (posible <= 0) {
+                articulosSinStock.push(det.articuloInsumo.denominacion);
                 stockEstimado = 0;
               } else {
                 stockEstimado = Math.min(stockEstimado, posible);
               }
             }
-          } else if (det.articuloInsumo) {
-            const stockInsumo: number = (det.articuloInsumo as any).stockActual ?? (det.articuloInsumo as any).stock ?? 0;
-            const posible = Math.floor(stockInsumo / det.cantidad);
-            if (posible <= 0) {
-              articulosSinStock.push(det.articuloInsumo.denominacion);
-              stockEstimado = 0;
-            } else {
-              stockEstimado = Math.min(stockEstimado, posible);
-            }
-          }
-        });
-        if (stockEstimado === Infinity) stockEstimado = 0; // sin detalles
-        const disponible = stockEstimado > 0;
+          });
+          if (stockEstimado === Infinity) stockEstimado = 0; // sin detalles
+          const disponible = stockEstimado > 0;
 
-        return {
-          id: promocion.id,
-          tipo: TipoProducto.PROMOCION,
-          denominacion: promocion.denominacion,
-          descripcion: promocion.descripcion,
-          precio: precioFinal,
-          precioOriginal: precioOriginal,
-          urlImagen: promocion.urlImagen || undefined,
-          descuento: {
-            porcentaje: porcentajeDescuento,
-            ahorro: ahorro,
-            mensaje: ahorro > 0 ? `Ahorras $${ahorro.toFixed(2)}` : 'Precio especial',
-          },
-          stock: {
-            disponible: stockEstimado,
-            estado: disponible ? 'DISPONIBLE' : 'AGOTADO',
-            mensaje: disponible ? `Disponible (${stockEstimado})` : (articulosSinStock.length ? `Agotado: ${articulosSinStock.join(', ')}` : 'Agotado'),
-          },
-          detalles: detalles,
-          vigencia: {
-            vigente: true, // Ya está filtrado por vigencia en la query
-            fechaDesde: promocion.fechaDesde,
-            fechaHasta: promocion.fechaHasta,
-            horaDesde: promocion.horaDesde,
-            horaHasta: promocion.horaHasta,
-            diasRestantes: Math.max(0, diasRestantes),
-          },
-          sucursal: {
-            id: sucursal.id,
-            nombre: sucursal.nombre,
-          },
-          activa: promocion.activa,
-          tiempoEstimado: tiempoEstimado,
-        };
-      });
+          return {
+            id: promocion.id,
+            tipo: TipoProducto.PROMOCION,
+            denominacion: promocion.denominacion,
+            descripcion: promocion.descripcion,
+            precio: precioFinal,
+            precioOriginal: precioOriginal,
+            urlImagen: promocion.urlImagen || undefined,
+            descuento: {
+              porcentaje: porcentajeDescuento,
+              ahorro: ahorro,
+              mensaje:
+                ahorro > 0
+                  ? `Ahorras $${ahorro.toFixed(2)}`
+                  : 'Precio especial',
+            },
+            stock: {
+              disponible: stockEstimado,
+              estado: disponible ? 'DISPONIBLE' : 'AGOTADO',
+              mensaje: disponible
+                ? `Disponible (${stockEstimado})`
+                : articulosSinStock.length
+                  ? `Agotado: ${articulosSinStock.join(', ')}`
+                  : 'Agotado',
+            },
+            detalles: detalles,
+            vigencia: {
+              vigente: true, // Ya está filtrado por vigencia en la query
+              fechaDesde: promocion.fechaDesde,
+              fechaHasta: promocion.fechaHasta,
+              horaDesde: promocion.horaDesde,
+              horaHasta: promocion.horaHasta,
+              diasRestantes: Math.max(0, diasRestantes),
+            },
+            sucursal: {
+              id: sucursal.id,
+              nombre: sucursal.nombre,
+            },
+            activa: promocion.activa,
+            tiempoEstimado: tiempoEstimado,
+          };
+        },
+      );
 
       return promocionesComoProductos;
     } catch (error) {
       throw new BadRequestException(
-        `Error al obtener promociones para productos por sucursal: ${error.message}`,
+        `Error al obtener promociones para productos por sucursal: ${(error as Error).message}`,
       );
     }
   }
@@ -1005,7 +1168,7 @@ export class PromocionService extends BaseService<
           await this.validateCreatePromocion(dto);
 
           // Crear promoción base
-          const promocionData: any = {
+          const promocionData: DeepPartial<Promocion> = {
             denominacion: dto.denominacion,
             fechaDesde: dto.fechaDesde,
             fechaHasta: dto.fechaHasta,
@@ -1026,22 +1189,37 @@ export class PromocionService extends BaseService<
           ) {
             // Verificar que la sucursal existe antes de asignar
             try {
-              const sucursalExistente = await this.sucursalService.findOne(dto.sucursalId);
+              const sucursalExistente = await this.sucursalService.findOne(
+                dto.sucursalId,
+              );
               if (sucursalExistente) {
                 // Asignar la sucursal específica usando la relación
                 promocionData.sucursal = sucursalExistente;
-                console.log(`✅ Asignando sucursal: ${dto.sucursalId} (${sucursalExistente.nombre}) para promoción`);
+                console.log(
+                  `✅ Asignando sucursal: ${dto.sucursalId} (${sucursalExistente.nombre}) para promoción`,
+                );
               } else {
                 console.warn(`Sucursal ${dto.sucursalId} no encontrada`);
-                throw new BadRequestException(`Sucursal ${dto.sucursalId} no encontrada`);
+                throw new BadRequestException(
+                  `Sucursal ${dto.sucursalId} no encontrada`,
+                );
               }
             } catch (error) {
-              console.error(`Error al validar sucursal ${dto.sucursalId}:`, error.message);
-              throw new BadRequestException(`Error al validar sucursal: ${error.message}`);
+              console.error(
+                `Error al validar sucursal ${dto.sucursalId}:`,
+                (error as Error).message,
+              );
+              throw new BadRequestException(
+                `Error al validar sucursal: ${(error as Error).message}`,
+              );
             }
           } else {
-            console.warn(`⚠️ No se proporcionó sucursalId válido: ${dto.sucursalId}`);
-            throw new BadRequestException('Se requiere una sucursal válida para crear la promoción');
+            console.warn(
+              `⚠️ No se proporcionó sucursalId válido: ${dto.sucursalId}`,
+            );
+            throw new BadRequestException(
+              'Se requiere una sucursal válida para crear la promoción',
+            );
           }
 
           const promocion = transactionalEntityManager.create(
@@ -1050,10 +1228,10 @@ export class PromocionService extends BaseService<
           );
 
           // Guardar promoción
-          const savedPromocion = (await transactionalEntityManager.save(
+          const savedPromocion = await transactionalEntityManager.save(
             Promocion,
             promocion,
-          )) as Promocion;
+          );
           console.log('✅ Promoción guardada con ID:', savedPromocion.id);
 
           // Procesar imagen si existe
@@ -1102,25 +1280,38 @@ export class PromocionService extends BaseService<
           // Crear los detalles
           for (const item of articulosParaDetalles) {
             if (!item.articuloManufacturadoId && !item.articuloInsumoId) {
-              throw new BadRequestException('Detalle sin articuloManufacturadoId ni articuloInsumoId');
+              throw new BadRequestException(
+                'Detalle sin articuloManufacturadoId ni articuloInsumoId',
+              );
             }
             if (item.articuloManufacturadoId) {
-              const articulo = await this.articuloManufacturadoService.findOne(item.articuloManufacturadoId);
+              const articulo = await this.articuloManufacturadoService.findOne(
+                item.articuloManufacturadoId,
+              );
               await transactionalEntityManager.query(
                 `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
                  VALUES ($1, $2, $3)`,
                 [item.cantidad, savedPromocion.id, articulo.id],
               );
-              console.log(`✅ Detalle manufacturado creado: ${articulo.denominacion} x${item.cantidad}`);
+              console.log(
+                `✅ Detalle manufacturado creado: ${articulo.denominacion} x${item.cantidad}`,
+              );
             } else if (item.articuloInsumoId) {
-              const insumo = await this.articuloInsumoRepository.findOne({ where: { id: item.articuloInsumoId } });
-              if (!insumo) throw new BadRequestException(`Insumo ${item.articuloInsumoId} no existe`);
+              const insumo = await this.articuloInsumoRepository.findOne({
+                where: { id: item.articuloInsumoId },
+              });
+              if (!insumo)
+                throw new BadRequestException(
+                  `Insumo ${item.articuloInsumoId} no existe`,
+                );
               await transactionalEntityManager.query(
                 `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_insumo)
                  VALUES ($1, $2, $3)`,
                 [item.cantidad, savedPromocion.id, insumo.id],
               );
-              console.log(`✅ Detalle insumo creado: ${insumo.denominacion} x${item.cantidad}`);
+              console.log(
+                `✅ Detalle insumo creado: ${insumo.denominacion} x${item.cantidad}`,
+              );
             }
           }
 
@@ -1168,7 +1359,10 @@ export class PromocionService extends BaseService<
           // Mapear detalles a articulos para retrocompatibilidad
           const articulosArray =
             promocionCompleta.detalles
-              ?.map((detalle) => detalle.articuloManufacturado || detalle['articuloInsumo'])
+              ?.map(
+                (detalle) =>
+                  detalle.articuloManufacturado || detalle['articuloInsumo'],
+              )
               .filter(Boolean) || [];
 
           const promocionConArticulos = {
@@ -1179,7 +1373,7 @@ export class PromocionService extends BaseService<
           return toDto(SerializerPromocionDto, promocionConArticulos);
         } catch (error) {
           console.error('❌ Error en createUnificado:', error);
-          throw error;
+          throw error instanceof Error ? error : new Error(String(error));
         }
       },
     );
@@ -1259,7 +1453,11 @@ export class PromocionService extends BaseService<
 
           console.log('🔄 PASO 3: Actualizando datos básicos...');
           // Actualizar datos básicos - extraer detalles para evitar cascade save
-          const { detalles, articulosIds, ...datosBasicos } = dto;
+          const {
+            detalles: _detalles,
+            articulosIds: _articulosIds,
+            ...datosBasicos
+          } = dto;
           Object.assign(promocion, datosBasicos);
 
           // Manejar sucursal utilizando la relación
@@ -1270,22 +1468,37 @@ export class PromocionService extends BaseService<
           ) {
             // Verificar que la sucursal existe antes de asignar
             try {
-              const sucursalExistente = await this.sucursalService.findOne(dto.sucursalId);
+              const sucursalExistente = await this.sucursalService.findOne(
+                dto.sucursalId,
+              );
               if (sucursalExistente) {
                 // Asignar la sucursal específica usando la relación
                 promocion.sucursal = sucursalExistente;
-                console.log(`✅ UPDATE: Asignando sucursal: ${dto.sucursalId} (${sucursalExistente.nombre}) para promoción ${promocion.id}`);
+                console.log(
+                  `✅ UPDATE: Asignando sucursal: ${dto.sucursalId} (${sucursalExistente.nombre}) para promoción ${promocion.id}`,
+                );
               } else {
                 console.warn(`Sucursal ${dto.sucursalId} no encontrada`);
-                throw new BadRequestException(`Sucursal ${dto.sucursalId} no encontrada`);
+                throw new BadRequestException(
+                  `Sucursal ${dto.sucursalId} no encontrada`,
+                );
               }
             } catch (error) {
-              console.error(`Error al validar sucursal ${dto.sucursalId}:`, error.message);
-              throw new BadRequestException(`Error al validar sucursal: ${error.message}`);
+              console.error(
+                `Error al validar sucursal ${dto.sucursalId}:`,
+                (error as Error).message,
+              );
+              throw new BadRequestException(
+                `Error al validar sucursal: ${(error as Error).message}`,
+              );
             }
           } else {
-            console.warn(`⚠️ No se proporcionó sucursalId válido: ${dto.sucursalId}`);
-            throw new BadRequestException('Se requiere una sucursal válida para actualizar la promoción');
+            console.warn(
+              `⚠️ No se proporcionó sucursalId válido: ${dto.sucursalId}`,
+            );
+            throw new BadRequestException(
+              'Se requiere una sucursal válida para actualizar la promoción',
+            );
           }
 
           console.log(
@@ -1294,9 +1507,7 @@ export class PromocionService extends BaseService<
           );
 
           console.log('💾 PASO 4: Guardando promoción...');
-          let savedPromocion = (await transactionalEntityManager.save(
-            promocion,
-          )) as Promocion;
+          let savedPromocion = await transactionalEntityManager.save(promocion);
           console.log('✅ PASO 4 COMPLETADO: Promoción guardada');
 
           // Procesar imagen si existe
@@ -1307,9 +1518,8 @@ export class PromocionService extends BaseService<
           );
           if (finalImageUrl !== null) {
             savedPromocion.urlImagen = finalImageUrl;
-            savedPromocion = (await transactionalEntityManager.save(
-              savedPromocion,
-            )) as Promocion;
+            savedPromocion =
+              await transactionalEntityManager.save(savedPromocion);
           }
 
           // Actualizar detalles de artículos si se proporcionan
@@ -1328,17 +1538,24 @@ export class PromocionService extends BaseService<
             if (dto.detalles.length > 0) {
               for (const detalle of dto.detalles) {
                 if (detalle.articuloManufacturadoId) {
-                  const articuloExiste = await transactionalEntityManager.findOne(
-                    ArticuloManufacturado,
-                    { where: { id: detalle.articuloManufacturadoId } },
-                  );
+                  const articuloExiste =
+                    await transactionalEntityManager.findOne(
+                      ArticuloManufacturado,
+                      { where: { id: detalle.articuloManufacturadoId } },
+                    );
                   if (!articuloExiste) {
-                    throw new BadRequestException(`El artículo con ID ${detalle.articuloManufacturadoId} no existe`);
+                    throw new BadRequestException(
+                      `El artículo con ID ${detalle.articuloManufacturadoId} no existe`,
+                    );
                   }
                   await transactionalEntityManager.query(
                     `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_manufacturado)
                      VALUES ($1, $2, $3)`,
-                    [detalle.cantidad, savedPromocion.id, detalle.articuloManufacturadoId],
+                    [
+                      detalle.cantidad,
+                      savedPromocion.id,
+                      detalle.articuloManufacturadoId,
+                    ],
                   );
                 } else if (detalle.articuloInsumoId) {
                   const insumoExiste = await transactionalEntityManager.findOne(
@@ -1346,15 +1563,23 @@ export class PromocionService extends BaseService<
                     { where: { id: detalle.articuloInsumoId } },
                   );
                   if (!insumoExiste) {
-                    throw new BadRequestException(`El insumo con ID ${detalle.articuloInsumoId} no existe`);
+                    throw new BadRequestException(
+                      `El insumo con ID ${detalle.articuloInsumoId} no existe`,
+                    );
                   }
                   await transactionalEntityManager.query(
                     `INSERT INTO promocion_detalle (cantidad, id_promocion, id_articulo_insumo)
                      VALUES ($1, $2, $3)`,
-                    [detalle.cantidad, savedPromocion.id, detalle.articuloInsumoId],
+                    [
+                      detalle.cantidad,
+                      savedPromocion.id,
+                      detalle.articuloInsumoId,
+                    ],
                   );
                 } else {
-                  throw new BadRequestException('Cada detalle debe incluir articuloManufacturadoId o articuloInsumoId');
+                  throw new BadRequestException(
+                    'Cada detalle debe incluir articuloManufacturadoId o articuloInsumoId',
+                  );
                 }
               }
             }
@@ -1405,7 +1630,10 @@ export class PromocionService extends BaseService<
           // Mapear detalles a articulos para retrocompatibilidad
           const articulosArray =
             promocionWithRelations.detalles
-              ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+              ?.map(
+                (detalle) =>
+                  detalle.articuloManufacturado || detalle.articuloInsumo,
+              )
               .filter(Boolean) || [];
 
           const promocionConArticulos = {
@@ -1416,7 +1644,7 @@ export class PromocionService extends BaseService<
           return toDto(SerializerPromocionDto, promocionConArticulos);
         } catch (error) {
           console.error('❌ Error en updateUnificado:', error);
-          throw error;
+          throw error instanceof Error ? error : new Error(String(error));
         }
       },
     );
@@ -1432,7 +1660,10 @@ export class PromocionService extends BaseService<
     const promocionesConArticulos = promociones.map((promocion) => {
       const articulosArray =
         promocion.detalles
-          ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+          ?.map(
+            (detalle) =>
+              detalle.articuloManufacturado || detalle.articuloInsumo,
+          )
           .filter(Boolean) || [];
 
       return {
@@ -1445,9 +1676,15 @@ export class PromocionService extends BaseService<
   }
 
   // Obtener promociones con filtros
-  async findWithFilters(filters: any): Promise<SerializerPromocionDto[]> {
-    console.log('\n[DEBUG findWithFilters] (REFRESHED) Construyendo query con basePromocionQuery');
-    const qb = this.basePromocionQuery(filters.includeDeleted || filters.onlyDeleted);
+  async findWithFilters(
+    filters: PromocionFilters,
+  ): Promise<SerializerPromocionDto[]> {
+    console.log(
+      '\n[DEBUG findWithFilters] (REFRESHED) Construyendo query con basePromocionQuery',
+    );
+    const qb = this.basePromocionQuery(
+      !!(filters.includeDeleted || filters.onlyDeleted),
+    );
 
     if (filters.denominacion) {
       qb.andWhere('promocion.denominacion ILIKE :denominacion', {
@@ -1478,21 +1715,24 @@ export class PromocionService extends BaseService<
 
     qb.orderBy('promocion.createdAt', 'DESC');
 
-  const promociones = await qb.getMany();
-  const includeDeleted = !!(filters.includeDeleted || filters.onlyDeleted);
+    const promociones = await qb.getMany();
+    const includeDeleted = !!(filters.includeDeleted || filters.onlyDeleted);
 
     // Mapear detalles a articulos para retrocompatibilidad
     const promocionesConArticulos = promociones.map((promocion) => {
       const articulosArray =
         promocion.detalles
-          ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+          ?.map(
+            (detalle) =>
+              detalle.articuloManufacturado || detalle.articuloInsumo,
+          )
           .filter(Boolean) || [];
 
-      const obj: any = {
+      const obj: Record<string, unknown> = {
         ...promocion,
         articulos: articulosArray,
       };
-      if (includeDeleted) obj.eliminado = !!(promocion as any).deletedAt;
+      if (includeDeleted) obj.eliminado = !!promocion.deletedAt;
       return obj;
     });
 
@@ -1512,7 +1752,9 @@ export class PromocionService extends BaseService<
     // Mapear detalles a articulos para retrocompatibilidad
     const articulosArray =
       promocion.detalles
-        ?.map((detalle) => detalle.articuloManufacturado || (detalle as any).articuloInsumo)
+        ?.map(
+          (detalle) => detalle.articuloManufacturado || detalle.articuloInsumo,
+        )
         .filter(Boolean) || [];
 
     const promocionConArticulos = {
@@ -1526,10 +1768,10 @@ export class PromocionService extends BaseService<
   // Soft delete promoción
   async softDeletePromocion(id: string): Promise<void> {
     try {
-      const promocion = await this.findOne(id);
+      await this.findOne(id);
       await this.promocionRepository.softDelete(id);
     } catch (error) {
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -1552,7 +1794,7 @@ export class PromocionService extends BaseService<
       // Eliminar entidad
       await this.promocionRepository.delete(id);
     } catch (error) {
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -1562,13 +1804,18 @@ export class PromocionService extends BaseService<
       .createQueryBuilder('promocion')
       .leftJoinAndSelect('promocion.sucursal', 'sucursal')
       .leftJoinAndSelect('promocion.detalles', 'detalles')
-      .leftJoinAndSelect('detalles.articuloManufacturado', 'articuloManufacturado')
+      .leftJoinAndSelect(
+        'detalles.articuloManufacturado',
+        'articuloManufacturado',
+      )
       .leftJoinAndSelect('detalles.articuloInsumo', 'articuloInsumo');
 
     if (withDeleted) {
       qb.withDeleted().andWhere('detalles.deletedAt IS NULL');
     } else {
-      qb.where('promocion.deletedAt IS NULL').andWhere('detalles.deletedAt IS NULL');
+      qb.where('promocion.deletedAt IS NULL').andWhere(
+        'detalles.deletedAt IS NULL',
+      );
     }
     return qb;
   }
@@ -1578,10 +1825,12 @@ export class PromocionService extends BaseService<
    * @param articuloManufacturadoId ID del artículo manufacturado
    * @returns true si está en promociones activas, false si no
    */
-  async isArticuloManufacturadoInActivePromotions(articuloManufacturadoId: string): Promise<boolean> {
+  async isArticuloManufacturadoInActivePromotions(
+    articuloManufacturadoId: string,
+  ): Promise<boolean> {
     try {
       const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-      
+
       const count = await this.promocionRepository
         .createQueryBuilder('promocion')
         .innerJoin('promocion.detalles', 'detalle')
@@ -1592,12 +1841,17 @@ export class PromocionService extends BaseService<
         .andWhere('detalle.articuloManufacturado IS NOT NULL')
         .andWhere('promocion.fechaDesde <= :currentDate', { currentDate })
         .andWhere('promocion.fechaHasta >= :currentDate', { currentDate })
-        .andWhere('articuloManufacturado.id = :articuloManufacturadoId', { articuloManufacturadoId })
+        .andWhere('articuloManufacturado.id = :articuloManufacturadoId', {
+          articuloManufacturadoId,
+        })
         .getCount();
 
       return count > 0;
     } catch (error) {
-      console.error('Error al verificar promociones activas por artículo manufacturado:', error);
+      console.error(
+        'Error al verificar promociones activas por artículo manufacturado:',
+        error,
+      );
       return false; // En caso de error, permitir eliminación para no bloquear la operación
     }
   }
@@ -1607,7 +1861,9 @@ export class PromocionService extends BaseService<
    * @param articuloInsumoId ID del artículo insumo
    * @returns true si está en promociones activas, false si no
    */
-  async isArticuloInsumoInActivePromotions(articuloInsumoId: string): Promise<boolean> {
+  async isArticuloInsumoInActivePromotions(
+    articuloInsumoId: string,
+  ): Promise<boolean> {
     try {
       const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
 
@@ -1625,7 +1881,10 @@ export class PromocionService extends BaseService<
 
       return count > 0;
     } catch (error) {
-      console.error('Error al verificar promociones activas por artículo insumo:', error);
+      console.error(
+        'Error al verificar promociones activas por artículo insumo:',
+        error,
+      );
       return false; // En caso de error, permitir eliminación para no bloquear la operación
     }
   }
@@ -1658,26 +1917,34 @@ export class PromocionService extends BaseService<
 
       // Verificar primero si la promoción existe sin relaciones
       const promocionBasica = await this.promocionRepository.findOne({
-        where: { id: promocionId, deletedAt: IsNull() }
+        where: { id: promocionId, deletedAt: IsNull() },
       });
 
       if (!promocionBasica) {
-        console.log(`❌ [PromocionService] Promoción no encontrada: ${promocionId}`);
+        console.log(
+          `❌ [PromocionService] Promoción no encontrada: ${promocionId}`,
+        );
 
         // Listar todas las promociones para debug
         const todasLasPromociones = await this.promocionRepository.find({
           where: { deletedAt: IsNull() },
-          take: 10
+          take: 10,
         });
-        console.log(`📋 [PromocionService] Promociones existentes (primeras 10):`);
-        todasLasPromociones.forEach(p => {
+        console.log(
+          `📋 [PromocionService] Promociones existentes (primeras 10):`,
+        );
+        todasLasPromociones.forEach((p) => {
           console.log(`   - ${p.id}: ${p.denominacion}`);
         });
 
-        throw new NotFoundException(`Promoción con ID ${promocionId} no encontrada`);
+        throw new NotFoundException(
+          `Promoción con ID ${promocionId} no encontrada`,
+        );
       }
 
-      console.log(`✅ [PromocionService] Promoción encontrada: ${promocionBasica.denominacion}`);
+      console.log(
+        `✅ [PromocionService] Promoción encontrada: ${promocionBasica.denominacion}`,
+      );
 
       // Obtener la promoción con sus detalles y relaciones completas
       console.log(`🔍 [PromocionService] Cargando relaciones completas...`);
@@ -1686,15 +1953,19 @@ export class PromocionService extends BaseService<
         relations: [
           'detalles',
           'detalles.articuloManufacturado',
-          'detalles.articuloInsumo'
-        ]
+          'detalles.articuloInsumo',
+        ],
       });
 
       if (!promocion) {
-        throw new NotFoundException(`Error al cargar relaciones de la promoción ${promocionId}`);
+        throw new NotFoundException(
+          `Error al cargar relaciones de la promoción ${promocionId}`,
+        );
       }
 
-      console.log(`✅ [PromocionService] Relaciones cargadas. Detalles encontrados: ${promocion.detalles?.length || 0}`);
+      console.log(
+        `✅ [PromocionService] Relaciones cargadas. Detalles encontrados: ${promocion.detalles?.length || 0}`,
+      );
 
       let costoTotal = 0;
       const articulos: Array<{
@@ -1712,16 +1983,22 @@ export class PromocionService extends BaseService<
       }> = [];
 
       // Procesar cada detalle de la promoción
-      console.log(`🔄 [PromocionService] Procesando ${promocion.detalles?.length || 0} detalles de promoción`);
+      console.log(
+        `🔄 [PromocionService] Procesando ${promocion.detalles?.length || 0} detalles de promoción`,
+      );
 
       for (const detalle of promocion.detalles || []) {
         console.log(`🔄 [PromocionService] Procesando detalle:`);
-        console.log(`   - Tiene articuloManufacturado: ${!!detalle.articuloManufacturado}`);
+        console.log(
+          `   - Tiene articuloManufacturado: ${!!detalle.articuloManufacturado}`,
+        );
         console.log(`   - Tiene articuloInsumo: ${!!detalle.articuloInsumo}`);
         console.log(`   - Cantidad en promoción: ${detalle.cantidad}`);
 
         if (detalle.articuloManufacturado) {
-          console.log(`🏭 [PromocionService] Procesando artículo manufacturado: ${detalle.articuloManufacturado.denominacion}`);
+          console.log(
+            `🏭 [PromocionService] Procesando artículo manufacturado: ${detalle.articuloManufacturado.denominacion}`,
+          );
           console.log(`   - ID: ${detalle.articuloManufacturado.id}`);
 
           // Es un artículo manufacturado - calcular costo de sus insumos
@@ -1738,17 +2015,27 @@ export class PromocionService extends BaseService<
           }> = [];
 
           // Obtener los detalles de insumos del artículo manufacturado
-          const detallesInsumos = await this.detalleArticuloManufacturadoRepository.find({
-            where: { articuloManufacturado: { id: articuloManufacturado.id }, deletedAt: IsNull() },
-            relations: ['articuloInsumo']
-          });
+          const detallesInsumos =
+            await this.detalleArticuloManufacturadoRepository.find({
+              where: {
+                articuloManufacturado: { id: articuloManufacturado.id },
+                deletedAt: IsNull(),
+              },
+              relations: ['articuloInsumo'],
+            });
 
-          console.log(`🔍 [PromocionService] Detalles de insumos encontrados para ${articuloManufacturado.denominacion}: ${detallesInsumos.length}`);
+          console.log(
+            `🔍 [PromocionService] Detalles de insumos encontrados para ${articuloManufacturado.denominacion}: ${detallesInsumos.length}`,
+          );
 
           // Verificar si el artículo manufacturado tiene insumos configurados
           if (detallesInsumos.length === 0) {
-            console.log(`⚠️ [PromocionService] ${articuloManufacturado.denominacion} no tiene insumos configurados en detalle_articulo_manufacturado`);
-            console.log(`   - ID del artículo manufacturado: ${articuloManufacturado.id}`);
+            console.log(
+              `⚠️ [PromocionService] ${articuloManufacturado.denominacion} no tiene insumos configurados en detalle_articulo_manufacturado`,
+            );
+            console.log(
+              `   - ID del artículo manufacturado: ${articuloManufacturado.id}`,
+            );
 
             // Agregar una entrada con costo 0 pero indicando que no hay insumos
             insumos.push({
@@ -1756,32 +2043,43 @@ export class PromocionService extends BaseService<
               denominacion: 'Sin insumos configurados',
               cantidadRequerida: 0,
               precioUnitario: 0,
-              costoTotalInsumo: 0
+              costoTotalInsumo: 0,
             });
 
-          console.log(`📊 [PromocionService] Agregando entrada especial para artículo sin insumos`);
-          console.log(`   - insumos.length después de agregar: ${insumos.length}`);
+            console.log(
+              `📊 [PromocionService] Agregando entrada especial para artículo sin insumos`,
+            );
+            console.log(
+              `   - insumos.length después de agregar: ${insumos.length}`,
+            );
 
-          // Asegurar que el costo sea 0 ya que no hay insumos
-          costoArticulo = 0;
+            // Asegurar que el costo sea 0 ya que no hay insumos
+            costoArticulo = 0;
           }
 
           for (const detalleInsumo of detallesInsumos) {
             const insumo = detalleInsumo.articuloInsumo;
             const cantidadRequerida = detalleInsumo.cantidad;
             const precioUnitario = this.toNumber(
-              (insumo as any).precioVenta ?? (insumo as any).precioCompra ?? 0,
+              insumo.precioVenta ?? insumo.precioCompra ?? 0,
             );
 
             console.log(`💰 [PromocionService] Insumo ${insumo.denominacion}:`);
             console.log(`   - ID: ${insumo.id}`);
-            console.log(`   - precioVenta crudo: ${insumo.precioVenta} (${typeof insumo.precioVenta})`);
-            console.log(`   - precioCompra crudo: ${(insumo as any).precioCompra} (${typeof (insumo as any).precioCompra})`);
-            console.log(`   - precioUnitario procesado: ${precioUnitario} (${typeof precioUnitario})`);
+            console.log(
+              `   - precioVenta crudo: ${insumo.precioVenta} (${typeof insumo.precioVenta})`,
+            );
+            console.log(
+              `   - precioCompra crudo: ${insumo.precioCompra} (${typeof insumo.precioCompra})`,
+            );
+            console.log(
+              `   - precioUnitario procesado: ${precioUnitario} (${typeof precioUnitario})`,
+            );
             console.log(`   - cantidadRequerida: ${cantidadRequerida}`);
             console.log(`   - cantidadEnPromocion: ${cantidadEnPromocion}`);
 
-            const costoTotalInsumo = precioUnitario * cantidadRequerida * cantidadEnPromocion;
+            const costoTotalInsumo =
+              precioUnitario * cantidadRequerida * cantidadEnPromocion;
 
             costoArticulo += costoTotalInsumo;
 
@@ -1790,13 +2088,15 @@ export class PromocionService extends BaseService<
               denominacion: insumo.denominacion,
               cantidadRequerida: cantidadRequerida * cantidadEnPromocion, // Total requerido para la cantidad en promoción
               precioUnitario: Number(precioUnitario), // Asegurar que sea number
-              costoTotalInsumo: Number(costoTotalInsumo) // Asegurar que sea number
+              costoTotalInsumo: Number(costoTotalInsumo), // Asegurar que sea number
             });
           }
 
           costoTotal += costoArticulo;
 
-          console.log(`✅ [PromocionService] Artículo manufacturado procesado:`);
+          console.log(
+            `✅ [PromocionService] Artículo manufacturado procesado:`,
+          );
           console.log(`   - Nombre: ${articuloManufacturado.denominacion}`);
           console.log(`   - Costo total: ${costoArticulo}`);
           console.log(`   - Número de insumos: ${insumos.length}`);
@@ -1807,26 +2107,35 @@ export class PromocionService extends BaseService<
             denominacion: articuloManufacturado.denominacion,
             cantidadEnPromocion,
             costoTotalArticulo: Number(costoArticulo), // Asegurar que sea number
-            insumos
+            insumos,
           });
 
-          console.log(`📝 [PromocionService] Artículo agregado al array final. Total artículos: ${articulos.length}`);
-
+          console.log(
+            `📝 [PromocionService] Artículo agregado al array final. Total artículos: ${articulos.length}`,
+          );
         } else if (detalle.articuloInsumo) {
-          console.log(`🛒 [PromocionService] Procesando insumo directo: ${detalle.articuloInsumo.denominacion}`);
+          console.log(
+            `🛒 [PromocionService] Procesando insumo directo: ${detalle.articuloInsumo.denominacion}`,
+          );
           console.log(`   - ID: ${detalle.articuloInsumo.id}`);
 
           // Es un insumo directo - usar su precio directamente
           const insumo = detalle.articuloInsumo;
           const cantidadEnPromocion = detalle.cantidad;
           const precioUnitario = this.toNumber(
-            (insumo as any).precioVenta ?? (insumo as any).precioCompra ?? 0,
+            insumo.precioVenta ?? insumo.precioCompra ?? 0,
           );
 
-          console.log(`💰 [PromocionService] Insumo directo ${insumo.denominacion}:`);
+          console.log(
+            `💰 [PromocionService] Insumo directo ${insumo.denominacion}:`,
+          );
           console.log(`   - ID: ${insumo.id}`);
-          console.log(`   - precioVenta crudo: ${insumo.precioVenta} (${typeof insumo.precioVenta})`);
-          console.log(`   - precioUnitario procesado: ${precioUnitario} (${typeof precioUnitario})`);
+          console.log(
+            `   - precioVenta crudo: ${insumo.precioVenta} (${typeof insumo.precioVenta})`,
+          );
+          console.log(
+            `   - precioUnitario procesado: ${precioUnitario} (${typeof precioUnitario})`,
+          );
           console.log(`   - cantidadEnPromocion: ${cantidadEnPromocion}`);
 
           const costoTotalInsumo = precioUnitario * cantidadEnPromocion;
@@ -1843,16 +2152,20 @@ export class PromocionService extends BaseService<
             denominacion: insumo.denominacion,
             cantidadEnPromocion,
             costoTotalArticulo: Number(costoTotalInsumo), // Asegurar que sea number
-            insumos: [{
-              insumoId: insumo.id,
-              denominacion: insumo.denominacion,
-              cantidadRequerida: cantidadEnPromocion,
-              precioUnitario: Number(precioUnitario), // Asegurar que sea number
-              costoTotalInsumo: Number(costoTotalInsumo) // Asegurar que sea number
-            }]
+            insumos: [
+              {
+                insumoId: insumo.id,
+                denominacion: insumo.denominacion,
+                cantidadRequerida: cantidadEnPromocion,
+                precioUnitario: Number(precioUnitario), // Asegurar que sea number
+                costoTotalInsumo: Number(costoTotalInsumo), // Asegurar que sea number
+              },
+            ],
           });
 
-          console.log(`📝 [PromocionService] Insumo directo agregado al array final. Total artículos: ${articulos.length}`);
+          console.log(
+            `📝 [PromocionService] Insumo directo agregado al array final. Total artículos: ${articulos.length}`,
+          );
         }
       }
 
@@ -1868,7 +2181,9 @@ export class PromocionService extends BaseService<
         console.log(`      - Costo total artículo: ${art.costoTotalArticulo}`);
         console.log(`      - Insumos: ${art.insumos.length}`);
         art.insumos.forEach((ins, insIndex) => {
-          console.log(`         ${insIndex + 1}. ${ins.denominacion}: ${ins.cantidadRequerida} x ${ins.precioUnitario} = ${ins.costoTotalInsumo}`);
+          console.log(
+            `         ${insIndex + 1}. ${ins.denominacion}: ${ins.cantidadRequerida} x ${ins.precioUnitario} = ${ins.costoTotalInsumo}`,
+          );
         });
       });
 
@@ -1876,16 +2191,17 @@ export class PromocionService extends BaseService<
         promocionId,
         denominacion: promocion.denominacion,
         costoTotal: Number(costoTotal), // Asegurar que sea number
-        articulos
+        articulos,
       };
 
       console.log(`🎯 [PromocionService] Resultado final preparado para envío`);
 
       return resultado;
-
     } catch (error) {
       console.error('Error al calcular costos de promoción:', error);
-      throw new BadRequestException(`Error al calcular costos de promoción: ${error.message}`);
+      throw new BadRequestException(
+        `Error al calcular costos de promoción: ${(error as Error).message}`,
+      );
     }
   }
 
@@ -1894,24 +2210,26 @@ export class PromocionService extends BaseService<
    * @param promocionIds Array de IDs de promociones
    * @returns Array con los costos de cada promoción
    */
-  async calcularCostosPromociones(promocionIds: string[]): Promise<Array<{
-    promocionId: string;
-    denominacion: string;
-    costoTotal: number;
-    articulos: Array<{
-      articuloId: string;
+  async calcularCostosPromociones(promocionIds: string[]): Promise<
+    Array<{
+      promocionId: string;
       denominacion: string;
-      cantidadEnPromocion: number;
-      costoTotalArticulo: number;
-      insumos: Array<{
-        insumoId: string;
+      costoTotal: number;
+      articulos: Array<{
+        articuloId: string;
         denominacion: string;
-        cantidadRequerida: number;
-        precioUnitario: number;
-        costoTotalInsumo: number;
+        cantidadEnPromocion: number;
+        costoTotalArticulo: number;
+        insumos: Array<{
+          insumoId: string;
+          denominacion: string;
+          cantidadRequerida: number;
+          precioUnitario: number;
+          costoTotalInsumo: number;
+        }>;
       }>;
-    }>;
-  }>> {
+    }>
+  > {
     const resultados: Array<{
       promocionId: string;
       denominacion: string;
@@ -1936,7 +2254,10 @@ export class PromocionService extends BaseService<
         const costoPromocion = await this.calcularCostosPromocion(promocionId);
         resultados.push(costoPromocion);
       } catch (error) {
-        console.error(`Error al calcular costo de promoción ${promocionId}:`, error);
+        console.error(
+          `Error al calcular costo de promoción ${promocionId}:`,
+          error,
+        );
         // Continuar con las demás promociones aunque una falle
         const errorResult: {
           promocionId: string;
@@ -1959,7 +2280,7 @@ export class PromocionService extends BaseService<
           promocionId,
           denominacion: 'Error al calcular',
           costoTotal: 0,
-          articulos: []
+          articulos: [],
         };
         resultados.push(errorResult);
       }
@@ -1973,14 +2294,16 @@ export class PromocionService extends BaseService<
    * @param articuloIds Array de IDs de artículos manufacturados
    * @returns Map con ID del artículo como key y boolean como value
    */
-  async checkMultipleArticulosManufacturadosInPromotions(articuloIds: string[]): Promise<Map<string, boolean>> {
+  async checkMultipleArticulosManufacturadosInPromotions(
+    articuloIds: string[],
+  ): Promise<Map<string, boolean>> {
     const result = new Map<string, boolean>();
-    
+
     if (articuloIds.length === 0) return result;
 
     try {
       const currentDate = new Date().toISOString().split('T')[0];
-      
+
       const promociones = await this.promocionRepository
         .createQueryBuilder('promocion')
         .innerJoin('promocion.detalles', 'detalle')
@@ -1992,25 +2315,27 @@ export class PromocionService extends BaseService<
         .andWhere('detalle.articuloManufacturado IS NOT NULL')
         .andWhere('promocion.fechaDesde <= :currentDate', { currentDate })
         .andWhere('promocion.fechaHasta >= :currentDate', { currentDate })
-        .andWhere('articuloManufacturado.id IN (:...articuloIds)', { articuloIds })
-        .getRawMany();
-
+        .andWhere('articuloManufacturado.id IN (:...articuloIds)', {
+          articuloIds,
+        })
+        .getRawMany<CheckMultipleRaw>();
 
       // Inicializar todos como false
-      articuloIds.forEach(id => result.set(id, false));
-      
+      articuloIds.forEach((id) => result.set(id, false));
+
       // Marcar los que están en promociones como true
-      promociones.forEach(promo => {
+      promociones.forEach((promo) => {
         if (promo.articuloManufacturado_id) {
           result.set(promo.articuloManufacturado_id, true);
         }
       });
-
-
     } catch (error) {
-      console.error('Error al verificar múltiples artículos manufacturados:', error);
+      console.error(
+        'Error al verificar múltiples artículos manufacturados:',
+        error,
+      );
       // En caso de error, marcar todos como false para no bloquear
-      articuloIds.forEach(id => result.set(id, false));
+      articuloIds.forEach((id) => result.set(id, false));
     }
 
     return result;
@@ -2021,14 +2346,16 @@ export class PromocionService extends BaseService<
    * @param insumoIds Array de IDs de insumos
    * @returns Map con ID del insumo como key y boolean como value
    */
-  async checkMultipleInsumosInPromotions(insumoIds: string[]): Promise<Map<string, boolean>> {
+  async checkMultipleInsumosInPromotions(
+    insumoIds: string[],
+  ): Promise<Map<string, boolean>> {
     const result = new Map<string, boolean>();
-    
+
     if (insumoIds.length === 0) return result;
 
     try {
       const currentDate = new Date().toISOString().split('T')[0];
-      
+
       const promociones = await this.promocionRepository
         .createQueryBuilder('promocion')
         .innerJoin('promocion.detalles', 'detalle')
@@ -2040,22 +2367,21 @@ export class PromocionService extends BaseService<
         .andWhere('promocion.fechaDesde <= :currentDate', { currentDate })
         .andWhere('promocion.fechaHasta >= :currentDate', { currentDate })
         .andWhere('articuloInsumo.id IN (:...insumoIds)', { insumoIds })
-        .getRawMany();
+        .getRawMany<CheckMultipleRaw>();
 
       // Inicializar todos como false
-      insumoIds.forEach(id => result.set(id, false));
-      
+      insumoIds.forEach((id) => result.set(id, false));
+
       // Marcar los que están en promociones como true
-      promociones.forEach(promo => {
+      promociones.forEach((promo) => {
         if (promo.articuloInsumo_id) {
           result.set(promo.articuloInsumo_id, true);
         }
       });
-
     } catch (error) {
       console.error('Error al verificar múltiples insumos:', error);
       // En caso de error, marcar todos como false para no bloquear
-      insumoIds.forEach(id => result.set(id, false));
+      insumoIds.forEach((id) => result.set(id, false));
     }
 
     return result;

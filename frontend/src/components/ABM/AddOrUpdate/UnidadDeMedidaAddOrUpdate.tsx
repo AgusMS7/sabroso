@@ -130,7 +130,7 @@ export const UnidadDeMedidaAddOrUpdate = () => {
               <input
                 id="denominacion"
                 name="denominacion"
-                className="w-full px-4 py-2.5 rounded-lg bg-dark-primary border border-border-dark-subtle text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                className="w-full px-4 py-2.5 rounded-lg bg-dark-primary border border-border-dark-subtle text-text-dark-primary placeholder:text-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
                 onChange={(e) => handleChange(e, unidadDeMedida, setUnidadDeMedida)}
                 value={unidadDeMedida.denominacion || ''}
                 placeholder="Ej: Kilogramo"
@@ -146,7 +146,7 @@ export const UnidadDeMedidaAddOrUpdate = () => {
               <input
                 id="abreviatura"
                 name="abreviatura"
-                className="w-full px-4 py-2.5 rounded-lg bg-dark-primary border border-border-dark-subtle text-text-dark-primary placeholder-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+                className="w-full px-4 py-2.5 rounded-lg bg-dark-primary border border-border-dark-subtle text-text-dark-primary placeholder:text-text-dark-secondary focus:outline-none focus:ring-2 focus:ring-accent-cyan"
                 onChange={(e) => handleChange(e, unidadDeMedida, setUnidadDeMedida)}
                 value={unidadDeMedida.abreviatura || ''}
                 placeholder="Ej: kg"

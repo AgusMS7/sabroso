@@ -23,8 +23,9 @@ interface CartContextProps {
   cart: DetalleCarrito[];
   resetCart: () => void;
   addToCart: (detalle: DetallePedido) => void;
-  removeFromCart: (detalle: DetallePedido) => void;
+  removeFromCart: (detalle: DetallePedido | string) => void;
   reduceAmountFromCart: (detalle: DetallePedido) => void;
+  updateQuantity: (itemId: string, cantidad: number) => void;
 }
 
 interface CartProviderProps {
@@ -296,7 +297,20 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     }
   };
 
-  const removeFromCart = (detalle: DetallePedido) => {
+  const removeFromCart = (detalle: DetallePedido | string) => {
+    // Soporte para eliminar por id (usado por los componentes de carrito)
+    if (typeof detalle === 'string') {
+      const id = detalle.startsWith('promo-') ? detalle.slice('promo-'.length) : detalle;
+      setCart((prev) =>
+        prev.filter(
+          (item) =>
+            String(item.idArticuloManufacturado) !== id &&
+            String(item.idPromocion) !== id &&
+            String(item.idArticuloInsumo) !== id
+        )
+      );
+      return;
+    }
     // Manejar eliminación de promociones
     if (detalle.tipo === 'PROMOCION' && detalle.idPromocion) {
       const idPromocion = String(detalle.idPromocion);
@@ -429,9 +443,26 @@ const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     }
   };
 
+  const updateQuantity = (itemId: string, cantidad: number) => {
+    if (cantidad <= 0) {
+      removeFromCart(itemId);
+      return;
+    }
+    const id = itemId.startsWith('promo-') ? itemId.slice('promo-'.length) : itemId;
+    setCart((prev) =>
+      prev.map((item) => {
+        const matches =
+          String(item.idArticuloManufacturado) === id ||
+          String(item.idPromocion) === id ||
+          String(item.idArticuloInsumo) === id;
+        return matches ? { ...item, cantidad } : item;
+      })
+    );
+  };
+
   return (
     <CartContext.Provider
-      value={{ cart, addToCart, removeFromCart, reduceAmountFromCart, resetCart }}
+      value={{ cart, addToCart, removeFromCart, reduceAmountFromCart, resetCart, updateQuantity }}
     >
       {children}
     </CartContext.Provider>

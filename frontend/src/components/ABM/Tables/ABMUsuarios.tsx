@@ -111,8 +111,7 @@ export const ABMUsuarios = () => {
   };
   
   const handleEditUsuario = (usuarioId: string) => navigate(`/employee/ABM/Usuarios/edit/${usuarioId}`);
-  const handleAddUsuario = () => navigate('/employee/ABM/Usuarios/newRegister');
-
+  
   const getRoleClassName = (role: SystemRole | string) => {
     switch(role) {
         case SystemRole.ADMINISTRADOR: return 'bg-red-500/80 text-white';

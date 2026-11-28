@@ -15,7 +15,7 @@ export class SerializerDetalleFacturaDto {
 
   @ApiProperty({
     description: 'Información básica de la factura asociada.',
-    example: { id: 'uuid-factura', fechaFacturacion: '2023-06-15T12:30:45Z' }
+    example: { id: 'uuid-factura', fechaFacturacion: '2023-06-15T12:30:45Z' },
   })
   factura: {
     id: string;
@@ -25,7 +25,7 @@ export class SerializerDetalleFacturaDto {
   @ApiProperty({
     description: 'Información del artículo insumo (si aplica).',
     example: { id: 'uuid-articulo', denominacion: 'Bebida Cola 500ml' },
-    required: false
+    required: false,
   })
   articuloInsumo?: {
     id: string;
@@ -35,7 +35,7 @@ export class SerializerDetalleFacturaDto {
   @ApiProperty({
     description: 'Información del artículo manufacturado (si aplica).',
     example: { id: 'uuid-articulo', denominacion: 'Pizza Napolitana' },
-    required: false
+    required: false,
   })
   articuloManufacturado?: {
     id: string;
@@ -45,6 +45,8 @@ export class SerializerDetalleFacturaDto {
   @ApiProperty({ description: 'Fecha de creación del registro.' })
   createdAt: Date;
 
-  @ApiProperty({ description: 'Fecha de la última actualización del registro.' })
+  @ApiProperty({
+    description: 'Fecha de la última actualización del registro.',
+  })
   updatedAt: Date;
 }

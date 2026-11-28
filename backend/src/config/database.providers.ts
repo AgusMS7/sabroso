@@ -12,7 +12,9 @@ export const AppDataSource = new DataSource({
   database: 'sabroso_db',
   synchronize: true,
   logging: true,
-  entities: [join(__dirname, '..', 'domain', 'entities', '**', '*.entity.{ts,js}')],
+  entities: [
+    join(__dirname, '..', 'domain', 'entities', '**', '*.entity.{ts,js}'),
+  ],
   migrations: [join(__dirname, '..', 'migrations', '**', '*.{ts,js}')],
   subscribers: [],
 });

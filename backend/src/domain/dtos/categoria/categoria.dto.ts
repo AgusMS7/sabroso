@@ -1,14 +1,29 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, MaxLength, IsUUID } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  MaxLength,
+  IsUUID,
+} from 'class-validator';
 
 export class CreateCategoriaDto {
-  @ApiProperty({ description: 'Denominación de la categoría', maxLength: 255, example: 'Bebidas' })
+  @ApiProperty({
+    description: 'Denominación de la categoría',
+    maxLength: 255,
+    example: 'Bebidas',
+  })
   @IsString({ message: 'La denominación debe ser texto' })
   @IsNotEmpty({ message: 'La denominación es requerida' })
-  @MaxLength(255, { message: 'La denominación no puede exceder 255 caracteres' })
+  @MaxLength(255, {
+    message: 'La denominación no puede exceder 255 caracteres',
+  })
   denominacion: string;
 
-  @ApiPropertyOptional({ description: 'Descripción de la categoría', maxLength: 500 })
+  @ApiPropertyOptional({
+    description: 'Descripción de la categoría',
+    maxLength: 500,
+  })
   @IsString()
   @IsOptional()
   @MaxLength(500, { message: 'La descripción no puede exceder 500 caracteres' })

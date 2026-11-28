@@ -20,7 +20,9 @@ export class DomicilioSucursal extends Base {
   @Column({ name: 'id_sucursal', nullable: false })
   idSucursal: string;
 
-  @ManyToOne(() => Sucursal, sucursal => sucursal.domicilios, { nullable: false })
+  @ManyToOne(() => Sucursal, (sucursal) => sucursal.domicilios, {
+    nullable: false,
+  })
   @JoinColumn({ name: 'id_sucursal' })
   sucursal: Sucursal;
 

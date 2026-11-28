@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { Expose } from 'class-transformer';
 
 export class FullBaseDto {
@@ -17,6 +17,4 @@ export class FullBaseDto {
   @Expose()
   @ApiProperty({ example: '2024-08-15 14:30:22.234567' })
   updatedAt!: string;
-
-
 }

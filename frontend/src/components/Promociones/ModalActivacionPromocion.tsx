@@ -93,11 +93,7 @@ export const ModalActivacionPromocion: React.FC<ModalActivacionPromocionProps> =
     }
   };
 
-  const forzarActivacion = async () => {
-    // Para implementar en el futuro si se permite activación forzada
-    console.log('Activación forzada no implementada');
-  };
-
+  
   const handleClose = () => {
     setVerificacion(null);
     setError(null);
@@ -232,7 +228,7 @@ export const ModalActivacionPromocion: React.FC<ModalActivacionPromocionProps> =
                           <ul className="space-y-1 text-sm text-text-dark-secondary">
                             {detalle.insumosLimitantes.map((insumo, idx) => (
                               <li key={idx} className="flex items-center">
-                                <span className="mr-2 h-2 w-2 rounded-full bg-orange-400"></span>
+                                <span className="mr-2 size-2 rounded-full bg-orange-400"></span>
                                 {insumo}
                               </li>
                             ))}

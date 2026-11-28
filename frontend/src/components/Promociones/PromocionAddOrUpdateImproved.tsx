@@ -8,7 +8,6 @@ import { ArticuloManufacturadoDto } from '../../Interfaces/ABM/ArticuloManufactu
 import { InsumosVendiblesService, InsumoVendibleParaProducto } from '../../API/Services/InsumosVendiblesService';
 import PromocionService from '../../API/Requests/PromocionRequests/PromocionService';
 import { articuloManufacturadoService } from '../../API/Services/ArticuloManufacturadoService';
-import { Button } from '../Botones/Button';
 import { notify } from '../Toast/ToastAlert';
 import { MoonLoader } from 'react-spinners';
 import { formatDateToInputTypeDate, formatDateForBackend } from '../../Utils/DateUtils';
@@ -84,9 +83,6 @@ export const PromocionAddOrUpdateImproved = () => {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [searchArticulos, setSearchArticulos] = useState('');
   const [activeTab, setActiveTab] = useState<'MANUFACTURADOS' | 'INSUMOS'>('MANUFACTURADOS');
-
-  // Get today's date for min attribute
-  const today = new Date().toISOString().split('T')[0];
 
   // Cargar datos iniciales
   useEffect(() => {
@@ -381,7 +377,7 @@ export const PromocionAddOrUpdateImproved = () => {
 
         <div className="flex gap-8">
           {/* Panel lateral fijo con resumen */}
-          <div className="w-80 flex-shrink-0">
+          <div className="w-80 shrink-0">
             {(() => {
               const sucursalesDto = sucursalActiva ? [{
                 id: sucursalActiva.id,
@@ -578,7 +574,7 @@ export const PromocionAddOrUpdateImproved = () => {
                   <h3 className="mb-6 text-lg font-semibold text-text-dark-primary">Sucursal</h3>
                   <div className="rounded-lg border border-border-dark-subtle bg-dark-primary p-4">
                     <div className="flex items-center space-x-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-cyan/20">
+                      <div className="flex size-12 items-center justify-center rounded-full bg-accent-cyan/20">
                         <FontAwesomeIcon icon={faTag} className="text-accent-cyan" />
                       </div>
                       <div>
@@ -694,7 +690,7 @@ export const PromocionAddOrUpdateImproved = () => {
                                 <button type="button" onClick={() => handleInsumoQuantityChange(det.insumoId, det.cantidad - 1)} className="rounded-full bg-red-500 p-1 text-white hover:bg-red-600" aria-label="Restar">
                                   <FontAwesomeIcon icon={faMinus} className="text-xs" />
                                 </button>
-                                <span className="mx-2 text-text-dark-primary min-w-[1.5rem] text-center">{det.cantidad}</span>
+                                <span className="mx-2 text-text-dark-primary min-w-6 text-center">{det.cantidad}</span>
                                 <button type="button" onClick={() => handleInsumoQuantityChange(det.insumoId, det.cantidad + 1)} className="rounded-full bg-green-500 p-1 text-white hover:bg-green-600" aria-label="Sumar">
                                   <FontAwesomeIcon icon={faPlus} className="text-xs" />
                                 </button>

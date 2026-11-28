@@ -4,7 +4,7 @@ import { Loader } from '../../components/Loader/Loader';
 import { Button } from '../../components/Botones/Button';
 import { formatearFecha } from '../../Utils/DateUtils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faClock, faBox, faFlask, faUtensils } from '@fortawesome/free-solid-svg-icons';
+import { faBoxOpen, faHome, faReceipt, faShoppingCart, faUser, faExclamationTriangle, faTruck, faStore, faTag, faClock, faBox, faFlask, faUtensils } from '@fortawesome/free-solid-svg-icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { backend_url } from '../../Utils/ConstUtils';
 import { getStatusStylesForPlanilla } from '../../Utils/PlanillaUtils';
@@ -400,14 +400,14 @@ export const DetallePedidoClienteView = () => {
                       <img
                         src={imagenUrl}
                         alt={nombreProducto}
-                        className="w-24 h-24 sm:w-28 sm:h-28 rounded-lg object-cover border-2 border-accent-magenta/50 shadow-md flex-shrink-0"
+                        className="size-24 sm:size-28 rounded-lg object-cover border-2 border-accent-magenta/50 shadow-md shrink-0"
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
                           target.onerror = null;
                           target.src = '/burga.jpg';
                         }}
                       />
-                      <div className="flex-grow flex flex-col justify-center w-full sm:w-auto text-center sm:text-left">
+                      <div className="grow flex flex-col justify-center w-full sm:w-auto text-center sm:text-left">
                         <h3 className="text-lg md:text-xl font-semibold text-accent-cyan leading-tight">
                           {nombreProducto}
                         </h3>
@@ -470,7 +470,7 @@ export const DetallePedidoClienteView = () => {
                         )}
                       </div>
                       
-                      <div className="flex-shrink-0 text-right">
+                      <div className="shrink-0 text-right">
                         {esPromocionActiva ? (
                           (() => {
                             const promocionPricing = getPromocionPricing(detalle);

@@ -44,19 +44,18 @@ export const HardDeleteButton = ({ id, endpoint: endpoint }: { id: string | numb
       <div
         className={`${
           visible ? 'visible' : 'hidden'
-        } fixed inset-0 z-20 overflow-y-auto bg-neutral-400 bg-opacity-75 transition-opacity`}
+        } fixed inset-0 z-20 overflow-y-auto bg-neutral-400/75 transition-opacity`}
         aria-labelledby="modal-title"
         role="dialog"
         aria-modal={true}
       >
         <div className=" m-auto flex h-full w-1/2 items-center justify-center px-4 pt-4 pb-20 text-center sm:p-0 lg:mx-auto">
-          <span className="sm: hidden sm:inline-block sm:align-middle" aria-hidden="true">
+          <span className="hidden sm:inline-block sm:align-middle" aria-hidden="true">
             ​
           </span>
           {/*Modal panel : This is where you put the pop-up's content, the div on top this coment is the wrapper */}
           <div
-            className=" mx-auto my-auto flex w-2/3 transform flex-col justify-between gap-5 overflow-hidden rounded-lg bg-rose-700 
-          p-12 "
+            className=" m-auto flex w-2/3 flex-col justify-between gap-5 overflow-hidden rounded-lg bg-rose-700 p-12 "
           >
             <div className="flex w-full justify-between ">
               <h2 className="text-2xl text-white">¿Estas seguro de querer eliminar el registro?</h2>

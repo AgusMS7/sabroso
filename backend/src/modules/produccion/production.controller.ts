@@ -4,6 +4,26 @@ import { ArticuloManufacturadoService } from '../articulo-manufacturado/articulo
 import { PromocionService } from '../promocion/promocion.service';
 import { ArticuloInsumoService } from '../articulo-insumo/articulo-insumo.service';
 
+interface GananciaTotalRow {
+  totalVentas: number | string;
+  totalCostos: number | string;
+  totalGanancia: number | string;
+}
+
+interface RangoRow {
+  desde: string | Date | null;
+  hasta: string | Date | null;
+}
+
+interface GananciaPorPeriodoRow {
+  periodo: string;
+  totalVentas: number | string;
+  totalCostos: number | string;
+  totalGanancia: number | string;
+  fecha_inicio?: string | Date | null;
+  fecha_fin?: string | Date | null;
+}
+
 @Controller('produccion')
 export class ProductionController {
   constructor(
@@ -39,13 +59,31 @@ export class ProductionController {
     const hastaDate = hasta ? new Date(hasta) : undefined;
 
     const [manufacturados, promociones, insumosVendibles] = await Promise.all([
-      this.manufacturadoService.rankingBySucursal(sucursalId, desdeDate, hastaDate),
-      this.promocionService.rankingPromocionesBySucursal?.(sucursalId, desdeDate, hastaDate) || [],
-      this.insumoService.rankingInsumosVendiblesBySucursal?.(sucursalId, desdeDate, hastaDate) || [],
+      this.manufacturadoService.rankingBySucursal(
+        sucursalId,
+        desdeDate,
+        hastaDate,
+      ),
+      this.promocionService.rankingPromocionesBySucursal(
+        sucursalId,
+        desdeDate,
+        hastaDate,
+      ),
+      this.insumoService.rankingInsumosVendiblesBySucursal(
+        sucursalId,
+        desdeDate,
+        hastaDate,
+      ),
     ]);
-  console.log('[ProductionController] manufacturados:', manufacturados.length);
-  console.log('[ProductionController] promociones:', promociones.length);
-  console.log('[ProductionController] insumosVendibles:', insumosVendibles.length);
+    console.log(
+      '[ProductionController] manufacturados:',
+      manufacturados.length,
+    );
+    console.log('[ProductionController] promociones:', promociones.length);
+    console.log(
+      '[ProductionController] insumosVendibles:',
+      insumosVendibles.length,
+    );
 
     return {
       sucursalId,
@@ -66,12 +104,15 @@ export class ProductionController {
     @Param('sucursalId') sucursalId: string,
     @Query('desde') desde?: string,
     @Query('hasta') hasta?: string,
-  @Query('granularidad') granularidad: 'dia' | 'semana' | 'mes' | 'total' = 'dia',
+    @Query('granularidad')
+    granularidad: 'dia' | 'semana' | 'mes' | 'total' = 'dia',
   ) {
-    const desdeDate = desde ? new Date(desde) : new Date(new Date().setDate(new Date().getDate() - 30));
+    const desdeDate = desde
+      ? new Date(desde)
+      : new Date(new Date().setDate(new Date().getDate() - 30));
     const hastaDate = hasta ? new Date(hasta) : new Date();
-    desdeDate.setHours(0,0,0,0);
-    hastaDate.setHours(23,59,59,999);
+    desdeDate.setHours(0, 0, 0, 0);
+    hastaDate.setHours(23, 59, 59, 999);
 
     // Usar QueryBuilder para respetar mapping de columnas (subtotalCosto -> subtotal_costo)
     let selectPeriodo: string;
@@ -90,23 +131,34 @@ export class ProductionController {
           AND p.deleted_at IS NULL
           AND dp.deleted_at IS NULL`;
       const rawRango = `SELECT MIN(p.created_at) as desde, MAX(p.created_at) as hasta FROM pedido p WHERE p.id_sucursal=$1 AND p.deleted_at IS NULL`;
-      let res: any[] = [];
-      let rango: any[] = [];
+      let res: GananciaTotalRow[] = [];
+      let rango: RangoRow[] = [];
       try {
         [res, rango] = await Promise.all([
-          this.dataSource.query(rawTotal, [sucursalId]),
-          this.dataSource.query(rawRango, [sucursalId])
+          this.dataSource.query<GananciaTotalRow[]>(rawTotal, [sucursalId]),
+          this.dataSource.query<RangoRow[]>(rawRango, [sucursalId]),
         ]);
       } catch (e) {
-        console.error('[ProductionController] Error ejecutando query total ganancias:', e);
-        throw e;
+        console.error(
+          '[ProductionController] Error ejecutando query total ganancias:',
+          e,
+        );
+        throw e instanceof Error ? e : new Error(String(e));
       }
-      const row = res[0] || { totalVentas: 0, totalCostos: 0, totalGanancia: 0 };
+      const row = res[0] || {
+        totalVentas: 0,
+        totalCostos: 0,
+        totalGanancia: 0,
+      };
       const totalVentas = Number(row.totalVentas) || 0;
       const totalCostos = Number(row.totalCostos) || 0;
       const totalGanancia = Number(row.totalGanancia) || 0;
-      const minFecha = rango[0]?.desde ? new Date(rango[0].desde).toISOString() : null;
-      const maxFecha = rango[0]?.hasta ? new Date(rango[0].hasta).toISOString() : null;
+      const minFecha = rango[0]?.desde
+        ? new Date(rango[0].desde).toISOString()
+        : null;
+      const maxFecha = rango[0]?.hasta
+        ? new Date(rango[0].hasta).toISOString()
+        : null;
       return {
         sucursalId,
         periodo: { desde: minFecha, hasta: maxFecha },
@@ -131,7 +183,8 @@ export class ProductionController {
         selectPeriodo = "to_char(date_trunc('week', p.created_at), 'YYYY-IW')"; // ejemplo 2025-36
         groupBy = "date_trunc('week', p.created_at)";
         orderBy = 'periodo_dt';
-        extraSelect = ", date_trunc('week', p.created_at) as periodo_dt, MIN(p.created_at)::date as fecha_inicio, MAX(p.created_at)::date as fecha_fin";
+        extraSelect =
+          ", date_trunc('week', p.created_at) as periodo_dt, MIN(p.created_at)::date as fecha_inicio, MAX(p.created_at)::date as fecha_fin";
         break;
       }
       case 'mes': {
@@ -165,17 +218,37 @@ export class ProductionController {
       GROUP BY ${groupBy}${granularidad !== 'dia' ? ', periodo_dt' : ''}
       ORDER BY ${orderBy} ASC`;
 
-    let rows: any[] = [];
+    let rows: GananciaPorPeriodoRow[] = [];
     try {
-      rows = await this.dataSource.query(rawQuery, [sucursalId, desdeDate, hastaDate]);
+      rows = await this.dataSource.query<GananciaPorPeriodoRow[]>(rawQuery, [
+        sucursalId,
+        desdeDate,
+        hastaDate,
+      ]);
     } catch (e) {
-      console.error('[ProductionController] Error ejecutando query ganancias:', e);
-      throw e;
+      console.error(
+        '[ProductionController] Error ejecutando query ganancias:',
+        e,
+      );
+      throw e instanceof Error ? e : new Error(String(e));
     }
 
-    const mesesNombres = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    const mesesNombres = [
+      'Ene',
+      'Feb',
+      'Mar',
+      'Abr',
+      'May',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dic',
+    ];
 
-    const dias = rows.map((r: any) => {
+    const dias = rows.map((r) => {
       const totalVentas = Number(r.totalVentas) || 0;
       const totalCostos = Number(r.totalCostos) || 0;
       const totalGanancia = Number(r.totalGanancia) || 0;
@@ -185,7 +258,7 @@ export class ProductionController {
         label = `Sem ${week} ${year}`;
       } else if (granularidad === 'mes') {
         const [y, m] = r.periodo.split('-');
-        label = `${mesesNombres[Number(m)-1]} ${y}`;
+        label = `${mesesNombres[Number(m) - 1]} ${y}`;
       }
       return {
         periodo: r.periodo,
@@ -195,14 +268,21 @@ export class ProductionController {
         totalCostos,
         totalGanancia,
         margen: totalVentas ? (totalGanancia / totalVentas) * 100 : 0,
-        fecha_inicio: r.fecha_inicio ? new Date(r.fecha_inicio).toISOString() : undefined,
-        fecha_fin: r.fecha_fin ? new Date(r.fecha_fin).toISOString() : undefined,
+        fecha_inicio: r.fecha_inicio
+          ? new Date(r.fecha_inicio).toISOString()
+          : undefined,
+        fecha_fin: r.fecha_fin
+          ? new Date(r.fecha_fin).toISOString()
+          : undefined,
       };
     });
 
     return {
       sucursalId,
-      periodo: { desde: desdeDate.toISOString(), hasta: hastaDate.toISOString() },
+      periodo: {
+        desde: desdeDate.toISOString(),
+        hasta: hastaDate.toISOString(),
+      },
       dias,
       generadoEn: new Date().toISOString(),
     };

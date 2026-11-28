@@ -1,18 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import EbCard from '../../components/EbCard/EbCard';
-import EbButton from '../../components/EbButton/EbButton';
 import { notify } from '../../components/Toast/ToastAlert';
 import { cocineroService } from '../../Services/cocineroService';
 import { PedidoCompleto } from '../../API/Types/pedido.types';
 import { PedidoCard } from '../../components/Dashboard/PedidoCard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faUtensils, faSync, faFireAlt, faArrowLeft } from '@fortawesome/free-solid-svg-icons';
-import { useNavigate } from 'react-router-dom';
+import { faUtensils, faSync, faFireAlt } from '@fortawesome/free-solid-svg-icons';
 import { ABMPageHeader } from '../../components/ABM/Common/ABMPageHeader';
 import { Button } from '../../components/Botones/Button';
 
 const CocineroView: React.FC = () => {
-  const navigate = useNavigate();
   const [pedidosCocina, setPedidosCocina] = useState<PedidoCompleto[]>([]);
   const [loading, setLoading] = useState(true);
   const [completandoPedido, setCompletandoPedido] = useState<string | null>(null);
@@ -57,7 +54,7 @@ const CocineroView: React.FC = () => {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="flex items-center space-x-3">
-          <FontAwesomeIcon icon={faSync} className="h-6 w-6 animate-spin text-accent-cyan" />
+          <FontAwesomeIcon icon={faSync} className="size-6 animate-spin text-accent-cyan" />
           <span className="text-xl text-text-dark-primary">Cargando pedidos de cocina...</span>
         </div>
       </div>
@@ -93,7 +90,7 @@ const CocineroView: React.FC = () => {
           className="mx-auto max-w-md text-center"
           accion={
             <div className="w-full text-center">
-              <FontAwesomeIcon icon={faFireAlt} className="mx-auto h-12 w-12 text-orange-500" />
+              <FontAwesomeIcon icon={faFireAlt} className="mx-auto size-12 text-orange-500" />
             </div>
           }
         />
@@ -140,7 +137,7 @@ const CocineroView: React.FC = () => {
                     <button
                       key={`pg-coc-${num}`}
                       onClick={() => setPage(num)}
-                      className={`min-w-[2rem] rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
+                      className={`min-w-8 rounded-md px-2 py-1 text-xs border border-border-dark-subtle transition-colors ${isActive ? 'bg-accent-cyan text-dark-primary' : 'bg-dark-input text-text-dark-primary hover:text-accent-cyan'}`}
                     >
                       {num}
                     </button>
@@ -173,7 +170,7 @@ const CocineroView: React.FC = () => {
           className="py-12 text-center"
           accion={
             <div className="w-full text-center">
-              <FontAwesomeIcon icon={faUtensils} className="mx-auto mb-4 h-16 w-16 text-gray-400" />
+              <FontAwesomeIcon icon={faUtensils} className="mx-auto mb-4 size-16 text-gray-400" />
             </div>
           }
         />

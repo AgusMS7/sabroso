@@ -1,10 +1,4 @@
-import {
-  IsNotEmpty,
-  IsNumber,
-  Min,
-  IsUUID,
-  IsOptional,
-} from 'class-validator';
+import { IsNotEmpty, IsNumber, Min, IsUUID, IsOptional } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 
@@ -37,10 +31,15 @@ export class CreateCargaStockInsumoDto {
   })
   articuloInsumoId: string;
 
-  @ApiPropertyOptional({ description: 'ID de la sucursal a la que pertenece la carga de stock', example: 'uuid-sucursal' })
+  @ApiPropertyOptional({
+    description: 'ID de la sucursal a la que pertenece la carga de stock',
+    example: 'uuid-sucursal',
+  })
   @IsOptional()
   @IsUUID('4', { message: 'El ID de sucursal debe ser un UUID válido' })
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   idSucursal?: string;
 }
 
