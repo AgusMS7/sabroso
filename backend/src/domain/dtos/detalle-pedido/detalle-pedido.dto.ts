@@ -5,7 +5,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsUUID,
-  Min,
   IsPositive,
   IsEnum,
 } from 'class-validator';

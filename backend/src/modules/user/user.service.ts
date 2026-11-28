@@ -1,7 +1,7 @@
 // user.service.ts
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Repository, FindOptionsWhere } from 'typeorm';
 import { BaseService } from '../../common/bases/base.service';
 import { User } from '../../domain/entities/user.entity';
 import { plainToInstance } from 'class-transformer';
@@ -61,7 +61,9 @@ export class UserService extends BaseService<
     limit: number;
   }> {
     try {
-      const where: any = { deletedAt: IsNull() };
+      const where: FindOptionsWhere<User> & { email?: string } = {
+        deletedAt: IsNull(),
+      };
 
       if (filters?.auth0Id) {
         where.auth0Id = filters.auth0Id;
@@ -70,7 +72,7 @@ export class UserService extends BaseService<
         where.email = filters.email;
       }
       if (filters?.role) {
-        where.role = filters.role;
+        where.role = filters.role as User['role'];
       }
 
       const [data, total] = await this.userRepository.findAndCount({

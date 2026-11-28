@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { PdfFacturaData } from '../util/pdf-factura.types';
 
 @Injectable()
 export class SimplePdfService {
   /**
    * Generar PDF simple de factura (fallback)
    */
-  async generateSimpleFacturaPdf(facturaData: any): Promise<Buffer> {
+  generateSimpleFacturaPdf(facturaData: PdfFacturaData): Buffer {
     try {
       console.log(
         '📄 Simple PDF Service - Generando PDF simple para factura:',
@@ -23,14 +24,16 @@ export class SimplePdfService {
       return textBuffer;
     } catch (error) {
       console.error('❌ Simple PDF Service - Error:', error);
-      throw new Error(`Error generando PDF simple: ${error.message}`);
+      throw new Error(
+        `Error generando PDF simple: ${(error as Error).message}`,
+      );
     }
   }
 
   /**
    * Generar contenido de texto para factura
    */
-  private generateSimpleFacturaText(factura: any): string {
+  private generateSimpleFacturaText(factura: PdfFacturaData): string {
     const fechaFacturacion = new Date(
       factura.fechaFacturacion,
     ).toLocaleDateString('es-AR');

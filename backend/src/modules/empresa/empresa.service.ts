@@ -81,7 +81,7 @@ export class EmpresaService extends BaseService<
       return this.mapToDto(empresa);
     } catch (error) {
       if (error instanceof NotFoundException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -106,7 +106,7 @@ export class EmpresaService extends BaseService<
       return this.mapToDto(empresa);
     } catch (error) {
       if (error instanceof NotFoundException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -134,7 +134,7 @@ export class EmpresaService extends BaseService<
       };
     } catch (error) {
       if (error instanceof NotFoundException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }

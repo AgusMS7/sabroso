@@ -3,11 +3,9 @@ import {
   IsNotEmpty,
   IsString,
   IsEmail,
-  IsEnum,
   IsOptional,
   IsDateString,
 } from 'class-validator';
-import { EstadoDelivery } from '../../entities/delivery.entity';
 
 export class CreateDeliveryDto {
   @ApiProperty({

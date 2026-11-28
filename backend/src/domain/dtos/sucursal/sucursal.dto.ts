@@ -7,7 +7,6 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { FullBaseDto } from 'src/common/dtos/base-full.dto';
 import { DomicilioSucursalSimpleDto } from '../domicilio-sucursal/domicilio-sucursal-simple.dto';
 
 export class CreateSucursalDto {

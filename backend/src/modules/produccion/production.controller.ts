@@ -4,6 +4,26 @@ import { ArticuloManufacturadoService } from '../articulo-manufacturado/articulo
 import { PromocionService } from '../promocion/promocion.service';
 import { ArticuloInsumoService } from '../articulo-insumo/articulo-insumo.service';
 
+interface GananciaTotalRow {
+  totalVentas: number | string;
+  totalCostos: number | string;
+  totalGanancia: number | string;
+}
+
+interface RangoRow {
+  desde: string | Date | null;
+  hasta: string | Date | null;
+}
+
+interface GananciaPorPeriodoRow {
+  periodo: string;
+  totalVentas: number | string;
+  totalCostos: number | string;
+  totalGanancia: number | string;
+  fecha_inicio?: string | Date | null;
+  fecha_fin?: string | Date | null;
+}
+
 @Controller('produccion')
 export class ProductionController {
   constructor(
@@ -44,16 +64,16 @@ export class ProductionController {
         desdeDate,
         hastaDate,
       ),
-      this.promocionService.rankingPromocionesBySucursal?.(
+      this.promocionService.rankingPromocionesBySucursal(
         sucursalId,
         desdeDate,
         hastaDate,
-      ) || [],
-      this.insumoService.rankingInsumosVendiblesBySucursal?.(
+      ),
+      this.insumoService.rankingInsumosVendiblesBySucursal(
         sucursalId,
         desdeDate,
         hastaDate,
-      ) || [],
+      ),
     ]);
     console.log(
       '[ProductionController] manufacturados:',
@@ -111,19 +131,19 @@ export class ProductionController {
           AND p.deleted_at IS NULL
           AND dp.deleted_at IS NULL`;
       const rawRango = `SELECT MIN(p.created_at) as desde, MAX(p.created_at) as hasta FROM pedido p WHERE p.id_sucursal=$1 AND p.deleted_at IS NULL`;
-      let res: any[] = [];
-      let rango: any[] = [];
+      let res: GananciaTotalRow[] = [];
+      let rango: RangoRow[] = [];
       try {
         [res, rango] = await Promise.all([
-          this.dataSource.query(rawTotal, [sucursalId]),
-          this.dataSource.query(rawRango, [sucursalId]),
+          this.dataSource.query<GananciaTotalRow[]>(rawTotal, [sucursalId]),
+          this.dataSource.query<RangoRow[]>(rawRango, [sucursalId]),
         ]);
       } catch (e) {
         console.error(
           '[ProductionController] Error ejecutando query total ganancias:',
           e,
         );
-        throw e;
+        throw e instanceof Error ? e : new Error(String(e));
       }
       const row = res[0] || {
         totalVentas: 0,
@@ -198,9 +218,9 @@ export class ProductionController {
       GROUP BY ${groupBy}${granularidad !== 'dia' ? ', periodo_dt' : ''}
       ORDER BY ${orderBy} ASC`;
 
-    let rows: any[] = [];
+    let rows: GananciaPorPeriodoRow[] = [];
     try {
-      rows = await this.dataSource.query(rawQuery, [
+      rows = await this.dataSource.query<GananciaPorPeriodoRow[]>(rawQuery, [
         sucursalId,
         desdeDate,
         hastaDate,
@@ -210,7 +230,7 @@ export class ProductionController {
         '[ProductionController] Error ejecutando query ganancias:',
         e,
       );
-      throw e;
+      throw e instanceof Error ? e : new Error(String(e));
     }
 
     const mesesNombres = [
@@ -228,7 +248,7 @@ export class ProductionController {
       'Dic',
     ];
 
-    const dias = rows.map((r: any) => {
+    const dias = rows.map((r) => {
       const totalVentas = Number(r.totalVentas) || 0;
       const totalCostos = Number(r.totalCostos) || 0;
       const totalGanancia = Number(r.totalGanancia) || 0;

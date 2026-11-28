@@ -110,7 +110,7 @@ export class CargaStockInsumoService extends BaseService<
     } catch (error) {
       await queryRunner.rollbackTransaction();
       console.error('Error en CargaStockInsumoService.create:', error);
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     } finally {
       await queryRunner.release();
     }

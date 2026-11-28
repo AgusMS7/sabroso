@@ -14,19 +14,16 @@ import {
 import {
   SerializerPedidoDto,
   DetallePedidoItemDto,
-  ArticuloManufacturadoEnDetalleDto,
-  ClienteEnPedidoDto,
 } from 'src/domain/dtos/pedido/serializer-pedido.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { DetallePedido } from 'src/domain/entities/detalle-pedido.entity';
-import { Cliente } from 'src/domain/entities/cliente.entity';
 import { Domicilio } from 'src/domain/entities/domicilio.entity';
-import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 import { EstadoPedido } from 'src/domain/enums/estado-pedido.enum';
 import { TipoEnvio } from 'src/domain/enums/tipo-envio.enum';
 import { FormaPago } from 'src/domain/enums/forma-pago.enum';
+import { TipoPromocion } from 'src/domain/enums/tipo-promocion.enum';
 import { ClienteService } from '../cliente/cliente.service';
 import { DomicilioService } from '../domicilio/domicilio.service';
 import { ArticuloManufacturadoService } from '../articulo-manufacturado/articulo-manufacturado.service';
@@ -41,9 +38,8 @@ import { PedidoCompletoDto } from 'src/domain/dtos/pedido/pedido-completo.dto';
 import {
   DetallePedidoSimpleDto,
   TipoProductoPedido,
-  DetalleProductoPromocionDto,
 } from 'src/domain/dtos/detalle-pedido/detalle-pedido.dto';
-import { IsNull, Between, MoreThanOrEqual, LessThanOrEqual, In } from 'typeorm';
+import { FindOptionsWhere, IsNull, MoreThanOrEqual, In } from 'typeorm';
 import {
   QueueStatsDto,
   QueuePedidoDto,
@@ -141,6 +137,12 @@ interface ValidacionStockDetallada {
   errores: ErrorStock[];
   advertencias: AdvertenciaStock[];
 }
+
+type DetallePedidoLegacy = DetallePedido & {
+  articuloManufacturadoId?: string;
+  precioUnitario?: number;
+  precio?: number;
+};
 
 @Injectable()
 export class PedidoService extends BaseService<
@@ -339,7 +341,7 @@ export class PedidoService extends BaseService<
       return toDto(SerializerPedidoDto, this.mapPedidoToDto(savedPedido));
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       console.error('Error detallado en altaPedido:', error);
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -374,7 +376,9 @@ export class PedidoService extends BaseService<
       );
       if (!stockValidation.esValido) {
         throw new BadRequestException(
-          `Stock insuficiente: ${stockValidation.errores.join(', ')}`,
+          `Stock insuficiente: ${stockValidation.errores
+            .map((error) => error.mensaje)
+            .join(', ')}`,
         );
       }
 
@@ -398,7 +402,7 @@ export class PedidoService extends BaseService<
       // Obtener domicilio si es DELIVERY
       let domicilioEntrega: Domicilio | null = null;
       if (
-        altaPedidoDto.tipoEnvio === 'DELIVERY' &&
+        altaPedidoDto.tipoEnvio === TipoEnvio.DELIVERY &&
         altaPedidoDto.idDomicilioEntrega
       ) {
         domicilioEntrega = await this.domicilioService.findOne(
@@ -465,7 +469,7 @@ export class PedidoService extends BaseService<
       return toDto(SerializerPedidoDto, this.mapPedidoToDto(savedPedido));
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       console.error(
         '❌ [altaPedidoMercadoPagoDelivery] Error detallado:',
@@ -546,7 +550,7 @@ export class PedidoService extends BaseService<
           );
         }
 
-        detalle.articuloInsumo = insumo as any; // cast para mantener compatibilidad
+        detalle.articuloInsumo = insumo; // cast para mantener compatibilidad
         detalle.subtotal = Number(insumo.precioVenta) * cantidad;
         detalle.subtotalCosto = Number(insumo.precioCompra) * cantidad;
       }
@@ -570,28 +574,25 @@ export class PedidoService extends BaseService<
           );
         }
         // Debug rápido para detectar detalles sin vínculos
-        try {
-          console.log(
-            '[PROMO_DEBUG] Promo',
-            promocion.id,
-            'detalles:',
-            promocion.detalles?.map((d) => ({
-              id: d.id,
-              cant: d.cantidad,
-              manufacturado:
-                !!d.articuloManufacturado && d.articuloManufacturado.id,
-              insumo:
-                !!(d as any).articuloInsumo && (d as any).articuloInsumo.id,
-            })),
-          );
-        } catch {}
-        detalle.promocion = promocion as any;
+        console.log(
+          '[PROMO_DEBUG] Promo',
+          promocion.id,
+          'detalles:',
+          promocion.detalles?.map((d) => ({
+            id: d.id,
+            cant: d.cantidad,
+            manufacturado:
+              !!d.articuloManufacturado && d.articuloManufacturado.id,
+            insumo: !!d.articuloInsumo && d.articuloInsumo.id,
+          })),
+        );
+        detalle.promocion = promocion;
         // Precio
         const precioPromo = promocion.precioPromocional ?? 0;
         if (precioPromo === 0) {
           // Calcular a partir de artículos si no tiene precio promocional (manufacturados + insumos)
           const totalPromo = promocion.detalles.reduce(
-            (acc, d: any) =>
+            (acc, d) =>
               acc +
               (d.articuloManufacturado?.precioVenta ||
                 d.articuloInsumo?.precioVenta ||
@@ -602,11 +603,11 @@ export class PedidoService extends BaseService<
           detalle.subtotal = totalPromo * cantidad;
         } else {
           // Calcular según el tipo de promoción
-          if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+          if (promocion.tipoPromocion === TipoPromocion.PRECIO_FIJO) {
             detalle.subtotal = Number(precioPromo) * cantidad;
-          } else if (promocion.tipoPromocion === 'DESCUENTO') {
+          } else if (promocion.tipoPromocion === TipoPromocion.DESCUENTO) {
             const totalOriginal = promocion.detalles.reduce(
-              (acc, d: any) =>
+              (acc, d) =>
                 acc +
                 (d.articuloManufacturado?.precioVenta ||
                   d.articuloInsumo?.precioVenta ||
@@ -624,7 +625,7 @@ export class PedidoService extends BaseService<
         }
         // Costo = sumatoria de costos de manufacturados (costo) + insumos (precioCompra)
         const totalCostoPromo = promocion.detalles.reduce(
-          (acc, d: any) =>
+          (acc, d) =>
             acc +
             (d.articuloManufacturado?.costo ||
               d.articuloInsumo?.precioCompra ||
@@ -655,7 +656,7 @@ export class PedidoService extends BaseService<
         throw new BadRequestException('El estado nuevo no puede ser nulo.');
       }
 
-      const estadoAnterior = pedido.estado;
+      const _estadoAnterior = pedido.estado;
 
       // Manejar según forma de pago
       if (pedido.formaPago === FormaPago.EFECTIVO) {
@@ -805,7 +806,7 @@ export class PedidoService extends BaseService<
     // Aquí se implementarían todas las reglas de validación de transiciones
 
     // Ejemplo simplificado de validación:
-    const validTransitions = {
+    const validTransitions: Partial<Record<EstadoPedido, EstadoPedido[]>> = {
       [EstadoPedido.PENDIENTE_PAGO]: [
         EstadoPedido.PAGADO,
         EstadoPedido.CANCELADO,
@@ -965,7 +966,11 @@ export class PedidoService extends BaseService<
         const cantidadNecesaria = detallePedido.cantidad;
         const stockDespuesUso = stockActual - cantidadNecesaria;
 
-        const resultado: any = { tieneStock: stockActual >= cantidadNecesaria };
+        const resultado: {
+          tieneStock: boolean;
+          error?: ErrorStock;
+          advertencia?: AdvertenciaStock;
+        } = { tieneStock: stockActual >= cantidadNecesaria };
 
         if (stockActual < cantidadNecesaria) {
           resultado.tieneStock = false;
@@ -982,7 +987,7 @@ export class PedidoService extends BaseService<
                 deficit: cantidadNecesaria - stockActual,
               },
             ],
-          } as ErrorStock;
+          };
         } else if (stockDespuesUso < insumo.stockMinimo) {
           resultado.advertencia = {
             idProducto: insumo.id,
@@ -997,7 +1002,7 @@ export class PedidoService extends BaseService<
                 stockDespuesUso,
               },
             ],
-          } as AdvertenciaStock;
+          };
         }
         return resultado;
       }
@@ -1016,7 +1021,7 @@ export class PedidoService extends BaseService<
               nombreProducto: detallePedido.promocion.denominacion,
               mensaje: `La promoción no tiene detalles válidos configurados.`,
               insumosProblematicos: [],
-            } as ErrorStock,
+            },
           };
         }
 
@@ -1028,7 +1033,7 @@ export class PedidoService extends BaseService<
               nombreProducto: detallePedido.promocion.denominacion,
               mensaje: `La promoción no tiene artículos configurados.`,
               insumosProblematicos: [],
-            } as ErrorStock,
+            },
           };
         }
 
@@ -1053,10 +1058,10 @@ export class PedidoService extends BaseService<
             continue;
           }
           // Caso 2: Artículo insumo directo (vendible)
-          if ((det as any).articuloInsumo) {
-            const insumo: any = (det as any).articuloInsumo;
+          if (det.articuloInsumo) {
+            const insumo = det.articuloInsumo;
             const cantidadTotal = det.cantidad * detallePedido.cantidad; // total por promos solicitadas
-            const stockActual = insumo.stockActual ?? insumo.stock ?? 0;
+            const stockActual = insumo.stockActual ?? 0;
             const stockDespues = stockActual - cantidadTotal;
             if (stockActual < cantidadTotal) {
               esValido = false;
@@ -1064,8 +1069,16 @@ export class PedidoService extends BaseService<
                 idProducto: detallePedido.promocion.id,
                 nombreProducto: detallePedido.promocion.denominacion,
                 mensaje: `Insumo insuficiente: ${insumo.denominacion} (req: ${cantidadTotal}, disp: ${stockActual})`,
-                insumosProblematicos: [insumo.denominacion],
-              } as ErrorStock);
+                insumosProblematicos: [
+                  {
+                    idInsumo: insumo.id,
+                    nombreInsumo: insumo.denominacion,
+                    stockActual,
+                    stockNecesario: cantidadTotal,
+                    deficit: cantidadTotal - stockActual,
+                  },
+                ],
+              });
             } else if (
               insumo.stockMinimo !== undefined &&
               stockDespues < insumo.stockMinimo
@@ -1074,8 +1087,16 @@ export class PedidoService extends BaseService<
                 idProducto: detallePedido.promocion.id,
                 nombreProducto: detallePedido.promocion.denominacion,
                 mensaje: `Insumo quedará por debajo del stock mínimo: ${insumo.denominacion}`,
-                insumosAdvertencia: [insumo.denominacion],
-              } as AdvertenciaStock);
+                insumosAdvertencia: [
+                  {
+                    idInsumo: insumo.id,
+                    nombreInsumo: insumo.denominacion,
+                    stockActual,
+                    stockMinimo: insumo.stockMinimo,
+                    stockDespuesUso: stockDespues,
+                  },
+                ],
+              });
             }
             continue;
           }
@@ -1086,7 +1107,7 @@ export class PedidoService extends BaseService<
             nombreProducto: detallePedido.promocion.denominacion,
             mensaje: `Detalle de promoción sin artículo válido (ni manufacturado ni insumo)`,
             insumosProblematicos: [],
-          } as ErrorStock);
+          });
         }
 
         return {
@@ -1126,8 +1147,10 @@ export class PedidoService extends BaseService<
       },
     );
 
-    const insumosProblematicos: any[] = [];
-    const insumosAdvertencia: any[] = [];
+    const insumosProblematicos: ErrorStock['insumosProblematicos'] = [];
+    const insumosAdvertencia: (AdvertenciaStock['insumosAdvertencia'][number] & {
+      motivo?: string;
+    })[] = [];
     let tieneStock = true;
 
     for (const ingrediente of ingredientes) {
@@ -1168,14 +1191,18 @@ export class PedidoService extends BaseService<
       }
     }
 
-    const resultado: any = { tieneStock };
+    const resultado: {
+      tieneStock: boolean;
+      error?: ErrorStock;
+      advertencia?: AdvertenciaStock;
+    } = { tieneStock };
     if (!tieneStock) {
       resultado.error = {
         idProducto: detallePedido.articuloManufacturado.id,
         nombreProducto: detallePedido.articuloManufacturado.denominacion,
         mensaje: `Stock insuficiente.`,
         insumosProblematicos,
-      } as ErrorStock;
+      };
     }
     if (insumosAdvertencia.length > 0) {
       resultado.advertencia = {
@@ -1183,7 +1210,7 @@ export class PedidoService extends BaseService<
         nombreProducto: detallePedido.articuloManufacturado.denominacion,
         mensaje: `Algunos insumos quedarán por debajo del mínimo.`,
         insumosAdvertencia,
-      } as AdvertenciaStock;
+      };
     }
 
     return resultado;
@@ -1248,9 +1275,9 @@ export class PedidoService extends BaseService<
             detTemp.articuloManufacturado = dp.articuloManufacturado;
             detTemp.cantidad = dp.cantidad * det.cantidad;
             await this.articuloInsumoService.retornarStock(detTemp);
-          } else if ((dp as any).articuloInsumo) {
+          } else if (dp.articuloInsumo) {
             // Si es un insumo vendible, simplemente reponer su stock directo
-            const insumo = (dp as any).articuloInsumo;
+            const insumo = dp.articuloInsumo;
             await this.articuloInsumoService.updateStock(
               insumo.id,
               dp.cantidad * det.cantidad,
@@ -1266,7 +1293,7 @@ export class PedidoService extends BaseService<
    */
   async getDetallesPedido(pedidoId: string): Promise<DetallePedidoSimpleDto[]> {
     try {
-      const pedido = await this.findOne(pedidoId);
+      const _pedido = await this.findOne(pedidoId);
 
       const detalles = await this.detallePedidoRepository.find({
         where: { pedido: { id: pedidoId } },
@@ -1357,9 +1384,10 @@ export class PedidoService extends BaseService<
 
           // Intentar recuperar información desde el campo articuloManufacturadoId si existe
           // Esto es para casos legacy donde puede haber quedado la referencia
-          if ((detalle as any).articuloManufacturadoId) {
+          const detalleLegacy = detalle as DetallePedidoLegacy;
+          if (detalleLegacy.articuloManufacturadoId) {
             console.log(
-              `🔄 Intentando recuperar artículo manufacturado por ID: ${(detalle as any).articuloManufacturadoId}`,
+              `🔄 Intentando recuperar artículo manufacturado por ID: ${detalleLegacy.articuloManufacturadoId}`,
             );
             // Este caso se manejará con una migración de datos por separado
           }
@@ -1464,7 +1492,7 @@ export class PedidoService extends BaseService<
         relations: relations,
       });
     } catch (error) {
-      throw ErrorManager.createSignatureError(error.message);
+      throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
 
@@ -1523,14 +1551,14 @@ export class PedidoService extends BaseService<
             precioVenta:
               detalle.articuloInsumo.precioVenta ??
               detalle.articuloInsumo.precioCompra,
-          } as any;
+          };
         }
         if (detalle.promocion) {
           detalleDto.promocion = {
             id: detalle.promocion.id,
             denominacion: detalle.promocion.denominacion,
             precioPromocional: detalle.promocion.precioPromocional ?? 0,
-          } as any;
+          };
         }
         return detalleDto;
       });
@@ -1565,7 +1593,7 @@ export class PedidoService extends BaseService<
       }
 
       // Obtener detalles del pedido usando el repositorio directamente
-      const detalles = await this.detallePedidoRepository.find({
+      const _detalles = await this.detallePedidoRepository.find({
         where: {
           pedido: { id },
           deletedAt: IsNull(),
@@ -1955,12 +1983,13 @@ export class PedidoService extends BaseService<
           complejidad,
           prioridad,
           total:
-            (pedido as any).total && (pedido as any).total > 0
-              ? (pedido as any).total
+            pedido.total && pedido.total > 0
+              ? pedido.total
               : (pedido.detallesPedido || []).reduce((acc, d) => {
+                  const detalleLegacy = d as DetallePedidoLegacy;
                   const precio =
-                    (d as any).precioUnitario ||
-                    d['precio'] ||
+                    detalleLegacy.precioUnitario ||
+                    detalleLegacy.precio ||
                     d.articuloManufacturado?.precioVenta ||
                     0;
                   return acc + precio * d.cantidad;
@@ -1968,8 +1997,9 @@ export class PedidoService extends BaseService<
           clienteNombre: pedido.cliente
             ? `${pedido.cliente.nombre} ${pedido.cliente.apellido}`.trim()
             : undefined,
-          formaPago: (pedido as any).formaPago,
-          fechaCreacion: (pedido as any).createdAt || pedido.fechaPedido,
+          formaPago: pedido.formaPago,
+          fechaCreacion:
+            (pedido.createdAt as unknown as Date) || pedido.fechaPedido,
         };
       });
     } catch (error) {
@@ -2243,7 +2273,7 @@ export class PedidoService extends BaseService<
    * Determina si es horario pico según las especificaciones
    * ��️ COMENTADO TEMPORALMENTE - FUNCIONAMIENTO 24 HORAS
    */
-  private isPeakTime(fecha: Date): boolean {
+  private isPeakTime(_fecha: Date): boolean {
     // ⚠️ DETECCIÓN DE HORARIO PICO COMENTADA - FUNCIONAMIENTO 24 HORAS
     // DESCOMENTAR LAS LÍNEAS SIGUIENTES PARA ACTIVAR DETECCIÓN DE HORARIOS PICO
 
@@ -2321,7 +2351,7 @@ export class PedidoService extends BaseService<
     sucursalId?: string,
   ): Promise<PedidoCompletoDto[]> {
     try {
-      const whereCondition: any = {
+      const whereCondition: FindOptionsWhere<Pedido> = {
         estado: EstadoPedido.PENDIENTE_PAGO,
         deletedAt: IsNull(),
       };
@@ -2354,7 +2384,7 @@ export class PedidoService extends BaseService<
       return pedidosCompletos;
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al obtener pedidos pendientes: ${error.message}`,
+        `Error al obtener pedidos pendientes: ${(error as Error).message}`,
       );
     }
   }
@@ -2420,13 +2450,13 @@ export class PedidoService extends BaseService<
 
           if (tiposPresentes.length === 0) {
             // Caso legacy: buscar en el campo articuloManufacturadoId si existe
-            const detalleAny = det as any;
-            if (detalleAny.articuloManufacturadoId) {
+            const detalleLegacy = det as DetallePedidoLegacy;
+            if (detalleLegacy.articuloManufacturadoId) {
               console.log(
-                `🔄 Recuperando artículo manufacturado legacy en validación: ${detalleAny.articuloManufacturadoId}`,
+                `🔄 Recuperando artículo manufacturado legacy en validación: ${detalleLegacy.articuloManufacturadoId}`,
               );
               producto.idArticuloManufacturado =
-                detalleAny.articuloManufacturadoId;
+                detalleLegacy.articuloManufacturadoId;
             }
           }
 
@@ -2447,7 +2477,7 @@ export class PedidoService extends BaseService<
       };
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al validar confirmación del pedido: ${error.message}`,
+        `Error al validar confirmación del pedido: ${(error as Error).message}`,
       );
     }
   }
@@ -2519,7 +2549,7 @@ export class PedidoService extends BaseService<
       }
 
       // 4. TRANSACCIÓN SIMPLIFICADA Y RÁPIDA
-      const resultado = await this.pedidoRepository.manager.transaction(
+      await this.pedidoRepository.manager.transaction(
         async (transactionalEntityManager) => {
           console.log(`🔄 Ejecutando transacción para pedido: ${id}`);
 
@@ -2551,7 +2581,7 @@ export class PedidoService extends BaseService<
 
           // CAMBIAR ESTADO PRIMERO
           pedidoActual.estado = EstadoPedido.PREPARACION;
-          pedidoActual.updatedAt = new Date().toISOString() as any;
+          pedidoActual.updatedAt = new Date().toISOString();
 
           // GUARDAR CAMBIO DE ESTADO
           await transactionalEntityManager.save(Pedido, pedidoActual);
@@ -2575,7 +2605,7 @@ export class PedidoService extends BaseService<
         try {
           await this.pedidoRepository.update(id, {
             estado: EstadoPedido.PENDIENTE_PAGO,
-          } as any);
+          });
         } catch (revertErr) {
           console.error(
             '❌ Error intentando revertir estado tras fallo de stock:',
@@ -2585,7 +2615,7 @@ export class PedidoService extends BaseService<
         if (error instanceof Error) {
           throw new BadRequestException(`[STOCK] ${error.message}`);
         }
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
 
       // 6. GENERAR FACTURA SI ES NECESARIO (FUERA DE TRANSACCIÓN)
@@ -2608,7 +2638,7 @@ export class PedidoService extends BaseService<
         } catch (facturaError) {
           console.warn(
             '⚠️ Error al generar factura automática:',
-            facturaError.message,
+            (facturaError as Error).message,
           );
           // No fallar la confirmación por un error de facturación
         }
@@ -2646,10 +2676,12 @@ export class PedidoService extends BaseService<
         error instanceof BadRequestException ||
         error instanceof NotFoundException
       ) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       // Devuelve el mensaje real del error para depuración
-      throw new BadRequestException(`[INTERNAL] ${error?.message || error}`);
+      throw new BadRequestException(
+        `[INTERNAL] ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -2794,8 +2826,8 @@ export class PedidoService extends BaseService<
             }
           }
           // Insumo directo dentro de la promoción
-          else if ((detPromo as any).articuloInsumo) {
-            const insumo = (detPromo as any).articuloInsumo;
+          else if (detPromo.articuloInsumo) {
+            const insumo = detPromo.articuloInsumo;
             console.log(
               `   🥤 [STOCK] → Insumo directo en promoción: ${insumo.denominacion} (${insumo.id})`,
             );
@@ -2970,7 +3002,7 @@ export class PedidoService extends BaseService<
       return validacion;
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al validar carrito: ${error.message}`,
+        `Error al validar carrito: ${(error as Error).message}`,
       );
     }
   }
@@ -3016,10 +3048,14 @@ export class PedidoService extends BaseService<
           break;
 
         default:
-          itemDetalle.errores.push(`Tipo de ítem no válido: ${item.tipo}`);
+          itemDetalle.errores.push(
+            `Tipo de ítem no válido: ${String(item.tipo)}`,
+          );
       }
     } catch (error) {
-      itemDetalle.errores.push(`Error al validar ítem: ${error.message}`);
+      itemDetalle.errores.push(
+        `Error al validar ítem: ${(error as Error).message}`,
+      );
     }
 
     return itemDetalle;
@@ -3058,7 +3094,7 @@ export class PedidoService extends BaseService<
       if (validacionStock.advertencia) {
         itemDetalle.advertencias.push(validacionStock.advertencia.mensaje);
       }
-    } catch (error) {
+    } catch {
       itemDetalle.errores.push(
         `Artículo manufacturado no encontrado: ${item.idProducto}`,
       );
@@ -3117,7 +3153,7 @@ export class PedidoService extends BaseService<
           );
         }
       }
-    } catch (error) {
+    } catch {
       itemDetalle.errores.push(
         `Artículo insumo no encontrado: ${item.idProducto}`,
       );
@@ -3170,16 +3206,16 @@ export class PedidoService extends BaseService<
       // Calcular precio
       if (promocion.precioPromocional && promocion.precioPromocional > 0) {
         // Calcular según el tipo de promoción
-        if (promocion.tipoPromocion === 'PRECIO_FIJO') {
+        if (promocion.tipoPromocion === TipoPromocion.PRECIO_FIJO) {
           // Para precio fijo, usar directamente el precio promocional
           itemDetalle.precioUnitario = promocion.precioPromocional;
-        } else if (promocion.tipoPromocion === 'DESCUENTO') {
+        } else if (promocion.tipoPromocion === TipoPromocion.DESCUENTO) {
           // Para descuento, calcular precio original y aplicar descuento
           const totalOriginal = promocion.detalles.reduce(
             (total, detalle) =>
               total +
               (detalle.articuloManufacturado?.precioVenta ||
-                (detalle as any).articuloInsumo?.precioVenta ||
+                detalle.articuloInsumo?.precioVenta ||
                 0) *
                 detalle.cantidad,
             0,
@@ -3198,7 +3234,7 @@ export class PedidoService extends BaseService<
           (total, detalle) =>
             total +
             (detalle.articuloManufacturado?.precioVenta ||
-              (detalle as any).articuloInsumo?.precioVenta ||
+              detalle.articuloInsumo?.precioVenta ||
               0) *
               detalle.cantidad,
           0,
@@ -3209,7 +3245,7 @@ export class PedidoService extends BaseService<
 
       // Calcular costo sumando costos de manufacturados (costo) + insumos (precioCompra)
       itemDetalle.subtotalCosto = promocion.detalles.reduce(
-        (total, detalle: any) =>
+        (total, detalle) =>
           total +
           (detalle.articuloManufacturado?.costo ||
             detalle.articuloInsumo?.precioCompra ||
@@ -3242,7 +3278,7 @@ export class PedidoService extends BaseService<
               `En promoción "${promocion.denominacion}": ${validacionStock.advertencia.mensaje}`,
             );
           }
-        } else if ((detallePromo as any).articuloInsumo) {
+        } else if (detallePromo.articuloInsumo) {
           // Para insumos vendibles asumimos stock directo en articuloInsumo (ya validado previamente si se requiere)
           // Aquí podríamos agregar validación de stock propio si existiera método similar
         }
@@ -3250,16 +3286,18 @@ export class PedidoService extends BaseService<
 
       itemDetalle.hayStock = todosConStock;
     } catch (error) {
-      itemDetalle.errores.push(`Error al validar promoción: ${error.message}`);
+      itemDetalle.errores.push(
+        `Error al validar promoción: ${(error as Error).message}`,
+      );
     }
   }
 
   /**
    * Convertir carrito unificado a formato de alta de pedido
    */
-  async convertirCarritoADetallePedido(
+  convertirCarritoADetallePedido(
     carritoDto: CarritoUnificadoDto,
-  ): Promise<AltaPedidoDetallePedidoDto[]> {
+  ): AltaPedidoDetallePedidoDto[] {
     const productos: AltaPedidoDetallePedidoDto[] = [];
 
     for (const item of carritoDto.items) {
@@ -3300,7 +3338,7 @@ export class PedidoService extends BaseService<
     sucursalId?: string,
   ): Promise<PedidoCompletoDto[]> {
     try {
-      const whereCondition: any = {
+      const whereCondition: FindOptionsWhere<Pedido> = {
         estado: EstadoPedido.PENDIENTE_ENTREGA,
         deletedAt: IsNull(),
       };
@@ -3335,7 +3373,7 @@ export class PedidoService extends BaseService<
       return pedidosCompletos;
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al obtener pedidos pendientes de entrega: ${error.message}`,
+        `Error al obtener pedidos pendientes de entrega: ${(error as Error).message}`,
       );
     }
   }
@@ -3362,14 +3400,14 @@ export class PedidoService extends BaseService<
 
       // Cambiar estado a COMPLETADO
       pedido.estado = EstadoPedido.COMPLETADO;
-      pedido.updatedAt = new Date().toISOString() as any;
+      pedido.updatedAt = new Date().toISOString();
 
       const pedidoActualizado = await this.pedidoRepository.save(pedido);
 
       return this.mapPedidoToDto(pedidoActualizado);
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al entregar pedido local: ${error.message}`,
+        `Error al entregar pedido local: ${(error as Error).message}`,
       );
     }
   }
@@ -3396,14 +3434,14 @@ export class PedidoService extends BaseService<
 
       // Cambiar estado a EN_CAMINO
       pedido.estado = EstadoPedido.EN_CAMINO;
-      pedido.updatedAt = new Date().toISOString() as any;
+      pedido.updatedAt = new Date().toISOString();
 
       const pedidoActualizado = await this.pedidoRepository.save(pedido);
 
       return this.mapPedidoToDto(pedidoActualizado);
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al entregar pedido a delivery: ${error.message}`,
+        `Error al entregar pedido a delivery: ${(error as Error).message}`,
       );
     }
   }

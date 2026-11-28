@@ -5,16 +5,8 @@ import {
   Body,
   Param,
   ParseUUIDPipe,
-  NotFoundException,
-  Query,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiQuery,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { DetalleFactura } from 'src/domain/entities/detalle-factura.entity';
 import {
   CreateDetalleFacturaDto,

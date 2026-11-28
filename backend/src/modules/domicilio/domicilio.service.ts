@@ -15,7 +15,6 @@ import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { ClienteService } from '../cliente/cliente.service';
 import { SerializerDomicilioDto } from 'src/domain/dtos/domicilio/serializer-domicilio.dto';
-import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 
 @Injectable()
 export class DomicilioService extends BaseService<
@@ -326,7 +325,7 @@ export class DomicilioService extends BaseService<
       // Crear domicilio normal si se proporciona clienteId
       if (createDto.clienteId) {
         // El método del BaseService ya manejará esto
-        return super.create(createDto as any);
+        return super.create(createDto);
       } else {
         throw new BadRequestException('Se requiere el ID del cliente');
       }
@@ -342,7 +341,7 @@ export class DomicilioService extends BaseService<
    */
   private mapToSerializerDto(domicilio: Domicilio): SerializerDomicilioDto {
     // Verificar que cliente exista y tenga datos
-    let clienteData;
+    let clienteData: { id: string; nombre: string };
     if (domicilio.cliente) {
       clienteData = {
         id: domicilio.cliente.id,
@@ -367,7 +366,7 @@ export class DomicilioService extends BaseService<
     // Asegurarnos que createdAt sea un objeto Date
     try {
       dto.createdAt = new Date(domicilio.createdAt);
-    } catch (error) {
+    } catch {
       // Si hay error al convertir, usar la fecha actual
       dto.createdAt = new Date();
     }
@@ -475,7 +474,7 @@ export class DomicilioService extends BaseService<
       const cliente = await this.clienteService.findOrCreateByAuth0Id(auth0Id);
 
       return this.belongsToClienteById(domicilioId, cliente.id);
-    } catch (error) {
+    } catch {
       // Si no se puede crear/encontrar el cliente, retornar false
       return false;
     }

@@ -27,7 +27,10 @@ export class CreateRubroArticuloDto {
     example: 'uuid-rubro-padre',
   })
   @IsOptional()
-  @ValidateIf((o) => o.rubroPadreId !== null && o.rubroPadreId !== undefined)
+  @ValidateIf(
+    (o: { rubroPadreId?: string | null }) =>
+      o.rubroPadreId !== null && o.rubroPadreId !== undefined,
+  )
   @IsUUID('4', { message: 'El ID del rubro padre debe ser un UUID válido' })
   rubroPadreId?: string | null;
 

@@ -9,10 +9,13 @@ import { ValidationError } from 'class-validator';
 export class AbstractValidationPipe implements PipeTransform {
   constructor(
     private readonly options: Record<string, any> = {},
-    private readonly validationGroups: Record<string, any> = {},
+    private readonly validationGroups: Record<string, unknown> = {},
   ) {}
 
-  async transform(value: any, metadata: ArgumentMetadata) {
+  async transform(
+    value: unknown,
+    metadata: ArgumentMetadata,
+  ): Promise<unknown> {
     const { metatype } = metadata;
     if (!metatype || !this.toValidate(metadata)) {
       return value;
@@ -30,7 +33,7 @@ export class AbstractValidationPipe implements PipeTransform {
       },
     });
 
-    return validationPipe.transform(value, metadata);
+    return (await validationPipe.transform(value, metadata)) as unknown;
   }
 
   private toValidate(metadata: ArgumentMetadata): boolean {
@@ -43,8 +46,8 @@ export class AbstractValidationPipe implements PipeTransform {
     return !types.some((type) => metatype === type);
   }
 
-  private formatErrors(errors: ValidationError[]) {
-    return errors.reduce((acc, error) => {
+  private formatErrors(errors: ValidationError[]): Record<string, string[]> {
+    return errors.reduce<Record<string, string[]>>((acc, error) => {
       const constraints = error.constraints
         ? Object.values(error.constraints)
         : [`Validation failed for ${error.property}`];

@@ -25,8 +25,16 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { AuthGuard } from '@nestjs/passport';
 import { FlexibleAuthGuard } from '../auth/flexible-auth.guard';
+
+interface AuthenticatedUser {
+  sub?: string;
+  [key: string]: unknown;
+}
+
+interface AuthenticatedRequest {
+  user?: AuthenticatedUser;
+}
 
 @ApiTags('delivery')
 @Controller('delivery')
@@ -103,7 +111,9 @@ export class DeliveryController {
     status: 400,
     description: 'Datos insuficientes para crear delivery',
   })
-  async verificarOCrearDelivery(@Request() req): Promise<DeliveryResponseDto> {
+  async verificarOCrearDelivery(
+    @Request() req: AuthenticatedRequest,
+  ): Promise<DeliveryResponseDto> {
     console.log('Usuario en verificarOCrearDelivery:', req.user);
     const auth0Id = req.user?.sub;
     if (!auth0Id) {
@@ -115,7 +125,10 @@ export class DeliveryController {
   @Get('test-auth')
   @ApiOperation({ summary: 'Probar autenticación JWT' })
   @ApiResponse({ status: 200, description: 'Token válido' })
-  async testAuth(@Request() req): Promise<{ message: string; user: any }> {
+  testAuth(@Request() req: AuthenticatedRequest): {
+    message: string;
+    user: AuthenticatedUser | undefined;
+  } {
     console.log('Usuario autenticado:', req.user);
     return {
       message: 'Autenticación exitosa',
@@ -133,7 +146,9 @@ export class DeliveryController {
     type: DeliveryResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Delivery no encontrado' })
-  async getProfile(@Request() req): Promise<DeliveryResponseDto> {
+  async getProfile(
+    @Request() req: AuthenticatedRequest,
+  ): Promise<DeliveryResponseDto> {
     console.log('Usuario en getProfile:', req.user);
     const auth0Id = req.user?.sub;
     if (!auth0Id) {
@@ -153,7 +168,7 @@ export class DeliveryController {
     description: 'Lista de pedidos asignados',
   })
   @ApiResponse({ status: 404, description: 'Delivery no encontrado' })
-  async getMisPedidos(@Request() req): Promise<any[]> {
+  async getMisPedidos(@Request() req: AuthenticatedRequest): Promise<any[]> {
     console.log('Usuario en getMisPedidos:', req.user);
     const auth0Id = req.user?.sub;
     if (!auth0Id) {
@@ -190,7 +205,7 @@ export class DeliveryController {
   @ApiResponse({ status: 404, description: 'Pedido no encontrado' })
   async completarEntrega(
     @Param('pedidoId') pedidoId: string,
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
   ): Promise<{ message: string }> {
     if (!req.user || !req.user.sub) {
       throw new NotFoundException('Usuario no autenticado correctamente');

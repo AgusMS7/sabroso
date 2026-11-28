@@ -18,13 +18,11 @@ export abstract class BaseService<
   async findOne(id: string): Promise<T> {
     try {
       // Corregimos el tipo para FindOptionsWhere
-      const where: FindOptionsWhere<T> = {
-        id,
-      } as FindOptionsWhere<T>;
+      const where = { id } as FindOptionsWhere<T>;
 
       // Agregamos deletedAt: null de forma segura verificando que sea una propiedad en T
       if ('deletedAt' in this.repository.metadata.propertiesMap) {
-        (where as any).deletedAt = null;
+        (where as { deletedAt?: unknown }).deletedAt = null;
       }
 
       const entity = await this.repository.findOne({
@@ -37,7 +35,7 @@ export abstract class BaseService<
       return entity;
     } catch (error) {
       if (error instanceof ErrorManager) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -46,7 +44,7 @@ export abstract class BaseService<
   // Guarda una entidad en la base de datos
   async create(createDto: CreateDto): Promise<T> {
     try {
-      const savedEntity = await this.repository.save(createDto as any);
+      const savedEntity: T = await this.repository.save(createDto);
       return await this.findOne(savedEntity.id);
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -63,9 +61,9 @@ export abstract class BaseService<
       const limit = paginationDto.limit || 10;
 
       // Creamos where de forma segura
-      const where: FindOptionsWhere<T> = {} as FindOptionsWhere<T>;
+      const where = {} as FindOptionsWhere<T>;
       if ('deletedAt' in this.repository.metadata.propertiesMap) {
-        (where as any).deletedAt = null;
+        (where as { deletedAt?: unknown }).deletedAt = null;
       }
 
       const entities = await this.repository.find({

@@ -37,7 +37,9 @@ export class CreateCargaStockInsumoDto {
   })
   @IsOptional()
   @IsUUID('4', { message: 'El ID de sucursal debe ser un UUID válido' })
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   idSucursal?: string;
 }
 

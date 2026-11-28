@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as puppeteer from 'puppeteer';
+import { PdfFacturaData } from '../util/pdf-factura.types';
 
 @Injectable()
 export class PdfService {
@@ -38,14 +39,16 @@ export class PdfService {
       return this.browser;
     } catch (error) {
       console.error('❌ PDF Service - Error inicializando browser:', error);
-      throw new Error(`Error al inicializar browser: ${error.message}`);
+      throw new Error(
+        `Error al inicializar browser: ${(error as Error).message}`,
+      );
     }
   }
 
   /**
    * Generar PDF de factura
    */
-  async generateFacturaPdf(facturaData: any): Promise<Buffer> {
+  async generateFacturaPdf(facturaData: PdfFacturaData): Promise<Buffer> {
     let browser: puppeteer.Browser | null = null;
     let page: puppeteer.Page | null = null;
 
@@ -112,16 +115,16 @@ export class PdfService {
       return Buffer.from(pdfBuffer);
     } catch (error) {
       console.error('❌ PDF Service - Error generando PDF:', error);
-      console.error('❌ PDF Service - Stack trace:', error.stack);
+      console.error('❌ PDF Service - Stack trace:', (error as Error).stack);
 
       // Más información de debug
-      if (error.message.includes('Target closed')) {
+      if ((error as Error).message.includes('Target closed')) {
         console.error('❌ PDF Service - El browser se cerró inesperadamente');
-      } else if (error.message.includes('timeout')) {
+      } else if ((error as Error).message.includes('timeout')) {
         console.error('❌ PDF Service - Timeout al generar PDF');
       }
 
-      throw new Error(`Error al generar PDF: ${error.message}`);
+      throw new Error(`Error al generar PDF: ${(error as Error).message}`);
     } finally {
       if (page) {
         try {
@@ -141,7 +144,7 @@ export class PdfService {
   /**
    * Generar HTML template para factura
    */
-  private generateFacturaHtml(factura: any): string {
+  private generateFacturaHtml(factura: PdfFacturaData): string {
     const fechaFacturacion = new Date(
       factura.fechaFacturacion,
     ).toLocaleDateString('es-AR');

@@ -18,6 +18,17 @@ import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
 import { DetalleArticuloManufacturado } from 'src/domain/entities/detalle-articulo-manufacturado.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
+interface UnidadMedidaDtoData {
+  id: string;
+  denominacion: string;
+  abreviatura: string;
+  activa: boolean;
+  createdAt: string;
+  updatedAt: string | Date;
+  deletedAt: string | null;
+  eliminado: boolean;
+}
+
 @Injectable()
 export class UnidadMedidaService extends BaseService<
   UnidadMedida,
@@ -183,7 +194,7 @@ export class UnidadMedidaService extends BaseService<
         );
 
       // Si no está eliminada, devolvemos tal cual
-      if (!(unidad as any).deletedAt) {
+      if (!unidad.deletedAt) {
         return this.mapToSerializerDto(unidad);
       }
 
@@ -405,7 +416,7 @@ export class UnidadMedidaService extends BaseService<
    * @param unidadMedida Entidad UnidadMedida
    * @returns Datos preparados para el DTO
    */
-  private prepareDtoData(unidadMedida: UnidadMedida): any {
+  private prepareDtoData(unidadMedida: UnidadMedida): UnidadMedidaDtoData {
     return {
       id: unidadMedida.id,
       denominacion: unidadMedida.denominacion,
@@ -413,8 +424,8 @@ export class UnidadMedidaService extends BaseService<
       activa: unidadMedida.activa,
       createdAt: unidadMedida.createdAt,
       updatedAt: unidadMedida.updatedAt || new Date(),
-      deletedAt: (unidadMedida as any).deletedAt || null,
-      eliminado: !!(unidadMedida as any).deletedAt,
+      deletedAt: unidadMedida.deletedAt || null,
+      eliminado: !!unidadMedida.deletedAt,
     };
   }
 
@@ -469,7 +480,7 @@ export class UnidadMedidaService extends BaseService<
       });
       const unique = new Map<string, { id: string; denominacion: string }>();
       detalles.forEach((d) => {
-        const am: any = d.articuloManufacturado;
+        const am = d.articuloManufacturado;
         if (am?.id)
           unique.set(am.id, { id: am.id, denominacion: am.denominacion });
       });

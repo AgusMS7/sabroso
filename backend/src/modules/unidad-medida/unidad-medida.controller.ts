@@ -10,16 +10,12 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { UnidadMedida } from 'src/domain/entities/unidad-medida.entity';
 import {
   CreateUnidadMedidaDto,
   UpdateUnidadMedidaDto,
 } from 'src/domain/dtos/unidad-medida/unidad-medida.dto';
 import { UnidadMedidaService } from './unidad-medida.service';
 import { SerializerUnidadMedidaDto } from 'src/domain/dtos/unidad-medida/serializer-unidad-medida.dto';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/decorator/roles.guard';
-import { Roles } from '../auth/decorator/roles.decorator';
 
 @ApiTags('Unidad Medida')
 @Controller('unidades-medida')

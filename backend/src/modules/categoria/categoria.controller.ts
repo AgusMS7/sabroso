@@ -225,7 +225,7 @@ export class CategoriaController {
   })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @SucursalId() sucursalId?: string,
+    @SucursalId() _sucursalId?: string,
   ): Promise<void> {
     return this.service.softDelete(id);
   }

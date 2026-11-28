@@ -127,7 +127,7 @@ export class DetalleFacturaService extends BaseService<
         );
       }
 
-      const detalle = await super.create(dto as any);
+      const detalle = await super.create(dto);
       return this.mapToDto(await this.findOne(detalle.id));
     } catch (error) {
       throw ErrorManager.createSignatureError((error as Error).message);

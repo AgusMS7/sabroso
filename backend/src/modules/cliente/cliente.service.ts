@@ -14,9 +14,9 @@ import {
 import { SerializerClienteDto } from '../../domain/dtos/cliente/cliente-serializer.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
-import { toDto } from 'src/common/util/transform-dto.util';
 import { User } from 'src/domain/entities/user.entity';
 import { Domicilio } from 'src/domain/entities/domicilio.entity';
+import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';
 
 @Injectable()
 export class ClienteService extends BaseService<
@@ -128,7 +128,9 @@ export class ClienteService extends BaseService<
 
       return clienteCompleto;
     } catch (error) {
-      this.logger.error(`Error en findOrCreateByAuth0Id: ${error.message}`);
+      this.logger.error(
+        `Error en findOrCreateByAuth0Id: ${(error as Error).message}`,
+      );
       throw ErrorManager.createSignatureError((error as Error).message);
     }
   }
@@ -275,9 +277,9 @@ export class ClienteService extends BaseService<
       this.logger.log('Creando cliente sin usuario asociado');
       return this.mapToDto(await super.create(dto));
     } catch (error) {
-      this.logger.error(`Error al crear cliente: ${error.message}`);
+      this.logger.error(`Error al crear cliente: ${(error as Error).message}`);
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -352,7 +354,7 @@ export class ClienteService extends BaseService<
       return this.mapToDto(entity);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -385,7 +387,7 @@ export class ClienteService extends BaseService<
    * @param entity Entidad cliente
    * @returns DTO del cliente
    */
-  public async mapToDto(entity: Cliente): Promise<SerializerClienteDto> {
+  public mapToDto(entity: Cliente): SerializerClienteDto {
     const dto = new SerializerClienteDto();
 
     // Solo incluir los campos requeridos
@@ -476,7 +478,9 @@ export class ClienteService extends BaseService<
             cliente.productosFavoritos = [];
           }
 
-          cliente.productosFavoritos.push({ id: productoId } as any);
+          cliente.productosFavoritos.push({
+            id: productoId,
+          } as ArticuloManufacturado);
         }
       } else {
         // Quitar de favoritos

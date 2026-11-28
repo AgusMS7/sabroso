@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
+import type { UrlOptions } from 'cloudinary';
 import { envConfig } from '../../config/envs';
 import { LoggerService } from './logger.service';
 
@@ -33,7 +34,7 @@ export class ImagenService {
         (error, result) => {
           clearTimeout(timeout);
           if (error) {
-            reject(error);
+            reject(new Error(error.message));
           } else {
             resolve({ url: result?.secure_url || '' });
           }
@@ -71,7 +72,9 @@ export class ImagenService {
         id,
         folder,
       });
-      throw new Error(`Error al subir imagen desde URL: ${error.message}`);
+      throw new Error(
+        `Error al subir imagen desde URL: ${(error as Error).message}`,
+      );
     }
   }
 
@@ -96,12 +99,12 @@ export class ImagenService {
         folder,
       });
       // Re-throw el error para que el código que llama pueda manejarlo
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
   // Método para generar URLs optimizadas
-  getOptimizedUrl(publicId: string, options?: any): string {
+  getOptimizedUrl(publicId: string, options?: UrlOptions): string {
     return cloudinary.url(publicId, {
       fetch_format: 'auto',
       quality: 'auto',

@@ -28,7 +28,6 @@ import {
   CreateArticuloManufacturadoDto,
   UpdateArticuloManufacturadoDto,
 } from 'src/domain/dtos/articulo-manufacturado/articulo-manufacturado.dto';
-import { ArticuloManufacturado } from 'src/domain/entities';
 import {
   ArticuloManufacturadoService,
   ArticuloManufacturadoRankingDto,
@@ -479,7 +478,7 @@ export class ArticuloManufacturadoController {
       );
       return result;
     } catch (error) {
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 

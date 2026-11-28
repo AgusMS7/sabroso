@@ -5,10 +5,8 @@ import {
   Body,
   Param,
   Put,
-  Delete,
   Query,
   UseGuards,
-  SetMetadata,
   BadRequestException,
 } from '@nestjs/common';
 import {
@@ -47,17 +45,12 @@ import { PedidoCompletoDto } from 'src/domain/dtos/pedido/pedido-completo.dto';
 import {
   QueueStatsDto,
   QueuePedidoDto,
-  QueueCompleteDto,
   KitchenCapacityDto,
   DeliveryForecastDto,
-  HistoricalMetricsDto,
 } from 'src/domain/dtos/pedido/queue-stats.dto';
 
 import { MercadoPagoService } from '../mercadopago/mercadopago.service';
-import {
-  PreferenceMPDto,
-  CreatePreferenceRequestDto,
-} from 'src/domain/dtos/mercadopago/preference-mp.dto';
+import { PreferenceMPDto } from 'src/domain/dtos/mercadopago/preference-mp.dto';
 import {
   CarritoUnificadoDto,
   ValidacionCarritoDto,
@@ -90,6 +83,13 @@ export class ValidarStockDto {
     ],
   })
   productos: AltaPedidoDetallePedidoDto[];
+}
+
+interface DatosAdicionalesMercadoPago {
+  mpPaymentId?: string | number;
+  mpMerchantOrderId?: string | number;
+  mpPreferenceId?: string;
+  mpPaymentType?: string;
 }
 
 @ApiTags('Pedido')
@@ -354,7 +354,7 @@ export class PedidoController extends BaseController<
     type: QueueStatsDto,
   })
   async getQueueStats(
-    @SucursalId() sucursalId: string,
+    @SucursalId() _sucursalId: string,
   ): Promise<QueueStatsDto> {
     // TODO: Filtrar por sucursal en el futuro
     return this.service.getQueueStats();
@@ -368,7 +368,7 @@ export class PedidoController extends BaseController<
     type: [QueuePedidoDto],
   })
   async getQueuePedidos(
-    @SucursalId() sucursalId: string,
+    @SucursalId() _sucursalId: string,
   ): Promise<QueuePedidoDto[]> {
     // TODO: Filtrar por sucursal en el futuro
     return this.service.getQueuePedidos();
@@ -382,7 +382,7 @@ export class PedidoController extends BaseController<
     type: KitchenCapacityDto,
   })
   async getKitchenCapacity(
-    @SucursalId() sucursalId: string,
+    @SucursalId() _sucursalId: string,
   ): Promise<KitchenCapacityDto> {
     // TODO: Filtrar por sucursal en el futuro
     return this.service.getKitchenCapacity();
@@ -520,14 +520,21 @@ export class PedidoController extends BaseController<
   ): Promise<SerializerPedidoDto> {
     // TODO: Implementar filtro por sucursal en el futuro
     // Convertir carrito a formato de alta de pedido normal
-    const carritoConvertido = await this.service.convertirCarritoADetallePedido(
+    const carritoConvertido = this.service.convertirCarritoADetallePedido(
       altaPedidoDto.carrito,
     );
 
+    const datosAdicionales = altaPedidoDto.factura.datosAdicionales as
+      | DatosAdicionalesMercadoPago
+      | undefined;
+
     // Función helper para convertir IDs de Mercado Pago (evita NaN)
-    const convertirMpId = (valor: any, prefijo: string): number | undefined => {
+    const convertirMpId = (
+      valor: string | number | null | undefined,
+      prefijo: string,
+    ): number | undefined => {
       console.log(
-        `🔍 [DEBUG] Convirtiendo valor: "${valor}" (tipo: ${typeof valor}) con prefijo: "${prefijo}"`,
+        `🔍 [DEBUG] Convirtiendo valor: "${String(valor)}" (tipo: ${typeof valor}) con prefijo: "${prefijo}"`,
       );
 
       if (!valor) {
@@ -560,15 +567,15 @@ export class PedidoController extends BaseController<
       factura: {
         formaPago: altaPedidoDto.factura.formaPago as FormaPago,
         mpPaymentId: convertirMpId(
-          altaPedidoDto.factura.datosAdicionales?.mpPaymentId,
+          datosAdicionales?.mpPaymentId,
           'MP_HARDCODED_',
         ),
         mpMerchantOrderId: convertirMpId(
-          altaPedidoDto.factura.datosAdicionales?.mpMerchantOrderId,
+          datosAdicionales?.mpMerchantOrderId,
           'MO_',
         ),
-        mpPreferenceId: altaPedidoDto.factura.datosAdicionales?.mpPreferenceId,
-        mpPaymentType: altaPedidoDto.factura.datosAdicionales?.mpPaymentType,
+        mpPreferenceId: datosAdicionales?.mpPreferenceId,
+        mpPaymentType: datosAdicionales?.mpPaymentType,
       },
       productos: carritoConvertido,
     };
@@ -591,7 +598,7 @@ export class PedidoController extends BaseController<
     @Body() altaPedidoDto: AltaPedidoDesdeCarritoDto,
   ): Promise<SerializerPedidoDto> {
     // Validar que sea DELIVERY
-    if (altaPedidoDto.tipoEnvio !== 'DELIVERY') {
+    if (altaPedidoDto.tipoEnvio !== TipoEnvio.DELIVERY) {
       throw new BadRequestException(
         'Este endpoint solo acepta pedidos con tipo de envío DELIVERY',
       );
@@ -611,25 +618,31 @@ export class PedidoController extends BaseController<
       );
     }
 
+    const datosAdicionales = altaPedidoDto.factura.datosAdicionales as
+      | DatosAdicionalesMercadoPago
+      | undefined;
+
     // Debug: Log de los datos recibidos
     console.log('🔍 [DEBUG] Datos de Mercado Pago recibidos:', {
-      datosAdicionales: altaPedidoDto.factura.datosAdicionales,
-      mpPaymentId: altaPedidoDto.factura.datosAdicionales?.mpPaymentId,
-      mpMerchantOrderId:
-        altaPedidoDto.factura.datosAdicionales?.mpMerchantOrderId,
-      mpPreferenceId: altaPedidoDto.factura.datosAdicionales?.mpPreferenceId,
-      mpPaymentType: altaPedidoDto.factura.datosAdicionales?.mpPaymentType,
+      datosAdicionales,
+      mpPaymentId: datosAdicionales?.mpPaymentId,
+      mpMerchantOrderId: datosAdicionales?.mpMerchantOrderId,
+      mpPreferenceId: datosAdicionales?.mpPreferenceId,
+      mpPaymentType: datosAdicionales?.mpPaymentType,
     });
 
     // Convertir carrito a formato de alta de pedido normal
-    const carritoConvertido = await this.service.convertirCarritoADetallePedido(
+    const carritoConvertido = this.service.convertirCarritoADetallePedido(
       altaPedidoDto.carrito,
     );
 
     // Función helper para convertir IDs de Mercado Pago (evita NaN)
-    const convertirMpId = (valor: any, prefijo: string): number | undefined => {
+    const convertirMpId = (
+      valor: string | number | null | undefined,
+      prefijo: string,
+    ): number | undefined => {
       console.log(
-        `🔍 [DEBUG] Convirtiendo valor: "${valor}" (tipo: ${typeof valor}) con prefijo: "${prefijo}"`,
+        `🔍 [DEBUG] Convirtiendo valor: "${String(valor)}" (tipo: ${typeof valor}) con prefijo: "${prefijo}"`,
       );
 
       if (!valor) {
@@ -655,11 +668,11 @@ export class PedidoController extends BaseController<
     };
 
     const mpPaymentId = convertirMpId(
-      altaPedidoDto.factura.datosAdicionales?.mpPaymentId,
+      datosAdicionales?.mpPaymentId,
       'MP_HARDCODED_',
     );
     const mpMerchantOrderId = convertirMpId(
-      altaPedidoDto.factura.datosAdicionales?.mpMerchantOrderId,
+      datosAdicionales?.mpMerchantOrderId,
       'MO_',
     );
 
@@ -667,8 +680,8 @@ export class PedidoController extends BaseController<
     console.log('🔍 [DEBUG] Datos convertidos:', {
       mpPaymentId,
       mpMerchantOrderId,
-      mpPreferenceId: altaPedidoDto.factura.datosAdicionales?.mpPreferenceId,
-      mpPaymentType: altaPedidoDto.factura.datosAdicionales?.mpPaymentType,
+      mpPreferenceId: datosAdicionales?.mpPreferenceId,
+      mpPaymentType: datosAdicionales?.mpPaymentType,
     });
 
     const altaPedidoNormal: AltaPedidoDto = {
@@ -680,8 +693,8 @@ export class PedidoController extends BaseController<
         formaPago: altaPedidoDto.factura.formaPago as FormaPago,
         mpPaymentId,
         mpMerchantOrderId,
-        mpPreferenceId: altaPedidoDto.factura.datosAdicionales?.mpPreferenceId,
-        mpPaymentType: altaPedidoDto.factura.datosAdicionales?.mpPaymentType,
+        mpPreferenceId: datosAdicionales?.mpPreferenceId,
+        mpPaymentType: datosAdicionales?.mpPaymentType,
       },
       productos: carritoConvertido,
     };

@@ -15,20 +15,24 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   @ApiProperty({ description: 'Nombre del insumo', example: 'Harina 000' })
   @IsNotEmpty({ message: 'La denominación es requerida' })
   @IsString({ message: 'La denominación debe ser un texto' })
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   denominacion: string;
 
   @ApiPropertyOptional({ description: 'URL de la imagen del insumo' })
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   urlImagen?: string;
 
   @ApiProperty({ description: 'Precio de compra del insumo', example: 250.5 })
   @IsNotEmpty({ message: 'El precio de compra es requerido' })
   @IsNumber({}, { message: 'El precio de compra debe ser un número' })
   @Min(0, { message: 'El precio de compra no puede ser negativo' })
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }) => {
     if (typeof value === 'string') {
       return parseFloat(value);
     }
@@ -40,7 +44,7 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   @IsNotEmpty({ message: 'El stock actual es requerido' })
   @IsNumber({}, { message: 'El stock actual debe ser un número' })
   @Min(0, { message: 'El stock actual no puede ser negativo' })
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }) => {
     if (typeof value === 'string') {
       return parseFloat(value);
     }
@@ -52,7 +56,7 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   @IsNotEmpty({ message: 'El stock mínimo es requerido' })
   @IsNumber({}, { message: 'El stock mínimo debe ser un número' })
   @Min(0, { message: 'El stock mínimo no puede ser negativo' })
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }) => {
     if (typeof value === 'string') {
       return parseFloat(value);
     }
@@ -64,7 +68,7 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   @IsOptional()
   @IsNumber({}, { message: 'El stock máximo debe ser un número' })
   @Min(0, { message: 'El stock máximo no puede ser negativo' })
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }) => {
     if (typeof value === 'string') {
       return parseFloat(value);
     }
@@ -79,7 +83,7 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   })
   @IsOptional()
   @IsBoolean({ message: 'El campo esParaElaborar debe ser un booleano' })
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }) => {
     if (typeof value === 'string') {
       return value === 'true';
     }
@@ -95,7 +99,7 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   @IsOptional()
   @IsNumber({}, { message: 'El precio de venta debe ser un número' })
   @Min(0, { message: 'El precio de venta no puede ser negativo' })
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }) => {
     if (typeof value === 'string') {
       return parseFloat(value);
     }
@@ -111,7 +115,9 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   @IsUUID('4', {
     message: 'El ID de la unidad de medida debe ser un UUID válido',
   })
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   unidadMedidaId: string;
 
   @ApiProperty({
@@ -120,7 +126,9 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   })
   @IsNotEmpty({ message: 'El rubro es requerido' })
   @IsUUID('4', { message: 'El ID del rubro debe ser un UUID válido' })
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   rubroArticuloId: string;
 
   @ApiPropertyOptional({
@@ -129,7 +137,9 @@ export class CreateArticuloInsumoDto extends FullBaseDto {
   })
   @IsOptional()
   @IsUUID('4', { message: 'El ID de sucursal debe ser un UUID válido' })
-  @Transform(({ value }) => value?.trim())
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   idSucursal?: string;
 }
 

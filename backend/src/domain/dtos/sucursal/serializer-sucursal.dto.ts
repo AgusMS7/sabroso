@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Expose, Type, Transform } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
 import { SerializerDomicilioSucursalDto } from '../domicilio-sucursal/serializer-domicilio-sucursal.dto';
 import { SerializerEmpresaDto } from '../empresa/serializer-empresa.dto';
 

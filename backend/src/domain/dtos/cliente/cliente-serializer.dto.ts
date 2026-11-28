@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { FullBaseDto } from 'src/common/dtos/base-full.dto';
 
 export class SerializerClienteDto extends FullBaseDto {

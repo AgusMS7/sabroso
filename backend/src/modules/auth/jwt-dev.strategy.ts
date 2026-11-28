@@ -1,7 +1,40 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { envConfig } from '../../config/envs';
+
+interface JwtPayload {
+  aud?: string | string[];
+  sub?: string;
+  email?: string;
+  name?: string;
+  nickname?: string;
+  iss?: string;
+  role?: string;
+  roles?: string[] | string;
+  'https://api-test/roles'?: string[] | string;
+  'https://sabroso.com/roles'?: string[] | string;
+  [key: string]: unknown;
+}
+
+interface JwtUser {
+  sub?: string;
+  email?: string;
+  name?: string;
+  nickname?: string;
+  roles?: string[] | string;
+  role?: string;
+  [key: string]: unknown;
+}
+
+function normalizeRoles(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === 'string');
+  }
+  if (typeof value === 'string') {
+    return [value];
+  }
+  return [];
+}
 
 @Injectable()
 export class JwtDevStrategy extends PassportStrategy(Strategy, 'jwt-dev') {
@@ -14,7 +47,7 @@ export class JwtDevStrategy extends PassportStrategy(Strategy, 'jwt-dev') {
     });
   }
 
-  async validate(payload: any) {
+  validate(payload: JwtPayload): JwtUser {
     console.log('🔧 [DEV] JWT Payload validado:', payload);
 
     // Verificar que es un token de desarrollo
@@ -26,16 +59,9 @@ export class JwtDevStrategy extends PassportStrategy(Strategy, 'jwt-dev') {
     }
 
     // Extraer roles de diferentes posibles ubicaciones
-    let roles: string[] = [];
-    if (payload['https://api-test/roles']) {
-      roles = Array.isArray(payload['https://api-test/roles'])
-        ? payload['https://api-test/roles']
-        : [payload['https://api-test/roles']];
-    } else if (payload.roles) {
-      roles = Array.isArray(payload.roles) ? payload.roles : [payload.roles];
-    } else if (payload.role) {
-      roles = [payload.role];
-    }
+    const roles = normalizeRoles(
+      payload['https://api-test/roles'] || payload.roles || payload.role,
+    );
 
     console.log('🔧 [DEV] Roles extraídos:', roles);
 

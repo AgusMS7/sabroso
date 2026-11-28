@@ -20,14 +20,13 @@ import {
   ApiResponse,
   ApiConsumes,
   ApiBody,
-  ApiHeader,
 } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
 import {
   CreatePromocionDto,
   UpdatePromocionDto,
 } from 'src/domain/dtos/promocion/promocion.dto';
-import { PromocionService } from './promocion.service';
+import { PromocionFilters, PromocionService } from './promocion.service';
 import { SerializerPromocionDto } from 'src/domain/dtos/promocion/serializer-promocion.dto';
 import { PromocionProductoDto } from 'src/domain/dtos/promocion/promocion-producto.dto';
 import { SucursalGuard } from 'src/common/guards/sucursal.guard';
@@ -43,10 +42,25 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 
+interface LegacyDetalleBody {
+  articuloManufacturadoId?: string;
+  articuloInsumoId?: string;
+  articuloId?: string;
+  insumoId?: string;
+  idInsumo?: string;
+}
+
+interface InterceptorRequestBody {
+  detalles?: unknown;
+  articulosIds?: unknown;
+}
+
 @Injectable()
 export class ArticulosIdsInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
-    const request = context.switchToHttp().getRequest();
+    const request = context
+      .switchToHttp()
+      .getRequest<{ body: InterceptorRequestBody }>();
 
     // Procesar detalles (nuevo formato con cantidades)
     if (request.body && request.body.detalles) {
@@ -54,9 +68,9 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
 
       if (typeof detalles === 'string') {
         try {
-          const parsed = JSON.parse(detalles);
+          const parsed: unknown = JSON.parse(detalles);
           request.body.detalles = Array.isArray(parsed) ? parsed : [parsed];
-        } catch (error) {
+        } catch (_error) {
           request.body.detalles = [];
         }
       } else if (!Array.isArray(detalles)) {
@@ -65,19 +79,21 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
 
       // Verificar que cada detalle tenga articuloManufacturadoId válido
       if (Array.isArray(request.body.detalles)) {
-        request.body.detalles = request.body.detalles.map((detalle) => {
-          // Normalizar campos legacy
-          if (!detalle.articuloManufacturadoId && detalle.articuloId) {
-            detalle.articuloManufacturadoId = detalle.articuloId;
-          }
-          if (
-            !detalle.articuloInsumoId &&
-            (detalle.insumoId || detalle.idInsumo)
-          ) {
-            detalle.articuloInsumoId = detalle.insumoId || detalle.idInsumo;
-          }
-          return detalle;
-        });
+        request.body.detalles = request.body.detalles.map(
+          (detalle: LegacyDetalleBody) => {
+            // Normalizar campos legacy
+            if (!detalle.articuloManufacturadoId && detalle.articuloId) {
+              detalle.articuloManufacturadoId = detalle.articuloId;
+            }
+            if (
+              !detalle.articuloInsumoId &&
+              (detalle.insumoId || detalle.idInsumo)
+            ) {
+              detalle.articuloInsumoId = detalle.insumoId || detalle.idInsumo;
+            }
+            return detalle;
+          },
+        );
       }
     }
 
@@ -87,9 +103,9 @@ export class ArticulosIdsInterceptor implements NestInterceptor {
 
       if (typeof articulosIds === 'string') {
         try {
-          const parsed = JSON.parse(articulosIds);
+          const parsed: unknown = JSON.parse(articulosIds);
           request.body.articulosIds = Array.isArray(parsed) ? parsed : [parsed];
-        } catch (error) {
+        } catch (_error) {
           request.body.articulosIds = [articulosIds];
         }
       } else if (!Array.isArray(articulosIds)) {
@@ -326,7 +342,7 @@ export class PromocionController {
     @Query('includeDeleted') includeDeleted?: string,
     @Query('onlyDeleted') onlyDeleted?: string,
   ): Promise<SerializerPromocionDto[]> {
-    const filters: any = { sucursalId };
+    const filters: PromocionFilters = { sucursalId };
 
     if (denominacion) filters.denominacion = denominacion;
     if (fechaDesde) filters.fechaDesde = fechaDesde;
@@ -670,8 +686,11 @@ export class PromocionController {
         `❌ [PromocionController] Error al calcular costos para promoción ${promocionId}:`,
         error,
       );
-      console.error(`❌ [PromocionController] Stack trace:`, error.stack);
-      throw error;
+      console.error(
+        `❌ [PromocionController] Stack trace:`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -745,12 +764,12 @@ export class PromocionController {
     status: 200,
     description: 'Endpoint funcionando correctamente',
   })
-  async testEndpoint(): Promise<{
+  testEndpoint(): {
     message: string;
     timestamp: string;
     server: string;
     status: string;
-  }> {
+  } {
     console.log('🔧 [PromocionController] Test endpoint llamado');
     return {
       message: 'Endpoint de promociones funcionando correctamente',
@@ -764,12 +783,12 @@ export class PromocionController {
   @SkipSucursal()
   @ApiOperation({ summary: 'Health check del módulo de promociones' })
   @ApiResponse({ status: 200, description: 'Módulo funcionando correctamente' })
-  async healthCheck(): Promise<{
+  healthCheck(): {
     status: string;
     module: string;
     timestamp: string;
     endpoints: string[];
-  }> {
+  } {
     console.log('🔧 [PromocionController] Health check llamado');
 
     return {
@@ -792,9 +811,10 @@ export class PromocionController {
     summary: 'Endpoint de prueba para verificar cálculo de costos',
   })
   @ApiResponse({ status: 200, description: 'Prueba de costos funcionando' })
-  async testCostosEndpoint(
-    @Param('id') promocionId: string,
-  ): Promise<{ message: string; promocionId: string }> {
+  testCostosEndpoint(@Param('id') promocionId: string): {
+    message: string;
+    promocionId: string;
+  } {
     console.log(
       `🔧 [PromocionController] Test costos endpoint llamado para promoción: ${promocionId}`,
     );

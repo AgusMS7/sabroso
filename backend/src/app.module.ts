@@ -11,7 +11,7 @@ import { envConfig } from './config/envs';
     ConfigModule.forRoot(),
 
     TypeOrmModule.forRootAsync({
-      useFactory: async () => ({
+      useFactory: () => ({
         type: 'postgres',
         host: envConfig.HOST,
         port: envConfig.DB_PORT,

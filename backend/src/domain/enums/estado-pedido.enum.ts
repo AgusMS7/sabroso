@@ -63,7 +63,7 @@ export const EstadoPedidoTransitions: Record<
 
   [EstadoPedido.NOTA_CREDITO]: () => [],
 
-  [EstadoPedido.COMPLETADO]: (formaPago: FormaPago) => [
+  [EstadoPedido.COMPLETADO]: (_formaPago: FormaPago) => [
     EstadoPedido.NOTA_CREDITO,
   ],
 };

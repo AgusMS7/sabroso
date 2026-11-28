@@ -4,6 +4,40 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import * as jwksRsa from 'jwks-rsa';
 import { envConfig } from '../../config/envs';
 
+interface JwtPayload {
+  aud?: string | string[];
+  sub?: string;
+  email?: string;
+  name?: string;
+  nickname?: string;
+  iss?: string;
+  role?: string;
+  roles?: string[] | string;
+  'https://api-test/roles'?: string[] | string;
+  'https://sabroso.com/roles'?: string[] | string;
+  [key: string]: unknown;
+}
+
+interface JwtUser {
+  sub?: string;
+  email?: string;
+  name?: string;
+  nickname?: string;
+  roles?: string[] | string;
+  role?: string;
+  [key: string]: unknown;
+}
+
+function normalizeRoles(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === 'string');
+  }
+  if (typeof value === 'string') {
+    return [value];
+  }
+  return [];
+}
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor() {
@@ -21,27 +55,23 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: any) {
-    // Validar audiencia manualmente (opcional, ya lo hace passport-jwt)
-    if (!payload.aud || !payload.aud.includes(envConfig.AUTH0_AUDIENCE)) {
+  validate(payload: JwtPayload): JwtUser {
+    const aud = payload.aud;
+    const hasAudience = Array.isArray(aud)
+      ? aud.includes(envConfig.AUTH0_AUDIENCE)
+      : typeof aud === 'string'
+        ? aud.includes(envConfig.AUTH0_AUDIENCE)
+        : false;
+    if (!hasAudience) {
       throw new UnauthorizedException('Invalid audience');
     }
 
-    // Extraer roles de diferentes posibles ubicaciones
-    let roles: string[] = [];
-    if (payload['https://api-test/roles']) {
-      roles = Array.isArray(payload['https://api-test/roles'])
-        ? payload['https://api-test/roles']
-        : [payload['https://api-test/roles']];
-    } else if (payload['https://sabroso.com/roles']) {
-      roles = Array.isArray(payload['https://sabroso.com/roles'])
-        ? payload['https://sabroso.com/roles']
-        : [payload['https://sabroso.com/roles']];
-    } else if (payload.roles) {
-      roles = Array.isArray(payload.roles) ? payload.roles : [payload.roles];
-    } else if (payload.role) {
-      roles = [payload.role];
-    }
+    const roles = normalizeRoles(
+      payload['https://api-test/roles'] ||
+        payload['https://sabroso.com/roles'] ||
+        payload.roles ||
+        payload.role,
+    );
 
     console.log('🔧 [JWT] ======= DEBUGGING JWT PAYLOAD =======');
     console.log('🔧 [JWT] Payload completo:', JSON.stringify(payload, null, 2));

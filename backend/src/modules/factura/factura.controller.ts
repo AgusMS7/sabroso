@@ -70,7 +70,6 @@ export class FacturaController extends BaseController<
     @Body() facturaAltaDto: AltaPedidoFacturaDto,
   ): Promise<SerializerFacturaDto> {
     const pedido = await this.pedidoService.findOne(pedidoId);
-    const detallesPedido = await this.pedidoService.getDetallesPedido(pedidoId);
 
     const factura = await this.facturaService.saveFacturaFromPedidoAlta(
       pedido,
@@ -361,7 +360,7 @@ export class FacturaController extends BaseController<
         meta: facturas.meta,
       };
     } catch (error) {
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -390,12 +389,12 @@ export class FacturaController extends BaseController<
               cliente: factura.pedido.cliente,
               domicilioEntrega: factura.pedido.domicilioEntrega,
               detallesPedido: factura.pedido.detallesPedido,
-              sucursal: (factura.pedido as any).sucursal,
+              sucursal: factura.pedido.sucursal,
             }
           : null,
       };
     } catch (error) {
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -451,7 +450,7 @@ export class FacturaController extends BaseController<
       console.error('❌ Error generando archivo:', error);
       res.status(500).json({
         message: 'Error al generar archivo de factura',
-        error: error.message,
+        error: (error as Error).message,
         statusCode: 500,
       });
     }
@@ -500,7 +499,7 @@ export class FacturaController extends BaseController<
         mensaje: 'Factura anulada exitosamente',
       };
     } catch (error) {
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 }

@@ -6,7 +6,7 @@ import {
   HttpException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull } from 'typeorm';
+import { Repository, IsNull, FindOptionsWhere } from 'typeorm';
 import { ArticuloInsumo } from '../../domain/entities/articulo-insumo.entity';
 import {
   CreateArticuloInsumoDto,
@@ -23,6 +23,19 @@ import { DetallePedido } from 'src/domain/entities/detalle-pedido.entity';
 import { ImagenService } from 'src/common/services/imagen.service';
 import { Promocion } from 'src/domain/entities/promocion.entity';
 import { PromocionDetalle } from 'src/domain/entities/promocion-detalle.entity';
+
+interface RankingInsumoVendibleRaw {
+  id: string;
+  denominacion: string;
+  precioCompra: string;
+  cantidadVendida: string;
+  ventaTotal: string;
+  costoTotal: string;
+}
+
+interface RawManufacturadoId {
+  id: string;
+}
 
 @Injectable()
 export class ArticuloInsumoService extends BaseService<
@@ -128,7 +141,7 @@ export class ArticuloInsumoService extends BaseService<
         })
         .groupBy('ai.id, ai.denominacion, ai.precio_compra')
         .orderBy('"cantidadVendida"', 'DESC')
-        .getRawMany();
+        .getRawMany<RankingInsumoVendibleRaw>();
       console.log('[RankingInsumosVendibles] rows crudos:', rows);
 
       return rows.map((r) => {
@@ -380,7 +393,7 @@ export class ArticuloInsumoService extends BaseService<
       }
 
       // Actualizar propiedades (excluyendo urlImagen que se maneja por separado)
-      const { urlImagen, ...dtoWithoutImage } = dto;
+      const { urlImagen: _urlImagen, ...dtoWithoutImage } = dto;
       Object.assign(articuloInsumo, dtoWithoutImage);
 
       // Asegurar que precioVenta se actualiza correctamente
@@ -643,7 +656,9 @@ export class ArticuloInsumoService extends BaseService<
             imagen &&
             (imageError as Error).message.includes('Error al subir imagen')
           ) {
-            throw imageError;
+            throw imageError instanceof Error
+              ? imageError
+              : new Error(String(imageError));
           }
         }
       }
@@ -756,13 +771,13 @@ export class ArticuloInsumoService extends BaseService<
         manufacturados: Array.from(manufacturadosMap.values()).map((m) => ({
           id: m.id,
           denominacion: m.denominacion,
-          deletedAt: (m as any).deletedAt || null,
+          deletedAt: m.deletedAt || null,
         })),
         promociones: Array.from(promocionesMap.values()).map((p) => ({
           id: p.id,
           denominacion: p.denominacion,
           activa: p.activa,
-          deletedAt: (p as any).deletedAt || null,
+          deletedAt: p.deletedAt || null,
         })),
       };
     } catch (error) {
@@ -833,7 +848,7 @@ export class ArticuloInsumoService extends BaseService<
           .createQueryBuilder('dam')
           .select('dam.id_articulo_manufacturado', 'id')
           .where('dam.id_articulo_insumo = :id', { id })
-          .getRawMany();
+          .getRawMany<RawManufacturadoId>();
         const uniqueManufIds = Array.from(
           new Set(rawManufIds.map((r) => r.id)),
         ).filter(Boolean);
@@ -841,11 +856,10 @@ export class ArticuloInsumoService extends BaseService<
         const pendientesManufact: string[] = [];
 
         for (const manufId of uniqueManufIds) {
-          const fullManuf: any =
-            await this.articuloManufacturadoRepository.findOne({
-              where: { id: manufId },
-              withDeleted: true,
-            });
+          const fullManuf = await this.articuloManufacturadoRepository.findOne({
+            where: { id: manufId },
+            withDeleted: true,
+          });
           if (!fullManuf) continue;
           if (!fullManuf.deletedAt) continue; // ya activo
           // Obtener detalles (insumos) del manufacturado
@@ -860,7 +874,7 @@ export class ArticuloInsumoService extends BaseService<
                 where: { id: det.articuloInsumo.id },
                 withDeleted: true,
               });
-              if (!ins || (ins as any).deletedAt) {
+              if (!ins || ins.deletedAt) {
                 allInsumosActivos = false;
                 break;
               }
@@ -881,7 +895,7 @@ export class ArticuloInsumoService extends BaseService<
             withDeleted: true,
           });
         const activosIds = manufacturadosRestaurados
-          .filter((m) => !(m as any).deletedAt)
+          .filter((m) => !m.deletedAt)
           .map((m) => m.id);
 
         // 2. Promos que referencian este insumo directamente
@@ -918,7 +932,7 @@ export class ArticuloInsumoService extends BaseService<
             ],
           });
           if (!fullPromo) continue;
-          if (!(fullPromo as any).deletedAt) continue; // ya activa o inactiva pero no eliminada
+          if (!fullPromo.deletedAt) continue; // ya activa o inactiva pero no eliminada
           // Validar dependencias: todos los insumos y manufacturados sin deletedAt
           let depsActivas = true;
           for (const d of fullPromo.detalles || []) {
@@ -927,7 +941,7 @@ export class ArticuloInsumoService extends BaseService<
                 where: { id: d.articuloInsumo.id },
                 withDeleted: true,
               });
-              if (!ins || (ins as any).deletedAt) {
+              if (!ins || ins.deletedAt) {
                 depsActivas = false;
                 break;
               }
@@ -936,7 +950,7 @@ export class ArticuloInsumoService extends BaseService<
                 where: { id: d.articuloManufacturado.id },
                 withDeleted: true,
               });
-              if (!manf || (manf as any).deletedAt) {
+              if (!manf || manf.deletedAt) {
                 depsActivas = false;
                 break;
               }
@@ -1165,7 +1179,10 @@ export class ArticuloInsumoService extends BaseService<
   ): Promise<SerializerArticuloInsumoDto> {
     try {
       // Buscar insumo con filtro de sucursal
-      const where: any = { id: idInsumo, deletedAt: IsNull() };
+      const where: FindOptionsWhere<ArticuloInsumo> = {
+        id: idInsumo,
+        deletedAt: IsNull(),
+      };
 
       if (sucursalId) {
         where.idSucursal = sucursalId;
@@ -1220,7 +1237,9 @@ export class ArticuloInsumoService extends BaseService<
     sucursalId?: string,
   ): Promise<SerializerArticuloInsumoDto[]> {
     try {
-      const where: any = { deletedAt: IsNull() };
+      const where: FindOptionsWhere<ArticuloInsumo> = {
+        deletedAt: IsNull(),
+      };
 
       if (sucursalId) {
         where.idSucursal = sucursalId;
@@ -1254,7 +1273,7 @@ export class ArticuloInsumoService extends BaseService<
     } catch (error) {
       // Si el error persiste después del filtro (ej. un error en mapEntityToDto no relacionado con esto, o un error de DB), se manejará aquí.
       if (error instanceof ErrorManager || error instanceof HttpException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       console.error('Error inesperado en findAllActive:', error);
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -1286,7 +1305,9 @@ export class ArticuloInsumoService extends BaseService<
     totalPages: number;
   }> {
     try {
-      const where: any = includeDeleted ? {} : { deletedAt: IsNull() };
+      const where: FindOptionsWhere<ArticuloInsumo> = includeDeleted
+        ? {}
+        : { deletedAt: IsNull() };
 
       if (sucursalId) {
         where.idSucursal = sucursalId;
@@ -1369,7 +1390,7 @@ export class ArticuloInsumoService extends BaseService<
       const data = validEntities.map((entity) => {
         const dto = this.mapEntityToDto(entity);
         return includeDeleted || onlyDeleted
-          ? { ...dto, eliminado: !!(entity as any).deletedAt }
+          ? { ...dto, eliminado: !!entity.deletedAt }
           : dto;
       });
 
@@ -1382,7 +1403,7 @@ export class ArticuloInsumoService extends BaseService<
       };
     } catch (error) {
       if (error instanceof ErrorManager || error instanceof HttpException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       console.error('Error inesperado en findAllActivePaginated:', error);
       throw ErrorManager.createSignatureError((error as Error).message);
@@ -1403,7 +1424,9 @@ export class ArticuloInsumoService extends BaseService<
     }[]
   > {
     try {
-      const where: any = { deletedAt: IsNull() };
+      const where: FindOptionsWhere<ArticuloInsumo> = {
+        deletedAt: IsNull(),
+      };
 
       if (sucursalId) {
         where.idSucursal = sucursalId;
@@ -1461,7 +1484,10 @@ export class ArticuloInsumoService extends BaseService<
     sucursalId?: string,
   ): Promise<SerializerArticuloInsumoDto> {
     try {
-      const where: any = { id, deletedAt: IsNull() };
+      const where: FindOptionsWhere<ArticuloInsumo> = {
+        id,
+        deletedAt: IsNull(),
+      };
 
       if (sucursalId) {
         where.idSucursal = sucursalId;
@@ -1555,7 +1581,9 @@ export class ArticuloInsumoService extends BaseService<
     sucursalId?: string,
   ): Promise<SerializerArticuloInsumoDto[]> {
     try {
-      const where: any = { deletedAt: IsNull() };
+      const where: FindOptionsWhere<ArticuloInsumo> = {
+        deletedAt: IsNull(),
+      };
 
       if (sucursalId) {
         where.idSucursal = sucursalId;
@@ -1586,7 +1614,7 @@ export class ArticuloInsumoService extends BaseService<
     sucursalId?: string,
   ): Promise<SerializerArticuloInsumoDto[]> {
     try {
-      const where: any = {
+      const where: FindOptionsWhere<ArticuloInsumo> = {
         deletedAt: IsNull(),
         esParaElaborar: false, // Solo insumos que NO son para elaborar
       };
@@ -1620,7 +1648,7 @@ export class ArticuloInsumoService extends BaseService<
       return validEntities.map((entity) => this.mapEntityToDto(entity));
     } catch (error) {
       if (error instanceof ErrorManager || error instanceof HttpException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       console.error('Error inesperado en findInsumosVendibles:', error);
       throw ErrorManager.createSignatureError((error as Error).message);

@@ -6,7 +6,6 @@ import { DetallePedido } from 'src/domain/entities/detalle-pedido.entity';
 import { Pedido } from 'src/domain/entities/pedido.entity';
 import { FacturaController } from './factura.controller';
 import { FacturaService } from './factura.service';
-import { DetalleFacturaService } from '../detalle-factura/detalle-factura.service';
 import { DetalleFacturaModule } from '../detalle-factura/detalle-factura.module';
 import { PedidoModule } from '../pedido/pedido.module';
 

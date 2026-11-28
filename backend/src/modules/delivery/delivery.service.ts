@@ -180,10 +180,10 @@ export class DeliveryService {
       return this.mapToResponseDto(deliveryCompleto!);
     } catch (error) {
       console.log(
-        `❌ [DeliveryService] Error al crear delivery: ${error.message}`,
+        `❌ [DeliveryService] Error al crear delivery: ${(error as Error).message}`,
       );
       throw new BadRequestException(
-        `Error al crear delivery automáticamente: ${error.message}`,
+        `Error al crear delivery automáticamente: ${(error as Error).message}`,
       );
     }
   }
@@ -237,7 +237,7 @@ export class DeliveryService {
         return deliveryResponse;
       } catch (createError) {
         console.log(
-          `❌ [DeliveryService] Error al crear delivery automáticamente: ${createError.message}`,
+          `❌ [DeliveryService] Error al crear delivery automáticamente: ${(createError as Error).message}`,
         );
 
         // Listar todos los deliveries para debugging
@@ -254,7 +254,7 @@ export class DeliveryService {
         });
 
         throw new NotFoundException(
-          `Delivery no encontrado y no se pudo crear automáticamente. Usuario: ${usuario.username}, Auth0Id: ${auth0Id}. Error: ${createError.message}`,
+          `Delivery no encontrado y no se pudo crear automáticamente. Usuario: ${usuario.username}, Auth0Id: ${auth0Id}. Error: ${(createError as Error).message}`,
         );
       }
     }
@@ -477,10 +477,10 @@ export class DeliveryService {
         );
       } catch (createError) {
         console.log(
-          `❌ [DeliveryService] Error al crear delivery automáticamente: ${createError.message}`,
+          `❌ [DeliveryService] Error al crear delivery automáticamente: ${(createError as Error).message}`,
         );
         throw new NotFoundException(
-          `Delivery no encontrado y no se pudo crear automáticamente. Error: ${createError.message}`,
+          `Delivery no encontrado y no se pudo crear automáticamente. Error: ${(createError as Error).message}`,
         );
       }
     }
@@ -504,7 +504,7 @@ export class DeliveryService {
       const pedidoDirecto = await this.pedidoRepository.findOne({
         where: {
           id: delivery.pedidoActualId,
-          estado: estadosVisibles as any,
+          estado: estadosVisibles,
           deletedAt: IsNull(),
         },
         relations: [
@@ -535,7 +535,7 @@ export class DeliveryService {
       pedidos = await this.pedidoRepository.find({
         where: {
           delivery: { id: delivery.id },
-          estado: estadosVisibles as any,
+          estado: estadosVisibles,
           deletedAt: IsNull(),
         },
         relations: [

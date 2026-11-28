@@ -1,14 +1,4 @@
-import { Base } from '../../common/bases/base.entity';
-import {
-  Entity,
-  Column,
-  PrimaryGeneratedColumn,
-  CreateDateColumn,
-  UpdateDateColumn,
-  DeleteDateColumn,
-  JoinColumn,
-  ManyToOne,
-} from 'typeorm';
+import { Entity, Column, JoinColumn, ManyToOne } from 'typeorm';
 import { Articulo } from './articulo.entity';
 import { Categoria } from './categoria.entity';
 import { Sucursal } from './sucursal.entity';

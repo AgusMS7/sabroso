@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull } from 'typeorm';
+import { Repository, IsNull, FindManyOptions, FindOptionsWhere } from 'typeorm';
 import { Sucursal } from 'src/domain/entities/sucursal.entity';
 import { DomicilioSucursal } from 'src/domain/entities/domicilio-sucursal.entity';
 import {
@@ -12,6 +12,7 @@ import {
   UpdateSucursalDto,
 } from 'src/domain/dtos/sucursal/sucursal.dto';
 import { SerializerSucursalDto } from 'src/domain/dtos/sucursal/serializer-sucursal.dto';
+import { SerializerDomicilioSucursalDto } from 'src/domain/dtos/domicilio-sucursal/serializer-domicilio-sucursal.dto';
 import { BaseService } from 'src/common/bases/base.service';
 import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
 
@@ -207,9 +208,11 @@ export class SucursalService extends BaseService<
           );
           console.error(
             '[ERROR] Stack del error domicilio:',
-            domicilioError.stack,
+            (domicilioError as Error).stack,
           );
-          throw domicilioError;
+          throw domicilioError instanceof Error
+            ? domicilioError
+            : new Error(String(domicilioError));
         }
       } else if (updateDto.domicilio) {
         console.log(
@@ -219,7 +222,7 @@ export class SucursalService extends BaseService<
 
       // Actualizar la sucursal usando update en lugar de save
       console.log('[DEBUG] Preparando actualizacion de sucursal...');
-      const updateData: any = {};
+      const updateData: Partial<Sucursal> = {};
 
       if (updateDto.nombre) {
         console.log('  - Agregando nombre:', updateDto.nombre);
@@ -263,7 +266,9 @@ export class SucursalService extends BaseService<
           console.log('[SUCCESS] Update ejecutado, resultado:', updateResult);
         } catch (updateError) {
           console.error('[ERROR] Error en update de sucursal:', updateError);
-          throw updateError;
+          throw updateError instanceof Error
+            ? updateError
+            : new Error(String(updateError));
         }
       } else {
         console.log('[INFO] No hay datos de sucursal para actualizar');
@@ -273,12 +278,12 @@ export class SucursalService extends BaseService<
       return this.findOneSucursal(id);
     } catch (error) {
       console.error('[ERROR] Error COMPLETO en updateSucursal:');
-      console.error('  - Tipo de error:', error.constructor.name);
-      console.error('  - Mensaje:', error.message);
+      console.error('  - Tipo de error:', (error as Error).constructor.name);
+      console.error('  - Mensaje:', (error as Error).message);
       console.error('  - ID sucursal:', id);
       console.error('  - DTO recibido:', JSON.stringify(updateDto, null, 2));
-      console.error('  - Stack completo:', error.stack);
-      throw error;
+      console.error('  - Stack completo:', (error as Error).stack);
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -324,7 +329,7 @@ export class SucursalService extends BaseService<
         domiciliosCount: sucursal.domicilios?.length,
       });
 
-      let result;
+      let result: SerializerSucursalDto;
       try {
         result = toDto(SerializerSucursalDto, sucursal);
         console.log('[SUCCESS] DTO base creado');
@@ -336,13 +341,16 @@ export class SucursalService extends BaseService<
         });
       } catch (transformError) {
         console.error('[ERROR] Error en transformacion toDto:', transformError);
-        throw transformError;
+        throw transformError instanceof Error
+          ? transformError
+          : new Error(String(transformError));
       }
 
       // Manually map the first domicilio since we removed the Transform decorator
       if (sucursal.domicilios && sucursal.domicilios.length > 0) {
         console.log('[DEBUG] Mapeando domicilio manualmente...');
-        result.domicilio = sucursal.domicilios[0] as any;
+        result.domicilio = sucursal
+          .domicilios[0] as unknown as SerializerDomicilioSucursalDto;
         console.log('[SUCCESS] Domicilio mapeado');
       } else {
         console.log('[WARNING] No hay domicilios para mapear');
@@ -353,9 +361,9 @@ export class SucursalService extends BaseService<
     } catch (error) {
       console.error('[ERROR] Error en findOneSucursal:');
       console.error('  - ID:', id);
-      console.error('  - Error:', error.message);
-      console.error('  - Stack:', error.stack);
-      throw error;
+      console.error('  - Error:', (error as Error).message);
+      console.error('  - Stack:', (error as Error).stack);
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -363,13 +371,15 @@ export class SucursalService extends BaseService<
     limit?: number,
     activa?: boolean,
   ): Promise<SerializerSucursalDto[]> {
-    const whereConditions: any = { deletedAt: IsNull() };
+    const whereConditions: FindOptionsWhere<Sucursal> = {
+      deletedAt: IsNull(),
+    };
 
     if (activa !== undefined) {
       whereConditions.activa = activa;
     }
 
-    const queryOptions: any = {
+    const queryOptions: FindManyOptions<Sucursal> = {
       where: whereConditions,
       relations: ['empresa', 'domicilios', 'promociones'],
     };
@@ -387,7 +397,8 @@ export class SucursalService extends BaseService<
         sucursales[index].domicilios &&
         sucursales[index].domicilios.length > 0
       ) {
-        sucursalDto.domicilio = sucursales[index].domicilios[0] as any;
+        sucursalDto.domicilio = sucursales[index]
+          .domicilios[0] as unknown as SerializerDomicilioSucursalDto;
       }
     });
     return result;
@@ -409,7 +420,8 @@ export class SucursalService extends BaseService<
         sucursales[index].domicilios &&
         sucursales[index].domicilios.length > 0
       ) {
-        sucursalDto.domicilio = sucursales[index].domicilios[0] as any;
+        sucursalDto.domicilio = sucursales[index]
+          .domicilios[0] as unknown as SerializerDomicilioSucursalDto;
       }
     });
     return result;

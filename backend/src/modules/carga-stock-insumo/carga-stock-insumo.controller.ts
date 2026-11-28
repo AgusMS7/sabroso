@@ -5,20 +5,13 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
-  UseGuards,
   UseInterceptors,
   ClassSerializerInterceptor,
 } from '@nestjs/common';
 import { CargaStockInsumoService } from './carga-stock-insumo.service';
 import { CreateCargaStockInsumoDto } from 'src/domain/dtos/carga-stock-insumo/carga-stock-insumo.dto';
 import { CargaStockInsumoSerializerDto } from 'src/domain/dtos/carga-stock-insumo/carga-stock-insumo-serializer.dto';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
-import { CargaStockInsumo } from 'src/domain/entities/carga-stock-insumo.entity';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { plainToClass } from 'class-transformer';
 import { PaginatedResponseDto } from 'src/common/dtos/paginated-response.dto';
 

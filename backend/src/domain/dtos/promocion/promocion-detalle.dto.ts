@@ -14,7 +14,7 @@ export class CreatePromocionDetalleDto {
       'ID del artículo manufacturado (mutuamente excluyente con articuloInsumoId)',
     example: 'uuid-articulo-manufacturado',
   })
-  @ValidateIf((o) => !o.articuloInsumoId)
+  @ValidateIf((o: CreatePromocionDetalleDto) => !o.articuloInsumoId)
   @IsString()
   @IsNotEmpty()
   articuloManufacturadoId?: string;
@@ -24,7 +24,7 @@ export class CreatePromocionDetalleDto {
       'ID del artículo insumo vendible (mutuamente excluyente con articuloManufacturadoId)',
     example: 'uuid-articulo-insumo',
   })
-  @ValidateIf((o) => !o.articuloManufacturadoId)
+  @ValidateIf((o: CreatePromocionDetalleDto) => !o.articuloManufacturadoId)
   @IsString()
   @IsNotEmpty()
   articuloInsumoId?: string;
@@ -36,7 +36,7 @@ export class CreatePromocionDetalleDto {
   })
   @IsNumber()
   @IsPositive()
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }): unknown => {
     if (typeof value === 'string') {
       return parseInt(value, 10);
     }

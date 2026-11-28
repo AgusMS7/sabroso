@@ -100,7 +100,7 @@ export class SeedingService implements OnModuleInit {
         (error as Error).stack || '',
         'SeedingService',
       );
-      throw error;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 }

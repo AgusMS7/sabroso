@@ -6,7 +6,6 @@ import {
   IsEmail,
   IsOptional,
   IsUrl,
-  MinLength,
   MaxLength,
 } from 'class-validator';
 

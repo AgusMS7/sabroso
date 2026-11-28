@@ -31,10 +31,12 @@ const enVarsSchema = joi
   .unknown()
   .required();
 
-const { error, value: envVars } = enVarsSchema.validate(process.env);
+const validation = enVarsSchema.validate(process.env);
 
-if (error) {
-  throw new Error(`Config validation error: ${error.message}`);
+if (validation.error) {
+  throw new Error(
+    `Config validation error: ${(validation.error as Error).message}`,
+  );
 }
 
 interface EnvVars {
@@ -54,6 +56,8 @@ interface EnvVars {
   AUTH0_ISSUER_URI: string;
   AUTH0_AUDIENCE: string;
 }
+
+const envVars = validation.value as EnvVars;
 
 export const envConfig: EnvVars = {
   PORT: envVars.PORT,

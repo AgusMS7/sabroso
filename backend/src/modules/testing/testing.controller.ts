@@ -13,7 +13,7 @@ export class TestingController {
   @Get('public')
   @ApiOperation({ summary: 'Endpoint público para testing de conectividad' })
   @ApiResponse({ status: 200, description: 'Conexión exitosa' })
-  async getPublic(): Promise<{ message: string }> {
+  getPublic(): { message: string } {
     return { message: 'Public endpoint working - Backend is connected' };
   }
 
@@ -24,7 +24,7 @@ export class TestingController {
   @ApiResponse({ status: 200, description: 'Acceso autorizado para admin' })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
-  async getAdminOnly(): Promise<{ message: string }> {
+  getAdminOnly(): { message: string } {
     return { message: 'Admin authentication working correctly' };
   }
 

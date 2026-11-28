@@ -8,7 +8,6 @@ import {
   Get,
   UploadedFile,
   UseInterceptors,
-  ParseUUIDPipe,
   Query,
   Patch,
   UseGuards,
@@ -546,7 +545,7 @@ export class ArticuloInsumoController {
   })
   async restore(@Param('id') id: string): Promise<SerializerArticuloInsumoDto> {
     const restored = await this.service.restore(id);
-    return restored as any; // casting rápido al serializer; opcional map si se requiere
+    return restored as unknown as SerializerArticuloInsumoDto;
   }
 
   @Delete(':id/hard')

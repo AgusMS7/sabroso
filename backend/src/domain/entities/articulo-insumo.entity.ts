@@ -1,7 +1,6 @@
 import { Entity, Column, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
 import { RubroArticulo } from './rubro-articulo.entity';
 import { UnidadMedida } from './unidad-medida.entity';
-import { Base } from '../../common/bases/base.entity';
 import { Articulo } from './articulo.entity';
 import { DetalleArticuloManufacturado } from './detalle-articulo-manufacturado.entity';
 import { Sucursal } from './sucursal.entity';

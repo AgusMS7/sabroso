@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull } from 'typeorm';
+import { Repository, IsNull, FindOptionsWhere } from 'typeorm';
 import { Menu } from '../../domain/entities/menu.entity';
 import { MenuItem } from '../../domain/entities/menu-item.entity';
 import {
@@ -15,7 +15,7 @@ import {
   UpdateMenuItemDto,
   SerializerMenuDto,
 } from '../../domain/dtos/menu/menu.dto';
-import { EstadoMenu, TipoMenu, DiaSemana } from '../../domain/enums';
+import { EstadoMenu } from '../../domain/enums';
 import { BaseService } from '../../common/bases/base.service';
 import { ErrorManager } from '../../common/exception/error.manager';
 
@@ -58,7 +58,7 @@ export class MenuService extends BaseService<
       return this.convertirASerializerDto(savedMenu);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -81,7 +81,7 @@ export class MenuService extends BaseService<
       } = query;
 
       // Build filter conditions
-      const whereConditions: any = { deletedAt: IsNull() };
+      const whereConditions: FindOptionsWhere<Menu> = { deletedAt: IsNull() };
 
       if (tipo) {
         whereConditions.tipo = tipo;
@@ -107,8 +107,7 @@ export class MenuService extends BaseService<
       let filteredMenus = menus;
       if (diaSemana) {
         filteredMenus = menus.filter(
-          (menu) =>
-            menu.diasSemana && menu.diasSemana.includes(diaSemana as any),
+          (menu) => menu.diasSemana && menu.diasSemana.includes(diaSemana),
         );
       }
 
@@ -173,7 +172,7 @@ export class MenuService extends BaseService<
       return this.convertirASerializerDto(savedMenu);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -350,7 +349,7 @@ export class MenuService extends BaseService<
       } = query;
 
       // Build filter conditions with sucursal filter
-      const whereConditions: any = {
+      const whereConditions: FindOptionsWhere<Menu> = {
         deletedAt: IsNull(),
         sucursalId: sucursalId,
       };
@@ -368,7 +367,7 @@ export class MenuService extends BaseService<
       }
 
       // Get menus with basic pagination
-      const [menus, total] = await this.menuRepository.findAndCount({
+      const [menus] = await this.menuRepository.findAndCount({
         where: whereConditions,
         take: limit,
         skip: (page - 1) * limit,

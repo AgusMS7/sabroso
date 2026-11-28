@@ -28,6 +28,17 @@ export class CompleteRubroArticuloDto extends SimpleRubroArticuloDto {
   subRubros?: SimpleRubroArticuloDto[];
 }
 
+interface RubroDtoData {
+  id: string;
+  denominacion: string;
+  activo: boolean;
+  createdAt: string;
+  updatedAt: string | Date;
+  cantidadArticulos: number;
+  rubroPadre?: { id: string; denominacion: string };
+  subRubros?: { id: string; denominacion: string }[];
+}
+
 @Injectable()
 export class RubroArticuloService extends BaseService<
   RubroArticulo,
@@ -86,7 +97,7 @@ export class RubroArticuloService extends BaseService<
     }
 
     // Determinar qué hacer con rubroPadre
-    let rubroPadreToSet: any;
+    let rubroPadreToSet: { id: string } | RubroArticulo | null | undefined;
 
     if (updateDto.rubroPadreId === null) {
       // Remover padre explícitamente
@@ -199,7 +210,7 @@ export class RubroArticuloService extends BaseService<
       });
       const unique = new Map<string, { id: string; denominacion: string }>();
       detalles.forEach((d) => {
-        const am: any = d.articuloManufacturado;
+        const am = d.articuloManufacturado;
         if (am?.id)
           unique.set(am.id, { id: am.id, denominacion: am.denominacion });
       });
@@ -446,9 +457,9 @@ export class RubroArticuloService extends BaseService<
 
     // Marcar flags eliminado/deletedAt en DTOs
     data.forEach((d) => {
-      const original = rubros.find((r) => r.id === d.id) as any;
-      (d as any).deletedAt = original?.deletedAt || null;
-      (d as any).eliminado = !!original?.deletedAt;
+      const original = rubros.find((r) => r.id === d.id);
+      d.deletedAt = (original?.deletedAt ?? null) as unknown as Date | null;
+      d.eliminado = !!original?.deletedAt;
     });
 
     return {
@@ -583,9 +594,9 @@ export class RubroArticuloService extends BaseService<
    */
   private prepareDtoData(
     rubro: RubroArticulo,
-    includeFullHierarchy: boolean = false,
-  ): any {
-    const data: any = {
+    _includeFullHierarchy: boolean = false,
+  ): RubroDtoData {
+    const data: RubroDtoData = {
       id: rubro.id,
       denominacion: rubro.denominacion,
       activo: rubro.activo,

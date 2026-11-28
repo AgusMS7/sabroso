@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull, Like } from 'typeorm';
+import { Repository, IsNull, Like, FindOptionsWhere } from 'typeorm';
 import { Categoria } from 'src/domain/entities/categoria.entity';
 import {
   CreateCategoriaDto,
@@ -38,7 +38,7 @@ export class CategoriaService extends BaseService<
     sucursalId?: string,
   ): Promise<SerializerCategoriaDto[]> {
     try {
-      const where: any = { deletedAt: IsNull() };
+      const where: FindOptionsWhere<Categoria> = { deletedAt: IsNull() };
 
       if (nombre) {
         where.denominacion = Like(`%${nombre}%`);
@@ -175,7 +175,7 @@ export class CategoriaService extends BaseService<
     sucursalId?: string,
   ): Promise<SerializerCategoriaDto> {
     try {
-      const where: any = { id, deletedAt: IsNull() };
+      const where: FindOptionsWhere<Categoria> = { id, deletedAt: IsNull() };
 
       if (sucursalId) {
         where.idSucursal = sucursalId;
@@ -248,8 +248,9 @@ export class CategoriaService extends BaseService<
       };
     }
 
-    dto.deletedAt = (entity as any).deletedAt ?? null;
-    dto.eliminado = !!(entity as any).deletedAt;
+    const deletedAt = (entity.deletedAt ?? null) as unknown as Date | null;
+    dto.deletedAt = deletedAt;
+    dto.eliminado = !!entity.deletedAt;
 
     return dto;
   }
@@ -343,7 +344,7 @@ export class CategoriaService extends BaseService<
       return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -393,7 +394,7 @@ export class CategoriaService extends BaseService<
       return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -496,7 +497,7 @@ export class CategoriaService extends BaseService<
       return this.mapEntityToDto(entityWithRelations!);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }
@@ -571,7 +572,7 @@ export class CategoriaService extends BaseService<
       return this.mapEntityToDto(updatedEntity!);
     } catch (error) {
       if (error instanceof BadRequestException) {
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       throw ErrorManager.createSignatureError((error as Error).message);
     }

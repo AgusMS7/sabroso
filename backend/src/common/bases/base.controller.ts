@@ -1,5 +1,4 @@
 import {
-  Controller,
   Get,
   Post,
   Put,
@@ -13,13 +12,7 @@ import {
 import { BaseService } from './base.service';
 import { Base } from './base.entity';
 import { PaginationDto } from '../dtos/pagination-common.dto';
-import {
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { DeepPartial } from 'typeorm';
 
 export abstract class BaseController<

@@ -14,7 +14,7 @@ import {
 import { BaseService } from 'src/common/bases/base.service';
 import { ErrorManager } from 'src/common/exception/error.manager';
 import { Pedido } from 'src/domain/entities/pedido.entity';
-import { toDto, toDtoList } from 'src/common/util/transform-dto.util';
+import { toDtoList } from 'src/common/util/transform-dto.util';
 import { SerializerDetallePedidoDto } from 'src/domain/dtos/detalle-pedido/serializer-detalle-pedido.dto';
 import { ArticuloInsumo } from 'src/domain/entities/articulo-insumo.entity';
 import { ArticuloManufacturado } from 'src/domain/entities/articulo-manufacturado.entity';

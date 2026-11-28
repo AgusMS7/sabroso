@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as PDFDocument from 'pdfkit';
+import { PdfFacturaData } from '../util/pdf-factura.types';
 
 type PdfDoc = PDFKit.PDFDocument;
 
@@ -30,7 +31,7 @@ export class ReliablePdfService {
   private readonly ROW_H = 14; // altura base de fila
   private readonly FOOTER_H = 46; // reserva para el footer
 
-  async generateFacturaPdf(facturaData: any): Promise<Buffer> {
+  async generateFacturaPdf(facturaData: PdfFacturaData): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       try {
         const doc = new PDFDocument({ margin: this.MARGIN, size: 'A4' });
@@ -68,14 +69,16 @@ export class ReliablePdfService {
         }
 
         const chunks: Buffer[] = [];
-        doc.on('data', (c) => chunks.push(c));
+        doc.on('data', (c) => chunks.push(c as Buffer));
         doc.on('end', () => resolve(Buffer.concat(chunks)));
-        doc.on('error', (e) => reject(e));
+        doc.on('error', (e) =>
+          reject(e instanceof Error ? e : new Error(String(e))),
+        );
 
         this.generatePdfContent(doc, facturaData);
         doc.end();
       } catch (error) {
-        reject(error);
+        reject(error instanceof Error ? error : new Error(String(error)));
       }
     });
   }
@@ -180,7 +183,7 @@ export class ReliablePdfService {
     doc.restore();
     return y + printed * doc.heightOfString('X', { width: w }) + 2;
   }
-  private fmtDate(d: any) {
+  private fmtDate(d?: string | Date | null) {
     if (!d) return '-';
     try {
       return new Date(d).toLocaleDateString('es-AR');
@@ -201,12 +204,12 @@ export class ReliablePdfService {
   private safe<T>(v: T | undefined | null, def: T): T {
     return v ?? def;
   }
-  private clean(text?: string) {
+  private clean(text?: string | number) {
     return (text ?? '').toString();
   }
 
   /** ---------- CONTENIDO ---------- */
-  private generatePdfContent(doc: PdfDoc, factura: any): void {
+  private generatePdfContent(doc: PdfDoc, factura: PdfFacturaData): void {
     const cliente = factura.pedido?.cliente || factura.cliente;
     const pedido = factura.pedido;
     const sucursal = pedido?.sucursal;
@@ -480,8 +483,7 @@ export class ReliablePdfService {
 
     /** TABLA DE PRODUCTOS - FIT TO PAGE */
     const hasDetalles =
-      Array.isArray(pedido?.detallesPedido) &&
-      pedido!.detallesPedido.length > 0;
+      Array.isArray(pedido?.detallesPedido) && pedido.detallesPedido.length > 0;
     if (hasDetalles) {
       y = this.ensureSpace(doc, y, 18 + this.ROW_H * 2);
       y = this.chipHeader(
@@ -516,7 +518,7 @@ export class ReliablePdfService {
       y += this.ROW_H;
       this.line(doc, y - 3);
 
-      const detalles = pedido!.detallesPedido;
+      const detalles = pedido.detallesPedido ?? [];
       const reservedForTotals = 8 /*line*/ + 36 /*totalBox*/ + 10 /*gap*/ + 0;
       const bottomLimit = this.pageBottom(doc) - reservedForTotals;
 

@@ -8,8 +8,13 @@ import { Reflector } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { validate as isUUID } from 'uuid';
+import type { Request } from 'express';
 import { Sucursal } from 'src/domain/entities/sucursal.entity';
 import { SKIP_SUCURSAL_KEY } from '../decorators/skip-sucursal.decorator';
+
+interface SucursalRequest extends Request {
+  sucursalId?: string;
+}
 
 @Injectable()
 export class SucursalGuard implements CanActivate {
@@ -33,7 +38,7 @@ export class SucursalGuard implements CanActivate {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<SucursalRequest>();
 
     // Debug: Log todos los headers recibidos
     console.log('🔍 [SucursalGuard] Headers recibidos:', {
@@ -55,7 +60,7 @@ export class SucursalGuard implements CanActivate {
     }
 
     // Validar formato UUID
-    if (!isUUID(sucursalId)) {
+    if (typeof sucursalId !== 'string' || !isUUID(sucursalId)) {
       console.error(
         '❌ [SucursalGuard] Header X-Sucursal-Id no es UUID válido:',
         sucursalId,

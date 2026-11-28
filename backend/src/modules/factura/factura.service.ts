@@ -29,6 +29,162 @@ export class AltaPedidoFacturaDto {
   formaPago: FormaPago;
 }
 
+// Tipos auxiliares para resultados crudos de consultas SQL
+type NumericRaw = string | number;
+
+interface EstadisticasBasicasRaw {
+  totalFacturas?: NumericRaw;
+  totalfacturas?: NumericRaw;
+  ingresosTotales?: NumericRaw;
+  ingresostotales?: NumericRaw;
+  promedioFactura?: NumericRaw;
+  promediofactura?: NumericRaw;
+  facturaMinima?: NumericRaw;
+  facturaminima?: NumericRaw;
+  facturaMaxima?: NumericRaw;
+  facturamaxima?: NumericRaw;
+}
+
+interface FacturacionFormaPagoRaw {
+  formaPago?: string;
+  formapago?: string;
+  cantidad?: NumericRaw;
+  CANTIDAD?: NumericRaw;
+  total?: NumericRaw;
+  TOTAL?: NumericRaw;
+}
+
+interface FacturacionPorDiaRaw {
+  fecha?: string;
+  cantidad?: NumericRaw;
+  total?: NumericRaw;
+}
+
+interface RankingProductoRaw {
+  productoId?: string;
+  productoid?: string;
+  nombreProducto?: string;
+  nombreproducto?: string;
+  cantidadFacturada?: NumericRaw;
+  cantidadfacturada?: NumericRaw;
+  ingresosTotales?: NumericRaw;
+  ingresostotales?: NumericRaw;
+  precioPromedio?: NumericRaw;
+  preciopromedio?: NumericRaw;
+}
+
+interface ReporteFacturaRaw {
+  f_id?: string;
+  f_fechaFacturacion?: string | Date;
+  f_totalVenta?: NumericRaw;
+  f_formaPago?: string;
+  f_estado?: string;
+  f_mpPaymentId?: string | number;
+  pedidoId?: string;
+  clienteNombre?: string;
+  clienteApellido?: string;
+}
+
+interface MetricaPeriodoRaw {
+  periodo?: string;
+  cantidadFacturas?: NumericRaw;
+  cantidadfacturas?: NumericRaw;
+  ingresosTotales?: NumericRaw;
+  ingresostotales?: NumericRaw;
+  promedioFactura?: NumericRaw;
+  promediofactura?: NumericRaw;
+}
+
+interface TopClienteRaw {
+  clienteId?: string;
+  clienteid?: string;
+  clienteNombre?: string;
+  clientenombre?: string;
+  clienteApellido?: string;
+  clienteapellido?: string;
+  clienteEmail?: string;
+  clienteemail?: string;
+  cantidadFacturas?: NumericRaw;
+  cantidadfacturas?: NumericRaw;
+  totalFacturado?: NumericRaw;
+  totalfacturado?: NumericRaw;
+}
+
+export interface EstadisticasFacturacion {
+  periodo: { desde: Date; hasta: Date };
+  estadisticasBasicas: {
+    totalFacturas: number;
+    ingresosTotales: number;
+    promedioFactura: number;
+    facturaMinima: number;
+    facturaMaxima: number;
+  };
+  facturacionPorFormaPago: Array<{
+    formaPago: string;
+    cantidad: number;
+    total: number;
+  }>;
+  facturacionPorDia: Array<{ fecha: string; cantidad: number; total: number }>;
+}
+
+export interface RankingProductoFacturado {
+  posicion: number;
+  productoId?: string;
+  nombreProducto: string;
+  cantidadFacturada: number;
+  ingresosTotales: number;
+  precioPromedio: number;
+}
+
+export interface MetricaPeriodo {
+  periodo?: string;
+  cantidadFacturas: number;
+  ingresosTotales: number;
+  promedioFactura: number;
+}
+
+export interface TopClienteFacturacion {
+  posicion: number;
+  clienteId?: string;
+  nombre?: string;
+  apellido?: string;
+  email?: string;
+  cantidadFacturas: number;
+  totalFacturado: number;
+  promedioFactura: number;
+}
+
+interface FacturaFilters {
+  estado?: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  formaPago?: FormaPago;
+  clienteId?: string;
+  nroFactura?: string;
+  page?: number;
+  limit?: number;
+}
+
+interface SucursalConDomicilio {
+  domicilio?: {
+    calle?: string;
+    numero?: string | number;
+    localidad?: string;
+    codigoPostal?: string;
+  };
+}
+
+export interface ReporteFacturaDto {
+  id?: string;
+  fechaFacturacion?: string | Date;
+  totalVenta: number;
+  formaPago?: string;
+  estado?: string;
+  mpPaymentId?: string | number;
+  pedido: { id?: string };
+  cliente: { nombre?: string; apellido?: string };
+}
+
 @Injectable()
 export class FacturaService extends BaseService<
   Factura,
@@ -77,7 +233,7 @@ export class FacturaService extends BaseService<
       factura.pedido.sucursal.domicilios.length > 0
     ) {
       const primerDomicilio = factura.pedido.sucursal.domicilios[0];
-      (factura.pedido.sucursal as any).domicilio = {
+      (factura.pedido.sucursal as unknown as SucursalConDomicilio).domicilio = {
         calle: primerDomicilio.calle,
         numero: primerDomicilio.numero,
         localidad: primerDomicilio.localidad,
@@ -187,7 +343,7 @@ export class FacturaService extends BaseService<
         } catch (detalleError) {
           console.error(
             `❌ Error al crear detalle de factura para pedido ${detallePedido.id}:`,
-            detalleError.message,
+            (detalleError as Error).message,
           );
           // Continuar con los otros detalles, no fallar toda la factura
         }
@@ -296,7 +452,7 @@ export class FacturaService extends BaseService<
   async getEstadisticasFacturacion(
     fechaDesde?: Date,
     fechaHasta?: Date,
-  ): Promise<any> {
+  ): Promise<EstadisticasFacturacion> {
     try {
       const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1); // Inicio del año
       const hasta = fechaHasta || new Date(); // Hoy
@@ -319,7 +475,7 @@ export class FacturaService extends BaseService<
           'MIN(f.totalVenta) as facturaMinima',
           'MAX(f.totalVenta) as facturaMaxima',
         ])
-        .getRawOne();
+        .getRawOne<EstadisticasBasicasRaw>();
 
       // Algunos drivers (MySQL) retornan aliases en minúsculas
       const estadisticasBasicas = {
@@ -338,7 +494,7 @@ export class FacturaService extends BaseService<
         facturaMaxima:
           estadisticasBasicasRaw?.facturaMaxima ??
           estadisticasBasicasRaw?.facturamaxima,
-      } as any;
+      };
 
       // Facturación por forma de pago
       const facturacionPorFormaPagoRaw = await this.facturaRepository
@@ -353,9 +509,9 @@ export class FacturaService extends BaseService<
           estadoAnulada: 'anulada',
         })
         .groupBy('f.formaPago')
-        .getRawMany();
+        .getRawMany<FacturacionFormaPagoRaw>();
       const facturacionPorFormaPago = facturacionPorFormaPagoRaw.map((r) => ({
-        formaPago: r.formaPago ?? r.formapago,
+        formaPago: r.formaPago ?? r.formapago ?? '',
         cantidad: Number(r.cantidad ?? r.CANTIDAD ?? 0),
         total: Number(r.total ?? r.TOTAL ?? 0),
       }));
@@ -374,9 +530,9 @@ export class FacturaService extends BaseService<
         })
         .groupBy('DATE(f.fechaFacturacion)')
         .orderBy('fecha', 'ASC')
-        .getRawMany();
+        .getRawMany<FacturacionPorDiaRaw>();
       const facturacionPorDia = facturacionPorDiaRaw.map((d) => ({
-        fecha: d.fecha,
+        fecha: d.fecha ?? '',
         cantidad: Number(d.cantidad ?? 0),
         total: Number(d.total ?? 0),
       }));
@@ -395,7 +551,7 @@ export class FacturaService extends BaseService<
       };
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al obtener estadísticas de facturación: ${error.message}`,
+        `Error al obtener estadísticas de facturación: ${(error as Error).message}`,
       );
     }
   }
@@ -406,7 +562,7 @@ export class FacturaService extends BaseService<
   async getRankingProductosFacturados(
     fechaDesde?: Date,
     fechaHasta?: Date,
-  ): Promise<any[]> {
+  ): Promise<RankingProductoFacturado[]> {
     try {
       const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1);
       const hasta = fechaHasta || new Date();
@@ -437,7 +593,7 @@ export class FacturaService extends BaseService<
           'COALESCE(am.id, ai.id), COALESCE(am.denominacion, ai.denominacion)',
         )
         .orderBy('cantidadFacturada', 'DESC')
-        .getRawMany();
+        .getRawMany<RankingProductoRaw>();
       if (!ranking.length) {
         // 2) Fallback: usar detalles de pedido vinculados a las facturas (por si no se generaron detalles_factura)
         const fallback = await this.facturaRepository
@@ -468,7 +624,7 @@ export class FacturaService extends BaseService<
             'COALESCE(am.id, ai.id), COALESCE(am.denominacion, ai.denominacion)',
           )
           .orderBy('cantidadFacturada', 'DESC')
-          .getRawMany();
+          .getRawMany<RankingProductoRaw>();
         return fallback.map((item, index) => ({
           posicion: index + 1,
           productoId: item.productoId ?? item.productoid,
@@ -499,7 +655,7 @@ export class FacturaService extends BaseService<
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al obtener ranking de productos facturados: ${error.message}`,
+        `Error al obtener ranking de productos facturados: ${(error as Error).message}`,
       );
     }
   }
@@ -515,7 +671,11 @@ export class FacturaService extends BaseService<
     clienteId?: string;
     limit?: number;
     offset?: number;
-  }): Promise<{ facturas: any[]; total: number; estadisticas: any }> {
+  }): Promise<{
+    facturas: ReporteFacturaDto[];
+    total: number;
+    estadisticas: EstadisticasFacturacion;
+  }> {
     try {
       const queryBuilder = this.facturaRepository
         .createQueryBuilder('f')
@@ -574,7 +734,7 @@ export class FacturaService extends BaseService<
 
       queryBuilder.orderBy('f.fechaFacturacion', 'DESC');
 
-      const facturas = await queryBuilder.getRawMany();
+      const facturas = await queryBuilder.getRawMany<ReporteFacturaRaw>();
 
       // Calcular estadísticas del reporte
       const estadisticas = await this.getEstadisticasFacturacion(
@@ -603,7 +763,7 @@ export class FacturaService extends BaseService<
       };
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al obtener reporte de facturación: ${error.message}`,
+        `Error al obtener reporte de facturación: ${(error as Error).message}`,
       );
     }
   }
@@ -615,25 +775,21 @@ export class FacturaService extends BaseService<
     tipo: 'dia' | 'semana' | 'mes',
     fechaDesde?: Date,
     fechaHasta?: Date,
-  ): Promise<any[]> {
+  ): Promise<MetricaPeriodo[]> {
     try {
       const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1);
       const hasta = fechaHasta || new Date();
 
-      let formatoFecha: string;
       let agrupamiento: string;
 
       switch (tipo) {
         case 'dia':
-          formatoFecha = 'YYYY-MM-DD';
           agrupamiento = 'DATE(f.fechaFacturacion)';
           break;
         case 'semana':
-          formatoFecha = 'YYYY-WW';
           agrupamiento = 'YEARWEEK(f.fechaFacturacion)';
           break;
         case 'mes':
-          formatoFecha = 'YYYY-MM';
           agrupamiento = 'DATE_FORMAT(f.fechaFacturacion, "%Y-%m")';
           break;
       }
@@ -652,7 +808,7 @@ export class FacturaService extends BaseService<
         })
         .groupBy(agrupamiento)
         .orderBy('periodo', 'ASC')
-        .getRawMany();
+        .getRawMany<MetricaPeriodoRaw>();
 
       return metricas.map((m) => ({
         periodo: m.periodo,
@@ -662,7 +818,7 @@ export class FacturaService extends BaseService<
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al obtener métricas por período: ${error.message}`,
+        `Error al obtener métricas por período: ${(error as Error).message}`,
       );
     }
   }
@@ -674,7 +830,7 @@ export class FacturaService extends BaseService<
     limit: number = 10,
     fechaDesde?: Date,
     fechaHasta?: Date,
-  ): Promise<any[]> {
+  ): Promise<TopClienteFacturacion[]> {
     try {
       const desde = fechaDesde || new Date(new Date().getFullYear(), 0, 1);
       const hasta = fechaHasta || new Date();
@@ -698,7 +854,7 @@ export class FacturaService extends BaseService<
         .groupBy('c.id, c.nombre, c.apellido, c.email')
         .orderBy('totalFacturado', 'DESC')
         .limit(limit)
-        .getRawMany();
+        .getRawMany<TopClienteRaw>();
 
       return topClientes.map((cliente, index) => ({
         posicion: index + 1,
@@ -718,7 +874,7 @@ export class FacturaService extends BaseService<
       }));
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al obtener top clientes por facturación: ${error.message}`,
+        `Error al obtener top clientes por facturación: ${(error as Error).message}`,
       );
     }
   }
@@ -726,9 +882,15 @@ export class FacturaService extends BaseService<
   /**
    * Buscar facturas con filtros y paginación
    */
-  async findAllWithFilters(
-    filters: any,
-  ): Promise<{ data: Factura[]; meta: any }> {
+  async findAllWithFilters(filters: FacturaFilters): Promise<{
+    data: Factura[];
+    meta: {
+      totalItems: number;
+      itemsPerPage: number;
+      currentPage: number;
+      totalPages: number;
+    };
+  }> {
     try {
       const page = filters.page || 1;
       const limit = filters.limit || 10;
@@ -802,7 +964,9 @@ export class FacturaService extends BaseService<
           factura.pedido.sucursal.domicilios.length > 0
         ) {
           const primerDomicilio = factura.pedido.sucursal.domicilios[0];
-          (factura.pedido.sucursal as any).domicilio = {
+          (
+            factura.pedido.sucursal as unknown as SucursalConDomicilio
+          ).domicilio = {
             calle: primerDomicilio.calle,
             numero: primerDomicilio.numero,
             localidad: primerDomicilio.localidad,
@@ -824,7 +988,7 @@ export class FacturaService extends BaseService<
       };
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al obtener facturas con filtros: ${error.message}`,
+        `Error al obtener facturas con filtros: ${(error as Error).message}`,
       );
     }
   }
@@ -832,7 +996,7 @@ export class FacturaService extends BaseService<
   /**
    * Anular una factura
    */
-  async anularFactura(id: string, motivo: string): Promise<Factura> {
+  async anularFactura(id: string, _motivo: string): Promise<Factura> {
     try {
       const factura = await this.findOne(id);
 
@@ -846,14 +1010,14 @@ export class FacturaService extends BaseService<
 
       // Actualizar estado
       await this.facturaRepository.update(id, {
-        estado: 'anulada' as any,
+        estado: 'anulada',
       });
 
       // Retornar factura actualizada
       return this.findOne(id);
     } catch (error) {
       throw ErrorManager.createSignatureError(
-        `Error al anular factura: ${error.message}`,
+        `Error al anular factura: ${(error as Error).message}`,
       );
     }
   }

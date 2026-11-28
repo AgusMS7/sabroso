@@ -24,8 +24,6 @@ import {
 import { RubroArticuloService } from './rubro-articulo.service';
 import { SerializerRubroArticuloDto } from 'src/domain/dtos/rubro-articulo/serializer-rubro-articulo.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/decorator/roles.guard';
-import { Roles } from '../auth/decorator/roles.decorator';
 import { SucursalGuard } from 'src/common/guards/sucursal.guard';
 import { SucursalId } from 'src/common/decorators/sucursal-id.decorator';
 

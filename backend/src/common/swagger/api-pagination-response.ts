@@ -1,7 +1,9 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiOkResponse, getSchemaPath } from '@nestjs/swagger';
 
-export const ApiPaginationResponse = (entity: any) => {
+export const ApiPaginationResponse = (
+  entity: string | (new (...args: never[]) => unknown),
+) => {
   return applyDecorators(
     ApiOkResponse({
       description: 'Successful request',

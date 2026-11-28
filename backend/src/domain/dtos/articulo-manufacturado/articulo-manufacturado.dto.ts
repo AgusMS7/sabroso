@@ -9,11 +9,40 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
+interface InsumoItem {
+  insumoId: string;
+  cantidad: number;
+}
+
+type TransformValue = { value: unknown };
+
+function trimValue({ value }: TransformValue): unknown {
+  return typeof value === 'string' ? value.trim() : value;
+}
+
+function toNumberValue({ value }: TransformValue): unknown {
+  if (typeof value === 'string') {
+    return parseFloat(value);
+  }
+  return value;
+}
+
+function parseInsumosValue({ value }: TransformValue): unknown {
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value) as InsumoItem[];
+    } catch {
+      return [];
+    }
+  }
+  return value;
+}
+
 export class CreateArticuloManufacturadoDto {
   @ApiProperty({ description: 'Denominación del artículo manufacturado.' })
   @IsString()
   @IsNotEmpty()
-  @Transform(({ value }) => value?.trim())
+  @Transform(trimValue)
   denominacion: string;
 
   @ApiProperty({
@@ -22,7 +51,7 @@ export class CreateArticuloManufacturadoDto {
   })
   @IsString()
   @IsNotEmpty()
-  @Transform(({ value }) => value?.trim())
+  @Transform(trimValue)
   descripcion: string;
 
   @ApiProperty({
@@ -32,12 +61,7 @@ export class CreateArticuloManufacturadoDto {
   @IsNumber()
   @IsNotEmpty()
   @Min(0, { message: 'El tiempo estimado debe ser mayor o igual a 0' })
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return parseFloat(value);
-    }
-    return value;
-  })
+  @Transform(toNumberValue)
   tiempoEstimadoCocina: number;
 
   @ApiPropertyOptional({
@@ -49,12 +73,7 @@ export class CreateArticuloManufacturadoDto {
   @IsOptional()
   @IsNumber()
   @Min(0, { message: 'El costo debe ser mayor o igual a 0' })
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return parseFloat(value);
-    }
-    return value;
-  })
+  @Transform(toNumberValue)
   costo?: number;
 
   @ApiPropertyOptional({
@@ -63,7 +82,7 @@ export class CreateArticuloManufacturadoDto {
   })
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => value?.trim())
+  @Transform(trimValue)
   urlImagen?: string;
 
   @ApiPropertyOptional({
@@ -75,12 +94,7 @@ export class CreateArticuloManufacturadoDto {
   @IsOptional()
   @IsNumber()
   @Min(0, { message: 'El precio de venta debe ser mayor o igual a 0' })
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return parseFloat(value);
-    }
-    return value;
-  })
+  @Transform(toNumberValue)
   precioVenta?: number;
 
   @ApiProperty({
@@ -89,7 +103,7 @@ export class CreateArticuloManufacturadoDto {
   })
   @IsNotEmpty({ message: 'La categoría es requerida' })
   @IsUUID('4', { message: 'El ID de la categoría debe ser un UUID válido' })
-  @Transform(({ value }) => value?.trim())
+  @Transform(trimValue)
   categoriaId: string;
 
   @ApiPropertyOptional({
@@ -97,27 +111,15 @@ export class CreateArticuloManufacturadoDto {
     type: 'array',
   })
   @IsOptional()
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      try {
-        return JSON.parse(value);
-      } catch {
-        return [];
-      }
-    }
-    return value;
-  })
-  insumos?: {
-    insumoId: string;
-    cantidad: number;
-  }[];
+  @Transform(parseInsumosValue)
+  insumos?: InsumoItem[];
 
   @ApiPropertyOptional({
     description: 'ID de la sucursal del artículo manufacturado',
   })
   @IsOptional()
   @IsUUID('4', { message: 'El ID de la sucursal debe ser un UUID válido' })
-  @Transform(({ value }) => value?.trim())
+  @Transform(trimValue)
   sucursalId?: string;
 }
 
