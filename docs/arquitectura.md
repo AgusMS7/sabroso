@@ -18,7 +18,7 @@ El navegador consume la API en `http://localhost:3000/api`. La API persiste en P
 - **Capas:** controller -> service -> repository/TypeORM -> PostgreSQL.
 - **Entidades:** 25 tablas TypeORM; ver `docs/modelo-de-datos.md`.
 - **Autenticacion:** JWT de Auth0 con `JwtAuthGuard`; autorizacion por roles con `RolesGuard`. En desarrollo existe `FlexibleAuthGuard` con una estrategia `jwt-dev`.
-- **Documentacion:** Swagger en `/docs` (configurable con `SWAGGER_PATH`).
+- **Documentacion:** Swagger en `/api/docs` (configurable con `SWAGGER_PATH`).
 - **Integraciones:** Cloudinary para imagenes, MercadoPago para pagos, PDFKit/Puppeteer para comprobantes.
 - **Prefijo global:** `/api`.
 - **Puerto:** `3000` por defecto (`PORT`).

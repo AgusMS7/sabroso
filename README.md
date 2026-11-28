@@ -61,7 +61,7 @@ cp .env.example .env
 npm run start:dev
 ```
 
-La API queda en `http://localhost:3000/api` y Swagger en `http://localhost:3000/docs` (configurable con `SWAGGER_PATH`).
+La API queda en `http://localhost:3000/api` y Swagger en `http://localhost:3000/api/docs` (configurable con `SWAGGER_PATH`).
 
 ### Frontend
 

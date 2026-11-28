@@ -3,7 +3,7 @@
 ## Base
 
 - URL local: `http://localhost:3000/api`
-- Swagger: `http://localhost:3000/docs` (configurable con `SWAGGER_PATH`)
+- Swagger: `http://localhost:3000/api/docs` (configurable con `SWAGGER_PATH`)
 - Autenticacion: `Authorization: Bearer <access_token>` de Auth0.
 - Sucursal activa: header `X-Sucursal-Id` (lo agrega `ApiService` desde `localStorage`).
 
