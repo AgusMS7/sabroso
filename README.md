@@ -110,7 +110,8 @@ Los nombres de las variables estan en `backend/.env.example` y `frontend/.env.ex
 | Reservas | No implementado (servicio vacio, sin tabla) |
 | Tests automatizados | No incluidos |
 | Deploy | No incluido; se presenta con video y capturas |
-| TypeScript estricto | Deuda conocida en el frontend |
+| Build | Backend y frontend compilan (`npm run build`) |
+| TypeScript estricto | Deuda: 483 errores en `tsc --noEmit`; `vite build` pasa |
 
 El detalle de cada modulo y las limitaciones estan en `docs/estado.md`.
 

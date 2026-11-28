@@ -16,7 +16,9 @@ Estado verificado sobre el codigo del monorepo. No reemplaza la ficha del portfo
 | Reservas | No implementado | `reserva.service.ts` vacio; no hay tabla. |
 | Tests automatizados | No incluido | Solo el e2e por defecto de Nest. |
 | Deploy | No incluido | Se presenta con video y capturas. |
-| TypeScript estricto | Deuda | Hay errores de tipos en el frontend; el build de Vite se valida aparte. |
+| Build backend | OK | `npm run build` (Nest) verificado 2026-11-28. |
+| Build frontend | OK | `npm run build` (Vite) verificado 2026-11-28; bundle principal ~2.47 MB. |
+| TypeScript estricto | Deuda | 483 errores en `tsc --noEmit`; `vite build` pasa. |
 
 ## Limitaciones conocidas
 
